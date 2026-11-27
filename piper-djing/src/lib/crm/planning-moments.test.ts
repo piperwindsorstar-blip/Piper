@@ -322,3 +322,23 @@ describe('ordered moments', () => {
     assert.equal(edited.email, 'kept@example.com')
   })
 })
+
+describe('vibe and mood combine', () => {
+  it('folds words saved under the old mood question into the vibe text', () => {
+    const merged = planningFromUnknown(
+      { genres: 'Motown all night', mood: 'Warm and romantic at dinner' },
+      seed,
+    )
+    assert.equal(
+      merged.genres,
+      'Motown all night — Warm and romantic at dinner',
+    )
+    assert.equal(merged.mood, '')
+    const moodOnly = planningFromUnknown(
+      { mood: 'Packed floor after dinner' },
+      seed,
+    )
+    assert.equal(moodOnly.genres, 'Packed floor after dinner')
+    assert.equal(moodOnly.mood, '')
+  })
+})

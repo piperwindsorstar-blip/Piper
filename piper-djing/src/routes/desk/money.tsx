@@ -225,6 +225,12 @@ function MoneyPage() {
                 </button>
               ),
             )}
+            <Link
+              to="/desk/financials"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-[15px] font-semibold text-[#4b3f72] transition hover:text-plum"
+            >
+              Financials
+            </Link>
           </div>
 
           {tab === 'owes' ? (

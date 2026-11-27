@@ -11,6 +11,15 @@ export type GuestListRow = {
   name: string
   partyId: string
   plusOneAllowed: boolean
+  isChild: boolean
+  /** Nicknames the find-by-name search also matches. Absent = keep as-is. */
+  altNames?: string[]
+}
+
+/** Party-level edits that ride along with a guest-list save. */
+export type PartyListEdit = {
+  email?: string
+  eventIds?: string[]
 }
 
 export type BotGuestRecord = {
@@ -160,6 +169,8 @@ export function confirmGuestList(
   /** Null leaves the meal options exactly as they are. */
   meals: string[] | null,
   fresh: () => string,
+  /** Party email / invited-to edits, keyed by party id (or draft group key). */
+  partyEdits?: Record<string, PartyListEdit>,
 ): { ok: true; wedding: RsvpWedding } | { ok: false; error: string } {
   const cleaned: GuestListRow[] = []
   const seen = new Set<string>()
@@ -174,6 +185,13 @@ export function confirmGuestList(
       name,
       partyId: row.partyId.trim(),
       plusOneAllowed: row.plusOneAllowed,
+      isChild: row.isChild === true,
+      altNames: Array.isArray(row.altNames)
+        ? row.altNames
+            .map((alt) => alt.trim().replace(/\s+/g, ' ').slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 6)
+        : undefined,
     })
     if (cleaned.length >= 500) break
   }
@@ -218,11 +236,16 @@ export function confirmGuestList(
       guest.firstName = person.first
       guest.lastName = person.last
       guest.plusOneAllowed = member.plusOneAllowed
+      guest.isChild = member.isChild
+      if (member.altNames !== undefined) guest.altNames = member.altNames
       guest.isPlusOne = false
       guest.plusOneOf = ''
       guests.push(guest)
     }
     if (guests.length === 0) continue
+    const edit = partyEdits?.[partyId]
+    const knownEventIds = new Set(next.events.map((event) => event.id))
+    const editedIds = edit?.eventIds?.filter((id) => knownEventIds.has(id))
     for (const extra of plusOnes) {
       if (!guests.some((guest) => guest.id === extra.plusOneOf)) continue
       if (used.has(extra.id)) continue
@@ -234,14 +257,21 @@ export function confirmGuestList(
       name: partyLabel(
         guests.filter((guest) => !guest.isPlusOne).map(fullName),
       ),
-      email: previous?.email ?? '',
+      email:
+        edit?.email !== undefined
+          ? edit.email.trim().slice(0, 120)
+          : (previous?.email ?? ''),
       note: previous?.note ?? '',
       token: previous?.token || fresh(),
       lastRepliedAt: previous?.lastRepliedAt ?? '',
       phoneReply: Boolean(previous?.phoneReply),
       plusOneAllowed: false,
       eventIds:
-        previous && previous.eventIds.length > 0 ? previous.eventIds : enabled,
+        editedIds && editedIds.length > 0
+          ? editedIds
+          : previous && previous.eventIds.length > 0
+            ? previous.eventIds
+            : enabled,
       guests,
     })
   }

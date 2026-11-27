@@ -8,6 +8,8 @@ import {
   deskPrimary,
   deskSurface,
 } from '../../../../components/desk-ui.tsx'
+import { OpenPortalButton } from '../../../../components/desk/open-portal-button.tsx'
+import { PortalDeskFields } from '../../../../components/portal/desk-fields.tsx'
 import { QuestionControl } from '../../../../components/portal/question-controls.tsx'
 import {
   PortalProvider,
@@ -76,10 +78,12 @@ function CouplePortalPage() {
         </p>
       ) : null}
       <PasscodeEditor slug={page.slug} passcode={page.passcode} />
+      <PortalDeskFields slug={page.slug} />
       <div className="flex flex-wrap gap-2">
         <Link to="/desk/portals" className={deskGhost}>
           All portals
         </Link>
+        <OpenPortalButton slug={page.slug} className={deskGhost} />
         <Link to="/c/$slug" params={{ slug: page.slug }} className={deskGhost}>
           Open their link
         </Link>

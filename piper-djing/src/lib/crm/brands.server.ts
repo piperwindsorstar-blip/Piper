@@ -18,19 +18,12 @@ const TABLE = `CREATE TABLE IF NOT EXISTS brands (
   version integer NOT NULL DEFAULT 1
 )`
 
-let ready: Promise<void> | null = null
+let ready = false
 
-function ensureBrands(): Promise<void> {
-  if (!ready) {
-    ready = query(TABLE).then(
-      () => undefined,
-      (error: unknown) => {
-        ready = null
-        throw error
-      },
-    )
-  }
-  return ready
+async function ensureBrands(): Promise<void> {
+  if (ready) return
+  await query(TABLE)
+  ready = true
 }
 
 type BrandRow = {

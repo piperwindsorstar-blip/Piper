@@ -25,7 +25,6 @@ type CachedToken = {
 }
 
 let cachedToken: CachedToken | null = null
-let tokenRequest: Promise<string> | null = null
 
 export function isSongLink(value: string): boolean {
   const trimmed = value.trim()
@@ -214,12 +213,9 @@ async function accessToken(creds: {
 }): Promise<string> {
   const fresh = readCachedToken(creds.id)
   if (fresh) return fresh
-  if (!tokenRequest) {
-    tokenRequest = requestToken(creds).finally(() => {
-      tokenRequest = null
-    })
-  }
-  return tokenRequest
+  // No shared in-flight promise: one created by an earlier request can never
+  // settle in this one. A duplicate token fetch is harmless.
+  return requestToken(creds)
 }
 
 function readCachedToken(clientId: string): string {
@@ -290,4 +286,171 @@ function textField(value: object, key: string): string {
 function numberField(value: object, key: string): number {
   const raw = Reflect.get(value, key)
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0
+}
+
+const TRACK_URL = 'https://api.spotify.com/v1/tracks'
+const SPOTIFY_EMBED_URL = 'https://open.spotify.com/embed/track'
+const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed'
+const SOUNDCLOUD_OEMBED_URL = 'https://soundcloud.com/oembed'
+
+/** The track id in a Spotify track link, or '' when it is not one. */
+export function spotifyTrackId(value: string): string {
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    return ''
+  }
+  if (url.hostname !== 'open.spotify.com' && url.hostname !== 'play.spotify.com')
+    return ''
+  const parts = url.pathname.split('/').filter(Boolean)
+  const at = parts.indexOf('track')
+  if (at < 0) return ''
+  const id = parts[at + 1] ?? ''
+  return /^[A-Za-z0-9]{10,}$/.test(id) ? id : ''
+}
+
+/** Reads one Spotify track payload (GET /v1/tracks/:id). */
+export function spotifyTrackHit(payload: unknown): SongHit | null {
+  if (!payload || typeof payload !== 'object') return null
+  const title = textField(payload, 'name')
+  const artist = artistNames(payload)
+  if (!title || !artist) return null
+  return {
+    title: title.slice(0, 120),
+    artist: artist.slice(0, 120),
+    link: spotifyLink(payload).slice(0, 300),
+  }
+}
+
+function jsonString(raw: string): string {
+  try {
+    const parsed: unknown = JSON.parse(`"${raw}"`)
+    return typeof parsed === 'string' ? parsed.trim() : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Reads the track entity Spotify embeds in its keyless embed page:
+ * "title":"...","artists":[{"name":"..."}, ...]. The fallback for when
+ * no Spotify API keys are configured.
+ */
+export function spotifyEmbedHit(html: string, link: string): SongHit | null {
+  const match = /"title":"((?:[^"\\]|\\.)*)","artists":\[([^\]]*)\]/.exec(html)
+  if (!match) return null
+  const title = jsonString(match[1])
+  const names: string[] = []
+  for (const nameMatch of match[2].matchAll(/"name":"((?:[^"\\]|\\.)*)"/g)) {
+    const name = jsonString(nameMatch[1])
+    if (name) names.push(name)
+    if (names.length === 3) break
+  }
+  if (!title || names.length === 0) return null
+  return {
+    title: title.slice(0, 120),
+    artist: names.join(', ').slice(0, 120),
+    link: link.slice(0, 300),
+  }
+}
+
+/** Reads a YouTube or SoundCloud oEmbed payload. */
+export function oembedHit(payload: unknown, link: string): SongHit | null {
+  if (!payload || typeof payload !== 'object') return null
+  const title = textField(payload, 'title')
+  const artist = textField(payload, 'author_name').replace(/ - Topic$/, '')
+  if (!title || !artist) return null
+  return {
+    title: title.slice(0, 120),
+    artist: artist.slice(0, 120),
+    link: link.slice(0, 300),
+  }
+}
+
+async function fetchJson(url: URL): Promise<unknown> {
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': AGENT },
+    })
+    if (!response.ok) return null
+    return JSON.parse(await response.text()) as unknown
+  } catch {
+    return null
+  }
+}
+
+async function resolveSpotifyTrack(id: string, link: string): Promise<SongHit | null> {
+  const creds = spotifyCredentials()
+  if (creds) {
+    try {
+      const token = await accessToken(creds)
+      if (token) {
+        const response = await fetch(`${TRACK_URL}/${id}?market=CA`, {
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        })
+        if (response.status === 401) cachedToken = null
+        if (response.ok) {
+          const hit = spotifyTrackHit(JSON.parse(await response.text()))
+          if (hit) return { ...hit, link: hit.link || link }
+        }
+      }
+    } catch {
+      // Fall through to the keyless embed page.
+    }
+  }
+  try {
+    const response = await fetch(`${SPOTIFY_EMBED_URL}/${id}`, {
+      headers: { 'User-Agent': AGENT },
+    })
+    if (response.ok) return spotifyEmbedHit(await response.text(), link)
+  } catch {
+    return null
+  }
+  return null
+}
+
+async function resolveOembed(
+  endpoint: string,
+  link: string,
+): Promise<SongHit | null> {
+  const url = new URL(endpoint)
+  url.searchParams.set('url', link)
+  url.searchParams.set('format', 'json')
+  return oembedHit(await fetchJson(url), link)
+}
+
+/**
+ * Turns a pasted song link into its title and artist, so pasting a link
+ * fills the song in instead of leaving a bare URL. Spotify links go to
+ * the Spotify API when keys are set and to Spotify's keyless embed page
+ * when they are not; YouTube and SoundCloud answer through oEmbed.
+ * Anything else — or any failure — returns null and the caller keeps
+ * today's behaviour of saving the link alone.
+ */
+export async function resolveSongLink(raw: string): Promise<SongHit | null> {
+  const link = raw.trim().slice(0, 300)
+  if (!isSongLink(link)) return null
+  let host = ''
+  try {
+    host = new URL(link).hostname
+  } catch {
+    return null
+  }
+  const trackId = spotifyTrackId(link)
+  if (trackId) return resolveSpotifyTrack(trackId, link)
+  if (
+    host === 'youtube.com' ||
+    host === 'www.youtube.com' ||
+    host === 'music.youtube.com' ||
+    host === 'youtu.be' ||
+    host === 'www.youtu.be'
+  )
+    return resolveOembed(YOUTUBE_OEMBED_URL, link)
+  if (host === 'soundcloud.com' || host === 'www.soundcloud.com')
+    return resolveOembed(SOUNDCLOUD_OEMBED_URL, link)
+  return null
 }

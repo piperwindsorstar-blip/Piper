@@ -921,7 +921,7 @@ export function signInEmail(url: string): RsvpEmail {
     fromName: COUPLE_SENDER,
     subject: 'Your Piper RSVP sign-in link',
     text: [
-      'Here is your one-time sign-in link. It works for 24 hours.',
+      'Here is your one-time sign-in link. It works for 7 days.',
       '',
       url,
       '',
@@ -938,7 +938,7 @@ export function signInEmail(url: string): RsvpEmail {
         { t: 'heading', text: 'Your sign-in link' },
         {
           t: 'line',
-          text: 'This one-time link opens your RSVP dashboard. It works for 24 hours.',
+          text: 'This one-time link opens your RSVP dashboard. It works for 7 days.',
         },
         { t: 'divider' },
         { t: 'button', label: 'Open my RSVP', href: url },

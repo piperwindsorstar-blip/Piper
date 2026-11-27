@@ -1,4 +1,4 @@
-/** Pure RSVP rules. Guest links are /rsvp/:slug. Free for paid Piper couples; everyone else is $40. */
+/** Pure RSVP rules. Guest links are /rsvp/:slug. Free for paid Piper couples; everyone else is $79. */
 
 import { DEFAULT_TEMPLATE, parsePhoto, parseTemplateId, parseTint } from './templates.ts'
 import { DEFAULT_WORDING, parseWording } from './invite-words.ts'
@@ -6,7 +6,7 @@ import type { InviteWording } from './invite-words.ts'
 import type { RsvpPhoto, RsvpTemplateId } from './templates.ts'
 
 export const PIPER_RSVP_CENTS = 0
-export const STANDALONE_RSVP_CENTS = 4000
+export const STANDALONE_RSVP_CENTS = 7900
 export const LOOKUP_LIMIT = 8
 export const LOOKUP_WINDOW_MS = 10 * 60 * 1000
 
@@ -334,14 +334,26 @@ export function invitedEvents(
   )
 }
 
+/** Options with repeats dropped (first spelling wins), so a doubled entry in
+ * the couple's question settings never shows as two identical choices. */
+function uniqueOptions(options: string[]): string[] {
+  const seen = new Set<string>()
+  return options.filter((option) => {
+    const key = option.trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function mealOptions(wedding: RsvpWedding): string[] {
   const question = wedding.questions.find((item) => item.type === 'choice')
-  return question ? question.options : []
+  return question ? uniqueOptions(question.options) : []
 }
 
 export function dietaryOptions(wedding: RsvpWedding): string[] {
   const question = wedding.questions.find((item) => item.type === 'pills')
-  return question ? question.options : []
+  return question ? uniqueOptions(question.options) : []
 }
 
 export function asksSong(wedding: RsvpWedding): boolean {

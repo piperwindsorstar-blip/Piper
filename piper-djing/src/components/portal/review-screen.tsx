@@ -19,6 +19,8 @@ import {
   sectionPath,
   sectionQuestions,
 } from '../../lib/portal/questions.ts'
+import { longDate } from '../../lib/crm/dates.ts'
+import { pairNames } from '../../lib/crm/names.ts'
 import { DjBubble } from './dj-bubble.tsx'
 import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
@@ -189,6 +191,9 @@ export function ReviewScreen() {
             Send it now?
           </h2>
           <div id="send-detail" className="grid gap-2 text-[var(--text-muted)]">
+            <p className="font-semibold">
+              {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''}`}
+            </p>
             <p>
               Sending locks your plan so Piper can build your night from it.
               After that you can still read every answer, and you can ask

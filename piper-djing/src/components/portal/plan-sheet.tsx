@@ -71,13 +71,21 @@ export function PlanSheet({
           </div>
           <p className="mt-4 text-sm">
             {"Playlists: "}
-            <Playlist label="Pre-ceremony" href={planning.preCeremony} />
-            {' · '}
-            <Playlist label="Cocktail" href={planning.cocktail} />
-            {' · '}
-            <Playlist label="Dinner" href={planning.dinner} />
-            {' · '}
-            <Playlist label="Dance" href={planning.dance} />
+            <span className="plan-playlist-item">
+              <Playlist label="Pre-ceremony" href={planning.preCeremony} />
+            </span>
+            <span className="plan-playlist-sep">{' · '}</span>
+            <span className="plan-playlist-item">
+              <Playlist label="Cocktail" href={planning.cocktail} />
+            </span>
+            <span className="plan-playlist-sep">{' · '}</span>
+            <span className="plan-playlist-item">
+              <Playlist label="Dinner" href={planning.dinner} />
+            </span>
+            <span className="plan-playlist-sep">{' · '}</span>
+            <span className="plan-playlist-item">
+              <Playlist label="Dance" href={planning.dance} />
+            </span>
           </p>
           {planning.specialPlaylists.trim() ? (
             <p className="mt-2 text-sm">{planning.specialPlaylists}</p>
@@ -242,7 +250,19 @@ function Pill({ label, value }: { label: string; value: string }) {
   )
 }
 
-type SheetLine = { text: string; choice: boolean }
+type SheetLine = {
+  text: string
+  choice: boolean
+  href?: string
+  /** A person's name shown bold; on its own line when nameBlock is set. */
+  name?: string
+  nameBlock?: boolean
+}
+
+function safeHref(link: string): string {
+  const next = link.trim()
+  return /^https?:\/\//i.test(next) ? next : ''
+}
 
 /** What the DJ reads in the song column, whatever kind of moment it is. */
 function momentLines(row: TimelineRow): SheetLine[] {
@@ -252,9 +272,8 @@ function momentLines(row: TimelineRow): SheetLine[] {
     const named = row.entries.filter((entry) => entry.name.trim())
     if (named.length === 0) return [{ text: '—', choice: false }]
     return named.map((entry) => ({
-      text: entry.time.trim()
-        ? `${entry.name.trim()} · ${entry.time.trim()}`
-        : entry.name.trim(),
+      name: entry.name.trim(),
+      text: entry.time.trim() ? `· ${entry.time.trim()}` : '',
       choice: false,
     }))
   }
@@ -268,16 +287,23 @@ function momentLines(row: TimelineRow): SheetLine[] {
         (entry.id.startsWith('pair-') ? `Pair ${index + 1}` : 'Added')
       const song = songText(entry.song, entry.artist, entry.link)
       return {
-        text: `${prefix && index === 0 ? `${prefix}: ` : ''}${entryName(entry, fallback)} — ${song.text}`,
+        name: `${prefix && index === 0 ? `${prefix}: ` : ''}${entryName(entry, fallback)}`,
+        nameBlock: true,
+        text: song.text,
         choice: song.choice,
+        href: safeHref(entry.link) || undefined,
       }
     })
   }
   const song = songText(row.song, row.artist, row.link)
+  const href = safeHref(row.link) || undefined
   if (kind === 'entrance-couple' && row.direct) {
-    return [song, { text: 'Straight into the first dance', choice: false }]
+    return [
+      { ...song, href },
+      { text: 'Straight into the first dance', choice: false },
+    ]
   }
-  return [song]
+  return [{ ...song, href }]
 }
 
 function MomentLines({ row }: { row: TimelineRow }) {
@@ -288,9 +314,26 @@ function MomentLines({ row }: { row: TimelineRow }) {
       {lines.map((line, index) => (
         <span
           key={index}
-          className={`block ${line.choice ? 'plan-choice' : ''}`}
+          className={`plan-line block ${line.choice ? 'plan-choice' : ''}`}
         >
-          {line.text}
+          {line.name ? (
+            <strong className={line.nameBlock ? 'block' : undefined}>
+              {line.name}
+              {line.nameBlock ? null : ' '}
+            </strong>
+          ) : null}
+          {line.href ? (
+            <a
+              href={line.href}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[#C2185B] underline"
+            >
+              {line.text}
+            </a>
+          ) : (
+            line.text
+          )}
         </span>
       ))}
     </>
@@ -335,7 +378,9 @@ function SongColumn({
   title: string
   items: Array<{ song: string; artist: string; link: string }>
 }) {
-  const filled = items.filter((item) => item.song.trim() || item.artist.trim())
+  const filled = items.filter(
+    (item) => item.song.trim() || item.artist.trim() || item.link.trim(),
+  )
   return (
     <div>
       <h3 className="font-bold">{title}</h3>
@@ -343,11 +388,26 @@ function SongColumn({
         <p className="mt-2 text-sm">—</p>
       ) : (
         <ol className="mt-2 grid gap-1 text-sm">
-          {filled.map((item, index) => (
-            <li key={`${item.song}-${index}`}>
-              {`${index + 1}. ${songText(item.song, item.artist, item.link).text ?? ''}`}
-            </li>
-          ))}
+          {filled.map((item, index) => {
+            const href = safeHref(item.link)
+            const text = `${index + 1}. ${songText(item.song, item.artist, item.link).text ?? ''}`
+            return (
+              <li key={`${item.song}-${index}`}>
+                {href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#C2185B] underline"
+                  >
+                    {text}
+                  </a>
+                ) : (
+                  text
+                )}
+              </li>
+            )
+          })}
         </ol>
       )}
     </div>

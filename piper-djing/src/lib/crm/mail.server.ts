@@ -329,14 +329,13 @@ async function remember(
   )
 }
 
-let tableReady: Promise<void> | null = null
+let tableReady = false
 
-function ensureLocalTable(): Promise<void> {
-  if (process.env.DATABASE_URL || usesEdgeBook()) return Promise.resolve()
-  if (!tableReady) {
-    tableReady = query(EMAILS_TABLE).then(() => undefined)
-  }
-  return tableReady
+async function ensureLocalTable(): Promise<void> {
+  if (process.env.DATABASE_URL || usesEdgeBook()) return
+  if (tableReady) return
+  await query(EMAILS_TABLE)
+  tableReady = true
 }
 
 function smtpConfig(): Smtp | null {

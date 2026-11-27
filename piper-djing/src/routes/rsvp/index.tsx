@@ -1,8 +1,10 @@
 import { Link, useRouter, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState } from 'react'
-import { Header } from '../../components/home/header.tsx'
-import { SiteFooter } from '../../components/home/site-footer.tsx'
+import { DateCalendarDialog } from '../../components/weddings/date-calendar.tsx'
+import { DateDraftProvider } from '../../components/weddings/date-draft.tsx'
+import { Header } from '../../components/weddings/header.tsx'
+import { SiteFooter } from '../../components/weddings/site-footer.tsx'
 import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
 import { cad } from '../../lib/crm/money.ts'
 import { PIPER_RSVP_CENTS, STANDALONE_RSVP_CENTS, priceLabel } from '../../lib/rsvp/model.ts'
@@ -40,69 +42,214 @@ export const Route = createFileRoute('/rsvp/')({
   component: RsvpProduct,
 })
 
+/* Mockup C, "Stop chasing RSVPs" — Martin's pick, Nov 26, 2026. Light site
+   style like /promos; the buy form keeps its own portal light theme inside
+   its card, so its logic and field styling are untouched. */
 function RsvpProduct() {
   const sale = Route.useLoaderData()
   const { session } = Route.useSearch()
   return (
-    <div className="home bg-ink-950 text-white">
-      <Header anchorBase="/" />
-      <main
-        className="portal grid lg:grid-cols-2"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse at left, #2A1220 0%, #0D0D0D 55%)',
-        }}
-      >
-        <section className="flex flex-col justify-between px-6 py-8 lg:px-12">
-          <div>
-            <h1 className="portal-display text-5xl lg:text-6xl">
-              Your wedding RSVP, handled.
+    <DateDraftProvider>
+      <div className="weddings min-h-screen overflow-x-clip bg-paper font-sans text-ink">
+        <Header sectionBase="/weddings" />
+        <DateCalendarDialog />
+        <main className="bg-white text-[#1a1816]">
+          <div className="mx-auto w-full max-w-[880px] px-5 py-16">
+            <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+              Wedding RSVP · DJ Piper P
+            </p>
+            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance uppercase md:text-6xl">
+              Stop chasing RSVPs.
             </h1>
-            <p className="mt-4 max-w-md text-[var(--text-muted)]">
-              Guest list, meals, and song requests. Your guests get their own
-              link to reply.
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+              You know how it goes: reply cards lost, cousins who never
+              answer, a spreadsheet that's wrong by Friday. This replaces all
+              of it — guests reply on their own link, and you watch the list
+              fill itself in.
             </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <p className="mt-7">
               <a
                 href="#get-rsvp"
-                onClick={(event) => jumpTo(event, 'ref')}
-                className="block rounded-3xl border border-[var(--pink)] p-4 transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pink)]"
+                className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
               >
-                <p className="text-3xl font-semibold">{priceLabel(PIPER_RSVP_CENTS)}</p>
-                <p className="mt-1 text-sm text-[var(--text-muted)]">
-                  With a DJ Piper P booking (deposit paid)
-                </p>
+                Get your RSVP page
               </a>
-              <a
-                href="#get-rsvp"
-                onClick={(event) => jumpTo(event, 'one')}
-                className="block rounded-3xl border border-[var(--border)] p-4 transition hover:border-[var(--pink)] hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pink)]"
-              >
-                <p className="text-3xl font-semibold">{priceLabel(STANDALONE_RSVP_CENTS)}</p>
-                <p className="mt-1 text-sm text-[var(--text-muted)]">
-                  On its own
-                </p>
-              </a>
-            </div>
-            <p className="mt-3 text-sm text-[var(--text-faint)]">
-              Prices in CAD. Paying by card adds a 3% card fee.
             </p>
+
+            <section aria-labelledby="how-it-works" className="mt-14">
+              <h2
+                id="how-it-works"
+                className="font-display text-3xl font-extrabold tracking-tight uppercase"
+              >
+                How it works
+              </h2>
+              <div className="mt-6 flex flex-wrap gap-4">
+                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                    1 · Add your guests
+                  </h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                    Drop in your guest list. Each party gets its own private
+                    reply link — no accounts, no apps for guests to install.
+                  </p>
+                </section>
+                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                    2 · Guests reply
+                  </h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                    Coming or not, meal choice, plus-ones, even a song
+                    request. Stragglers get an automatic reminder, not an
+                    awkward text from you.
+                  </p>
+                </section>
+                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                    3 · You export
+                  </h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                    Final headcount, meals and the seating chart — one clean
+                    export for your caterer, venue and DJ.
+                  </p>
+                </section>
+              </div>
+              <p className="mt-6 text-[15px]">
+                <Link
+                  to="/rsvp/tutorial"
+                  className="font-bold text-[#ff007f] underline underline-offset-4"
+                >
+                  See it in action — the nine-lesson tutorial →
+                </Link>
+              </p>
+            </section>
+
+            <section
+              aria-label="Why couples use it"
+              className="mt-12 flex flex-wrap gap-8 bg-[#1a1816] px-7 py-7 text-[#f4f1ec]"
+            >
+              <div className="min-w-40 flex-1">
+                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
+                  128
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
+                  parties RSVPed through one real Brantford-area wedding
+                </p>
+              </div>
+              <div className="min-w-40 flex-1">
+                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
+                  {priceLabel(STANDALONE_RSVP_CENTS)}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
+                  flat, on its own — {priceLabel(PIPER_RSVP_CENTS).toLowerCase()}{' '}
+                  with a DJ Piper P booking (deposit paid)
+                </p>
+              </div>
+              <div className="min-w-40 flex-1">
+                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
+                  5 min
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
+                  from paying to your page being live, most couples
+                </p>
+              </div>
+            </section>
+
+            <section aria-labelledby="seating" className="mt-14">
+              <div className="grid items-start gap-8 md:grid-cols-2">
+                <div>
+                  <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                    Included
+                  </p>
+                  <h2
+                    id="seating"
+                    className="mt-2 font-display text-3xl font-extrabold tracking-tight uppercase"
+                  >
+                    The seating chart creator
+                  </h2>
+                  <p className="mt-3 leading-relaxed text-[#2e2926]">
+                    The part couples love most. Lay your tables over your
+                    venue's floor plan, seat guests by dragging them in, and
+                    hand your caterer a chart where every seat already knows
+                    its meal.
+                  </p>
+                  <ul className="mt-4 grid gap-2.5">
+                    {[
+                      'Round, rectangle and head tables',
+                      'Trace any floor plan your venue gives you',
+                      "Kids' meals and allergies flagged per seat",
+                    ].map((item) => (
+                      <li key={item} className="flex gap-3">
+                        <span aria-hidden className="font-bold text-[#ff007f]">
+                          —
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <FloorPlan />
+              </div>
+            </section>
+
+            <section aria-labelledby="get-rsvp-heading" className="mt-14">
+              <h2
+                id="get-rsvp-heading"
+                className="font-display text-3xl font-extrabold tracking-tight uppercase"
+              >
+                Get your RSVP page
+              </h2>
+              <div
+                id="get-rsvp"
+                className="portal light mt-6 scroll-mt-24 rounded-[4px] border border-[#e3ddd4] p-6 md:p-8"
+                style={{ minHeight: 'auto' }}
+              >
+                {session ? (
+                  <Welcome session={session} />
+                ) : sale.card ? (
+                  <BuyForm />
+                ) : (
+                  <ContactUs />
+                )}
+              </div>
+              <p className="mt-3 text-sm text-[#6f6a64]">
+                Prices in CAD. Paying by card adds a 3% card fee.
+              </p>
+            </section>
           </div>
-          <p className="text-sm text-[var(--text-faint)]">
-            Brantford, Ontario · piperpweddingdj.services
-          </p>
-        </section>
-        <section id="get-rsvp" className="flex scroll-mt-24 items-center px-6 py-10 lg:px-12">
-          {session ? (
-            <Welcome session={session} />
-          ) : sale.card ? (
-            <BuyForm />
-          ) : (
-            <ContactUs />
-          )}
-        </section>
-      </main>
-      <SiteFooter />
+        </main>
+        <SiteFooter />
+      </div>
+    </DateDraftProvider>
+  )
+}
+
+/** A drawn floor plan, echoing the seating chart couples build. */
+function FloorPlan() {
+  const table =
+    'absolute flex h-[74px] w-[74px] flex-col items-center justify-center rounded-full border-2 bg-white'
+  return (
+    <div
+      aria-hidden
+      className="relative h-[260px] rounded-[4px] border-2 border-dashed border-[#b9b0a2] bg-[#faf7f2]"
+    >
+      <span className="absolute left-1/2 top-5 -translate-x-1/2 bg-[#1a1816] px-8 py-2 text-[11px] font-bold tracking-[0.15em] text-white uppercase">
+        Head table · 8
+      </span>
+      <span className={`${table} border-[#1a1816] left-[9%] top-[38%]`}>
+        <span className="font-display text-lg leading-none font-extrabold">1</span>
+        <span className="mt-0.5 text-[10px] text-[#6f6a63]">8 seats</span>
+      </span>
+      <span className={`${table} border-[#ff007f] left-[41%] top-[38%]`}>
+        <span className="font-display text-lg leading-none font-extrabold">2</span>
+        <span className="mt-0.5 text-[10px] text-[#6f6a63]">8 seats</span>
+      </span>
+      <span className={`${table} border-[#1a1816] right-[9%] top-[38%]`}>
+        <span className="font-display text-lg leading-none font-extrabold">3</span>
+        <span className="mt-0.5 text-[10px] text-[#6f6a63]">10 seats</span>
+      </span>
+      <span className="absolute bottom-5 left-1/2 -translate-x-1/2 border-2 border-[#ff007f] px-6 py-2 text-xs font-bold tracking-[0.15em] text-[#ff007f] uppercase">
+        Dance floor
+      </span>
     </div>
   )
 }
@@ -138,7 +285,7 @@ function Welcome({ session }: { session: string }) {
     }
   }, [open, router, session])
   return (
-    <div className="grid w-full max-w-md gap-4" role="status">
+    <div className="grid w-full max-w-xl gap-4" role="status">
       <h2 className="portal-display text-3xl">Thank you!</h2>
       {state === 'waiting' ? (
         <p className="text-[var(--text-muted)]">
@@ -159,24 +306,9 @@ function Welcome({ session }: { session: string }) {
   )
 }
 
-/**
- * A price box jumps to the form: the booking-code box for the booked price,
- * the first name for the stand-alone one. With card sales off there is no
- * form, so it lands on "Contact us" instead.
- */
-function jumpTo(event: { preventDefault: () => void }, field: 'ref' | 'one') {
-  const target =
-    document.getElementById(field) ?? document.getElementById('rsvp-contact')
-  if (!target) return
-  event.preventDefault()
-  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' })
-  target.focus({ preventScroll: true })
-}
-
 function ContactUs() {
   return (
-    <div className="grid w-full max-w-md gap-4">
+    <div className="grid w-full max-w-xl gap-4">
       <h2 className="portal-display text-3xl">Get your RSVP page</h2>
       <p className="text-[var(--text-muted)]">
         Contact us and we will set up your RSVP page for you.
@@ -216,7 +348,7 @@ function BuyForm() {
   if (off) return <ContactUs />
   if (sent) {
     return (
-      <div className="grid w-full max-w-md gap-4" aria-live="polite">
+      <div className="grid w-full max-w-xl gap-4" aria-live="polite">
         <h2 className="portal-display text-3xl">Check your email</h2>
         <p className="text-[var(--text-muted)]">{`Your RSVP page comes free with your Piper booking. We sent the sign-in link to ${form.email ?? ''}.`}</p>
       </div>
@@ -230,7 +362,7 @@ function BuyForm() {
   }
   return (
     <form
-      className="grid w-full max-w-md gap-4"
+      className="grid w-full max-w-xl gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         setBusy(true)

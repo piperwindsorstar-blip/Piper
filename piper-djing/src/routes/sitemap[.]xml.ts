@@ -20,8 +20,10 @@ export const Route = createFileRoute('/sitemap.xml')({
   <url><loc>${publicUrl('/rsvp')}</loc></url>
   <url><loc>${publicUrl('/wedding-vendors')}</loc></url>
   <url><loc>${publicUrl('/faq')}</loc></url>
+  <url><loc>${publicUrl('/promos')}</loc></url>
   <url><loc>${publicUrl('/contact')}</loc></url>
   <url><loc>${publicUrl('/terms')}</loc></url>
+  <url><loc>${publicUrl('/privacy')}</loc></url>
 </urlset>
 `
         return new Response(body, {

@@ -560,11 +560,54 @@ html:has(.desk) {
     display: table !important;
   }
 
-  .plan-sheet {
+  .plan-page .plan-sheet {
     max-width: none;
     margin: 0;
     box-shadow: none;
-    padding-bottom: 28px;
+    padding: 0 0 20px;
+  }
+
+  /* A full plan should read tight on paper: less air between sections,
+     phases and rows than the screen layout. */
+  .plan-sheet .plan-display {
+    font-size: 28px;
+  }
+
+  .plan-sheet section {
+    margin-top: 18px;
+  }
+
+  .plan-sheet .plan-phase {
+    margin-top: 12px;
+  }
+
+  .plan-sheet .plan-lists {
+    gap: 16px;
+    /* One list under the other on paper, so every song gets its own line
+       instead of a must-play and a do-not-play sharing a row. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-playlist-item {
+    display: block;
+  }
+
+  .plan-playlist-sep {
+    display: none;
+  }
+
+  .plan-line + .plan-line {
+    margin-top: 3px;
+  }
+
+  .plan-sheet dl {
+    row-gap: 6px;
+  }
+
+  .plan-table th,
+  .plan-table td {
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
 
   .plan-row,
@@ -1122,7 +1165,18 @@ button:focus-visible,
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.9));
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.3) 0%,
+      rgba(0, 0, 0, 0.45) 35%,
+      rgba(0, 0, 0, 0.78) 68%,
+      rgba(0, 0, 0, 0.94) 100%
+    );
+  }
+  .bp-quad {
+    text-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.65),
+      0 2px 14px rgba(0, 0, 0, 0.5);
   }
   .bp-quad__name {
     font-family: var(--font-display);
@@ -1135,7 +1189,7 @@ button:focus-visible,
   .bp-quad p {
     margin-top: 0.6rem;
     max-width: 32rem;
-    color: rgba(255, 255, 255, 0.85);
+    color: rgba(255, 255, 255, 0.96);
   }
   @media (min-width: 48rem) {
     .bp-quads {

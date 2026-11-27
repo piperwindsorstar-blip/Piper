@@ -5,14 +5,15 @@ export const PHOTOS = {
   phones: '/photos/brand/brand-phones.jpg',
   beam: '/photos/brand/brand-beam.jpg',
   stack: '/photos/brand/brand-stack.jpg',
+  community: '/photos/community-charity.jpg',
 }
 
 /** The full-bleed photos behind the home page's big sections. */
 export const SCENES = {
-  hero: '/photos/wedding-first-dance.jpg',
-  promise: '/photos/wedding-reception-dance.jpg',
-  reviews: '/photos/spotlight.jpg',
-  closing: '/photos/dance.jpg',
+  hero: '/photos/wedding-first-dance-2.jpg',
+  promise: '/photos/wedding-reception-dance-2.jpg',
+  reviews: '/photos/spotlight-2.jpg',
+  closing: '/photos/dance-2.jpg',
 }
 
 /** Set this to a portrait path to replace the labeled placeholder. */
@@ -48,6 +49,7 @@ export const NAV = [
   { label: 'Reviews', href: '#reviews' },
   { label: 'FAQ', href: '/faq' },
   { label: 'Vendors', href: '/wedding-vendors' },
+  { label: 'Promos', href: '/promos' },
   { label: 'RSVP', href: '/rsvp' },
   { label: 'Couples sign in', href: '/portal' },
 ] as const
@@ -131,11 +133,11 @@ export const WORLDS = [
       l: 'See Running With The Bulls',
       h: LINKS.bulls,
     },
-    img: PHOTOS.phones,
+    img: PHOTOS.community,
   },
   {
     t: 'Club & Corporate',
-    d: 'I bring club-level energy to nightlife events and a polished, professional touch to company parties, holiday celebrations and team nights. Whether the room needs a packed dance floor or easy background music, I match the mood and keep everyone having a good time.',
+    d: 'Club-level energy for nightlife, a polished touch for company parties and holiday celebrations. Packed dance floor or easy background music — I match the mood of the room.',
     img: PHOTOS.beam,
   },
 ] as const

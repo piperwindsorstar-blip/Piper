@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { blankPlanning } from '../crm/planning.ts'
-import { deezerHits, isSongLink, itunesHits, lookupSongs, songHits } from './song-search.ts'
+import { deezerHits, isSongLink, itunesHits, lookupSongs, oembedHit, songHits, spotifyEmbedHit, spotifyTrackHit, spotifyTrackId } from './song-search.ts'
 import { timelineQuestions } from './questions.ts'
 
 describe('song search', { concurrency: false }, () => {
@@ -249,5 +249,73 @@ describe('spotify results', () => {
     const hits = songHits({ tracks: { items: [track('a'), track('b'), track('c')] } })
     assert.equal(hits.length, 1)
     assert.equal(hits[0]?.link, 'https://open.spotify.com/track/a')
+  })
+
+  it('reads the track id out of Spotify links and nothing else', () => {
+    assert.equal(
+      spotifyTrackId('https://open.spotify.com/track/7ouMYWpwJ422jRcDASZB7P'),
+      '7ouMYWpwJ422jRcDASZB7P',
+    )
+    assert.equal(
+      spotifyTrackId(
+        'https://open.spotify.com/intl-ca/track/7ouMYWpwJ422jRcDASZB7P?si=abc',
+      ),
+      '7ouMYWpwJ422jRcDASZB7P',
+    )
+    assert.equal(
+      spotifyTrackId('https://open.spotify.com/embed/track/7ouMYWpwJ422jRcDASZB7P'),
+      '7ouMYWpwJ422jRcDASZB7P',
+    )
+    assert.equal(spotifyTrackId('https://open.spotify.com/album/7ouMYWpwJ422'), '')
+    assert.equal(spotifyTrackId('https://example.com/track/7ouMYWpwJ422'), '')
+    assert.equal(spotifyTrackId('Perfect'), '')
+  })
+
+  it('turns one Spotify track payload into a hit', () => {
+    assert.deepEqual(
+      spotifyTrackHit({
+        name: 'Knights of Cydonia',
+        artists: [{ name: 'Muse' }],
+        external_urls: {
+          spotify: 'https://open.spotify.com/track/7ouMYWpwJ422jRcDASZB7P',
+        },
+      }),
+      {
+        title: 'Knights of Cydonia',
+        artist: 'Muse',
+        link: 'https://open.spotify.com/track/7ouMYWpwJ422jRcDASZB7P',
+      },
+    )
+    assert.equal(spotifyTrackHit({ name: 'No artist' }), null)
+    assert.equal(spotifyTrackHit(null), null)
+  })
+
+  it('reads title and artists from a Spotify embed page', () => {
+    const html =
+      '<script>{"entity":{"name":"Knights of Cydonia","title":"Knights of Cydonia","artists":[{"name":"Muse","uri":"spotify:artist:x"}]}}</script>'
+    assert.deepEqual(
+      spotifyEmbedHit(html, 'https://open.spotify.com/track/7ouMYWpwJ422'),
+      {
+        title: 'Knights of Cydonia',
+        artist: 'Muse',
+        link: 'https://open.spotify.com/track/7ouMYWpwJ422',
+      },
+    )
+    assert.equal(spotifyEmbedHit('<html>nothing here</html>', 'x'), null)
+  })
+
+  it('reads an oEmbed payload and trims the YouTube Topic suffix', () => {
+    assert.deepEqual(
+      oembedHit(
+        { title: 'Never Gonna Give You Up', author_name: 'Rick Astley - Topic' },
+        'https://youtu.be/dQw4w9WgXcQ',
+      ),
+      {
+        title: 'Never Gonna Give You Up',
+        artist: 'Rick Astley',
+        link: 'https://youtu.be/dQw4w9WgXcQ',
+      },
+    )
+    assert.equal(oembedHit({ title: 'No author' }, 'x'), null)
   })
 })

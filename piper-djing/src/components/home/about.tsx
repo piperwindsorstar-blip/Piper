@@ -24,10 +24,9 @@ export function About() {
             Brantford and the surrounding area.
           </p>
           <p>
-            I love giving back. I support charity events like Tillsonburg
-            Running With The Bulls, a race that raises money for families
-            affected by cancer. I’m also a proud ally, and I’ve had the honour
-            of serving as a resident DJ for Brantford Pride.
+            I love giving back to the community. I’m also a proud ally, and
+            I’ve had the honour of serving as a resident DJ for Brantford
+            Pride.
           </p>
           <p>
             I treat every event like a production. Long before the first song, I

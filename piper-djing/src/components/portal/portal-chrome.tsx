@@ -21,12 +21,6 @@ const STEPS = [
 
 type StepId = (typeof STEPS)[number]['id'] | 'review'
 
-/** Every place a couple can jump to, in order. */
-const JUMPS = [
-  ...STEPS,
-  { id: 'review', label: 'Review & send', to: '/portal/review' },
-] as const
-
 const SheetClose = createContext<() => void>(() => {})
 
 export function useCloseSheet(): () => void {
@@ -52,6 +46,9 @@ export function PortalChrome({ children }: { children: ReactNode }) {
           {' planned'}
           <Link to="/portal/plan" className="ml-4 underline">
             Our plan
+          </Link>
+          <Link to="/portal/tutorial" className="ml-4 underline">
+            Tutorial
           </Link>
           <SaveNote
             state={saveState}
@@ -307,30 +304,79 @@ function MobileSheet({
 }
 
 function SectionJump({ onNavigate }: { onNavigate: () => void }) {
+  const { page } = usePortal()
   const path = useRouterState({ select: (state) => state.location.pathname })
   const current = stepFor(path)
+  const chipClass = (active: boolean) =>
+    `inline-flex min-h-11 items-center rounded-full border-[1.5px] px-4 text-sm font-bold ${
+      active
+        ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
+        : 'border-[var(--border-strong)]'
+    }`
   return (
     <nav aria-label="Jump to a section" className="mb-5">
       <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
         Jump to
       </p>
       <ul className="mt-3 flex flex-wrap gap-2">
-        {JUMPS.map((step) => (
+        {STEPS.map((step) => (
           <li key={step.id}>
             <Link
               to={step.to}
               onClick={onNavigate}
               aria-current={step.id === current ? 'step' : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border-[1.5px] px-4 text-sm font-bold ${
-                step.id === current
-                  ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
-                  : 'border-[var(--border-strong)]'
-              }`}
+              className={chipClass(step.id === current)}
             >
               {step.label}
             </Link>
           </li>
         ))}
+      </ul>
+      <p className="mt-5 text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+        More
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        <li>
+          <Link
+            to="/portal/review"
+            onClick={onNavigate}
+            aria-current={current === 'review' ? 'step' : undefined}
+            className={chipClass(current === 'review')}
+          >
+            Review &amp; send
+          </Link>
+        </li>
+        <li>
+          <Link to="/portal/plan" onClick={onNavigate} className={chipClass(false)}>
+            Our plan
+          </Link>
+        </li>
+        <li>
+          <Link
+            to="/portal/tutorial"
+            onClick={onNavigate}
+            className={chipClass(false)}
+          >
+            Tutorial
+          </Link>
+        </li>
+        {page.invoiceSlug ? (
+          <li>
+            <Link
+              to="/p/$slug"
+              params={{ slug: page.invoiceSlug }}
+              onClick={onNavigate}
+              className={chipClass(false)}
+            >
+              Invoice
+            </Link>
+          </li>
+        ) : null}
+        <li>
+          <a href={sayHelloHref()} className={chipClass(false)}>
+            Say hello
+          </a>
+        </li>
       </ul>
     </nav>
   )

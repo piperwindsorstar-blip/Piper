@@ -119,15 +119,10 @@ function OverviewPage() {
       </header>
 
       {/* What needs Piper comes first; the next wedding follows. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(19rem,2fr)]">
-        <NeedsYou items={todo} />
-        <MoneyCard summary={money} />
-      </div>
+      <NeedsYou items={todo} />
+      <MoneyLine summary={money} />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(17rem,1fr)]">
-        {next ? <NextWedding booking={next} days={days} plans={plans} /> : <QuietHero />}
-        <ThisWeek desk={desk} today={today} />
-      </div>
+      {next ? <NextWedding booking={next} days={days} plans={plans} /> : <QuietHero />}
 
       <ComingUp
         rows={comingUp(
@@ -139,64 +134,18 @@ function OverviewPage() {
           plans,
           today,
         )}
+        extras={desk.externalDates
+          .filter((row) => !row.released && row.eventDate >= today && row.eventDate <= addDays(today, 30))
+          .map((row) => ({
+            id: row.id,
+            date: row.eventDate,
+            couple: (externalCouple(row) || row.company).replace(' and ', ' & '),
+            venue: row.venueName || (externalVenues(row)[0] ?? '').split(',')[0] || '',
+            company: row.company,
+          }))}
+        today={today}
       />
-
-      <Season desk={desk} today={today} />
     </div>
-  )
-}
-
-function ComingUp({ rows }: { rows: WeddingChecklist[] }) {
-  if (rows.length === 0) return null
-  return (
-    <section aria-labelledby="coming-up" className={`${deskCard} grid content-start gap-3.5`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="coming-up" className={deskH2}>
-          Coming up
-        </h2>
-        <span className="text-sm text-plum-muted">Next 30 days</span>
-      </div>
-      <ul className="grid gap-2.5">
-        {rows.map((row) => (
-          <li key={row.id} className="grid gap-3 rounded-2xl border border-[#efe9f8] bg-[#faf8fe] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="grid min-w-0">
-                <span className="font-semibold">{row.couple}</span>
-                <span className="text-sm text-plum-muted">
-                  {`${shortDate(row.eventDate) ?? ''} · ${inDays(row.days) ?? ''} · `}
-                  {row.open === 0 ? 'Ready' : `${row.open} still to sort`}
-                </span>
-              </span>
-              <Link
-                to="/desk/bookings"
-                search={{ couple: row.id }}
-                className={`${deskGhost} shrink-0 !min-h-11 !px-4`}
-              >
-                Open booking
-              </Link>
-            </div>
-            <ul className="flex flex-wrap gap-2" aria-label={`Checklist for ${row.couple}`}>
-              {row.items.map((item) => (
-                <li
-                  key={item.id}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${
-                    item.done ? 'bg-[#e6f6ee] text-[#0b5e41]' : 'bg-[#ffe3f0] text-[#a30054]'
-                  }`}
-                >
-                  {item.done ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
-                  )}
-                  <span className="sr-only">{item.done ? 'Done: ' : 'To do: '}</span>
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 
@@ -361,90 +310,92 @@ function QuietHero() {
   )
 }
 
-function ThisWeek({ desk, today }: { desk: DeskData; today: string }) {
-  const end = addDays(today, 6)
-  type Row = { key: string; date: string; couple: string; venue: string; pynx: boolean; company: string; id?: number }
-  const rows: Row[] = [
-    ...onTheBook(desk.bookings)
-      .filter((booking) => booking.eventDate >= today && booking.eventDate <= end)
-      .map((row) => {
-        const booking = desk.bookings.find((item) => item.id === row.id)
-        return {
-          key: `b-${row.id}`,
-          id: row.id,
-          date: row.eventDate,
-          couple: joinNames(row.partnerOne, row.partnerTwo),
-          venue: booking?.venueName ?? '',
-          pynx: false,
-          company: '',
-        }
-      }),
-    ...desk.externalDates
-      .filter((row) => !row.released && row.eventDate >= today && row.eventDate <= end)
-      .map((row) => ({
-        key: `x-${row.id}`,
-        date: row.eventDate,
-        couple: (externalCouple(row) || row.company).replace(' and ', ' & '),
-        venue: row.venueName || (externalVenues(row)[0] ?? '').split(',')[0] || '',
-        pynx: true,
-        company: row.company,
-      })),
-  ].sort((a, b) => a.date.localeCompare(b.date))
-  const companies = [...new Set(rows.filter((row) => row.pynx).map((row) => row.company))]
-  const allPynx = rows.length > 0 && rows.every((row) => row.pynx) && companies.length === 1
-  const n = NUMBER_WORDS[rows.length] ?? String(rows.length)
-  const title =
-    rows.length === 0
-      ? 'A free week'
-      : allPynx
-        ? `${n} ${companies[0]} ${rows.length === 1 ? 'gig' : 'gigs'}`
-        : `${n} ${rows.length === 1 ? 'wedding' : 'weddings'}`
+type ComingExtra = { id: number; date: string; couple: string; venue: string; company: string }
 
+function ComingUp({
+  rows,
+  extras,
+  today,
+}: {
+  rows: WeddingChecklist[]
+  extras: ComingExtra[]
+  today: string
+}) {
+  const items: { date: string; key: string; row?: WeddingChecklist; extra?: ComingExtra }[] = [
+    ...rows.map((row) => ({ date: row.eventDate, key: `c-${row.id}`, row })),
+    ...extras.map((extra) => ({ date: extra.date, key: `x-${extra.id}`, extra })),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+  if (items.length === 0) return null
   return (
-    <section aria-labelledby="this-week" className={`${deskCard} grid content-start gap-4`}>
-      <div className="grid gap-0.5">
-        <p className={deskKicker}>This week</p>
-        <h2 id="this-week" className={deskH2}>
-          {title}
+    <section aria-labelledby="coming-up" className={`${deskCard} grid content-start gap-3.5`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="coming-up" className={deskH2}>
+          Coming up
         </h2>
+        <span className="text-sm text-plum-muted">Next 30 days · every gig once</span>
       </div>
-      {rows.length === 0 ? (
-        <p className="text-plum-muted">No weddings in the next seven days, yours or Pynx's.</p>
-      ) : (
-        <ol className="grid">
-          {rows.map((row, index) => {
-            const days = daysUntil(today, row.date)
-            const when = days === 0 ? 'Today' : days === 1 ? `Tomorrow · ${shortDate(row.date)}` : shortDate(row.date)
-            return (
-              <li key={row.key} className="flex gap-3.5">
-                <span className="flex w-3.5 shrink-0 flex-col items-center">
-                  <span
-                    className={`mt-1.5 h-3 w-3 rounded-full ${row.pynx ? 'bg-[#8f7fc0] shadow-[0_0_0_4px_#efe9fb]' : 'bg-[#ff007f] shadow-[0_0_0_4px_#ffe3f0]'}`}
-                  />
-                  {index < rows.length - 1 ? <span className="mt-1.5 w-0.5 flex-1 bg-[#e6def4]" /> : null}
-                </span>
-                <span className="grid min-w-0 pb-4">
-                  <span className="text-[13px] font-bold text-[#6b5fa0]">{when}</span>
-                  {row.id ? (
-                    <Link to="/desk/bookings" search={{ couple: row.id }} className="font-semibold text-plum hover:text-pink-deep">
-                      {row.couple}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">{row.couple}</span>
-                  )}
-                  <span className="truncate text-sm text-plum-muted">
-                    {[row.venue, row.pynx ? row.company : ''].filter(Boolean).join(' · ')}
+      <ul className="grid gap-2.5">
+        {items.map((item) =>
+          item.row ? (
+            <li key={item.key} className="grid gap-3 rounded-2xl border border-[#efe9f8] bg-[#faf8fe] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="grid min-w-0">
+                  <span className="font-semibold">{item.row.couple}</span>
+                  <span className="text-sm text-plum-muted">
+                    {`${shortDate(item.row.eventDate) ?? ''} · ${inDays(item.row.days) ?? ''} · `}
+                    {item.row.open === 0 ? 'Ready' : `${item.row.open} still to sort`}
                   </span>
                 </span>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+                <Link
+                  to="/desk/bookings"
+                  search={{ couple: item.row.id }}
+                  className={`${deskGhost} shrink-0 !min-h-11 !px-4`}
+                >
+                  Open booking
+                </Link>
+              </div>
+              <ul className="flex flex-wrap gap-2" aria-label={`Checklist for ${item.row.couple}`}>
+                {item.row.items.map((check) => (
+                  <li
+                    key={check.id}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${
+                      check.done ? 'bg-[#e6f6ee] text-[#0b5e41]' : 'bg-[#ffe3f0] text-[#a30054]'
+                    }`}
+                  >
+                    {check.done ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
+                    )}
+                    <span className="sr-only">{check.done ? 'Done: ' : 'To do: '}</span>
+                    {check.label}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ) : item.extra ? (
+            <li
+              key={item.key}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#efe9f8] bg-[#faf8fe] p-3.5"
+            >
+              <span className="grid min-w-0">
+                <span className="font-semibold">{item.extra.couple}</span>
+                <span className="text-sm text-plum-muted">
+                  {`${shortDate(item.extra.date) ?? ''} · ${inDays(daysUntil(today, item.extra.date)) ?? ''}`}
+                  {item.extra.venue ? ` · ${item.extra.venue}` : ''}
+                </span>
+              </span>
+              <span className="inline-flex items-center rounded-full bg-[#efe9fb] px-3 py-1 text-sm font-semibold text-[#4b3f72]">
+                {`For ${item.extra.company}`}
+              </span>
+            </li>
+          ) : null,
+        )}
+      </ul>
       <Link
         to="/desk/bookings"
         search={{ view: 'calendar' }}
-        className="mt-auto inline-flex min-h-11 items-center gap-1.5 font-semibold text-pink-deep hover:underline"
+        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-pink-deep hover:underline"
       >
         See the calendar
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -532,121 +483,45 @@ function NeedsYou({ items }: { items: Attention[] }) {
   )
 }
 
-function MoneyCard({ summary }: { summary: ReturnType<typeof moneySummary> }) {
+function MoneyLine({ summary }: { summary: ReturnType<typeof moneySummary> }) {
   const { totals, whoOwes } = summary
   const due = whoOwes[0]
   return (
     <section
-      aria-labelledby="money-card"
-      className="grid content-start gap-3.5 rounded-[20px] border border-[#eadff5] bg-[linear-gradient(135deg,#ffe6f2_0%,#eee8ff_55%,#e3f4fd_100%)] p-6"
+      aria-label="Money"
+      className={`${deskCard} flex flex-wrap items-center gap-x-10 gap-y-3 px-5 py-4`}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="money-card" className={deskH2}>
-          Money on the book
-        </h2>
-        <Link to="/desk/money" className="inline-flex min-h-11 items-center text-sm font-semibold text-pink-deep hover:underline">
-          Money
-        </Link>
-      </div>
-      <div className="grid gap-0.5">
-        <span className="text-sm text-plum-soft">Still to collect</span>
-        <span className="font-display text-[56px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
+      <span className="grid">
+        <span className="font-display text-2xl leading-none font-extrabold tabular-nums">
           {dollars(totals.stillToCollectCents)}
         </span>
-      </div>
-      <Bar
-        value={totals.bookedCents > 0 ? (totals.collectedCents / totals.bookedCents) * 100 : 0}
-        label={`${cad(totals.collectedCents)} of ${cad(totals.bookedCents)} collected`}
-        color="bg-plum"
-        track="bg-plum/10"
-        height="h-2.5"
-      />
-      <div className="flex justify-between gap-3 text-sm text-plum-soft">
-        <span>
-          <strong className="text-plum">{dollars(totals.collectedCents)}</strong> collected
+        <span className="text-[13px] text-plum-muted">still to collect</span>
+      </span>
+      <span className="grid">
+        <span className="font-display text-2xl leading-none font-extrabold tabular-nums">
+          {dollars(totals.collectedCents)}
         </span>
-        <span>
-          <strong className="text-plum">{dollars(totals.bookedCents)}</strong> booked
+        <span className="text-[13px] text-plum-muted">
+          {`collected of ${dollars(totals.bookedCents)} booked`}
         </span>
-      </div>
+      </span>
       {due ? (
-        <div className="grid gap-0.5 rounded-xl bg-white/70 px-3.5 py-3">
-          <span className="text-xs font-bold tracking-[0.12em] text-[#6b5fa0] uppercase">Next balance due</span>
-          <span className="flex justify-between gap-3 font-semibold">
-            <span>{due.names.replace(' and ', ' & ')}</span>
-            <span>
-              {`${dollars(due.leftCents) ?? ''} by ${shortDate(due.eventDate) ?? ''}`}
-            </span>
+        <span className="grid">
+          <span className="font-display text-2xl leading-none font-extrabold tabular-nums">
+            {dollars(due.leftCents)}
           </span>
-        </div>
-      ) : null}
-      <p className="text-[13px] text-plum-soft">{`Your ${totals.weddings ?? ''} ${totals.weddings === 1 ? 'wedding' : 'weddings'}. Pynx pays you for its dates separately.`}</p>
-    </section>
-  )
-}
-
-function Season({ desk, today }: { desk: DeskData; today: string }) {
-  const year = Number(today.slice(0, 4))
-  const month = Number(today.slice(5, 7)) - 1
-  const months = Array.from({ length: 12 }, (_, index) => {
-    const cursor = month + index
-    const y = year + Math.floor(cursor / 12)
-    const m = cursor % 12
-    const key = `${y}-${String(m + 1).padStart(2, '0')}`
-    const name = new Date(Date.UTC(y, m, 15)).toLocaleDateString('en-CA', { month: 'short', timeZone: 'UTC' })
-    const yours = onTheBook(desk.bookings).filter((row) => row.eventDate.startsWith(key)).length
-    const pynx = desk.externalDates.filter((row) => !row.released && row.eventDate.startsWith(key)).length
-    return { key, name, yours, pynx }
-  })
-  const total = months.reduce((sum, row) => sum + row.yours + row.pynx, 0)
-  return (
-    <section aria-labelledby="season" className={`${deskCard} grid gap-4`}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid gap-0.5">
-          <p className={deskKicker}>Your season</p>
-          <h2 id="season" className={deskH2}>
-            {`${total ?? ''} ${total === 1 ? 'wedding' : 'weddings'} in the next 12 months`}</h2>
-        </div>
-        <span className="flex gap-4 text-[13px] text-plum-soft">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-[#ff007f]" aria-hidden="true" />
-            Yours
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-[#b3a6dc]" aria-hidden="true" />
-            For Pynx
+          <span className="text-[13px] text-plum-muted">
+            {`next balance · ${due.names.replace(' and ', ' & ')} · by ${shortDate(due.eventDate) ?? ''}`}
           </span>
         </span>
-      </div>
-      {/* All twelve months fit the card at any width, so nothing scrolls. */}
-      <div className="min-w-0">
-        <div className="grid grid-cols-12 items-end gap-1 sm:gap-2">
-          {months.map((row) => {
-            const n = row.yours + row.pynx
-            return (
-              <Link
-                key={row.key}
-                to="/desk/bookings"
-                search={{ view: 'calendar', month: row.key }}
-                aria-label={`${row.name}: ${n === 0 ? 'nothing booked' : `${n} ${n === 1 ? 'wedding' : 'weddings'}`}`}
-                className="group grid min-w-0 gap-2 text-plum"
-              >
-                <span className="flex h-28 flex-col-reverse gap-1 rounded-md bg-[#f7f4fd] p-0.5 group-hover:bg-[#efe9fb] sm:rounded-[10px] sm:p-1.5">
-                  {Array.from({ length: row.yours }, (_, i) => (
-                    <span key={`y${i}`} className="h-5 shrink-0 rounded bg-[#ff007f] sm:rounded-md" />
-                  ))}
-                  {Array.from({ length: row.pynx }, (_, i) => (
-                    <span key={`p${i}`} className="h-5 shrink-0 rounded bg-[#b3a6dc] sm:rounded-md" />
-                  ))}
-                </span>
-                <span className="text-center text-[10px] font-semibold tracking-tight sm:text-[13px] sm:tracking-normal">
-                  {row.name}
-                </span>
-              </Link>
-            )
-          })}
-        </div>
-      </div>
+      ) : null}
+      <Link
+        to="/desk/money"
+        className="ml-auto inline-flex min-h-11 items-center gap-1.5 font-semibold text-pink-deep hover:underline"
+      >
+        Money
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
     </section>
   )
 }

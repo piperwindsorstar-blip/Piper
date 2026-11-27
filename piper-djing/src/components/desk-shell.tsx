@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Heart,
   House,
+  LayoutGrid,
   LogOut,
   Mail,
   Menu,
@@ -18,35 +19,13 @@ import type { ReactNode } from 'react'
 import { signOut } from '../lib/auth/server.ts'
 import { todayInToronto } from '../lib/crm/date-request.ts'
 import { attention, channelMeter } from '../lib/desk-console.ts'
+import { MAIN, STUDIO_GROUPS, STUDIO_LINKS, STUDIO_PATH } from '../lib/desk-nav.ts'
 import type {
   ConsoleBooking,
   ConsoleLead,
   ConsolePlan,
   ConsoleReview,
 } from '../lib/desk-console.ts'
-
-type MainPath =
-  | '/desk'
-  | '/desk/leads'
-  | '/desk/bookings'
-  | '/desk/portals'
-  | '/desk/money'
-
-type SmallPath =
-  | '/desk/songs'
-  | '/desk/rsvp'
-  | '/desk/packages'
-  | '/desk/terms'
-  | '/desk/questions'
-  | '/desk/reviews'
-  | '/desk/media'
-  | '/desk/vendors'
-  | '/desk/brands'
-  | '/desk/gear'
-  | '/desk/financials'
-  | '/desk/bots'
-  | '/desk/settings'
-  | '/desk/security'
 
 const ICONS = {
   home: House,
@@ -55,57 +34,6 @@ const ICONS = {
   heart: Heart,
   wallet: Wallet,
 } as const
-
-/** The five places Piper goes every day. Everything else is a small link. */
-const MAIN: { name: string; to: MainPath; icon: keyof typeof ICONS }[] = [
-  { name: 'Today', to: '/desk', icon: 'home' },
-  { name: 'Leads', to: '/desk/leads', icon: 'mail' },
-  { name: 'Bookings', to: '/desk/bookings', icon: 'calendar' },
-  { name: 'Couples', to: '/desk/portals', icon: 'heart' },
-  { name: 'Money', to: '/desk/money', icon: 'wallet' },
-]
-
-const SMALL: { name: string; links: { name: string; to: SmallPath }[] }[] = [
-  {
-    name: 'Guests & music',
-    links: [
-      { name: 'Songs', to: '/desk/songs' },
-      { name: 'RSVP', to: '/desk/rsvp' },
-    ],
-  },
-  {
-    name: 'Your offer',
-    links: [
-      { name: 'Packages', to: '/desk/packages' },
-      { name: 'Terms', to: '/desk/terms' },
-      { name: 'Questions', to: '/desk/questions' },
-    ],
-  },
-  {
-    name: 'Website',
-    links: [
-      { name: 'Reviews', to: '/desk/reviews' },
-      { name: 'Media', to: '/desk/media' },
-      { name: 'Vendors', to: '/desk/vendors' },
-      { name: 'Brands', to: '/desk/brands' },
-    ],
-  },
-  {
-    name: 'Business',
-    links: [
-      { name: 'Financials', to: '/desk/financials' },
-      { name: 'Gear', to: '/desk/gear' },
-    ],
-  },
-  {
-    name: 'System',
-    links: [
-      { name: 'Bots', to: '/desk/bots' },
-      { name: 'Settings', to: '/desk/settings' },
-      { name: 'Security', to: '/desk/security' },
-    ],
-  },
-]
 
 export type DeskConsoleData = {
   overview: { totalCents: number }
@@ -122,8 +50,12 @@ export type DeskConsoleData = {
 function activePath(pathname: string, to: string) {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (to === '/desk') return path === '/desk'
-  // The old Invoices and Payments addresses now open Money.
-  if (to === '/desk/money' && (path === '/desk/invoices' || path === '/desk/payments')) return true
+  // The old Invoices and Payments addresses now open Money, and
+  // Financials is a Money tab.
+  if (to === '/desk/money' && (path === '/desk/invoices' || path === '/desk/payments' || path === '/desk/financials')) return true
+  // Leads and Couples live inside Bookings now.
+  if (to === '/desk/bookings' && (path === '/desk/leads' || path.startsWith('/desk/portals'))) return true
+  if (to === STUDIO_PATH && STUDIO_LINKS.some((link) => path === link.to)) return true
   return path === to || path.startsWith(`${to}/`)
 }
 
@@ -155,7 +87,8 @@ export function DeskShell({
   /** A small count beside a section: things that need Piper there. */
   function badge(name: string): number {
     if (name === 'Today') return waiting
-    if (name === 'Leads' || name === 'Reviews') {
+    if (name === 'Bookings') return channelMeter('Leads', meterInput, today).badge
+    if (name === 'Reviews') {
       return channelMeter(name, meterInput, today).badge
     }
     if (name === 'Money') return channelMeter('Invoices', meterInput, today).badge
@@ -183,8 +116,8 @@ export function DeskShell({
   }
 
   const current =
-    [...MAIN, ...SMALL.flatMap((group) => group.links)].find((item) =>
-      activePath(pathname, item.to),
+    [...MAIN, { name: 'Studio', to: STUDIO_PATH }, ...STUDIO_LINKS].find(
+      (item) => activePath(pathname, item.to),
     )?.name ?? 'Desk'
 
   return (
@@ -201,7 +134,7 @@ export function DeskShell({
         <Brand />
         <FindButton />
         <MainNav pathname={pathname} badge={badge} />
-        <SmallNav pathname={pathname} badge={badge} />
+        <StudioItem pathname={pathname} />
         <FooterLinks onSignOut={signOutNow} />
       </aside>
 
@@ -261,6 +194,20 @@ export function DeskShell({
             )
           })}
           <li>
+            <Link
+              to={STUDIO_PATH}
+              aria-current={activePath(pathname, STUDIO_PATH) ? 'page' : undefined}
+              className={`flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] ${
+                activePath(pathname, STUDIO_PATH)
+                  ? 'bg-[#ff007f] font-bold text-plum'
+                  : 'font-semibold text-[#e4ddf3]'
+              }`}
+            >
+              <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+              Studio
+            </Link>
+          </li>
+          <li>
             <button
               type="button"
               aria-expanded={menuOpen}
@@ -301,7 +248,7 @@ export function DeskShell({
               </button>
             </div>
             <MainNav pathname={pathname} badge={badge} />
-            <SmallNav pathname={pathname} badge={badge} />
+            <StudioNav pathname={pathname} badge={badge} />
             <FooterLinks onSignOut={signOutNow} />
           </div>
         </div>
@@ -369,7 +316,7 @@ function MainNav({
   )
 }
 
-function SmallNav({
+function StudioNav({
   pathname,
   badge,
 }: {
@@ -377,8 +324,8 @@ function SmallNav({
   badge: (name: string) => number
 }) {
   return (
-    <nav aria-label="More of the desk" className="grid flex-1 content-start gap-3.5 border-t border-white/10 pt-4">
-      {SMALL.map((group) => (
+    <nav aria-label="Studio" className="grid flex-1 content-start gap-3.5 border-t border-white/10 pt-4">
+      {STUDIO_GROUPS.map((group) => (
         <div key={group.name}>
           <p className="px-2 text-[11px] font-semibold tracking-[0.12em] text-[#a99cc4] uppercase">
             {group.name}
@@ -408,6 +355,29 @@ function SmallNav({
         </div>
       ))}
     </nav>
+  )
+}
+
+function StudioItem({ pathname }: { pathname: string }) {
+  const on = activePath(pathname, STUDIO_PATH)
+  return (
+    <div className="grid flex-1 content-start gap-1 border-t border-white/10 pt-4">
+      <p className="px-3 text-[11px] font-semibold tracking-[0.12em] text-[#a99cc4] uppercase">
+        Set once, rarely touched
+      </p>
+      <Link
+        to={STUDIO_PATH}
+        aria-current={on ? 'page' : undefined}
+        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition ${
+          on
+            ? 'bg-[#ff007f] font-bold text-plum'
+            : 'font-medium text-[#e4ddf3] hover:bg-white/8 hover:text-white'
+        }`}
+      >
+        <LayoutGrid className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="flex-1">Studio</span>
+      </Link>
+    </div>
   )
 }
 

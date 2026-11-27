@@ -166,6 +166,7 @@ export const NAV = [
   ['Reviews', '#reviews'],
   ['FAQ', '/faq'],
   ['Vendors', '/wedding-vendors'],
+  ['Promos', '/promos'],
 ] as const
 
 export const CHECKLIST = [

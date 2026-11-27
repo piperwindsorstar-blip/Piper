@@ -20,6 +20,7 @@ import {
   startCheckout,
 } from './stripe.server.ts'
 import { masterFromDrafts } from '../portal/master.ts'
+import { rememberCoupleSlug } from '../portal/session.server.ts'
 import { songInsights } from '../portal/song-insights.ts'
 import type { ChoiceOption } from '../portal/questions.ts'
 import { usesEdgeBook } from '../db.server.ts'
@@ -88,6 +89,7 @@ import {
   removeMedia,
   updateLead,
   removeLead,
+  setLeadResponded,
   updatePayment,
   removePayment,
   deskProfile,
@@ -843,6 +845,18 @@ export const deleteLead = createServerFn({ method: 'POST' })
     }
   })
 
+export const markLeadResponded = createServerFn({ method: 'POST' })
+  .validator((data: { id: number; responded: boolean }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await setLeadResponded(data.id, data.responded)
+      return { ok: true as const }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
 export const editPayment = createServerFn({ method: 'POST' })
   .validator(
     (data: {
@@ -1049,6 +1063,23 @@ export const getCouplePortalDesk = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     await requireDesk()
     return couplePortalForDesk(data.slug)
+  })
+
+/**
+ * Open one couple's portal from the Desk. The couple portal holds a single
+ * couple per browser, so this points that browser at the chosen couple —
+ * switching couples in the Desk always lands on the right plan.
+ */
+export const openCouplePortalDesk = createServerFn({ method: 'POST' })
+  .validator((data: { slug: string }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await rememberCoupleSlug(data.slug)
+      return { ok: true as const }
+    } catch (error) {
+      return fail(error)
+    }
   })
 
 export const saveDeskPlan = createServerFn({ method: 'POST' })

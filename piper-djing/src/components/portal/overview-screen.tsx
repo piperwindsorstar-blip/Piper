@@ -77,37 +77,26 @@ export function OverviewScreen() {
         />
       </div>
       {!locked && !planning.email.trim() ? <EmailAsk /> : null}
-      <div className="mt-6 flex flex-col gap-4 min-[1024px]:mt-8 min-[1024px]:flex-row min-[1024px]:items-center">
-        {next ? (
-          <Link
-            to={sectionPath(next.section)}
-            search={{ q: next.id }}
-            className="inline-flex min-h-[54px] w-full items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[1024px]:min-h-[60px] min-[1024px]:w-auto"
-          >
-            {`${progress.answered === 0 ? 'Start' : 'Continue'}: ${next.rail ?? ''}`}
-          </Link>
-        ) : (
-          <Link
-            to="/portal/review"
-            className="inline-flex min-h-[54px] w-full items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[1024px]:min-h-[60px] min-[1024px]:w-auto"
-          >
-            Review and send
-          </Link>
-        )}
-        <div className="flex gap-6">
-          <Link
-            to="/portal/plan"
-            className="inline-flex min-h-11 items-center text-sm underline"
-          >
-            See our plan
-          </Link>
-          <a
-            href={sayHelloHref()}
-            className="inline-flex min-h-11 items-center text-sm underline"
-          >
-            Say hello
-          </a>
-        </div>
+      <PlanSteps />
+      <div className="mt-6 flex flex-wrap gap-6">
+        <Link
+          to="/portal/plan"
+          className="inline-flex min-h-11 items-center text-sm underline"
+        >
+          See our plan
+        </Link>
+        <Link
+          to="/portal/tutorial"
+          className="inline-flex min-h-11 items-center text-sm underline"
+        >
+          Watch the tutorial
+        </Link>
+        <a
+          href={sayHelloHref()}
+          className="inline-flex min-h-11 items-center text-sm underline"
+        >
+          Say hello
+        </a>
       </div>
       <DjBubble text={note} reserve />
     </PortalColumns>
@@ -196,6 +185,167 @@ function shortDate(iso: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   })
+}
+
+const STEP_TITLE: Record<SectionId, string> = {
+  details: 'Your details',
+  music: 'Your music',
+  timeline: 'Your timeline',
+}
+
+/**
+ * The whole plan as a three-step checklist, with Review & send as the
+ * final step. The first unfinished step is lit up with the way in; the
+ * Review card reads as locked until every step is done. Couples can
+ * still open Review early from its small link — sending early stays
+ * their call, the card just stops advertising it.
+ */
+function PlanSteps() {
+  const { page, planning, locked } = usePortal()
+  const master = page.master
+  const steps = SECTION_ORDER.map((section) => {
+    const progress = sectionProgress(planning, section, master)
+    const questions = sectionQuestions(planning, section, master)
+    const open = questions.filter(
+      (question) =>
+        isVisible(planning, question) && !questionAnswered(planning, question),
+    )
+    const firstOpen = itemAt(open, 0)
+    const target =
+      firstOpen ?? questions.find((question) => isVisible(planning, question))
+    const done = progress.total > 0 && progress.answered === progress.total
+    return { section, progress, firstOpen, target, done }
+  })
+  const complete = (step: (typeof steps)[number]) =>
+    step.done || step.progress.total === 0
+  // Light up the step that holds the plan's actual next question, so the
+  // checklist agrees with the Continue flow and Martin's note above.
+  const next = firstUnanswered(planning, master)
+  const currentSection =
+    next?.section ?? steps.find((step) => !complete(step))?.section ?? null
+  const allDone = steps.every(complete)
+  return (
+    <section
+      className="mt-8 min-[1024px]:mt-10"
+      aria-label="Your plan in three steps"
+    >
+      <h2 className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+        Your plan in three steps
+      </h2>
+      <div className="mt-4 grid gap-3">
+        {steps.map((step, index) => {
+          const current = step.section === currentSection
+          const summary =
+            step.progress.total === 0
+              ? 'Nothing to answer here'
+              : step.done
+                ? 'All answered'
+                : step.progress.answered === 0
+                  ? 'Not started'
+                  : `${step.progress.answered} of ${step.progress.total} answered${
+                      current && step.firstOpen
+                        ? ` · up next: ${step.firstOpen.rail}`
+                        : ''
+                    }`
+          return (
+            <div
+              key={step.section}
+              className={`rounded-[18px] border-[1.5px] p-4 min-[1024px]:p-5 ${
+                current
+                  ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
+                  : 'border-[var(--border)] bg-[var(--surface)]'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                    step.done || current
+                      ? 'bg-[var(--pink)] text-[#0d0d0d]'
+                      : 'border border-[var(--border-strong)] text-[var(--text-muted)]'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {step.done ? '✓' : index + 1}
+                </span>
+                <p className="text-lg font-bold">{STEP_TITLE[step.section]}</p>
+              </div>
+              <p className="mt-2 ml-11 text-sm text-[var(--text-muted)]">
+                {summary}
+              </p>
+              {step.target && !complete(step) ? (
+                <Link
+                  to={sectionPath(step.section)}
+                  search={{ q: step.target.id }}
+                  className={`ml-11 mt-3 inline-flex min-h-12 items-center justify-center rounded-[14px] px-5 text-base font-bold ${
+                    current
+                      ? 'bg-[var(--pink)] text-[#0d0d0d]'
+                      : 'border-[1.5px] border-[var(--border-strong)] text-white'
+                  }`}
+                >
+                  {locked
+                    ? 'View'
+                    : step.progress.answered === 0
+                      ? 'Start'
+                      : 'Continue'}
+                </Link>
+              ) : step.target ? (
+                <Link
+                  to={sectionPath(step.section)}
+                  search={{ q: step.target.id }}
+                  className="ml-11 inline-flex min-h-11 items-center text-sm underline"
+                >
+                  {locked ? 'View' : 'Review'}
+                </Link>
+              ) : null}
+            </div>
+          )
+        })}
+        <div
+          className={`rounded-[18px] border-[1.5px] p-4 min-[1024px]:p-5 ${
+            allDone && !locked
+              ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
+              : 'border-[var(--border)] bg-[var(--surface)]'
+          } ${!allDone && !locked ? 'opacity-70' : ''}`}
+        >
+          <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                allDone
+                  ? 'bg-[var(--pink)] text-[#0d0d0d]'
+                  : 'border border-[var(--border-strong)] text-[var(--text-muted)]'
+              }`}
+              aria-hidden="true"
+            >
+              ✓
+            </span>
+            <p className="text-lg font-bold">Review &amp; send</p>
+          </div>
+          <p className="mt-2 ml-11 text-sm text-[var(--text-muted)]">
+            {locked
+              ? "Plan sent — it's locked. Ask Martin if something should change."
+              : allDone
+                ? 'Ready — check it over and send it to Martin.'
+                : 'Unlocks when steps 1–3 are done.'}
+          </p>
+          {locked ? null : allDone ? (
+            <Link
+              to="/portal/review"
+              className="ml-11 mt-3 inline-flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--pink)] px-5 text-base font-bold text-[#0d0d0d]"
+            >
+              Review &amp; send
+            </Link>
+          ) : (
+            <Link
+              to="/portal/review"
+              className="ml-11 inline-flex min-h-11 items-center text-sm underline"
+            >
+              Review what you have so far
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 function PlanRail({

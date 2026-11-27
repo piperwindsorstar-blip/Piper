@@ -35,20 +35,14 @@ CREATE TABLE IF NOT EXISTS rsvp_floor_image (
 /** A downsized JPEG or PNG as a data URL; the browser shrinks it before upload. */
 export const FLOOR_IMAGE_MAX = 1_500_000
 
-let ready: Promise<void> | null = null
+let ready = false
 
-function ensure(): Promise<void> {
-  if (!ready) {
-    ready = (async () => {
-      await query(SEATING)
-      await query(TIMELINE)
-      await query(FLOOR_IMAGE)
-    })().catch((error: unknown) => {
-      ready = null
-      throw error
-    })
-  }
-  return ready
+async function ensure(): Promise<void> {
+  if (ready) return
+  await query(SEATING)
+  await query(TIMELINE)
+  await query(FLOOR_IMAGE)
+  ready = true
 }
 
 type Row = { slug: string; body: string; updated_at: string }

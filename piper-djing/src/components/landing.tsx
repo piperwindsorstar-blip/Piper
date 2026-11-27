@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -100,7 +100,7 @@ export function Landing({
           </div>
           <figure className="md:col-span-8">
             <img
-              src="/photos/wedding-reception-dance.jpg"
+              src="/photos/wedding-reception-dance-2.jpg"
               alt="A bride dancing with guests under blue light at a wedding reception."
               width={1024}
               height={1024}
@@ -122,7 +122,7 @@ export function Landing({
           </div>
           <figure className="md:col-span-6 md:col-start-7">
             <img
-              src="/photos/wedding-first-dance.jpg"
+              src="/photos/wedding-first-dance-2.jpg"
               alt="A bride and groom sharing their first dance, with wedding guests standing around them."
               width={1024}
               height={1024}
@@ -350,6 +350,7 @@ function DateDialog({
   dialog: RefObject<HTMLDialogElement | null>
 }) {
   const check = useServerFn(checkDate)
+  const navigate = useNavigate()
   const [result, setResult] = useState<string | null>(null)
 
   return (
@@ -362,11 +363,13 @@ function DateDialog({
             new FormData(event.currentTarget).get('date') ?? '',
           )
           void check({ data: { date } })
-            .then((answer) =>
-              setResult(
-                answer.open ? 'That date is open.' : 'That date is taken.',
-              ),
-            )
+            .then((answer) => {
+              if (answer.open) {
+                setResult('That date is open.')
+              } else {
+                void navigate({ to: '/date-taken' })
+              }
+            })
             .catch(() => setResult('Choose a date.'))
         }}
       >

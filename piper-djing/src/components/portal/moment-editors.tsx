@@ -30,9 +30,12 @@ type Patch = (patch: Partial<TimelineRow>) => void
 export function MomentEditor({
   question,
   disabled,
+  bare = false,
 }: {
   question: Question
   disabled: boolean
+  /** Bare: editor only — the caller renders its own name field and actions. */
+  bare?: boolean
 }) {
   const { planning, editTimeline } = usePortal()
   const index = question.timelineIndex ?? 0
@@ -43,29 +46,53 @@ export function MomentEditor({
   return (
     <div>
       {kind === 'time' ? (
-        <TimeOnly row={row} patch={patch} disabled={disabled} />
+        <TimeOnly row={row} patch={patch} disabled={disabled} hideTime={bare} />
       ) : kind === 'time-notes' ? (
-        <TimeNotesMoment row={row} patch={patch} disabled={disabled} />
+        <TimeNotesMoment
+          row={row}
+          patch={patch}
+          disabled={disabled}
+          hideTime={bare}
+        />
       ) : kind === 'speakers' ? (
         <Speakers row={row} patch={patch} disabled={disabled} />
       ) : kind === 'party' ? (
-        <BridalParty row={row} patch={patch} disabled={disabled} />
+        <BridalParty
+          row={row}
+          patch={patch}
+          disabled={disabled}
+          hideTime={bare}
+        />
       ) : kind === 'entrance-party' ? (
-        <WholePartyEntrance row={row} patch={patch} disabled={disabled} />
+        <WholePartyEntrance
+          row={row}
+          patch={patch}
+          disabled={disabled}
+          hideTime={bare}
+        />
       ) : kind === 'entrance-couple' ? (
-        <CoupleEntrance row={row} patch={patch} disabled={disabled} />
+        <CoupleEntrance
+          row={row}
+          patch={patch}
+          disabled={disabled}
+          hideTime={bare}
+        />
       ) : (
-        <SingleSong row={row} patch={patch} disabled={disabled} />
+        <SingleSong row={row} patch={patch} disabled={disabled} hideTime={bare} />
       )}
-      {row.presetKey === 'bouquet' ? <AddYourOwn disabled={disabled} /> : null}
-      <MomentFooter
-        row={row}
-        patch={patch}
-        disabled={disabled}
-        renamable={
-          kind !== 'time' && kind !== 'time-notes' && kind !== 'speakers'
-        }
-      />
+      {bare ? null : (
+        <>
+          {row.presetKey === 'bouquet' ? (
+            <AddYourOwn disabled={disabled} />
+          ) : null}
+          <MomentFooter
+            row={row}
+            patch={patch}
+            disabled={disabled}
+            renamable
+          />
+        </>
+      )}
     </div>
   )
 }
@@ -105,22 +132,26 @@ function TimeAndNotes({
   disabled,
   notes = true,
   placeholder = 'Notes: start at, fade out, special edit...',
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
   notes?: boolean
   placeholder?: string
+  hideTime?: boolean
 }) {
   return (
     <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
-      <Field
-        label="Time"
-        placeholder="Time: 6:10 pm"
-        value={row.time}
-        disabled={disabled}
-        onChange={(time) => patch({ time })}
-      />
+      {hideTime ? null : (
+        <Field
+          label="Time"
+          placeholder="Time: 6:10 pm"
+          value={row.time}
+          disabled={disabled}
+          onChange={(time) => patch({ time })}
+        />
+      )}
       {notes ? (
         <Field
           label="Notes"
@@ -139,11 +170,14 @@ function TimeOnly({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
+  if (hideTime) return null
   return (
     <div className="grid gap-3 min-[1024px]:grid-cols-2">
       <Field
@@ -161,16 +195,19 @@ function TimeNotesMoment({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
   return (
     <TimeAndNotes
       row={row}
       patch={patch}
       disabled={disabled}
+      hideTime={hideTime}
       placeholder="Notes: anything for the room or the MC"
     />
   )
@@ -251,10 +288,12 @@ function BridalParty({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
   const entries = row.entries
   const standard = PARTY_OPTIONS.filter((option) =>
@@ -295,7 +334,7 @@ function BridalParty({
         renameStandard
         addLabel="+ Add someone else"
       />
-      <TimeAndNotes row={row} patch={patch} disabled={disabled} />
+      <TimeAndNotes row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
     </div>
   )
 }
@@ -314,10 +353,12 @@ function WholePartyEntrance({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
   const entries = row.entries
   const mode = row.mode
@@ -392,7 +433,7 @@ function WholePartyEntrance({
           addLabel="+ Add your own"
         />
       ) : null}
-      <TimeAndNotes row={row} patch={patch} disabled={disabled} />
+      <TimeAndNotes row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
     </div>
   )
 }
@@ -401,14 +442,16 @@ function CoupleEntrance({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
   return (
     <div>
-      <SingleSong row={row} patch={patch} disabled={disabled} />
+      <SingleSong row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
       <label className="mt-4 flex min-h-11 items-center gap-3">
         <input
           type="checkbox"
@@ -614,10 +657,12 @@ function SingleSong({
   row,
   patch,
   disabled,
+  hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
+  hideTime?: boolean
 }) {
   const { page } = usePortal()
   const platform = linkPlatform(row.link)
@@ -673,30 +718,64 @@ function SingleSong({
           onChange={(artist) => patch({ artist })}
         />
       </div>
-      <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
-        <Field
-          label="Time"
-          placeholder="Time: 6:10 pm"
-          value={row.time}
-          disabled={disabled}
-          onChange={(time) => patch({ time })}
-        />
-        <Field
-          label="People"
-          placeholder="People"
-          value={row.people}
-          disabled={disabled}
-          onChange={(people) => patch({ people })}
-        />
-        <Field
-          label="Notes"
-          placeholder="Notes: start at, fade out, special edit..."
-          value={row.notes}
-          disabled={disabled}
-          onChange={(notes) => patch({ notes })}
-          wide
-        />
-      </div>
+      {hideTime ? null : (
+        <div className="mt-4">
+          <Field
+            label="Time"
+            placeholder="Time: 6:10 pm"
+            value={row.time}
+            disabled={disabled}
+            onChange={(time) => patch({ time })}
+          />
+        </div>
+      )}
+      <MoreDetails row={row} patch={patch} disabled={disabled} />
+    </div>
+  )
+}
+
+/** People and notes, tucked away until the couple wants them. */
+function MoreDetails({
+  row,
+  patch,
+  disabled,
+}: {
+  row: TimelineRow
+  patch: Patch
+  disabled: boolean
+}) {
+  const [open, setOpen] = useState(
+    () => row.people.trim() !== '' || row.notes.trim() !== '',
+  )
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        className="min-h-11 text-sm text-[var(--text-muted)] underline"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? 'Fewer details' : 'More details — people, notes'}
+      </button>
+      {open ? (
+        <div className="grid gap-3 min-[1024px]:grid-cols-2">
+          <Field
+            label="People"
+            placeholder="People"
+            value={row.people}
+            disabled={disabled}
+            onChange={(people) => patch({ people })}
+          />
+          <Field
+            label="Notes"
+            placeholder="Notes: start at, fade out, special edit..."
+            value={row.notes}
+            disabled={disabled}
+            onChange={(notes) => patch({ notes })}
+            wide
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

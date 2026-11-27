@@ -7,6 +7,7 @@ const MENU = [
   ['Home', '/'],
   ['Weddings', '/weddings'],
   ['Vendors', '/wedding-vendors'],
+  ['Promos', '/promos'],
   ['FAQ', '/faq'],
   ['Book', '/book'],
   ['RSVP', '/rsvp'],

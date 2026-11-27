@@ -41,14 +41,14 @@ describe('RSVP page price', () => {
     assert.equal(paidLabel(quote), 'Free with your Piper booking')
   })
 
-  it('unmatched: $40 + $1.20 card fee = $41.20', () => {
+  it('unmatched: $79 + $2.37 card fee = $81.37', () => {
     assert.equal(matchesPaidBooking({ ...purchase, email: 'someone@else.ca' }, [booked]), false)
     const quote = rsvpQuote(false)
     assert.deepEqual(
       { base: quote.baseCents, hst: quote.hstCents, total: quote.chargeCents, kind: quote.kind },
-      { base: 4000, hst: 120, total: 4120, kind: 'standalone' },
+      { base: 7900, hst: 237, total: 8137, kind: 'standalone' },
     )
-    assert.equal(paidLabel(quote), '$40.00 + $1.20 card fee = $41.20')
+    assert.equal(paidLabel(quote), '$79.00 + $2.37 card fee = $81.37')
   })
 
   it('matches by booking email or invoice code typed in the optional box', () => {
@@ -62,7 +62,7 @@ describe('RSVP page price', () => {
     assert.equal(matchesPaidBooking({ ...other, bookingRef: 'wrong-code' }, [booked]), false)
   })
 
-  it('needs the deposit in: no deposit, a sample, or a cancelled date is $40', () => {
+  it('needs the deposit in: no deposit, a sample, or a cancelled date is $79', () => {
     const noDeposit = { ...booked, status: 'hold', receivedCents: 20000 }
     assert.equal(matchesPaidBooking(purchase, [noDeposit]), false)
     assert.equal(matchesPaidBooking(purchase, [{ ...noDeposit, receivedCents: 50000 }]), true)
@@ -83,9 +83,9 @@ describe('RSVP page price', () => {
     const form = rsvpCheckoutForm({ quote: rsvpQuote(false), purchase, successUrl: 's', cancelUrl: 'c' })
     assert.equal(form.get('currency'), 'cad')
     assert.equal(form.get('adaptive_pricing[enabled]'), 'false')
-    assert.equal(form.get('line_items[0][price_data][unit_amount]'), '4000')
-    assert.equal(form.get('line_items[1][price_data][unit_amount]'), '120')
-    assert.equal(form.get('line_items[1][price_data][product_data][name]'), 'Card fee 3% on this card payment of $40.00')
+    assert.equal(form.get('line_items[0][price_data][unit_amount]'), '7900')
+    assert.equal(form.get('line_items[1][price_data][unit_amount]'), '237')
+    assert.equal(form.get('line_items[1][price_data][product_data][name]'), 'Card fee 3% on this card payment of $79.00')
     const currencies = [...form].filter(([key]) => key.endsWith('[currency]')).map(([, v]) => v)
     assert.deepEqual([...new Set(currencies)], ['cad'])
     assert.equal(form.get('metadata[purpose]'), 'rsvp')

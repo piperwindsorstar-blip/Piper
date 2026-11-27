@@ -152,9 +152,40 @@ function guestRows(value: unknown): GuestListRow[] | null {
         name: text(row.name, 80),
         partyId: text(row.partyId, 40),
         plusOneAllowed: row.plusOneAllowed === true,
+        isChild: row.isChild === true,
+        altNames: Array.isArray(row.altNames)
+          ? row.altNames
+              .filter((item): item is string => typeof item === 'string')
+              .map((item) => item.slice(0, 40))
+              .slice(0, 6)
+          : undefined,
       },
     ]
   })
+}
+
+/** Party email / invited-to edits riding along with a guest-list save. */
+function partyEdits(
+  value: unknown,
+): Record<string, { email?: string; eventIds?: string[] }> | undefined {
+  if (!Array.isArray(value)) return undefined
+  const edits: Record<string, { email?: string; eventIds?: string[] }> = {}
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const party = item as Record<string, unknown>
+    const id = text(party.id, 60)
+    if (!id) continue
+    edits[id] = {
+      email: typeof party.email === 'string' ? party.email.slice(0, 120) : undefined,
+      eventIds: Array.isArray(party.eventIds)
+        ? party.eventIds
+            .filter((item): item is string => typeof item === 'string')
+            .map((item) => item.slice(0, 60))
+            .slice(0, 12)
+        : undefined,
+    }
+  }
+  return Object.keys(edits).length > 0 ? edits : undefined
 }
 
 function plusOneDrafts(value: unknown) {
@@ -667,7 +698,9 @@ export const requestRsvpSignIn = createServerFn({ method: 'POST' })
     if (wedding) {
       const token = newToken()
       wedding.signInToken = token
-      wedding.signInExpires = new Date(Date.now() + 86_400_000).toISOString()
+      wedding.signInExpires = new Date(
+        Date.now() + 7 * 86_400_000,
+      ).toISOString()
       await writeRsvp(wedding)
       const mailed = await sendRsvpEmail({
         slug: wedding.slug,
@@ -962,8 +995,9 @@ export const askRsvpQuestion = createServerFn({ method: 'POST' })
   })
 
 export const saveRsvpGuestList = createServerFn({ method: 'POST' })
-  .validator((data: { guests?: unknown; meals?: unknown }) => ({
+  .validator((data: { guests?: unknown; meals?: unknown; parties?: unknown }) => ({
     guests: guestRows(data.guests),
+    parties: partyEdits(data.parties),
     // The meals have their own boxes and their own save now. A list that
     // still sends them (an older open tab) keeps working.
     meals:
@@ -987,7 +1021,13 @@ export const saveRsvpGuestList = createServerFn({ method: 'POST' })
     if (!data.guests) {
       return { ok: false as const, error: 'Send the guest list.' }
     }
-    const saved = confirmGuestList(wedding, data.guests, data.meals, newToken)
+    const saved = confirmGuestList(
+      wedding,
+      data.guests,
+      data.meals,
+      newToken,
+      data.parties,
+    )
     if (!saved.ok) return saved
     await writeRsvp(saved.wedding)
     return { ok: true as const }
@@ -1565,7 +1605,7 @@ export const openRsvpDesk = createServerFn({ method: 'POST' })
   })
 
 /**
- * A one-day sign-in link for a couple, made on the desk so Piper can text it.
+ * A seven-day sign-in link for a couple, made on the desk so Piper can text it.
  * Works when email is down, and replaces any link sent earlier.
  */
 export const makeRsvpSignInLink = createServerFn({ method: 'POST' })
@@ -1576,7 +1616,9 @@ export const makeRsvpSignInLink = createServerFn({ method: 'POST' })
     if (!wedding) return { ok: false as const, url: '' }
     const token = newToken()
     wedding.signInToken = token
-    wedding.signInExpires = new Date(Date.now() + 86_400_000).toISOString()
+    wedding.signInExpires = new Date(
+      Date.now() + 7 * 86_400_000,
+    ).toISOString()
     await writeRsvp(wedding)
     return { ok: true as const, url: publicUrl(`/rsvp/open/${token}`) }
   })

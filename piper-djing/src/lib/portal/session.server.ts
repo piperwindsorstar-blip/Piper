@@ -1,5 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { getCookie, getRequest, setCookie } from '@tanstack/react-start/server'
+import {
+  deleteCookie,
+  getCookie,
+  getRequest,
+  setCookie,
+} from '@tanstack/react-start/server'
 import { query } from '../db.server.ts'
 
 const COOKIE = 'piper_couple'
@@ -39,6 +44,10 @@ export async function coupleSlugFromCookie(): Promise<string> {
   } catch {
     return ''
   }
+}
+
+export async function forgetCoupleSlug(): Promise<void> {
+  deleteCookie(COOKIE, { path: '/' })
 }
 
 export async function rememberCoupleSlug(slug: string): Promise<void> {

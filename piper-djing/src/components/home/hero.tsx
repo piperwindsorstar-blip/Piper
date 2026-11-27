@@ -22,7 +22,8 @@ export function Hero() {
           <p className="bp-hero__sub">The DJ who makes the night about you.</p>
           <p className="mt-3 max-w-xl leading-relaxed text-white/85">
             I bring big energy, a kind heart and a plan for everything. Serving
-            Brantford, Hamilton, Cambridge, Paris and Brant County.
+            Brantford, Hamilton, Cambridge, Paris, Woodstock, Burlington,
+            Guelph, Oakville and Brant County.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href="#check-a-date" className="bp-btn lg:hidden">
@@ -37,7 +38,7 @@ export function Hero() {
               <span aria-hidden="true" className="text-amber-300">
                 ★★★★★{' '}
               </span>
-              Google reviews
+              Rated 5 stars on Google
             </a>
             <a href="https://cpdja.ca" target="_blank" rel="noreferrer">
               Member of the Canadian Professional Disc Jockey Association

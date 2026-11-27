@@ -313,19 +313,11 @@ const MUSIC_QUESTIONS: Question[] = [
     subsection: 'Your vibe',
     group: 'Your vibe',
     type: 'chips',
-    label: "What's the vibe?",
-    helper: 'Pick as many as you like, then add anything in your own words.',
+    label: "What's the vibe — how should the room feel?",
+    helper:
+      'Pick as many as you like, then add anything in your own words — the sound, the energy, how you want the room to feel.',
     chips: GENRE_CHIPS,
-    rail: 'Genres & artists',
-  },
-  {
-    id: 'mood',
-    section: 'music',
-    subsection: 'Your vibe',
-    group: 'Your vibe',
-    type: 'textarea',
-    label: 'How should the room feel?',
-    rail: 'Mood / vibe',
+    rail: 'Vibe',
   },
   {
     id: 'guestRequests',
@@ -479,6 +471,22 @@ export const OPTIONAL_QUESTIONS = new Set([
 export function isOptional(question: Pick<Question, 'id'>): boolean {
   return OPTIONAL_QUESTIONS.has(question.id)
 }
+
+/**
+ * The questions whose answers come over from the inquiry / booking when a
+ * couple's plan is created (the PlanningSeed fields). When one of them
+ * already holds a value, the portal shows it in a "From your inquiry"
+ * strip instead of asking it again, and it leaves the progress count.
+ */
+export const INQUIRY_QUESTION_IDS = [
+  'weddingDate',
+  'coupleNames',
+  'email',
+  'phone',
+  'venueName',
+  'ceremonyAddress',
+  'receptionAddress',
+]
 
 export const SECTION_ORDER: SectionId[] = ['details', 'music', 'timeline']
 

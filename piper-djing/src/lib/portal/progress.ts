@@ -1,6 +1,7 @@
 import { entryHasSong, momentFilled, momentKind } from '../crm/planning.ts'
 import type { Planning, TimelineRow } from '../crm/planning.ts'
 import {
+  INQUIRY_QUESTION_IDS,
   SECTION_ORDER,
   allQuestions,
   isOptional,
@@ -54,14 +55,32 @@ export function visibleQuestions(
   return source.filter((question) => isVisible(planning, question))
 }
 
-/** The questions that count toward progress: visible and not optional. */
+/**
+ * True when a question's answer came over from the inquiry and already
+ * holds a value — the portal confirms it in the "From your inquiry" strip
+ * instead of asking it as a question.
+ */
+export function isTransferred(
+  planning: Planning,
+  question: Question,
+): boolean {
+  return (
+    INQUIRY_QUESTION_IDS.includes(question.id) &&
+    textValue(planning, question.id).trim() !== ''
+  )
+}
+
+/**
+ * The questions that count toward progress: visible, not optional, and
+ * not already answered by the inquiry transfer.
+ */
 export function countedQuestions(
   planning: Planning,
   section?: SectionId,
   master: MasterMap = {},
 ): Question[] {
   return visibleQuestions(planning, section, master).filter(
-    (question) => !isOptional(question),
+    (question) => !isOptional(question) && !isTransferred(planning, question),
   )
 }
 

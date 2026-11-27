@@ -56,7 +56,6 @@ describe('portal progress', () => {
       sectionQuestions(planning, 'music').map((question) => question.id),
       [
         'genres',
-        'mood',
         'guestRequests',
         'dedications',
         'mustPlay',
@@ -133,7 +132,24 @@ describe('portal progress', () => {
     assert.equal(extras.total, 9)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
-    assert.equal(details.total, 21 - 3)
+    // 21 detail questions, minus 3 optional, minus the couple's names and
+    // wedding date, which came over from the inquiry with values.
+    assert.equal(details.total, 21 - 3 - 2)
+  })
+  it('leaves inquiry answers out of the count only while they hold a value', () => {
+    const filled = blankPlanning({
+      coupleNames: 'A and B',
+      email: 'a@b.example',
+      phone: '',
+      weddingDate: '2027-01-01',
+      venueName: 'The Hall',
+    })
+    const empty = sectionProgress(blankPlanning(seed), 'details').total
+    const withInquiry = sectionProgress(filled, 'details')
+    // Names, email, date and venue transferred (4); the empty phone is
+    // still a question, so the total drops by exactly those four.
+    assert.equal(empty - withInquiry.total, 4)
+    assert.equal(withInquiry.answered, 0)
   })
   it('labels required answers first and counts extras on their own', () => {
     const planning = blankPlanning(seed)

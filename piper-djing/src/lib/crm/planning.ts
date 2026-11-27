@@ -364,6 +364,12 @@ export function planningFromUnknown(
   const raw = asRecord(value)
   const timeline = Array.isArray(raw.timeline) ? raw.timeline : []
   const base = blankPlanning(seed)
+  // "What's the vibe?" and "How should the room feel?" are one question
+  // now: words saved under the old mood question fold into the vibe text
+  // so nothing a couple wrote is lost.
+  const vibe = [clip(raw.genres, LONG).trim(), clip(raw.mood, LONG).trim()]
+    .filter(Boolean)
+    .join(' — ')
   return {
     ...base,
     coupleNames: field(raw, 'coupleNames', SHORT, seed.coupleNames),
@@ -387,9 +393,9 @@ export function planningFromUnknown(
     requests: clip(raw.requests, LONG),
     guestCount: clip(raw.guestCount, 40),
     uplightColours: clip(raw.uplightColours, SHORT),
-    genres: clip(raw.genres, LONG),
+    genres: vibe,
     dedications: clip(raw.dedications, LONG),
-    mood: clip(raw.mood, LONG),
+    mood: '',
     guestRequests: clip(raw.guestRequests, LONG),
     mustPlay: clip(raw.mustPlay, LONG),
     doNotPlay: clip(raw.doNotPlay, LONG),

@@ -37,7 +37,7 @@ export function Hero() {
       <div className="min-w-0">
         <div className="wed-arch">
           <img
-            src="/photos/wedding-first-dance.jpg"
+            src="/photos/wedding-first-dance-2.jpg"
             alt="A couple sharing their first dance"
             width={1024}
             height={1024}

@@ -34,7 +34,8 @@ function baseLines(input: InvoiceLineInput): [string, number][] {
   const before = input.totalCents + Math.max(0, input.discountCents)
   if (input.nonWedding) {
     const distance = Math.max(0, input.distanceFeeCents)
-    const lines: [string, number][] = [[input.eventType || input.packageName, before - distance]]
+    const label = input.eventType === 'Private' ? 'Private event' : input.eventType || input.packageName
+    const lines: [string, number][] = [[label, before - distance]]
     if (distance > 0) lines.push(['Distance fee', distance])
     return lines
   }

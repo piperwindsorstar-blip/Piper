@@ -68,6 +68,51 @@ describe('song suggestions', () => {
     assert.equal(suggestionHeading('dinner'), '')
   })
 
+  it('shows a song once even when couples wrote the artist differently', () => {
+    const plans = [
+      {
+        slug: 'a',
+        sample: false,
+        timeline: [song('first-dance', 'Perfect', 'Ed Sheeran')],
+      },
+      {
+        slug: 'b',
+        sample: false,
+        timeline: [song('first-dance', 'Perfect', 'Ed Sheeran & Beyoncé')],
+      },
+      {
+        slug: 'c',
+        sample: false,
+        timeline: [song('first-dance', 'Perfect', '')],
+      },
+      {
+        slug: 'd',
+        sample: false,
+        timeline: [
+          song('recessional', 'All You Need Is Love (Remastered)', 'Beatles'),
+          song('guest-arrival', 'All You Need Is Love', 'The Beatles'),
+        ],
+      },
+    ]
+    const dances = rankSuggestions(
+      'first-dance',
+      songsFromPlans(plans, 'now'),
+    )
+    assert.deepEqual(
+      dances.map((hit) => hit.title),
+      ['Perfect'],
+    )
+    assert.equal(dances[0]?.artist, 'Ed Sheeran')
+    const ceremony = rankSuggestions(
+      'bridal-party',
+      songsFromPlans(plans, 'now'),
+    )
+    assert.deepEqual(
+      ceremony.map((hit) => hit.title),
+      ['All You Need Is Love'],
+    )
+  })
+
   it('skips this couple, samples, hidden moments, and blank titles', () => {
     const chosen = songsFromPlans(
       [

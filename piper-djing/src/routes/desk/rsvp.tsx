@@ -50,7 +50,7 @@ function RsvpDesk() {
   return (
     <div className="grid gap-6">
       <DeskTitle kicker="RSVP" title="Wedding RSVPs">
-        Free for a Piper couple (deposit in) and $40 for anyone else, plus a 3%
+        Free for a Piper couple (deposit in) and $79 for anyone else, plus a 3%
         card fee when bought by card on /rsvp. Sites you make here are free. The guest
         link starts with /rsvp.
       </DeskTitle>

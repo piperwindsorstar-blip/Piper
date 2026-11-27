@@ -78,7 +78,7 @@ export const TOWNS: Record<TownPath, Town> = {
   '/hamilton-wedding-dj': {
     path: '/hamilton-wedding-dj',
     name: 'Hamilton',
-    photo: '/photos/wedding-reception-dance.jpg',
+    photo: '/photos/wedding-reception-dance-2.jpg',
     accent: 'pink',
     title: 'Hamilton wedding DJ | DJ Piper P',
     description:
@@ -97,7 +97,7 @@ export const TOWNS: Record<TownPath, Town> = {
   '/cambridge-wedding-dj': {
     path: '/cambridge-wedding-dj',
     name: 'Cambridge',
-    photo: '/photos/spin.jpg',
+    photo: '/photos/spin-2.jpg',
     accent: 'violet',
     title: 'Cambridge wedding DJ | DJ Piper P',
     description:
@@ -116,7 +116,7 @@ export const TOWNS: Record<TownPath, Town> = {
   '/paris-wedding-dj': {
     path: '/paris-wedding-dj',
     name: 'Paris',
-    photo: '/photos/spotlight.jpg',
+    photo: '/photos/spotlight-2.jpg',
     accent: 'yellow',
     title: 'Paris, Ontario wedding DJ | DJ Piper P',
     description:
@@ -154,7 +154,7 @@ export const TOWNS: Record<TownPath, Town> = {
   '/burlington-wedding-dj': {
     path: '/burlington-wedding-dj',
     name: 'Burlington',
-    photo: '/photos/dance.jpg',
+    photo: '/photos/dance-2.jpg',
     accent: 'violet',
     title: 'Burlington wedding DJ | DJ Piper P',
     description: townDescription('Burlington'),

@@ -1,6 +1,5 @@
 import { useServerFn } from '@tanstack/react-start'
-import { useMemo, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   MAX_ITEMS,
   MAX_SEATS,
@@ -86,6 +85,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
   const [count, setCount] = useState('6')
   const [printing, setPrinting] = useState(false)
   const [roomOpen, setRoomOpen] = useState(false)
+  const [removeImageArmed, setRemoveImageArmed] = useState(false)
   const [arranged, setArranged] = useState(false)
   const [enlarge, setEnlarge] = useState(0)
   /** Bumped to make the floor plan zoom back to the tables. */
@@ -148,6 +148,85 @@ export function SeatingChart({ data }: { data: SeatingData }) {
     }
     commit(result.plan)
     return true
+  }
+
+  // Pointer-based guest dragging (mouse and touch): the name follows the
+  // pointer and drops onto a table card or a floor-plan seat.
+  const [guestDrag, setGuestDrag] = useState<{
+    guestId: string
+    name: string
+    x: number
+    y: number
+    tableId: string
+    seat?: number
+  } | null>(null)
+  const guestDragRef = useRef<typeof guestDrag>(null)
+  const lastDragEndRef = useRef(0)
+
+  function dropGuest(guestId: string, tableId: string, seat?: number) {
+    const occupied =
+      seat !== undefined &&
+      Object.entries(planRef.current.seats).some(
+        ([other, at]) =>
+          other !== guestId && at.tableId === tableId && at.seat === seat,
+      )
+    // Dropped on a taken seat: the first free one at that table.
+    seatGuest(guestId, tableId, occupied ? undefined : seat)
+  }
+
+  function beginGuestDrag(guest: SeatableGuest, startX: number, startY: number) {
+    let active = false
+    const move = (event: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(event.clientX - startX, event.clientY - startY) < 8)
+          return
+        active = true
+      }
+      const el = document.elementFromPoint(event.clientX, event.clientY)
+      const hit = el?.closest?.('[data-hit]') as
+        | HTMLElement
+        | SVGElement
+        | null
+      const kind = hit?.getAttribute('data-hit')
+      const tableId =
+        kind === 'seat' || kind === 'table'
+          ? (hit?.getAttribute('data-id') ?? '')
+          : ''
+      const seat =
+        kind === 'seat'
+          ? Number(hit?.getAttribute('data-seat') ?? '0')
+          : undefined
+      const next = {
+        guestId: guest.id,
+        name: guest.name,
+        x: event.clientX,
+        y: event.clientY,
+        tableId,
+        seat,
+      }
+      guestDragRef.current = next
+      setGuestDrag(next)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      const drag = guestDragRef.current
+      guestDragRef.current = null
+      setGuestDrag(null)
+      if (active) {
+        lastDragEndRef.current = Date.now()
+        if (drag && drag.tableId) dropGuest(drag.guestId, drag.tableId, drag.seat)
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
+  /** True when a drag just ended, so the row's click handler stands down. */
+  function dragClickGuard() {
+    return Date.now() - lastDragEndRef.current < 300
   }
 
   function seatGuest(guestId: string, tableId: string, seat?: number) {
@@ -390,7 +469,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
             onChange={(event) => {
               const kind = event.target.value
               if (!isItemKind(kind)) return
-              const item = newRoomItem(kind, planRef.current.room, newId())
+              const item = newRoomItem(kind, planRef.current, newId())
               commit(
                 { ...planRef.current, items: [...planRef.current.items, item] },
                 true,
@@ -441,15 +520,20 @@ export function SeatingChart({ data }: { data: SeatingData }) {
           {image ? (
             <button
               type="button"
-              className="min-h-11 px-3 text-sm text-[var(--pink-soft)]"
+              className="min-h-11 px-3 text-sm font-semibold text-[var(--pink-soft)]"
               onClick={() => {
-                if (!window.confirm('Remove the floor plan picture?')) return
+                if (!removeImageArmed) {
+                  setRemoveImageArmed(true)
+                  setTimeout(() => setRemoveImageArmed(false), 4000)
+                  return
+                }
+                setRemoveImageArmed(false)
                 setImage('')
                 setImageNote('')
                 void storeImage({ data: { image: '' } }).catch(() => undefined)
               }}
             >
-              Remove picture
+              {removeImageArmed ? 'Tap again to remove' : 'Remove picture'}
             </button>
           ) : null}
         </div>
@@ -542,20 +626,23 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                   setSelected(guestId ?? '')
                   setSelection({ kind: 'table', id: tableId })
                 }}
-                onDropGuest={(guestId, tableId, seat) => {
-                  const occupied =
-                    seat !== undefined &&
-                    Object.entries(planRef.current.seats).some(
-                      ([other, at]) =>
-                        other !== guestId &&
-                        at.tableId === tableId &&
-                        at.seat === seat,
-                    )
-                  // Dropped on a taken seat: the first free one at that table.
-                  seatGuest(guestId, tableId, occupied ? undefined : seat)
-                }}
+                onDropGuest={dropGuest}
+                dropTarget={
+                  guestDrag
+                    ? { tableId: guestDrag.tableId, seat: guestDrag.seat }
+                    : null
+                }
               />
             </div>
+            {guestDrag ? (
+              <div
+                aria-hidden
+                className="pointer-events-none fixed z-50 rounded-full bg-[var(--pink)] px-4 py-2 text-sm font-semibold text-[var(--on-accent,#0D0D0D)] shadow-xl"
+                style={{ left: guestDrag.x + 16, top: guestDrag.y - 14 }}
+              >
+                {guestDrag.name}
+              </div>
+            ) : null}
             <p className="mt-2 text-xs text-[var(--text-faint)]">
               Drag tables to match your venue; drag a corner to resize and the
               round handle to turn. Pinch or use + and − to zoom. Tap a table
@@ -614,12 +701,6 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 }
                 onSeatGuest={seatGuest}
                 onRemove={() => {
-                  const sitting = guestsAt(planRef.current, pickedTable.id).length
-                  const message =
-                    sitting > 0
-                      ? `Remove ${tableLabel(pickedTable.name)}? The ${sitting} guest${sitting === 1 ? '' : 's'} seated there go back to Unassigned.`
-                      : `Remove ${tableLabel(pickedTable.name)}?`
-                  if (!window.confirm(message)) return
                   commit(removeTable(planRef.current, pickedTable.id), true)
                   setSelection(null)
                 }}
@@ -633,8 +714,6 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 unit={unit}
                 onPatch={(patch) => patchItem(pickedItem.id, patch)}
                 onRemove={() => {
-                  if (!window.confirm(`Remove ${pickedItem.label || 'this label'}?`))
-                    return
                   commit(
                     {
                       ...planRef.current,
@@ -740,6 +819,8 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                             }
                           }}
                           onTable={(tableId) => seatGuest(guest.id, tableId)}
+                          onDragBegin={beginGuestDrag}
+                          dragGuard={dragClickGuard}
                         />
                       ))}
                     </ul>
@@ -759,7 +840,9 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 return (
                   <article
                     key={table.id}
-                    className="rounded-2xl border border-[var(--border)] p-3"
+                    data-hit="table"
+                    data-id={table.id}
+                    className={`rounded-2xl border p-3 ${guestDrag?.tableId === table.id ? 'border-[var(--pink)]' : 'border-[var(--border)]'}`}
                     onDragOver={(event) => {
                       if (event.dataTransfer.types.includes('text/x-rsvp-guest'))
                         event.preventDefault()
@@ -797,6 +880,8 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                             plan={plan}
                             seat={(plan.seats[guestId]?.seat ?? 0) + 1}
                             onTable={(tableId) => seatGuest(guestId, tableId)}
+                            onDragBegin={beginGuestDrag}
+                            dragGuard={dragClickGuard}
                           />
                         )
                       })}
@@ -955,6 +1040,36 @@ function RotateRow({
         />
       </div>
     </div>
+  )
+}
+
+/** Two-step remove: first tap arms it, second tap within a few seconds removes. */
+function RemoveButton({
+  label,
+  confirmLabel,
+  onRemove,
+}: {
+  label: string
+  confirmLabel: string
+  onRemove: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  useEffect(() => {
+    if (!confirming) return
+    const timer = setTimeout(() => setConfirming(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirming])
+  return (
+    <button
+      type="button"
+      className="mt-4 min-h-11 text-sm font-semibold text-[var(--pink-soft)]"
+      onClick={() => {
+        if (confirming) onRemove()
+        else setConfirming(true)
+      }}
+    >
+      {confirming ? confirmLabel : label}
+    </button>
   )
 }
 
@@ -1121,13 +1236,15 @@ function TablePanel({
           <li className="text-sm text-[var(--text-faint)]">No one yet</li>
         ) : null}
       </ul>
-      <button
-        type="button"
-        className="mt-4 min-h-11 text-sm text-[var(--pink-soft)]"
-        onClick={onRemove}
-      >
-        Remove this table
-      </button>
+      <RemoveButton
+        label="Remove this table"
+        confirmLabel={
+          sitting.length > 0
+            ? `Tap again to confirm — ${sitting.length} guest${sitting.length === 1 ? '' : 's'} go back to Unassigned`
+            : 'Tap again to confirm removal'
+        }
+        onRemove={onRemove}
+      />
     </section>
   )
 }
@@ -1219,13 +1336,11 @@ function ItemPanel({
           onRotate={(rotation) => onPatch({ rotation })}
         />
       </div>
-      <button
-        type="button"
-        className="mt-4 min-h-11 text-sm text-[var(--pink-soft)]"
-        onClick={onRemove}
-      >
-        Remove from the room
-      </button>
+      <RemoveButton
+        label="Remove from the room"
+        confirmLabel="Tap again to confirm removal"
+        onRemove={onRemove}
+      />
     </section>
   )
 }
@@ -1379,6 +1494,8 @@ function GuestRow({
   picked = false,
   onPick,
   onTable,
+  onDragBegin,
+  dragGuard,
 }: {
   guest: SeatableGuest
   plan: SeatingPlan
@@ -1386,25 +1503,26 @@ function GuestRow({
   picked?: boolean
   onPick?: () => void
   onTable: (tableId: string) => void
+  onDragBegin?: (guest: SeatableGuest, x: number, y: number) => void
+  dragGuard?: () => boolean
 }) {
   const [showMeal, setShowMeal] = useState(false)
   const spot = plan.seats[guest.id]
   return (
     <li
       className={`group flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-1 ${picked ? 'bg-[var(--pink-tint)]' : ''}`}
-      draggable
-      onDragStart={(event: DragEvent) => {
-        event.dataTransfer.setData('text/x-rsvp-guest', guest.id)
-        event.dataTransfer.setData('text/plain', guest.name)
-        event.dataTransfer.effectAllowed = 'move'
-      }}
     >
       <button
         type="button"
-        className="min-h-11 min-w-0 flex-1 cursor-grab text-left text-sm"
+        className="min-h-11 min-w-0 flex-1 cursor-grab touch-none text-left text-sm"
         aria-pressed={onPick ? picked : undefined}
         title={guest.meal ? `Meal: ${guest.meal}` : 'No meal chosen yet'}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button !== 0) return
+          onDragBegin?.(guest, event.clientX, event.clientY)
+        }}
         onClick={() => {
+          if (dragGuard?.()) return
           setShowMeal((current) => !current)
           onPick?.()
         }}

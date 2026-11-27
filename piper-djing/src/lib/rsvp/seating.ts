@@ -1279,19 +1279,23 @@ export function overlappingTables(plan: SeatingPlan): string[] {
   return [...clashes]
 }
 
-/** A room item of this kind in the middle of the room. */
+/** A room item of this kind in the first clear spot, like a new table. */
 export function newRoomItem(
   kind: RoomItemKind,
-  room: FloorRoom,
+  plan: SeatingPlan,
   id: string,
 ): RoomItem {
   const base = roomItemDefaults(kind)
+  const spot = findFreeSpot(plan, { w: base.w, h: base.h }) ?? {
+    x: Math.round(plan.room.width / 2),
+    y: Math.round(plan.room.length / 2),
+  }
   return {
     id,
     kind,
     label: base.label,
-    x: Math.round(room.width / 2),
-    y: Math.round(room.length / 2),
+    x: spot.x,
+    y: spot.y,
     w: base.w,
     h: base.h,
     rotation: 0,

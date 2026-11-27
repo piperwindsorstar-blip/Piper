@@ -51,19 +51,13 @@ const MISSES = `CREATE TABLE IF NOT EXISTS login_misses (
   who text NOT NULL,
   at bigint NOT NULL
 )`
-let missesReady: Promise<void> | null = null
+let missesReady = false
 const memory = new Map<string, number[]>()
 
-function missesTable(): Promise<void> {
-  if (!missesReady) {
-    missesReady = query(MISSES)
-      .then(() => undefined)
-      .catch((error: unknown) => {
-        missesReady = null
-        throw error
-      })
-  }
-  return missesReady
+async function missesTable(): Promise<void> {
+  if (missesReady) return
+  await query(MISSES)
+  missesReady = true
 }
 
 function who(key: string): string {

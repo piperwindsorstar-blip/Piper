@@ -187,6 +187,7 @@ function InvoicePage() {
         </section>
         )}
 
+        {invoice.depositCents > 0 ? (
         <section
           className="mt-10 rounded-2xl border border-line px-5 py-6"
           aria-labelledby="agree"
@@ -210,6 +211,7 @@ function InvoicePage() {
             <span className="border-b border-line pb-1">Date</span>
           </div>
         </section>
+        ) : null}
 
         {invoice.nonWedding ? null : (
         <p className="mt-8 text-sm">

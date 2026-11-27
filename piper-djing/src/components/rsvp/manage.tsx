@@ -2,7 +2,6 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import {
   Armchair,
-  CalendarDays,
   Ellipsis,
   LayoutDashboard,
   Users,
@@ -15,9 +14,6 @@ import {
   askRsvpQuestion,
   downloadRsvpCsv,
   emailRsvpInvitations,
-  markRsvpReply,
-  removeRsvpParty,
-  saveRsvpParty,
   saveRsvpReplyEmail,
   saveRsvpSetup,
   saveSongStatus,
@@ -26,7 +22,6 @@ import {
   setRsvpTheme,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import { GuestPaste } from './guest-paste.tsx'
-import { MealOptions } from './meal-options.tsx'
 import { SaveStatus, useAutosave } from './autosave.tsx'
 import {
   CatererPrintDialog,
@@ -65,17 +60,28 @@ const LINKS = [
   { to: '/rsvp/manage/songs', label: 'Song requests' },
   { to: '/rsvp/manage/exports', label: 'Exports' },
   { to: '/rsvp/manage/settings', label: 'Site settings' },
+  { to: '/rsvp/tutorial', label: 'Tutorial' },
 ] as const
 
 const PRIMARY = [
   { to: '/rsvp/manage', label: 'Overview', Icon: LayoutDashboard },
   { to: '/rsvp/manage/guests', label: 'Guests', Icon: Users },
-  { to: '/rsvp/manage/events', label: 'Events', Icon: CalendarDays },
   { to: '/rsvp/manage/seating', label: 'Seating', Icon: Armchair },
 ] as const
 
 const MORE = LINKS.filter(
   (link) => !PRIMARY.some((primary) => primary.to === link.to),
+)
+
+// The sidebar leads with the three sections couples live in; the rest —
+// mostly set-once pages — sit under their own heading.
+const SIDEBAR_MAIN = LINKS.filter((link) =>
+  ['/rsvp/manage', '/rsvp/manage/guests', '/rsvp/manage/seating'].includes(
+    link.to,
+  ),
+)
+const SIDEBAR_MORE = LINKS.filter(
+  (link) => !SIDEBAR_MAIN.some((main) => main.to === link.to),
 )
 
 export function ManageShell({
@@ -127,7 +133,20 @@ export function ManageShell({
           <p className="mt-1 font-semibold">{couple}</p>
           <p className="text-sm text-[var(--text-muted)]">{when}</p>
           <nav className="mt-6 grid gap-1" aria-label="Wedding sections">
-            {LINKS.map((link) => (
+            {SIDEBAR_MAIN.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="min-h-11 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-[var(--text-muted)] data-[status=active]:bg-[var(--field)] data-[status=active]:text-[var(--text)]"
+                activeOptions={{ exact: link.to === '/rsvp/manage' }}
+              >
+                {link.label}
+              </Link>
+            ))}
+            <p className="mt-4 px-3 text-xs tracking-[0.16em] text-[var(--text-faint)]">
+              MORE
+            </p>
+            {SIDEBAR_MORE.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
@@ -148,7 +167,7 @@ export function ManageShell({
         </div>
         <nav
           aria-label="Wedding sections"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
         >
           {PRIMARY.map(({ to, label, Icon }) => (
             <Link
@@ -272,10 +291,148 @@ export function PayWall({
       <p className="mt-3 text-[var(--text-muted)]">
         {piper
           ? 'This is free because this email is on a paid Piper date.'
-          : 'This is the $40 standalone price. It is free for a couple who has already paid Piper.'}
+          : 'This is the $79 standalone price. It is free for a couple who has already paid Piper.'}
       </p>
       <p className="mt-3 text-[var(--text-muted)]">{`The guest link ${data.path ?? ''} turns on when Piper records the payment.`}</p>
     </main>
+  )
+}
+
+/**
+ * The couple's path through the product, in four steps. Every state comes
+ * from the wedding's real numbers, so steps tick themselves off: guests
+ * added, a reply in (the link must have been shared), nobody waiting, and
+ * the caterer report — the one step that is an action, not a state.
+ */
+function SetupSteps({ data }: { data: ReadyManage }) {
+  const { stats } = data
+  const [copied, setCopied] = useState(false)
+  const replied = stats.attending + stats.declined
+  const parties = data.wedding.parties.length
+  const codeMode = data.wedding.accessMode === 'code'
+  // The code rides inside the link, so guests who open it skip the code box.
+  const shareLink = codeMode
+    ? `${data.publicLink}?code=${data.wedding.inviteCode}`
+    : data.publicLink
+  const pinkAction =
+    'inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]'
+  const ghostAction =
+    'inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold'
+  const steps: {
+    title: string
+    done: boolean
+    body: string
+    extra?: string
+    action: ReactNode
+  }[] = [
+    {
+      title: 'Add your guests',
+      done: stats.guests > 0,
+      body:
+        stats.guests > 0
+          ? `Done — ${stats.guests} guests in ${parties} ${parties === 1 ? 'party' : 'parties'}. Add more any time; each party gets its own reply link.`
+          : 'Start with the guest list below — paste the names, and each party gets one link to reply.',
+      action: (
+        <Link to="/rsvp/manage/guests" className={ghostAction}>
+          Open guest list
+        </Link>
+      ),
+    },
+    {
+      title: 'Share your link',
+      done: replied > 0,
+      body: codeMode
+        ? 'One link for everybody — the invite code is inside it, so guests never type anything. Text it, email it, or print it.'
+        : 'One link for everybody — guests open it and find their name. Text it, email it, or print it.',
+      extra: codeMode
+        ? `Anyone who types the address by hand uses the code ${data.wedding.inviteCode}.`
+        : undefined,
+      action: (
+        <button
+          type="button"
+          className={pinkAction}
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(shareLink)
+              .then(() => setCopied(true))
+          }}
+        >
+          {copied ? 'Copied' : 'Copy guest link'}
+        </button>
+      ),
+    },
+    {
+      title: 'Watch the replies',
+      done: stats.guests > 0 && stats.waitingParties === 0 && replied > 0,
+      body:
+        stats.guests === 0
+          ? 'Replies land here the moment a guest answers.'
+          : `${replied} of ${stats.guests} guests in · ${stats.attending} coming · ${stats.declined} can't make it${
+              stats.waitingParties > 0
+                ? ` · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`
+                : ''
+            }.`,
+      action: (
+        <Link to="/rsvp/manage/guests" className={ghostAction}>
+          {stats.waitingParties > 0 ? "See who's waiting" : 'Open guest list'}
+        </Link>
+      ),
+    },
+    {
+      title: 'Hand your caterer the numbers',
+      done: false,
+      body: "One page: every meal, every dietary need, table by table — kids flagged. It's ready when the replies are.",
+      action: (
+        <Link to="/rsvp/manage/exports" className={ghostAction}>
+          Caterer report
+        </Link>
+      ),
+    },
+  ]
+  const current = steps.findIndex((step) => !step.done)
+  return (
+    <section aria-label="Getting started" className="mt-6">
+      <h2 className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
+        YOUR RSVP IN FOUR STEPS
+      </h2>
+      <ol className="mt-3 grid gap-3">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            className={`flex flex-wrap items-center gap-4 rounded-3xl border bg-[var(--surface)] p-4 sm:flex-nowrap ${
+              index === current
+                ? 'border-[var(--pink)]'
+                : 'border-[var(--border)]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`grid h-10 w-10 flex-none place-items-center rounded-full font-bold ${
+                step.done
+                  ? 'bg-emerald-500 text-white'
+                  : index === current
+                    ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]'
+                    : 'bg-[var(--field)] text-[var(--text-muted)]'
+              }`}
+            >
+              {step.done ? '✓' : index + 1}
+            </span>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-semibold">{step.title}</p>
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+                {step.body}
+              </p>
+              {step.extra ? (
+                <p className="mt-0.5 text-sm text-[var(--text-faint)]">
+                  {step.extra}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex-none">{step.action}</div>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
@@ -304,14 +461,14 @@ export function Overview({ data }: { data: ReadyManage }) {
             .join('|')}
           parties={data.wedding.parties}
           publicLink={data.publicLink}
+          events={data.wedding.events}
+          meals={mealsOf(data)}
+          invited={data.invited}
         />
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <ReplyEmail data={data} />
           <AskQuestion questions={data.questions} />
         </div>
-      </div>
-      <div className="mt-4">
-        <MealOptions key={mealsOf(data).join('\u0000')} meals={mealsOf(data)} />
       </div>
     </section>
   )
@@ -330,6 +487,7 @@ export function Overview({ data }: { data: ReadyManage }) {
           View guest site →
         </Link>
       </div>
+      <SetupSteps data={data} />
       {empty ? (
         <div className="mt-6">{setup}</div>
       ) : (
@@ -389,7 +547,7 @@ export function Overview({ data }: { data: ReadyManage }) {
               />
               <Legend
                 dot="bg-amber-400"
-                text={`${stats.waitingGuests} waiting · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+                text={`${stats.waitingGuests} waiting · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`}
               />
             </ul>
             {stats.waitingParties > 0 ? (
@@ -601,17 +759,17 @@ function askedWhen(iso: string): string {
   }).format(date)
 }
 
+/**
+ * The Guests page is the one guest editor (GuestPaste) with a search and
+ * reply-state filters on top. The old party drawer is gone: everything it
+ * did — names, nicknames, reminder email, invited-to, marking a reply,
+ * emailing the invitation, deleting the party — lives in each party's card.
+ */
 export function Guests({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveRsvpParty)
-  const remove = useServerFn(removeRsvpParty)
-  const router = useRouter()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'waiting' | 'replied' | 'plus'>(
     'all',
   )
-  const [editing, setEditing] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [error, setError] = useState('')
   const everyone = data.wedding.parties
   const counts = {
     all: everyone.length,
@@ -619,7 +777,7 @@ export function Guests({ data }: { data: ReadyManage }) {
     replied: everyone.filter((party) => party.lastRepliedAt).length,
     plus: everyone.filter(mayBringSomeone).length,
   }
-  const parties = data.wedding.parties.filter((party) => {
+  const visible = everyone.filter((party) => {
     const blob =
       `${party.name} ${party.guests.map((guest) => `${guest.firstName} ${guest.lastName} ${guest.altNames.join(' ')}`).join(' ')}`.toLowerCase()
     if (query && !blob.includes(query.toLowerCase())) return false
@@ -628,15 +786,6 @@ export function Guests({ data }: { data: ReadyManage }) {
     if (filter === 'plus') return mayBringSomeone(party)
     return true
   })
-  const current =
-    data.wedding.parties.find((party) => party.id === editing) ?? null
-  // Only "new" opens an empty form; an id that is gone (just deleted) opens
-  // nothing, so a deleted party never reappears as an Add party dialog.
-  const drawerOpen = editing === 'new' || current !== null
-  const close = () => {
-    setEditing(null)
-    setError('')
-  }
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -648,32 +797,8 @@ export function Guests({ data }: { data: ReadyManage }) {
             {`${data.stats.guests ?? ''} ${data.stats.guests === 1 ? 'guest' : 'guests'} in ${data.stats.parties ?? ''} ${data.stats.parties === 1 ? 'party' : 'parties'}`}
           </h1>
         </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <EmailAllButton data={data} />
-          <button
-            type="button"
-            className={`${rsvpButton} !w-auto`}
-            aria-expanded={adding}
-            onClick={() => setAdding((open) => !open)}
-          >
-            {adding ? 'Close' : '+ Add party'}
-          </button>
-        </div>
+        <EmailAllButton data={data} />
       </div>
-      {adding ? (
-        <div className="mt-4">
-          <GuestPaste
-            key={data.wedding.parties
-              .map(
-                (party) =>
-                  `${party.id}:${party.token}:${party.guests.map((guest) => guest.id).join('.')}`,
-              )
-              .join('|')}
-            parties={data.wedding.parties}
-            publicLink={data.publicLink}
-          />
-        </div>
-      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           className={`${rsvpField} max-w-xs`}
@@ -704,509 +829,28 @@ export function Guests({ data }: { data: ReadyManage }) {
           </button>
         ))}
       </div>
-      <ul className="mt-4 grid gap-2">
-        {parties.map((party) => (
-          <li key={party.id}>
-            <button
-              type="button"
-              className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left"
-              onClick={() => setEditing(party.id)}
-            >
-              <span>
-                <span className="block font-semibold">{party.name}</span>
-                <span className="text-sm text-[var(--text-muted)]">
-                  {party.guests
-                    .map(
-                      (guest) =>
-                        `${guest.firstName}${guest.altNames[0] ? ` (${guest.altNames[0]})` : ''}${guest.isChild ? ' (child)' : ''}`,
-                    )
-                    .join(', ')}
-                </span>
-              </span>
-              <span className="grid shrink-0 justify-items-end gap-1 pl-3 text-sm">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    party.lastRepliedAt
-                      ? party.phoneReply
-                        ? 'bg-sky-400/15 text-sky-300 [.light_&]:text-sky-700'
-                        : 'bg-emerald-400/15 text-emerald-300 [.light_&]:text-emerald-700'
-                      : 'bg-amber-400/15 text-amber-300 [.light_&]:text-amber-700'
-                  }`}
-                >
-                  {party.lastRepliedAt
-                    ? party.phoneReply
-                      ? 'Marked by you'
-                      : 'Replied'
-                    : 'Waiting'}
-                </span>
-                {data.invited[party.id] ? (
-                  <span className="text-xs text-emerald-500">{`✓ Sent ${shortWhen(data.invited[party.id] ?? '') ?? ''}`}
-                  </span>
-                ) : null}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {drawerOpen ? (
-        <PartyDrawer
-          // A fresh form every time it opens: nothing carries over from the
-          // last party saved, deleted or closed.
-          key={editing ?? 'closed'}
-          party={current}
+      <div className="mt-4">
+        <GuestPaste
+          key={data.wedding.parties
+            .map(
+              (party) =>
+                `${party.id}:${party.token}:${party.guests.map((guest) => guest.id).join('.')}`,
+            )
+            .join('|')}
+          parties={data.wedding.parties}
+          publicLink={data.publicLink}
           events={data.wedding.events}
           meals={mealsOf(data)}
-          invitedAt={current ? (data.invited[current.id] ?? '') : ''}
-          error={error}
-          onClose={close}
-          onDelete={() => {
-            if (!current) return
-            const id = current.id
-            close()
-            void remove({ data: { id } }).then(() => router.invalidate())
-          }}
-          onSave={async (draft) => {
-            setError('')
-            const result = await save({ data: draft })
-            if (!result.ok) {
-              const message =
-                'error' in result ? result.error : 'Could not save that party.'
-              setError(message)
-              return { ok: false, message }
-            }
-            close()
-            await router.invalidate()
-            return { ok: true, message: 'Party saved.' }
-          }}
+          invited={data.invited}
+          visiblePartyIds={visible.map((party) => party.id)}
         />
-      ) : null}
-    </div>
-  )
-}
-
-function PartyDrawer({
-  party,
-  events,
-  meals,
-  invitedAt,
-  error,
-  onClose,
-  onSave,
-  onDelete,
-}: {
-  party: ReadyManage['wedding']['parties'][number] | null
-  events: ReadyManage['wedding']['events']
-  meals: string[]
-  invitedAt: string
-  error: string
-  onClose: () => void
-  onDelete: () => void
-  onSave: (draft: Record<string, unknown>) => Promise<RunResult>
-}) {
-  const [name, setName] = useState(party?.name ?? '')
-  const [email, setEmail] = useState(party?.email ?? '')
-  const [eventIds, setEventIds] = useState<string[]>(
-    party?.eventIds ?? events.map((event) => event.id),
-  )
-  const surface = useSurface()
-  // The old party-wide "plus-one allowed" box meant the first guest could
-  // bring someone. It shows here as that guest's own box, which says the same.
-  const firstHost = party?.guests.find((guest) => !guest.isPlusOne)?.id
-  const legacyPlus = Boolean(
-    party?.plusOneAllowed &&
-    !party.guests.some((guest) => !guest.isPlusOne && guest.plusOneAllowed),
-  )
-  const [guests, setGuests] = useState(
-    party?.guests.map((guest) => ({
-      id: guest.id,
-      firstName: guest.firstName,
-      lastName: guest.lastName,
-      altNames: guest.altNames.join(', '),
-      isChild: guest.isChild,
-      isPlusOne: guest.isPlusOne,
-      plusOneAllowed:
-        guest.plusOneAllowed || (legacyPlus && guest.id === firstHost),
-    })) ?? [
-      {
-        id: '',
-        firstName: '',
-        lastName: '',
-        altNames: '',
-        isChild: false,
-        isPlusOne: false,
-        plusOneAllowed: false,
-      },
-    ],
-  )
-  return (
-    <div className="fixed inset-0 z-40 grid items-end bg-black/60 sm:items-center sm:justify-center">
-      <form
-        className="max-h-[90vh] w-full overflow-auto rounded-t-3xl bg-[var(--surface)] p-5 sm:max-w-lg sm:rounded-3xl"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
-            {party ? `Edit party · ${party.name}` : 'Add party'}
-          </h2>
-          <button
-            type="button"
-            className="min-h-11 px-3"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            ×
-          </button>
-        </div>
-        <label className="mt-4 block text-sm" htmlFor="party-name">
-          Party name
-        </label>
-        <input
-          id="party-name"
-          className={`${rsvpField} mt-1`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <label className="mt-3 block text-sm" htmlFor="party-email">
-          Email for reminders
-        </label>
-        <input
-          id="party-email"
-          className={`${rsvpField} mt-1`}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        {guests.map((guest, index) => (
-          <div
-            key={guest.id || index}
-            className="mt-4 grid gap-2 rounded-2xl border border-[var(--border)] p-3"
-          >
-            <label className="text-sm" htmlFor={`guest-first-${index}`}>
-              First name
-            </label>
-            <input
-              id={`guest-first-${index}`}
-              className={rsvpField}
-              value={guest.firstName}
-              onChange={(event) =>
-                updateGuest(index, { firstName: event.target.value })
-              }
-            />
-            <label className="text-sm" htmlFor={`guest-last-${index}`}>
-              Last name
-            </label>
-            <input
-              id={`guest-last-${index}`}
-              className={rsvpField}
-              value={guest.lastName}
-              onChange={(event) =>
-                updateGuest(index, { lastName: event.target.value })
-              }
-            />
-            <label className="text-sm" htmlFor={`guest-alt-${index}`}>
-              Also finds them by
-            </label>
-            <input
-              id={`guest-alt-${index}`}
-              className={rsvpField}
-              placeholder="Bill, Will"
-              value={guest.altNames}
-              onChange={(event) =>
-                updateGuest(index, { altNames: event.target.value })
-              }
-            />
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={guest.isChild}
-                onChange={(event) =>
-                  updateGuest(index, { isChild: event.target.checked })
-                }
-              />
-              Child
-            </label>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={guest.plusOneAllowed}
-                onChange={(event) =>
-                  updateGuest(index, { plusOneAllowed: event.target.checked })
-                }
-              />
-              Allow a plus-one
-            </label>
-          </div>
-        ))}
-        <button
-          type="button"
-          className={`${rsvpGhost} mt-3`}
-          onClick={() =>
-            setGuests((current) => [
-              ...current,
-              {
-                id: '',
-                firstName: '',
-                lastName: '',
-                altNames: '',
-                isChild: false,
-                isPlusOne: false,
-                plusOneAllowed: false,
-              },
-            ])
-          }
-        >
-          Add a guest
-        </button>
-        <fieldset className="mt-3">
-          <legend className="text-sm">Invited to</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {events.map((event) => {
-              const on = eventIds.includes(event.id)
-              return (
-                <button
-                  key={event.id}
-                  type="button"
-                  aria-pressed={on}
-                  className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)]'}`}
-                  onClick={() =>
-                    setEventIds((current) =>
-                      on
-                        ? current.filter((id) => id !== event.id)
-                        : [...current, event.id],
-                    )
-                  }
-                >
-                  {event.name}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-        {party ? (
-          <MarkReply party={party} events={events} meals={meals} />
-        ) : null}
-        {party ? (
-          <EmailPartyButton
-            partyId={party.id}
-            email={party.email}
-            invitedAt={invitedAt}
-          />
-        ) : null}
-        {error ? (
-          <p className="mt-3 text-sm text-[var(--pink-soft)]">{error}</p>
-        ) : null}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {party ? (
-            <button type="button" className={rsvpGhost} onClick={onDelete}>
-              Delete party
-            </button>
-          ) : (
-            <span />
-          )}
-          <ActionButton
-            className={rsvpButton}
-            wrapperClassName="grid"
-            busy="Saving…"
-            done="Saved"
-            surface={surface}
-            onRun={() =>
-              onSave({
-                id: party?.id ?? '',
-                name,
-                email,
-                plusOneAllowed: false,
-                eventIds,
-                guests,
-              })
-            }
-          >
-            Save
-          </ActionButton>
-        </div>
-      </form>
-    </div>
-  )
-
-  function updateGuest(index: number, patch: Partial<(typeof guests)[number]>) {
-    setGuests((current) =>
-      current.map((guest, guestIndex) =>
-        guestIndex === index ? { ...guest, ...patch } : guest,
-      ),
-    )
-  }
-}
-
-type Reply = 'attending' | 'declined' | 'pending'
-
-/**
- * For a phone call or a paper card: the couple marks each guest's reply
- * (and dinner) themselves. Saves straight to the list; no email is sent.
- */
-function MarkReply({
-  party,
-  events,
-  meals,
-}: {
-  party: ReadyManage['wedding']['parties'][number]
-  events: ReadyManage['wedding']['events']
-  meals: string[]
-}) {
-  const mark = useServerFn(markRsvpReply)
-  const router = useRouter()
-  const surface = useSurface()
-  const invited = events.filter((event) => party.eventIds.includes(event.id))
-  const [open, setOpen] = useState(false)
-  const [guests, setGuests] = useState(() =>
-    party.guests.map((guest) => ({
-      id: guest.id,
-      name: `${guest.firstName} ${guest.lastName}`.trim() || 'Guest',
-      isChild: guest.isChild,
-      meal: guest.meal,
-      replies: Object.fromEntries(
-        invited.map((event) => {
-          const value = guest.replies[event.id]
-          return [
-            event.id,
-            (value === 'attending' || value === 'declined'
-              ? value
-              : 'pending') as Reply,
-          ]
-        }),
-      ) as Record<string, Reply>,
-    })),
-  )
-  if (invited.length === 0 || party.guests.length === 0) return null
-  const setReply = (index: number, eventId: string, value: Reply) =>
-    setGuests((current) =>
-      current.map((guest, at) =>
-        at === index
-          ? { ...guest, replies: { ...guest.replies, [eventId]: value } }
-          : guest,
-      ),
-    )
-  return (
-    <section className="mt-5 rounded-2xl border border-[var(--border)] p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">Mark their reply</h3>
-        <button
-          type="button"
-          className="min-h-11 px-2 text-sm text-[var(--pink-soft)] underline underline-offset-4"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? 'Hide' : party.phoneReply ? 'Change' : 'Mark reply'}
-        </button>
       </div>
-      <p className="mt-1 text-sm text-[var(--text-muted)]">
-        Got their answer by phone or a paper card? Mark it here. No email is
-        sent.
-      </p>
-      {open ? (
-        <div className="mt-3 grid gap-3">
-          {guests.map((guest, index) => {
-            const wantsMeal =
-              !guest.isChild &&
-              meals.length > 0 &&
-              invited.some(
-                (event) =>
-                  event.asksMeal && guest.replies[event.id] === 'attending',
-              )
-            return (
-              <div
-                key={guest.id}
-                className="grid gap-2 rounded-xl border border-[var(--border)] p-3"
-              >
-                <p className="font-semibold">{guest.name}</p>
-                {invited.map((event) => (
-                  <fieldset key={event.id} className="grid gap-1">
-                    <legend className="text-sm text-[var(--text-muted)]">
-                      {invited.length > 1 ? event.name : 'Coming?'}
-                    </legend>
-                    <div className="flex flex-wrap gap-2">
-                      {(
-                        [
-                          ['attending', 'Attending'],
-                          ['declined', 'Not attending'],
-                          ['pending', 'No reply'],
-                        ] as const
-                      ).map(([value, label]) => {
-                        const on = guest.replies[event.id] === value
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            aria-pressed={on}
-                            className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)]'}`}
-                            onClick={() => setReply(index, event.id, value)}
-                          >
-                            {label}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </fieldset>
-                ))}
-                {wantsMeal ? (
-                  <label className="grid gap-1 text-sm">
-                    Dinner
-                    <select
-                      className={rsvpField}
-                      value={guest.meal}
-                      onChange={(event) => {
-                        const meal = event.target.value
-                        setGuests((current) =>
-                          current.map((item, at) =>
-                            at === index ? { ...item, meal } : item,
-                          ),
-                        )
-                      }}
-                    >
-                      <option value="">Not chosen yet</option>
-                      {meals.map((meal) => (
-                        <option key={meal} value={meal}>
-                          {meal}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-              </div>
-            )
-          })}
-          <ActionButton
-            className={rsvpButton}
-            wrapperClassName="grid"
-            busy="Saving…"
-            done="Saved"
-            surface={surface}
-            onRun={async (): Promise<RunResult> => {
-              const result = await mark({
-                data: {
-                  partyId: party.id,
-                  guests: guests.map((guest) => ({
-                    id: guest.id,
-                    replies: guest.replies,
-                    meal: guest.meal,
-                  })),
-                },
-              })
-              if (!result.ok) {
-                return {
-                  ok: false,
-                  message:
-                    'error' in result
-                      ? result.error
-                      : 'Could not save that reply.',
-                }
-              }
-              await router.invalidate()
-              return { ok: true, message: 'Reply saved. No email was sent.' }
-            }}
-          >
-            Save reply
-          </ActionButton>
-        </div>
+      {visible.length === 0 ? (
+        <p className="mt-3 text-sm text-[var(--text-muted)]">
+          No parties match that search.
+        </p>
       ) : null}
-    </section>
+    </div>
   )
 }
 
@@ -1240,51 +884,6 @@ function EmailAllButton({ data }: { data: ReadyManage }) {
     >
       Email all invitations
     </ActionButton>
-  )
-}
-
-function EmailPartyButton({
-  partyId,
-  email,
-  invitedAt,
-}: {
-  partyId: string
-  email: string
-  invitedAt: string
-}) {
-  const send = useServerFn(emailRsvpInvitations)
-  const router = useRouter()
-  const surface = useSurface()
-  const [sentAt, setSentAt] = useState(invitedAt)
-  const hasEmail = email.includes('@')
-  const last = sentAt || invitedAt
-  return (
-    <div className="mt-4 flex flex-wrap items-center gap-3">
-      <ActionButton
-        className={`${rsvpGhostFit}`}
-        busy="Sending…"
-        done="Sent"
-        surface={surface}
-        disabled={!hasEmail}
-        disabledHint="Add an email for this party first."
-        onRun={async (): Promise<RunResult> => {
-          try {
-            const result = await send({ data: { partyId } })
-            if (result.ok && result.sentAt) setSentAt(result.sentAt)
-            await router.invalidate()
-            return { ok: result.ok, message: result.detail }
-          } catch {
-            return { ok: false, message: 'The invitation did not send.' }
-          }
-        }}
-      >
-        Email invitation
-      </ActionButton>
-      {last ? (
-        <span className="text-sm text-emerald-500" role="status">{`✓ Sent ${shortWhen(last) ?? ''}`}
-        </span>
-      ) : null}
-    </div>
   )
 }
 
@@ -1645,11 +1244,6 @@ export function Events({ data }: { data: ReadyManage }) {
           <SaveStatus phase={autosave.phase} error={autosave.error} />
         </p>
       </form>
-      <MealOptions
-        key={mealsOf(data).join('\u0000')}
-        meals={mealsOf(data)}
-        title="Dinner options"
-      />
     </div>
   )
 }
@@ -2107,13 +1701,21 @@ export function Settings({ data }: { data: ReadyManage }) {
         </legend>
         {(
           [
-            ['code', 'Invite code', 'One code printed on every invitation.'],
+            [
+              'code',
+              'Invite link (easiest)',
+              'Your link carries the code inside it — guests tap and they are in. Anyone who types the address by hand uses the code.',
+            ],
             [
               'checkin',
               'Name check-in',
-              'Guests must be on your list to see anything.',
+              'Guests find their own name on your list to get in. No code.',
             ],
-            ['public', 'Public', 'Anyone with the link. Not recommended.'],
+            [
+              'public',
+              'Open link',
+              'Anyone with the link can open it and reply. Not recommended.',
+            ],
           ] as const
         ).map(([id, label, hint]) => (
           <label
@@ -2158,7 +1760,11 @@ export function Settings({ data }: { data: ReadyManage }) {
         className={rsvpGhost}
         onClick={() => {
           void navigator.clipboard
-            .writeText(data.publicLink)
+            .writeText(
+              accessMode === 'code'
+                ? `${data.publicLink}?code=${inviteCode}`
+                : data.publicLink,
+            )
             .then(() => setCopied(true))
         }}
       >

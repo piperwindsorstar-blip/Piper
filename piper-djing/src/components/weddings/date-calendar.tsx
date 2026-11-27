@@ -107,14 +107,17 @@ export function DateCalendarDialog() {
         if (current !== ticket.current) return
         const text = dateCheckAnswer(answer.open)
         setMessage(text)
-        if (!answer.open) return
         timer.current = window.setTimeout(() => {
           if (current !== ticket.current) return
           closeCalendar()
-          void navigate({
-            to: '/book',
-            search: { date: parsed.date, event: eventTypeRef.current },
-          })
+          if (answer.open) {
+            void navigate({
+              to: '/book',
+              search: { date: parsed.date, event: eventTypeRef.current },
+            })
+          } else {
+            void navigate({ to: '/date-taken' })
+          }
         }, 1200)
       })
       .catch(() => {

@@ -102,9 +102,12 @@ export const sendEventInquiry = createServerFn({ method: 'POST' })
       venueStreet?: string
       referral?: string
       message: string
+      company?: string
     }) => data,
   )
   .handler(async ({ data }) => {
+    // Honeypot: a filled "company" field means a bot. Fake success, save nothing.
+    if (data.company?.trim()) return { ok: true as const, unavailable: false }
     const problem =
       publicDateProblem(data.eventDate, todayInToronto()) ??
       phoneProblem(data.phone, false)
@@ -149,9 +152,12 @@ export const sendInquiry = createServerFn({ method: 'POST' })
       venueTwoName: string
       venueTwoStreet: string
       referral: string
+      company?: string
     }) => data,
   )
   .handler(async ({ data }) => {
+    // Honeypot: a filled "company" field means a bot. Fake success, save nothing.
+    if (data.company?.trim()) return { ok: true as const, unavailable: false }
     const today = todayInToronto()
     const problem =
       publicDateProblem(data.eventDate, today, 'The wedding date') ??

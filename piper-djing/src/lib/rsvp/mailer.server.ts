@@ -46,22 +46,16 @@ CREATE TABLE IF NOT EXISTS rsvp_send_guard (
 /** How long one email to one party blocks the same email again. */
 export const SEND_GUARD_MS = 60_000
 
-let ready: Promise<void> | null = null
+let ready = false
 
-function ensure(): Promise<void> {
-  if (!ready) {
-    ready = (async () => {
-      await query(TABLE)
-      await query(
-        'CREATE INDEX IF NOT EXISTS rsvp_emails_slug ON rsvp_emails (slug)',
-      )
-      await query(GUARD)
-    })().catch((error: unknown) => {
-      ready = null
-      throw error
-    })
-  }
-  return ready
+async function ensure(): Promise<void> {
+  if (ready) return
+  await query(TABLE)
+  await query(
+    'CREATE INDEX IF NOT EXISTS rsvp_emails_slug ON rsvp_emails (slug)',
+  )
+  await query(GUARD)
+  ready = true
 }
 
 function flag(value: unknown): boolean {

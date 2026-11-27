@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -84,6 +84,24 @@ function FinancialsPage() {
 
   return (
     <div className="grid gap-5">
+      <div
+        role="tablist"
+        aria-label="Money"
+        className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-[#efe9fb] p-1"
+      >
+        <Link to="/desk/money" search={{ tab: 'owes' }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold text-[#4b3f72] transition hover:text-plum">
+          Who owes
+        </Link>
+        <Link to="/desk/money" search={{ tab: 'paid' }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold text-[#4b3f72] transition hover:text-plum">
+          Payments in
+        </Link>
+        <Link to="/desk/money" search={{ tab: 'invoices' }} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold text-[#4b3f72] transition hover:text-plum">
+          Invoices
+        </Link>
+        <span aria-current="page" className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-white px-4 text-[15px] font-bold text-plum shadow-[0_1px_2px_rgba(28,21,51,0.14)]">
+          Financials
+        </span>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <DeskTitle kicker="Business" title="Financials">
           <p>Your income and Pynx hours. Private to the Desk.</p>

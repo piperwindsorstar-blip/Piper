@@ -196,13 +196,13 @@ const EDGE_SCHEMA = [
 ]
 
 export class Book extends DurableObject {
-  private ready: Promise<void> | null = null
+  private ready = false
 
   async query(
     sql: string,
     params: unknown[] = [],
   ): Promise<Record<string, unknown>[]> {
-    await this.ensure()
+    this.ensure()
     return this.ctx.storage.sql.exec(sql, ...params).toArray()
   }
 
@@ -210,7 +210,7 @@ export class Book extends DurableObject {
   async batch(
     statements: { sql: string; params?: unknown[] }[],
   ): Promise<Record<string, unknown>[][]> {
-    await this.ensure()
+    this.ensure()
     return statements.map((statement) =>
       this.ctx.storage.sql
         .exec(statement.sql, ...(statement.params ?? []))
@@ -218,17 +218,13 @@ export class Book extends DurableObject {
     )
   }
 
-  private ensure(): Promise<void> {
-    if (!this.ready) {
-      this.ready = this.init().catch((error: unknown) => {
-        this.ready = null
-        throw error
-      })
-    }
-    return this.ready
+  private ensure(): void {
+    if (this.ready) return
+    this.init()
+    this.ready = true
   }
 
-  private async init(): Promise<void> {
+  private init(): void {
     for (const statement of EDGE_SCHEMA) this.ctx.storage.sql.exec(statement)
     // A photo table written before the couple could position a crop keeps the
     // centre of the photo until they move it.
@@ -288,6 +284,11 @@ export class Book extends DurableObject {
     }
     if (!leadNames.has('stag_date')) {
       this.ctx.storage.sql.exec('ALTER TABLE leads ADD COLUMN stag_date text')
+    }
+    if (!leadNames.has('responded')) {
+      this.ctx.storage.sql.exec(
+        'ALTER TABLE leads ADD COLUMN responded integer NOT NULL DEFAULT 0',
+      )
     }
     const site = this.ctx.storage.sql.exec('SELECT id FROM site').toArray()
     if (site.length === 0) {

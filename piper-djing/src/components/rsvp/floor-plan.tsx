@@ -88,6 +88,8 @@ export type FloorPlanProps = {
   onCommit?: (plan: SeatingPlan) => void
   onTapSeat?: (tableId: string, seat: number, guestId: string | null) => void
   onDropGuest?: (guestId: string, tableId: string, seat?: number) => void
+  /** Table/seat currently hovered by a pointer-dragged guest name. */
+  dropTarget?: { tableId: string; seat?: number } | null
   /** Change it to zoom back to the tables, e.g. after adding or arranging. */
   fitKey?: number
 }
@@ -217,6 +219,7 @@ export function FloorPlan({
   onCommit,
   onTapSeat,
   onDropGuest,
+  dropTarget = null,
   fitKey = 0,
 }: FloorPlanProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -743,6 +746,7 @@ export function FloorPlan({
             colours={colours}
             print={print}
             selectedGuest={selectedGuest}
+            dropTarget={dropTarget}
             placing={placing}
             interactive={!print}
             perPixel={perPixel}
@@ -764,6 +768,7 @@ export function FloorPlan({
             colours={colours}
             print={print}
             selectedGuest={selectedGuest}
+            dropTarget={dropTarget}
             placing={placing}
             interactive={!print}
             perPixel={perPixel}
@@ -947,6 +952,7 @@ function TableShape({
   colours,
   print,
   selectedGuest,
+  dropTarget = null,
   placing,
   interactive,
   perPixel,
@@ -961,6 +967,7 @@ function TableShape({
   colours: Colours
   print: boolean
   selectedGuest: string
+  dropTarget?: { tableId: string; seat?: number } | null
   placing: boolean
   interactive: boolean
   /** Floor units per screen pixel; 0 in print. */
@@ -1032,8 +1039,14 @@ function TableShape({
           <circle
             r={table.w / 2}
             fill={colours.table}
-            stroke={colours.tableLine}
-            strokeWidth={print ? 2.5 : 2}
+            stroke={
+              dropTarget?.tableId === table.id
+                ? colours.pick
+                : colours.tableLine
+            }
+            strokeWidth={
+              dropTarget?.tableId === table.id ? 4 : print ? 2.5 : 2
+            }
           />
         ) : (
           <rect
@@ -1043,8 +1056,14 @@ function TableShape({
             height={table.h}
             rx={table.shape === 'square' ? 4 : 6}
             fill={colours.table}
-            stroke={colours.tableLine}
-            strokeWidth={print ? 2.5 : 2}
+            stroke={
+              dropTarget?.tableId === table.id
+                ? colours.pick
+                : colours.tableLine
+            }
+            strokeWidth={
+              dropTarget?.tableId === table.id ? 4 : print ? 2.5 : 2
+            }
           />
         )}
       </g>
@@ -1103,15 +1122,22 @@ function TableShape({
               r={SEAT_R}
               fill={guest ? colours.seatFill : 'transparent'}
               stroke={
-                chosen
+                dropTarget?.tableId === table.id && dropTarget?.seat === seat
                   ? colours.pick
-                  : guest
-                    ? print
-                      ? colours.tableLine
+                  : chosen
+                    ? colours.pick
+                    : guest
+                      ? print
+                        ? colours.tableLine
                       : colours.seatFill
                     : colours.seatEmpty
               }
-              strokeWidth={chosen ? 4 : 1.5}
+              strokeWidth={
+                chosen ||
+                (dropTarget?.tableId === table.id && dropTarget?.seat === seat)
+                  ? 4
+                  : 1.5
+              }
               strokeDasharray={guest || !placing ? undefined : '3 3'}
             />
             {guest && showNames && (name || numbered) ? (

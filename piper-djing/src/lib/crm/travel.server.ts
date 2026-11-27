@@ -135,8 +135,11 @@ async function orsJson(url: string, init?: RequestInit): Promise<{ status: numbe
   return { status: response.status, ok: response.ok, body }
 }
 
-/** Home's map point, looked up once per Worker instance. */
-let homePoint: Promise<[number, number] | null> | null = null
+/** Home's map point, looked up once per Worker instance. The settled point is
+ * cached, never its promise: a promise made by one request cannot settle in
+ * another, so a shared in-flight lookup can wedge later requests. */
+let homePoint: [number, number] | null = null
+let homePointSettled = false
 
 async function orsPoint(address: string, key: string): Promise<[number, number] | null> {
   const reply = await orsJson(orsGeocodeUrl(address, key))
@@ -146,13 +149,16 @@ async function orsPoint(address: string, key: string): Promise<[number, number] 
 
 async function orsKm(address: string, key: string): Promise<DistanceResult> {
   try {
-    homePoint ??= orsPoint(HOME_ADDRESS, key).catch((error: unknown) => {
-      homePoint = null
-      throw error
-    })
-    const [from, to] = await Promise.all([homePoint, orsPoint(address, key)])
+    if (!homePointSettled) {
+      homePoint = await orsPoint(HOME_ADDRESS, key)
+      homePointSettled = true
+    }
+    const [from, to] = await Promise.all([
+      Promise.resolve(homePoint),
+      orsPoint(address, key),
+    ])
     if (!from) {
-      homePoint = null
+      homePointSettled = false
       return { ok: false, reason: 'error', detail: 'OpenRouteService could not place the home address.' }
     }
     if (!to) {

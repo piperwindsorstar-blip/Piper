@@ -6,7 +6,13 @@ type Client = {
   query: (text: string, params?: unknown[]) => Promise<Row[]>
 }
 
-let opening: Promise<Client> | null = null
+let opened: Client | null = null
+
+/** The fallback client, opened once and kept as a value, never a promise. */
+async function openClient(): Promise<Client> {
+  if (!opened) opened = await open()
+  return opened
+}
 
 const SCHEMA = `
 CREATE TABLE sessions (
@@ -296,8 +302,7 @@ export async function query<T extends Row>(
     noteBookCall(text)
     return (await stub.query(statement.sql, statement.params)) as T[]
   }
-  if (!opening) opening = open()
-  const client = await opening
+  const client = await openClient()
   noteBookCall(text)
   return (await client.query(text, params)) as T[]
 }
@@ -321,8 +326,7 @@ export async function queryBatch<T extends Row = Row>(
     }
     return rows
   }
-  if (!opening) opening = open()
-  const client = await opening
+  const client = await openClient()
   noteBookCall()
   const rows: T[][] = []
   for (const statement of statements) {

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { SectionFlow } from '../../components/portal/section-flow.tsx'
+import { QuestionsScreen } from '../../components/portal/questions-screen.tsx'
 import { questionSearch } from '../../lib/portal/question-search.ts'
 
 export const Route = createFileRoute('/portal/details')({
@@ -8,5 +8,5 @@ export const Route = createFileRoute('/portal/details')({
 })
 
 function DetailsPage() {
-  return <SectionFlow section="details" />
+  return <QuestionsScreen section="details" />
 }

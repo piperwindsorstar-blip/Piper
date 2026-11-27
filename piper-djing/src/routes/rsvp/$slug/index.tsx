@@ -9,9 +9,13 @@ export const Route = createFileRoute('/rsvp/$slug/')({
   // screen, so the server calls it imports stay off the public pages.
   codeSplitGroupings: [['loader', 'component']],
   head: () => rsvpHead('Wedding RSVP · DJ Piper P'),
+  validateSearch: (search: Record<string, unknown>): { code: string } => ({
+    code: typeof search.code === 'string' ? search.code.slice(0, 20) : '',
+  }),
   loader: ({ params }) => getRsvpHome({ data: { slug: params.slug } }),
   component: function Page() {
     const data = Route.useLoaderData()
+    const { code } = Route.useSearch()
     const theme = 'theme' in data && data.theme ? data.theme : 'dark'
     return (
       <RsvpThemeProvider
@@ -20,7 +24,7 @@ export const Route = createFileRoute('/rsvp/$slug/')({
         tint={'tint' in data ? data.tint : 0}
         photo={'photo' in data ? data.photo : null}
       >
-        <GuestHome data={data} />
+        <GuestHome data={data} autoCode={code} />
       </RsvpThemeProvider>
     )
   },

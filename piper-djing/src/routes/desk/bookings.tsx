@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { PortalDeskFields } from '../../components/portal/desk-fields.tsx'
+import { CouplesPanel } from '../../components/desk/couples-panel.tsx'
+import { LeadsPanel } from '../../components/desk/leads-panel.tsx'
 import {
   Bar,
   Chip,
@@ -61,6 +63,8 @@ import {
   deleteExternal,
   deleteVenue,
   getBookings,
+  getLeads,
+  getPortalDesk,
   checkDistance,
   recalcTravel,
   releaseExternal,
@@ -99,6 +103,8 @@ type BookingsSearch = {
   couple?: number
   /** Start a new booking filled in from this inquiry. */
   lead?: number
+  /** Bookings is one place now: the bookings list, leads, or couples. */
+  tab?: 'leads' | 'couples'
   view?: 'list' | 'calendar'
   month?: string
   add?: boolean
@@ -118,11 +124,17 @@ export const Route = createFileRoute('/desk/bookings')({
     if (Number.isInteger(lead) && lead > 0) out.lead = lead
     if (search.view === 'calendar' || search.view === 'list') out.view = search.view
     if (typeof search.month === 'string' && /^\d{4}-\d{2}$/.test(search.month)) out.month = search.month
+    if (search.tab === 'leads' || search.tab === 'couples') out.tab = search.tab
     if (search.add === true || search.add === 'true') out.add = true
     if (search.find === true || search.find === 'true') out.find = true
     return out
   },
-  loader: () => getBookings(),
+  loaderDeps: ({ search }: { search: BookingsSearch }) => ({ tab: search.tab }),
+  loader: async ({ deps }: { deps: { tab?: 'leads' | 'couples' } }) => ({
+    bookings: await getBookings(),
+    leads: deps.tab === 'leads' ? await getLeads() : null,
+    portalDesk: deps.tab === 'couples' ? await getPortalDesk() : null,
+  }),
   component: BookingsRoute,
 })
 
@@ -165,16 +177,68 @@ function statusLabel(status: string): string {
 
 function BookingsRoute() {
   const search = Route.useSearch()
-  const bookings = Route.useLoaderData()
+  const data = Route.useLoaderData()
+  const bookings = data.bookings
   const couple = search.couple ? bookings.find((booking) => booking.id === search.couple) : undefined
   if (search.couple && couple) return <CouplePage key={couple.id} booking={couple} />
-  return <BookingsPage notFound={Boolean(search.couple)} />
+  if (search.tab === 'leads')
+    return (
+      <div className="grid gap-5">
+        <BookingsTabs active="leads" />
+        {data.leads ? <LeadsPanel leads={data.leads} /> : <p className="text-plum-muted">Loading leads…</p>}
+      </div>
+    )
+  if (search.tab === 'couples')
+    return (
+      <div className="grid gap-5">
+        <BookingsTabs active="couples" />
+        {data.portalDesk ? (
+          <CouplesPanel data={data.portalDesk} />
+        ) : (
+          <p className="text-plum-muted">Loading couples…</p>
+        )}
+      </div>
+    )
+  return (
+    <div className="grid gap-5">
+      <BookingsTabs active="bookings" />
+      <BookingsPage notFound={Boolean(search.couple)} />
+    </div>
+  )
+}
+
+/** One place for everyone: bookings, the leads that become them, and the
+ *  couples planning in their portals (Nov 27, 2026 simplification). */
+function BookingsTabs({ active }: { active: 'bookings' | 'leads' | 'couples' }) {
+  const tabClass = (on: boolean) =>
+    `inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-[15px] transition ${
+      on
+        ? 'bg-white font-bold text-plum shadow-[0_1px_2px_rgba(28,21,51,0.14)]'
+        : 'font-semibold text-[#4b3f72] hover:text-plum'
+    }`
+  return (
+    <div
+      role="tablist"
+      aria-label="Bookings"
+      className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-[#efe9fb] p-1"
+    >
+      <Link to="/desk/bookings" search={{}} className={tabClass(active === 'bookings')}>
+        Bookings
+      </Link>
+      <Link to="/desk/bookings" search={{ tab: 'leads' }} className={tabClass(active === 'leads')}>
+        Leads
+      </Link>
+      <Link to="/desk/bookings" search={{ tab: 'couples' }} className={tabClass(active === 'couples')}>
+        Couples
+      </Link>
+    </div>
+  )
 }
 
 function BookingsPage({ notFound }: { notFound: boolean }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const bookings = Route.useLoaderData()
+  const { bookings } = Route.useLoaderData()
   const { packages, externalDates, venues, leads, blockedDates } = deskRoute.useLoaderData()
   const today = todayInToronto()
   const fromLead = search.lead ? leads.find((lead) => lead.id === search.lead) : undefined
@@ -322,7 +386,7 @@ function BookingsPage({ notFound }: { notFound: boolean }) {
             aria-label="Search bookings"
             className="!min-h-11 w-full sm:w-60"
           />
-          <div role="tablist" aria-label="Show" className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto">
+          <div role="tablist" aria-label="Show" className="flex min-w-0 flex-wrap gap-1.5">
             {filters.map(([id, label]) => {
               const count = rows.filter((row) => test(id, row)).length
               if ((id === 'pending' || id === 'cancelled' || id === 'archive') && count === 0 && filter !== id) return null

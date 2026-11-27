@@ -170,3 +170,57 @@ describe('party paste', () => {
     ])
   })
 })
+
+describe('merged editor fields', () => {
+  it('saves alt names, party email and invited-to events with the list', () => {
+    let n = 0
+    const fresh = () => {
+      n += 1
+      return `id-${n}`
+    }
+    const wedding = sampleWedding()
+    const rows = [
+      {
+        id: 'liz',
+        name: 'Elizabeth Miller',
+        partyId: 'miller',
+        plusOneAllowed: true,
+        isChild: false,
+        altNames: ['Liz', 'Beth'],
+      },
+      {
+        id: 'david',
+        name: 'David Miller',
+        partyId: 'miller',
+        plusOneAllowed: false,
+        isChild: false,
+      },
+    ]
+    const saved = confirmGuestList(wedding, rows, null, fresh, {
+      miller: { email: 'liz@example.com', eventIds: ['ceremony'] },
+    })
+    if (!saved.ok) throw new Error('save failed')
+    const miller = saved.wedding.parties.find((party) => party.id === 'miller')
+    assert.ok(miller)
+    assert.equal(miller.email, 'liz@example.com')
+    assert.deepEqual(miller.eventIds, ['ceremony'])
+    const liz = miller.guests.find((guest) => guest.id === 'liz')
+    assert.deepEqual(liz?.altNames, ['Liz', 'Beth'])
+
+    // A later list save that does not mention them leaves them alone.
+    const again = confirmGuestList(
+      saved.wedding,
+      rows.map(({ altNames: _drop, ...row }) => row),
+      null,
+      fresh,
+    )
+    if (!again.ok) throw new Error('second save failed')
+    const kept = again.wedding.parties.find((party) => party.id === 'miller')
+    assert.equal(kept?.email, 'liz@example.com')
+    assert.deepEqual(kept?.eventIds, ['ceremony'])
+    assert.deepEqual(
+      kept?.guests.find((guest) => guest.id === 'liz')?.altNames,
+      ['Liz', 'Beth'],
+    )
+  })
+})

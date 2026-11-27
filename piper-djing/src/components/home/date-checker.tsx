@@ -80,13 +80,16 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
       .then((answer) => {
         if (current !== ticket.current) return
         setMessage(dateCheckAnswer(answer.open))
-        if (!answer.open) return
         timer.current = window.setTimeout(() => {
           if (current !== ticket.current) return
-          void navigate({
-            to: '/book',
-            search: { date: parsed.date, event: parsed.event },
-          })
+          if (answer.open) {
+            void navigate({
+              to: '/book',
+              search: { date: parsed.date, event: parsed.event },
+            })
+          } else {
+            void navigate({ to: '/date-taken' })
+          }
         }, 1200)
       })
       .catch(() => {

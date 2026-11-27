@@ -172,10 +172,20 @@ export function RsvpHeader({ step }: { step?: string }) {
   )
 }
 
-export function Steps({ step }: { step: 1 | 2 | 3 }) {
+export function Steps({
+  step,
+  total = 3,
+}: {
+  step: 1 | 2 | 3
+  total?: 2 | 3
+}) {
   return (
-    <div className="mb-6 grid grid-cols-3 gap-2" aria-hidden="true">
-      {[1, 2, 3].map((item) => (
+    <div
+      className="mb-6 grid gap-2"
+      style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+      aria-hidden="true"
+    >
+      {Array.from({ length: total }, (_, index) => index + 1).map((item) => (
         <span
           key={item}
           className={`h-1 rounded-full ${item <= step ? 'bg-[var(--pink)]' : 'bg-[var(--border-strong)]'}`}

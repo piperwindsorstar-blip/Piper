@@ -22,7 +22,7 @@ export const HOME_DESCRIPTION =
 export const WEDDING_DESCRIPTION =
   'Custom playlists, premium sound and lighting, and stress-free coordination for weddings in Brantford, Paris, Hamilton, Cambridge, and nearby Ontario.'
 
-export const WEDDING_OG_IMAGE = `${site.url}/photos/brand/brand-beam.jpg`
+export const WEDDING_OG_IMAGE = `${site.url}/og-card.jpg`
 
 export function publicHead(opts: {
   path:
@@ -100,8 +100,8 @@ export function professionalServiceJsonLd(
     url: lockedUrl('/weddings'),
     image: [
       `${site.url}/photos/dj-piper-at-the-booth.jpg`,
-      `${site.url}/photos/wedding-reception-dance.jpg`,
-      `${site.url}/photos/wedding-first-dance.jpg`,
+      `${site.url}/photos/wedding-reception-dance-2.jpg`,
+      `${site.url}/photos/wedding-first-dance-2.jpg`,
     ],
     description: site.description,
     email: PUBLIC_EMAIL,

@@ -20,7 +20,7 @@ export function rsvpSlugFromCookie(): string {
 export function rememberRsvpSlug(slug: string): void {
   setCookie(MANAGE, slug, {
     ...secureCookie(),
-    maxAge: 60 * 60 * 24 * 14,
+    maxAge: 60 * 60 * 24 * 30,
   })
 }
 

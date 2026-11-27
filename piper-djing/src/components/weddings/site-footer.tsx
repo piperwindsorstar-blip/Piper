@@ -62,6 +62,9 @@ export function SiteFooter() {
           <Link to="/wedding-vendors" className="hover:text-ink">
             Vendors
           </Link>
+          <Link to="/promos" className="hover:text-ink">
+            Promos
+          </Link>
           <Link to="/rsvp" className="hover:text-ink">
             RSVP
           </Link>

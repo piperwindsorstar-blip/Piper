@@ -1,6 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { priceLabel } from '../../lib/rsvp/model.ts'
 import {
   findInvitation,
@@ -23,7 +23,14 @@ import { EnvelopeInvitation, InviteActions } from './invitation.tsx'
 export type HomeData = Awaited<ReturnType<typeof getRsvpHome>>
 type ShownHome = Exclude<HomeData, { entry: 'missing' } | { entry: 'unpaid' }>
 
-export function GuestHome({ data }: { data: HomeData }) {
+export function GuestHome({
+  data,
+  autoCode = '',
+}: {
+  data: HomeData
+  /** Invite code carried in the couple's shared link (?code=…). */
+  autoCode?: string
+}) {
   if (data.entry === 'missing') {
     return (
       <RsvpFrame>
@@ -43,21 +50,49 @@ export function GuestHome({ data }: { data: HomeData }) {
           RSVP
         </p>
         <h1 className="portal-display mt-3 text-4xl">{data.couple}</h1>
-        <p className="mt-4 text-[var(--text-muted)]">{`This guest link turns on when the ${priceLabel(data.cents) ?? ''} payment is recorded. It's free with a paid Piper date. A standalone RSVP is $40.`}</p>
+        <p className="mt-4 text-[var(--text-muted)]">{`This guest link turns on when the ${priceLabel(data.cents) ?? ''} payment is recorded. It's free with a paid Piper date. A standalone RSVP is $79.`}</p>
       </RsvpFrame>
     )
   }
-  if (data.entry === 'code') return <CodeGate slug={data.slug} home={data} />
+  if (data.entry === 'code')
+    return <CodeGate slug={data.slug} home={data} autoCode={autoCode} />
   if (data.entry === 'find') return <FindInvitation slug={data.slug} />
   return <WeddingHome data={data} />
 }
 
-function CodeGate({ slug, home }: { slug: string; home: ShownHome }) {
+function CodeGate({
+  slug,
+  home,
+  autoCode = '',
+}: {
+  slug: string
+  home: ShownHome
+  autoCode?: string
+}) {
   const unlock = useServerFn(unlockRsvpCode)
   const router = useRouter()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // A code that arrived inside the link is tried on its own, once, so the
+  // guest lands straight on the invitation.
+  const tried = useRef(false)
+  useEffect(() => {
+    if (!autoCode || tried.current) return
+    tried.current = true
+    setCode(autoCode)
+    setBusy(true)
+    void unlock({ data: { slug, code: autoCode } }).then(async (result) => {
+      if (result.ok) {
+        // The gate cookie is set; drop the code from the address bar.
+        window.history.replaceState(null, '', window.location.pathname)
+        await router.invalidate()
+      } else {
+        setError('That code does not match the invitation.')
+      }
+      setBusy(false)
+    })
+  }, [autoCode, slug, unlock, router])
   return (
     <RsvpFrame>
       <RsvpHeader />
@@ -236,8 +271,8 @@ export function FindInvitation({
   const [busy, setBusy] = useState(false)
   return (
     <RsvpFrame>
-      <RsvpHeader step="Step 1 of 3" />
-      <Steps step={1} />
+      <RsvpHeader step="Step 1 of 2" />
+      <Steps step={1} total={2} />
       <h1 className="portal-display text-4xl">Find your invitation</h1>
       <p className="mt-2 text-[var(--text-muted)]">
         Enter your name as it appears on the envelope. You&apos;ll be able to
@@ -287,7 +322,7 @@ export function FindInvitation({
           />
         </Field>
         <button className={rsvpButton} type="submit" disabled={busy}>
-          {found ? 'Try again' : 'Find my invitation'}
+          {busy ? 'Searching…' : found ? 'Search again' : 'Find my invitation'}
         </button>
       </form>
       {found ? (

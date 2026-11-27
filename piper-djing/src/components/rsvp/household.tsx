@@ -47,12 +47,41 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
   const save = useServerFn(saveHouseholdReply)
   const router = useRouter()
   const [guests, setGuests] = useState(data.party.guests)
-  const email = data.party.email
+  const [email, setEmail] = useState(data.party.email)
+  const [note, setNote] = useState(data.party.note)
   const [error, setError] = useState('')
 
   const hosts = guests.filter((guest) => !guest.isPlusOne)
   const tally = tallyGuests(data.events, guests)
   const [plus, setPlus] = useState(() => initialPlus(data))
+
+  // The live summary that replaced the old review screen: what the couple
+  // will see, kept current as the guest taps.
+  const summary = (() => {
+    const meals = new Map<string, number>()
+    const diets = new Map<string, number>()
+    const songs: string[] = []
+    const bump = (map: Map<string, number>, key: string) =>
+      map.set(key, (map.get(key) ?? 0) + 1)
+    for (const guest of hosts) {
+      const coming = data.events.some(
+        (event) => guest.replies[event.id] === 'attending',
+      )
+      if (!coming) continue
+      if (guest.meal) bump(meals, guest.meal)
+      for (const diet of guest.dietary) bump(diets, diet)
+      if (guest.song.trim()) songs.push(guest.song.trim())
+      const draft = plus[guest.id]
+      if (draft?.bringing && canBring(guest.id) && draft.meal) {
+        bump(meals, draft.meal)
+      }
+    }
+    const parts: string[] = [`${tally.attending} coming`]
+    for (const [meal, count] of meals) parts.push(`${meal} ×${count}`)
+    for (const [diet, count] of diets) parts.push(`${diet} ×${count}`)
+    if (tally.declined > 0) parts.push(`${tally.declined} can't make it`)
+    return { line: parts.join(' · '), songs }
+  })()
 
   function canBring(hostId: string) {
     const host = hosts.find((guest) => guest.id === hostId)
@@ -69,7 +98,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         slug: data.slug,
         token: data.party.token,
         email,
-        note: data.party.note,
+        note,
         final,
         guests: hosts.map((guest) => ({
           id: guest.id,
@@ -114,7 +143,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
 
   return (
     <RsvpFrame hidePhoto>
-      <RsvpHeader step="Step 2 of 3" />
+      <RsvpHeader step="Step 2 of 2" />
       <h1 className="sr-only">{`Invitation for ${data.party.name ?? ''}`}</h1>
       <EnvelopeInvitation
         view={data.invite}
@@ -122,7 +151,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
       >
       <InviteActions view={data.invite} />
       <div id="reply" className="mt-10 scroll-mt-6">
-      <Steps step={2} />
+      <Steps step={2} total={2} />
       <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
         REPLYING FOR
       </p>
@@ -212,31 +241,35 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                 </fieldset>
               ))}
               {mealEvent && !guest.isChild ? (
-                <div className="mt-4">
-                  <Field id={`${guest.id}-meal`} label="Dinner">
-                    <select
-                      id={`${guest.id}-meal`}
-                      className={rsvpField}
-                      value={guest.meal}
-                      onChange={(event) =>
-                        setGuests((current) =>
-                          current.map((item) =>
-                            item.id === guest.id
-                              ? { ...item, meal: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="">Choose a meal</option>
-                      {data.meals.map((meal) => (
-                        <option key={meal} value={meal}>
+                <fieldset className="mt-4">
+                  <legend className="text-sm text-[var(--text-muted)]">
+                    Dinner
+                  </legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {data.meals.map((meal) => {
+                      const on = guest.meal === meal
+                      return (
+                        <button
+                          key={meal}
+                          type="button"
+                          aria-pressed={on}
+                          className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                          onClick={() =>
+                            setGuests((current) =>
+                              current.map((item) =>
+                                item.id === guest.id
+                                  ? { ...item, meal: on ? '' : meal }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
                           {meal}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
               ) : null}
               {coming ? (
                 <fieldset className="mt-4">
@@ -342,19 +375,49 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
           )
         })}
       </div>
+      <div className="mt-6 grid gap-4">
+        <Field id="confirm-email" label="Email for a confirmation (optional)">
+          <input
+            id="confirm-email"
+            type="email"
+            autoComplete="email"
+            className={rsvpField}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <Field id="couple-note" label="Note to the couple (optional)">
+          <input
+            id="couple-note"
+            className={rsvpField}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+      </div>
       {error ? (
         <p className="mt-4 text-sm text-[var(--pink-soft)]" role="alert">
           {error}
         </p>
       ) : null}
-      <p className="mt-4 text-sm text-[var(--text-muted)]">
-        {tally.attending} attending · {tally.declined} can&apos;t make it
-      </p>
+      <div
+        aria-live="polite"
+        className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+      >
+        <p className="font-semibold">{summary.line}</p>
+        {summary.songs.length > 0 ? (
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            {summary.songs.length === 1
+              ? `Song: ${summary.songs[0]}`
+              : `Songs: ${summary.songs.join(' · ')}`}
+          </p>
+        ) : null}
+      </div>
       <ActionButton
         className={`${rsvpButton} mt-3`}
         wrapperClassName="grid"
-        busy="Saving…"
-        done="Saved"
+        busy="Sending…"
+        done="Sent"
         surface="dark"
         disabled={data.locked}
         disabledHint="Replies are closed."
@@ -377,20 +440,26 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
             return { ok: false, message }
           }
           setError('')
-          const result = await save(patch(false))
+          const result = await save(patch(true))
           if (!result.ok) {
             setError(result.error)
             return { ok: false, message: result.error }
           }
+          // The reply is saved before any email goes out, so a missing
+          // confirmation email never turns a sent RSVP into a failure.
           await router.navigate({
-            to: '/rsvp/$slug/p/$token/review',
+            to: '/rsvp/$slug/p/$token/done',
             params: { slug: data.slug, token: data.party.token },
+            search: { sent: result.mailed ? '1' : '' },
           })
-          return { ok: true, message: 'Saved.' }
+          return { ok: true, message: 'Sent.' }
         }}
       >
-        Review my RSVP →
+        Send replies
       </ActionButton>
+      <p className="mt-3 text-center text-sm text-[var(--text-faint)]">
+        {`You can change your answers until ${data.deadline || 'the deadline'} — just open this link again.`}
+      </p>
       <TheDay moments={data.day} />
       </div>
       </EnvelopeInvitation>
@@ -477,23 +546,27 @@ function PlusOneFields({
             />
           </Field>
           {meals.length > 0 ? (
-            <Field id={`${hostId}-plus-meal`} label="Meal">
-              <select
-                id={`${hostId}-plus-meal`}
-                className={rsvpField}
-                value={draft.meal}
-                onChange={(event) =>
-                  onChange({ ...draft, meal: event.target.value })
-                }
-              >
-                <option value="">Choose a meal</option>
-                {meals.map((meal) => (
-                  <option key={meal} value={meal}>
-                    {meal}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <fieldset>
+              <legend className="text-sm text-[var(--text-muted)]">Meal</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {meals.map((meal) => {
+                  const on = draft.meal === meal
+                  return (
+                    <button
+                      key={meal}
+                      type="button"
+                      aria-pressed={on}
+                      className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                      onClick={() =>
+                        onChange({ ...draft, meal: on ? '' : meal })
+                      }
+                    >
+                      {meal}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
           ) : null}
           <label
             className="text-sm text-[var(--text-muted)]"
@@ -526,163 +599,6 @@ function choiceClass(on: boolean, decline = false) {
   return `${base} border-emerald-400 bg-emerald-400/15 text-emerald-200 [.light_&]:text-emerald-800`
 }
 
-export function ReviewReply({ data }: { data: HouseholdData }) {
-  const save = useServerFn(saveHouseholdReply)
-  const router = useRouter()
-  const [email, setEmail] = useState(data.party.email)
-  const [note, setNote] = useState(data.party.note)
-  const [error, setError] = useState('')
-
-  return (
-    <RsvpFrame>
-      <RsvpHeader step="Step 3 of 3" />
-      <Steps step={3} />
-      <h1 className="portal-display text-4xl">Check your answers</h1>
-      <p className="mt-2 text-[var(--text-muted)]">{`You can change these until ${data.deadline || 'the deadline'}.`}</p>
-      <div className="mt-6 grid gap-4">
-        {data.events.map((event) => (
-          <section
-            key={event.id}
-            className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-                {event.name.toUpperCase()}
-              </h2>
-              <Link
-                to="/rsvp/$slug/p/$token"
-                params={{ slug: data.slug, token: data.party.token }}
-                className="min-h-11 text-sm text-[var(--pink-soft)]"
-              >
-                Edit
-              </Link>
-            </div>
-            <ul className="mt-3 grid gap-3">
-              {data.party.guests.map((guest) => (
-                <li
-                  key={guest.id}
-                  className="flex items-start justify-between gap-3"
-                >
-                  <span>
-                    <span className="block font-semibold">
-                      {`${guest.firstName ?? ''} ${guest.lastName ?? ''}${guest.isPlusOne ? ' (plus-one)' : ''}`}
-                    </span>
-                    <span className="text-sm text-[var(--text-muted)]">
-                      {[guest.meal, ...guest.dietary, guest.song]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    {event.asksMeal &&
-                    data.meals.length > 0 &&
-                    guest.replies[event.id] === 'attending' &&
-                    !guest.meal ? (
-                      <span className="block text-sm font-semibold text-[var(--pink-soft)]">
-                        No meal chosen yet. Tap Edit to pick one.
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className={
-                      guest.replies[event.id] === 'declined'
-                        ? 'text-sm text-rose-300 [.light_&]:text-rose-700'
-                        : 'text-sm text-emerald-300 [.light_&]:text-emerald-700'
-                    }
-                  >
-                    {guest.replies[event.id] === 'declined'
-                      ? "Can't make it"
-                      : guest.replies[event.id] === 'attending'
-                        ? 'Attending'
-                        : 'Not yet'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-      <form
-        className="mt-6 grid gap-4"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <Field id="confirm-email" label="Email for a confirmation (optional)">
-          <input
-            id="confirm-email"
-            type="email"
-            autoComplete="email"
-            className={rsvpField}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </Field>
-        <Field id="couple-note" label="Note to the couple (optional)">
-          <input
-            id="couple-note"
-            className={rsvpField}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </Field>
-        {error ? (
-          <p className="text-sm text-[var(--pink-soft)]" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <SaveReply
-          onRun={async () => {
-            setError('')
-            const result = await save({
-              data: {
-                slug: data.slug,
-                token: data.party.token,
-                email,
-                note,
-                final: true,
-                guests: data.party.guests.map((guest) => ({
-                  id: guest.id,
-                  replies: guest.replies,
-                  meal: guest.meal,
-                  dietary: guest.dietary,
-                  dietaryNote: guest.dietaryNote,
-                  song: guest.song,
-                  plusOneName: '',
-                })),
-                removePlusOneIds: [],
-                addPlusOne: null,
-              },
-            })
-            if (!result.ok) {
-              // The button shows the reason; no second copy above it.
-              return { ok: false, message: result.error }
-            }
-            // The reply is saved before any email goes out, so a missing
-            // confirmation email never turns a sent RSVP into a failure.
-            await router.navigate({
-              to: '/rsvp/$slug/p/$token/done',
-              params: { slug: data.slug, token: data.party.token },
-              search: { sent: result.mailed ? '1' : '' },
-            })
-            return { ok: true, message: 'Sent.' }
-          }}
-        />
-      </form>
-    </RsvpFrame>
-  )
-}
-
-function SaveReply({ onRun }: { onRun: () => Promise<RunResult> }) {
-  return (
-    <ActionButton
-      className={rsvpButton}
-      wrapperClassName="grid"
-      busy="Sending…"
-      done="Sent"
-      surface="dark"
-      onRun={onRun}
-    >
-      Send RSVP
-    </ActionButton>
-  )
-}
 
 export function ReplyDone({
   data,

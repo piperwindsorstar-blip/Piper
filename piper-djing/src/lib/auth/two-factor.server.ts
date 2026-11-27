@@ -68,19 +68,12 @@ const TABLES = [
   )`,
 ]
 
-let ready: Promise<void> | null = null
+let ready = false
 
-function ensureTables(): Promise<void> {
-  if (!ready) {
-    ready = queryBatch(TABLES.map((sql) => ({ sql }))).then(
-      () => undefined,
-      (error: unknown) => {
-        ready = null
-        throw error
-      },
-    )
-  }
-  return ready
+async function ensureTables(): Promise<void> {
+  if (ready) return
+  await queryBatch(TABLES.map((sql) => ({ sql })))
+  ready = true
 }
 
 /**

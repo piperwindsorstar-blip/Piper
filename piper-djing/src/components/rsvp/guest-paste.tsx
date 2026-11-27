@@ -4,9 +4,23 @@ import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRef, useState } from 'react'
 import { foldName } from '../../lib/rsvp/model.ts'
+import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
 import { partyLabel, splitPartyPaste } from '../../lib/rsvp/guest-list.ts'
-import { saveRsvpGuestList } from '../../lib/rsvp/rsvp.functions.ts'
-import { rsvpButton, rsvpButtonFit, rsvpField, rsvpGhost, useRsvpTheme } from './shell.tsx'
+import {
+  emailRsvpInvitations,
+  markRsvpReply,
+  removeRsvpParty,
+  saveRsvpGuestList,
+} from '../../lib/rsvp/rsvp.functions.ts'
+import {
+  rsvpButton,
+  rsvpButtonFit,
+  rsvpField,
+  rsvpGhost,
+  rsvpGhostFit,
+  useRsvpTheme,
+} from './shell.tsx'
+import { MealOptions } from './meal-options.tsx'
 
 type Row = {
   key: string
@@ -14,45 +28,91 @@ type Row = {
   name: string
   partyKey: string
   plusOneAllowed: boolean
+  isChild: boolean
+  altNames: string
 }
 
-type PartyGuest = {
-  id: string
-  firstName: string
-  lastName: string
-  isPlusOne: boolean
-  plusOneAllowed: boolean
+type PartyDraft = {
+  email: string
+  eventIds: string[]
 }
 
-type Party = {
-  id: string
-  name: string
-  token: string
-  guests: PartyGuest[]
-}
-
+/**
+ * The one guest editor. Everything a couple can do to a party lives in its
+ * card here: names, nicknames, child and plus-one flags, the reminder
+ * email, which events they are invited to, marking a reply by hand,
+ * emailing the invitation, the party's own link, and removing the party.
+ * The old party drawer is gone — this list replaced it.
+ */
 export function GuestPaste({
   parties,
   publicLink,
+  events,
+  meals,
+  invited,
+  visiblePartyIds,
 }: {
-  parties: Party[]
+  parties: RsvpParty[]
   publicLink: string
+  events: RsvpEvent[]
+  meals: string[]
+  invited: Record<string, string>
+  /** When given, only these saved parties render (search/filter on the Guests page). Draft parties always render. */
+  visiblePartyIds?: string[] | null
 }) {
   const save = useServerFn(saveRsvpGuestList)
+  const removeParty = useServerFn(removeRsvpParty)
   const router = useRouter()
   const surface = useRsvpTheme()
   const draft = useRef(0)
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(parties))
+  const [partyDrafts, setPartyDrafts] = useState<Record<string, PartyDraft>>(
+    () => draftsFrom(parties, events),
+  )
   const [paste, setPaste] = useState('')
   // Parties already saved start folded, so a long list stays short. New ones open.
   const [closed, setClosed] = useState<string[]>(() =>
     parties.map((party) => party.id),
   )
   const [notice, setNotice] = useState('')
+  // Party cards open clean — names and the two checkboxes. The rest
+  // (nicknames, reminder email, invited-to, link, mark reply, remove)
+  // sits behind one "More for this party" toggle per card.
+  const [moreOpen, setMoreOpen] = useState<string[]>([])
+  const [copiedKey, setCopiedKey] = useState('')
+  // The email each party had the last time the list saved successfully.
+  // The Email invitation button reads this first: its enabled state should
+  // not have to wait for the page data to refresh after a save.
+  const [savedEmails, setSavedEmails] = useState<Record<string, string>>({})
+  const [removeArmed, setRemoveArmed] = useState('')
+  const [removing, setRemoving] = useState('')
+  const removeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const enabledIds = events.filter((event) => event.enabled).map((e) => e.id)
+  const byId = new Map(parties.map((party) => [party.id, party]))
 
   function nextKey(prefix: string) {
     draft.current += 1
     return `${prefix}-${draft.current}`
+  }
+
+  function openDraft(partyKey: string) {
+    setPartyDrafts((current) =>
+      current[partyKey]
+        ? current
+        : { ...current, [partyKey]: { email: '', eventIds: enabledIds } },
+    )
+  }
+
+  function patchDraft(partyKey: string, patch: Partial<PartyDraft>) {
+    setPartyDrafts((current) => ({
+      ...current,
+      [partyKey]: {
+        email: current[partyKey]?.email ?? '',
+        eventIds: current[partyKey]?.eventIds ?? enabledIds,
+        ...patch,
+      },
+    }))
   }
 
   function addParties(raw: string) {
@@ -67,6 +127,7 @@ export function GuestPaste({
       rows.map((row) => foldName(row.name)).filter((key) => key !== ''),
     )
     const added: Row[] = []
+    const newKeys: string[] = []
     let skipped = 0
     let partiesAdded = 0
     for (const names of lines) {
@@ -86,12 +147,18 @@ export function GuestPaste({
           name,
           partyKey,
           plusOneAllowed: false,
+          isChild: false,
+          altNames: '',
         })
         inParty += 1
       }
-      if (inParty > 0) partiesAdded += 1
+      if (inParty > 0) {
+        partiesAdded += 1
+        newKeys.push(partyKey)
+      }
     }
     setRows([...rows, ...added])
+    for (const key of newKeys) openDraft(key)
     setPaste('')
     setNotice(
       [
@@ -107,6 +174,7 @@ export function GuestPaste({
 
   function addBlankParty() {
     const partyKey = nextKey('group')
+    openDraft(partyKey)
     setRows((current) => [
       ...current,
       {
@@ -115,6 +183,8 @@ export function GuestPaste({
         name: '',
         partyKey,
         plusOneAllowed: false,
+        isChild: false,
+        altNames: '',
       },
     ])
   }
@@ -128,6 +198,8 @@ export function GuestPaste({
         name: '',
         partyKey,
         plusOneAllowed: false,
+        isChild: false,
+        altNames: '',
       },
     ])
   }
@@ -138,13 +210,37 @@ export function GuestPaste({
     )
   }
 
+  function dropParty(partyKey: string) {
+    setRows((current) => current.filter((item) => item.partyKey !== partyKey))
+    setPartyDrafts((current) => {
+      const next = { ...current }
+      delete next[partyKey]
+      return next
+    })
+  }
+
+  function removeSavedParty(partyKey: string) {
+    if (removeArmed !== partyKey) {
+      setRemoveArmed(partyKey)
+      if (removeTimer.current) clearTimeout(removeTimer.current)
+      removeTimer.current = setTimeout(() => setRemoveArmed(''), 4000)
+      return
+    }
+    if (removeTimer.current) clearTimeout(removeTimer.current)
+    setRemoveArmed('')
+    setRemoving(partyKey)
+    void removeParty({ data: { id: partyKey } }).then(async () => {
+      setRemoving('')
+      await router.invalidate()
+    })
+  }
+
   const groups = new Map<string, Row[]>()
   for (const row of rows) {
     const list = groups.get(row.partyKey) ?? []
     list.push(row)
     groups.set(row.partyKey, list)
   }
-  const tokens = new Map(parties.map((party) => [party.id, party.token]))
 
   return (
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -153,7 +249,7 @@ export function GuestPaste({
         Type or paste one party per line. Put a comma between people who share
         an RSVP, like <em>Liz Miller, David Miller, Nora Miller</em>. Each party
         gets its own card and one link, and anyone in it can answer for the
-        others.
+        others. Open a party&apos;s card to change anything about it.
       </p>
       <label className="mt-4 block text-sm" htmlFor="guest-paste">
         One party per line
@@ -196,13 +292,25 @@ export function GuestPaste({
       ) : null}
       <div className="mt-5 grid gap-3">
         {[...groups.entries()].map(([partyKey, members]) => {
+          const saved = byId.get(partyKey)
+          if (
+            saved &&
+            visiblePartyIds != null &&
+            !visiblePartyIds.includes(partyKey)
+          ) {
+            return null
+          }
           const open = !closed.includes(partyKey)
           const title =
-            partyLabel(members.map((row) => row.name)) || 'New party'
+            partyLabel(members.map((row) => row.name)) ||
+            saved?.name ||
+            'New party'
           const count = members.filter((row) => row.name.trim()).length
-          const token = members
-            .map((row) => tokens.get(row.partyKey))
-            .find((value) => Boolean(value))
+          const partyDraft = partyDrafts[partyKey] ?? {
+            email: '',
+            eventIds: enabledIds,
+          }
+          const more = moreOpen.includes(partyKey)
           return (
             <article
               key={partyKey}
@@ -211,7 +319,7 @@ export function GuestPaste({
               <button
                 type="button"
                 aria-expanded={open}
-                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left"
+                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left"
                 onClick={() =>
                   setClosed((current) =>
                     open
@@ -224,13 +332,35 @@ export function GuestPaste({
                   <span className="block truncate font-semibold">{title}</span>
                   <span className="text-xs text-[var(--text-muted)]">
                     {`${count ?? ''} ${count === 1 ? 'guest' : 'guests'}`}
+                    {saved && invited[partyKey]
+                      ? ` · ✓ Invitation sent ${shortWhen(invited[partyKey] ?? '')}`
+                      : ''}
                   </span>
                 </span>
-                <span
-                  aria-hidden="true"
-                  className={`shrink-0 text-[var(--text-muted)] transition ${open ? 'rotate-180' : ''}`}
-                >
-                  ▾
+                <span className="flex shrink-0 items-center gap-2">
+                  {saved ? (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        saved.lastRepliedAt
+                          ? saved.phoneReply
+                            ? 'bg-sky-400/15 text-sky-300 [.light_&]:text-sky-700'
+                            : 'bg-emerald-400/15 text-emerald-300 [.light_&]:text-emerald-700'
+                          : 'bg-amber-400/15 text-amber-300 [.light_&]:text-amber-700'
+                      }`}
+                    >
+                      {saved.lastRepliedAt
+                        ? saved.phoneReply
+                          ? 'Marked by you'
+                          : 'Replied'
+                        : 'Waiting'}
+                    </span>
+                  ) : null}
+                  <span
+                    aria-hidden="true"
+                    className={`text-[var(--text-muted)] transition ${open ? 'rotate-180' : ''}`}
+                  >
+                    ▾
+                  </span>
                 </span>
               </button>
               {open ? (
@@ -261,23 +391,51 @@ export function GuestPaste({
                             ✕
                           </button>
                         </div>
-                        <label className="flex min-h-9 items-center gap-2 pl-1 text-sm text-[var(--text-muted)]">
+                        <div className="flex flex-wrap gap-x-5">
+                          <label className="flex min-h-9 items-center gap-2 pl-1 text-sm text-[var(--text-muted)]">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--pink)]"
+                              checked={row.isChild}
+                              onChange={(event) =>
+                                patchRow(row.key, {
+                                  isChild: event.target.checked,
+                                })
+                              }
+                            />
+                            Child
+                          </label>
+                          <label className="flex min-h-9 items-center gap-2 pl-1 text-sm text-[var(--text-muted)]">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--pink)]"
+                              checked={row.plusOneAllowed}
+                              onChange={(event) =>
+                                patchRow(row.key, {
+                                  plusOneAllowed: event.target.checked,
+                                })
+                              }
+                            />
+                            Allow a plus-one
+                          </label>
+                        </div>
+                        {more ? (
                           <input
-                            type="checkbox"
-                            className="h-4 w-4 accent-[var(--pink)]"
-                            checked={row.plusOneAllowed}
+                            className={`${rsvpField} mt-1`}
+                            aria-label={`Other names for ${row.name || 'this guest'}`}
+                            placeholder="Also finds them by — Bill, Will"
+                            value={row.altNames}
                             onChange={(event) =>
                               patchRow(row.key, {
-                                plusOneAllowed: event.target.checked,
+                                altNames: event.target.value,
                               })
                             }
                           />
-                          Allow a plus-one
-                        </label>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5">
                     <button
                       type="button"
                       className="min-h-11 text-sm font-semibold text-[var(--pink-soft)]"
@@ -285,26 +443,126 @@ export function GuestPaste({
                     >
                       + Add a name
                     </button>
-                    {token ? (
-                      <a
-                        className="min-h-11 content-center text-sm text-[var(--text-muted)] underline"
-                        href={`${publicLink}/p/${token}`}
-                      >
-                        This party&apos;s link
-                      </a>
-                    ) : null}
                     <button
                       type="button"
                       className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                      aria-expanded={more}
                       onClick={() =>
-                        setRows((current) =>
-                          current.filter((item) => item.partyKey !== partyKey),
+                        setMoreOpen((current) =>
+                          more
+                            ? current.filter((key) => key !== partyKey)
+                            : [...current, partyKey],
                         )
                       }
                     >
-                      Remove party
+                      {more ? 'Less for this party' : 'More for this party'}
                     </button>
                   </div>
+                  {more ? (
+                    <>
+                  <label
+                    className="mt-2 block text-sm"
+                    htmlFor={`party-email-${partyKey}`}
+                  >
+                    Email for reminders
+                    <input
+                      id={`party-email-${partyKey}`}
+                      type="email"
+                      className={`${rsvpField} mt-1`}
+                      value={partyDraft.email}
+                      onChange={(event) =>
+                        patchDraft(partyKey, { email: event.target.value })
+                      }
+                    />
+                  </label>
+                  {events.length > 1 ? (
+                    <fieldset className="mt-3">
+                      <legend className="text-sm text-[var(--text-muted)]">
+                        Invited to
+                      </legend>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {events.map((event) => {
+                          const on = partyDraft.eventIds.includes(event.id)
+                          return (
+                            <button
+                              key={event.id}
+                              type="button"
+                              aria-pressed={on}
+                              className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                              onClick={() =>
+                                patchDraft(partyKey, {
+                                  eventIds: on
+                                    ? partyDraft.eventIds.filter(
+                                        (id) => id !== event.id,
+                                      )
+                                    : [...partyDraft.eventIds, event.id],
+                                })
+                              }
+                            >
+                              {event.name}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+                    {saved ? (
+                      <>
+                        <a
+                          className="min-h-11 content-center text-sm text-[var(--text-muted)] underline"
+                          href={`${publicLink}/p/${saved.token}`}
+                        >
+                          This party&apos;s link
+                        </a>
+                        <button
+                          type="button"
+                          className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                          onClick={() => {
+                            void navigator.clipboard
+                              .writeText(`${publicLink}/p/${saved.token}`)
+                              .then(() => setCopiedKey(partyKey))
+                          }}
+                        >
+                          {copiedKey === partyKey ? 'Copied' : 'Copy link'}
+                        </button>
+                      </>
+                    ) : null}
+                    {saved ? (
+                      <button
+                        type="button"
+                        className="min-h-11 text-sm font-semibold text-[var(--pink-soft)]"
+                        disabled={removing === partyKey}
+                        onClick={() => removeSavedParty(partyKey)}
+                      >
+                        {removing === partyKey
+                          ? 'Removing…'
+                          : removeArmed === partyKey
+                            ? 'Tap again to remove this party'
+                            : 'Remove party'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                        onClick={() => dropParty(partyKey)}
+                      >
+                        Remove party
+                      </button>
+                    )}
+                  </div>
+                  {saved ? (
+                    <>
+                      <MarkReply party={saved} events={events} meals={meals} />
+                      <EmailPartyButton
+                        partyId={saved.id}
+                        email={savedEmails[saved.id] ?? saved.email}
+                        invitedAt={invited[saved.id] ?? ''}
+                      />
+                    </>
+                  ) : null}
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </article>
@@ -313,6 +571,9 @@ export function GuestPaste({
         {rows.length === 0 ? (
           <p className="text-sm text-[var(--text-muted)]">No guests yet.</p>
         ) : null}
+      </div>
+      <div className="mt-5">
+        <MealOptions meals={meals} />
       </div>
       <p className="mt-4 text-sm text-[var(--text-muted)]">
         Each guest who says yes picks their own meal. A party does not share one
@@ -325,6 +586,15 @@ export function GuestPaste({
         done="Saved"
         surface={surface}
         onRun={async (): Promise<RunResult> => {
+          const partyPayload = Object.entries(partyDrafts)
+            .filter(([partyKey]) =>
+              rows.some((row) => row.partyKey === partyKey),
+            )
+            .map(([id, partyDraft]) => ({
+              id,
+              email: partyDraft.email,
+              eventIds: partyDraft.eventIds,
+            }))
           const result = await save({
             data: {
               guests: rows.map((row) => ({
@@ -332,7 +602,13 @@ export function GuestPaste({
                 name: row.name,
                 partyId: row.partyKey,
                 plusOneAllowed: row.plusOneAllowed,
+                isChild: row.isChild,
+                altNames: row.altNames
+                  .split(',')
+                  .map((name) => name.trim())
+                  .filter(Boolean),
               })),
+              parties: partyPayload,
             },
           })
           if (!result.ok) {
@@ -340,6 +616,12 @@ export function GuestPaste({
               'error' in result ? result.error : 'Could not save the list.'
             return { ok: false, message }
           }
+          setSavedEmails((current) => ({
+            ...current,
+            ...Object.fromEntries(
+              partyPayload.map((party) => [party.id, party.email]),
+            ),
+          }))
           await router.invalidate()
           return { ok: true, message: 'Saved.' }
         }}
@@ -350,7 +632,7 @@ export function GuestPaste({
   )
 }
 
-function rowsFrom(parties: Party[]): Row[] {
+function rowsFrom(parties: RsvpParty[]): Row[] {
   const rows: Row[] = []
   for (const party of parties) {
     for (const guest of party.guests) {
@@ -361,8 +643,289 @@ function rowsFrom(parties: Party[]): Row[] {
         name: `${guest.firstName} ${guest.lastName}`.trim(),
         partyKey: party.id,
         plusOneAllowed: guest.plusOneAllowed,
+        isChild: guest.isChild,
+        altNames: guest.altNames.join(', '),
       })
     }
   }
   return rows
+}
+
+function draftsFrom(
+  parties: RsvpParty[],
+  events: RsvpEvent[],
+): Record<string, PartyDraft> {
+  const enabled = events.filter((event) => event.enabled).map((e) => e.id)
+  const drafts: Record<string, PartyDraft> = {}
+  for (const party of parties) {
+    drafts[party.id] = {
+      email: party.email,
+      eventIds: party.eventIds.length > 0 ? [...party.eventIds] : enabled,
+    }
+  }
+  return drafts
+}
+
+type Reply = 'attending' | 'declined' | 'pending'
+
+/**
+ * For a phone call or a paper card: the couple marks each guest's reply
+ * (and dinner) themselves. Saves straight to the list; no email is sent.
+ */
+function MarkReply({
+  party,
+  events,
+  meals,
+}: {
+  party: RsvpParty
+  events: RsvpEvent[]
+  meals: string[]
+}) {
+  const mark = useServerFn(markRsvpReply)
+  const router = useRouter()
+  const surface = useRsvpTheme()
+  const invited = events.filter((event) => party.eventIds.includes(event.id))
+  const [open, setOpen] = useState(false)
+  const [guests, setGuests] = useState(() =>
+    party.guests.map((guest) => ({
+      id: guest.id,
+      name: `${guest.firstName} ${guest.lastName}`.trim() || 'Guest',
+      isChild: guest.isChild,
+      meal: guest.meal,
+      replies: Object.fromEntries(
+        invited.map((event) => {
+          const value = guest.replies[event.id]
+          return [
+            event.id,
+            (value === 'attending' || value === 'declined'
+              ? value
+              : 'pending') as Reply,
+          ]
+        }),
+      ) as Record<string, Reply>,
+    })),
+  )
+  if (invited.length === 0 || party.guests.length === 0) return null
+  const setReply = (index: number, eventId: string, value: Reply) =>
+    setGuests((current) =>
+      current.map((guest, at) =>
+        at === index
+          ? { ...guest, replies: { ...guest.replies, [eventId]: value } }
+          : guest,
+      ),
+    )
+  return (
+    <section className="mt-5 rounded-2xl border border-[var(--border)] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">Mark their reply</h3>
+        <button
+          type="button"
+          className="min-h-11 px-2 text-sm text-[var(--pink-soft)] underline underline-offset-4"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? 'Hide' : party.phoneReply ? 'Change' : 'Mark reply'}
+        </button>
+      </div>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        Got their answer by phone or a paper card? Mark it here. No email is
+        sent.
+      </p>
+      {open ? (
+        <div className="mt-3 grid gap-3">
+          {guests.map((guest, index) => {
+            const wantsMeal =
+              !guest.isChild &&
+              meals.length > 0 &&
+              invited.some(
+                (event) =>
+                  event.asksMeal && guest.replies[event.id] === 'attending',
+              )
+            return (
+              <div
+                key={guest.id}
+                className="grid gap-2 rounded-xl border border-[var(--border)] p-3"
+              >
+                <p className="font-semibold">{guest.name}</p>
+                {invited.map((event) => (
+                  <fieldset key={event.id} className="grid gap-1">
+                    <legend className="text-sm text-[var(--text-muted)]">
+                      {invited.length > 1 ? event.name : 'Coming?'}
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          ['attending', 'Attending'],
+                          ['declined', 'Not attending'],
+                          ['pending', 'No reply'],
+                        ] as const
+                      ).map(([value, label]) => {
+                        const on = guest.replies[event.id] === value
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={on}
+                            className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)]'}`}
+                            onClick={() => setReply(index, event.id, value)}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+                {wantsMeal ? (
+                  <fieldset>
+                    <legend className="text-sm text-[var(--text-muted)]">
+                      Dinner
+                    </legend>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {meals.map((meal) => {
+                        const on = guest.meal === meal
+                        return (
+                          <button
+                            key={meal}
+                            type="button"
+                            aria-pressed={on}
+                            className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                            onClick={() =>
+                              setGuests((current) =>
+                                current.map((item, at) =>
+                                  at === index
+                                    ? { ...item, meal: on ? '' : meal }
+                                    : item,
+                                ),
+                              )
+                            }
+                          >
+                            {meal}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+              </div>
+            )
+          })}
+          <ActionButton
+            className={rsvpButton}
+            wrapperClassName="grid"
+            busy="Saving…"
+            done="Saved"
+            surface={surface}
+            onRun={async (): Promise<RunResult> => {
+              const result = await mark({
+                data: {
+                  partyId: party.id,
+                  guests: guests.map((guest) => ({
+                    id: guest.id,
+                    replies: guest.replies,
+                    meal: guest.meal,
+                  })),
+                },
+              })
+              if (!result.ok) {
+                return {
+                  ok: false,
+                  message:
+                    'error' in result
+                      ? result.error
+                      : 'Could not save that reply.',
+                }
+              }
+              await router.invalidate()
+              return { ok: true, message: 'Reply saved. No email was sent.' }
+            }}
+          >
+            Save reply
+          </ActionButton>
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+function EmailPartyButton({
+  partyId,
+  email,
+  invitedAt,
+}: {
+  partyId: string
+  email: string
+  invitedAt: string
+}) {
+  const send = useServerFn(emailRsvpInvitations)
+  const router = useRouter()
+  const surface = useRsvpTheme()
+  const [sentAt, setSentAt] = useState(invitedAt)
+  const hasEmail = email.includes('@')
+  const last = sentAt || invitedAt
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <ActionButton
+        className={`${rsvpGhostFit}`}
+        busy="Sending…"
+        done="Sent"
+        surface={surface}
+        disabled={!hasEmail}
+        disabledHint="Add an email for this party first."
+        onRun={async (): Promise<RunResult> => {
+          try {
+            const result = await send({ data: { partyId } })
+            if (result.ok && result.sentAt) setSentAt(result.sentAt)
+            await router.invalidate()
+            return { ok: result.ok, message: result.detail }
+          } catch {
+            return { ok: false, message: 'The invitation did not send.' }
+          }
+        }}
+      >
+        Email invitation
+      </ActionButton>
+      {last ? (
+        <span className="text-sm text-emerald-500" role="status">{`✓ Sent ${shortWhen(last) ?? ''}`}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+const TORONTO = 'America/Toronto'
+
+function dayStamp(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TORONTO,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+function shortWhen(iso: string): string {
+  const then = new Date(iso)
+  if (Number.isNaN(then.getTime())) return ''
+  const now = new Date()
+  const stamp = dayStamp(then)
+  if (stamp === dayStamp(now)) {
+    return `today ${new Intl.DateTimeFormat('en-US', {
+      timeZone: TORONTO,
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(then)}`
+  }
+  if (stamp === dayStamp(new Date(now.getTime() - 86_400_000))) {
+    return `yesterday ${new Intl.DateTimeFormat('en-US', {
+      timeZone: TORONTO,
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(then)}`
+  }
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO,
+    month: 'short',
+    day: 'numeric',
+  }).format(then)
 }

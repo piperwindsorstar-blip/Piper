@@ -23,9 +23,9 @@ export const Route = createFileRoute('/terms')({
         'property' in item && item.property === 'og:image'
           ? { property: 'og:image', content: WEDDING_OG_IMAGE }
           : 'property' in item && item.property === 'og:image:width'
-            ? { property: 'og:image:width', content: '1152' }
+            ? { property: 'og:image:width', content: '1200' }
             : 'property' in item && item.property === 'og:image:height'
-              ? { property: 'og:image:height', content: '864' }
+              ? { property: 'og:image:height', content: '630' }
               : item,
       ),
     }

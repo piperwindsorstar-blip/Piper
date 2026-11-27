@@ -86,9 +86,9 @@ export const Route = createFileRoute('/book')({
           'property' in item && item.property === 'og:image'
             ? { property: 'og:image', content: WEDDING_OG_IMAGE }
             : 'property' in item && item.property === 'og:image:width'
-              ? { property: 'og:image:width', content: '1152' }
+              ? { property: 'og:image:width', content: '1200' }
               : 'property' in item && item.property === 'og:image:height'
-                ? { property: 'og:image:height', content: '864' }
+                ? { property: 'og:image:height', content: '630' }
                 : item,
         ),
         { name: 'theme-color', content: '#FFFFFF' },
@@ -168,6 +168,7 @@ function BookPage() {
         venueStreet: String(form.get('venueStreet') ?? ''),
         referral: String(form.get('referral') ?? ''),
         message: String(form.get('message') ?? ''),
+        company: String(form.get('company') ?? ''),
       },
     })
     if (!result.ok) {
@@ -209,6 +210,7 @@ function BookPage() {
         venueTwoStreet: String(form.get('venueTwoStreet') ?? ''),
         referral: String(form.get('referral') ?? ''),
         message: String(form.get('message') ?? ''),
+        company: String(form.get('company') ?? ''),
       },
     })
     if (!result.ok) {
@@ -232,7 +234,7 @@ function BookPage() {
         <main>
           <section className="bp-full bp-pad bp-banner">
             <img
-              src="/photos/wedding-first-dance.jpg"
+              src="/photos/wedding-first-dance-2.jpg"
               alt=""
               className="bp-bg"
               style={{ objectPosition: '50% 30%' }}
@@ -313,6 +315,22 @@ function BookPage() {
               }}
             >
               <p className="font-display text-2xl font-bold">{eventType}</p>
+              {/* Honeypot: hidden from people, filled by bots. A filled
+                  company field is dropped silently on the server. */}
+              <div
+                aria-hidden="true"
+                className="absolute -left-[9999px] h-px w-px overflow-hidden"
+              >
+                <label>
+                  Company
+                  <input
+                    name="company"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
               <label className="text-sm font-medium">
                 Contact name
                 <input name="name" required autoComplete="name" className={field} />
@@ -397,6 +415,22 @@ function BookPage() {
                 void sendTheWedding(new FormData(event.currentTarget))
               }}
             >
+              {/* Honeypot: hidden from people, filled by bots. A filled
+                  company field is dropped silently on the server. */}
+              <div
+                aria-hidden="true"
+                className="absolute -left-[9999px] h-px w-px overflow-hidden"
+              >
+                <label>
+                  Company
+                  <input
+                    name="company"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
               <fieldset className="grid gap-4 sm:grid-cols-2">
                 <legend className="text-sm font-medium">First partner</legend>
                 <label className="text-sm font-medium">

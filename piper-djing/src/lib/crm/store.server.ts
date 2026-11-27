@@ -76,17 +76,17 @@ import type { LineItem } from './line-items.ts'
  * server instance instead of on every request. On the live Worker every query is
  * a round trip to the Book, and repeating these on each desk load made the desk
  * take about ten seconds to open. A step that fails runs again next time.
+ *
+ * The "ran" mark is a plain flag, never the step's promise: a promise created
+ * by one request can never settle in a later one on Cloudflare, so handing a
+ * cached promise to the next request can wedge every load that waits on it.
  */
 function once(step: () => Promise<void>): () => Promise<void> {
-  let ran: Promise<void> | null = null
-  return () => {
-    if (!ran) {
-      ran = step().catch((error: unknown) => {
-        ran = null
-        throw error
-      })
-    }
-    return ran
+  let ran = false
+  return async () => {
+    if (ran) return
+    await step()
+    ran = true
   }
 }
 
@@ -189,6 +189,8 @@ export type LeadView = {
   withStag: boolean
   stagDate: string | null
   message: string
+  /** Piper has answered this inquiry; clears it from the badge and Today list. */
+  responded: boolean
   /** From the event form on /book; empty for older inquiries. */
   venueName?: string
   venueStreet?: string
@@ -564,39 +566,34 @@ async function ensurePaymentColumnsStep(): Promise<void> {
   }
 }
 
-let travelColumnsReady: Promise<void> | null = null
+let travelColumnsReady = false
 
 /** The travel columns on bookings, added once per Worker. */
-function ensureTravelColumns(): Promise<void> {
-  if (!travelColumnsReady) {
-    travelColumnsReady = (async () => {
-      try {
-        await query('SELECT travel_source FROM bookings LIMIT 0')
-        return
-      } catch {
-        // Missing: add them below.
-      }
-      for (const [name, definition] of [
-        ['travel_km_tenths', 'integer'],
-        ['travel_fee_cents', 'integer'],
-        ['travel_hotel', 'integer NOT NULL DEFAULT 0'],
-        ['travel_source', "text NOT NULL DEFAULT ''"],
-        ['travel_address', "text NOT NULL DEFAULT ''"],
-        ['travel_error', "text NOT NULL DEFAULT ''"],
-      ] as const) {
-        try {
-          await query(`ALTER TABLE bookings ADD COLUMN ${name} ${definition}`)
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          if (!/duplicate column|already exists/i.test(message)) throw error
-        }
-      }
-    })().catch((error: unknown) => {
-      travelColumnsReady = null
-      throw error
-    })
+async function ensureTravelColumns(): Promise<void> {
+  if (travelColumnsReady) return
+  try {
+    await query('SELECT travel_source FROM bookings LIMIT 0')
+    travelColumnsReady = true
+    return
+  } catch {
+    // Missing: add them below.
   }
-  return travelColumnsReady
+  for (const [name, definition] of [
+    ['travel_km_tenths', 'integer'],
+    ['travel_fee_cents', 'integer'],
+    ['travel_hotel', 'integer NOT NULL DEFAULT 0'],
+    ['travel_source', "text NOT NULL DEFAULT ''"],
+    ['travel_address', "text NOT NULL DEFAULT ''"],
+    ['travel_error', "text NOT NULL DEFAULT ''"],
+  ] as const) {
+    try {
+      await query(`ALTER TABLE bookings ADD COLUMN ${name} ${definition}`)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (!/duplicate column|already exists/i.test(message)) throw error
+    }
+  }
+  travelColumnsReady = true
 }
 
 async function bookingRows(): Promise<BookingRow[]> {
@@ -2382,6 +2379,7 @@ async function ensureLeadColumnsStep(): Promise<void> {
   await addLeadColumn('venue_two_name', "text NOT NULL DEFAULT ''")
   await addLeadColumn('venue_two_street', "text NOT NULL DEFAULT ''")
   await addLeadColumn('referral', "text NOT NULL DEFAULT ''")
+  await addLeadColumn('responded', 'integer NOT NULL DEFAULT 0')
 }
 
 async function addLeadColumn(name: string, definition: string): Promise<void> {
@@ -2408,6 +2406,7 @@ export async function listLeads(): Promise<LeadView[]> {
     with_stag: unknown
     stag_date: string | null
     message: string
+    responded?: unknown
     venue_name?: string | null
     venue_street?: string | null
   }>('SELECT * FROM leads ORDER BY id DESC')
@@ -2423,6 +2422,7 @@ export async function listLeads(): Promise<LeadView[]> {
     withStag: flag(row.with_stag),
     stagDate: row.stag_date,
     message: row.message,
+    responded: flag(row.responded),
     venueName: (row.venue_name ?? '').trim(),
     venueStreet: (row.venue_street ?? '').trim(),
   }))
@@ -2491,6 +2491,19 @@ export async function removeLead(id: number): Promise<void> {
   const rows = await query<{ id: number }>(
     'DELETE FROM leads WHERE id = $1 RETURNING id',
     [leadId],
+  )
+  if (!rows.at(0)) throw new Error('That inquiry is not on the desk.')
+}
+
+export async function setLeadResponded(
+  id: number,
+  responded: boolean,
+): Promise<void> {
+  const leadId = positiveId(id, 'That inquiry is not on the desk.')
+  await ensureLeadColumns()
+  const rows = await query<{ id: number }>(
+    'UPDATE leads SET responded = $1 WHERE id = $2 RETURNING id',
+    [responded ? 1 : 0, leadId],
   )
   if (!rows.at(0)) throw new Error('That inquiry is not on the desk.')
 }
@@ -2751,17 +2764,13 @@ async function ensureReviewsStep(): Promise<void> {
   await addReviewColumn('external_id', `text NOT NULL DEFAULT ''`)
 }
 
-let reviewsReady: Promise<void> | null = null
+let reviewsReady = false
 
 /** The reviews table and its newer columns, checked once per Worker. */
-function reviewsOnce(): Promise<void> {
-  if (!reviewsReady) {
-    reviewsReady = ensureReviews().catch((error: unknown) => {
-      reviewsReady = null
-      throw error
-    })
-  }
-  return reviewsReady
+async function reviewsOnce(): Promise<void> {
+  if (reviewsReady) return
+  await ensureReviews()
+  reviewsReady = true
 }
 
 type ReviewRow = {

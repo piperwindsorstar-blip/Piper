@@ -22,8 +22,12 @@ import {
   noteWrongTry,
   triesLocked,
 } from '../auth/session.server.ts'
-import { coupleSlugFromCookie, rememberCoupleSlug } from './session.server.ts'
-import { lookupSongs } from './song-search.ts'
+import {
+  coupleSlugFromCookie,
+  forgetCoupleSlug,
+  rememberCoupleSlug,
+} from './session.server.ts'
+import { lookupSongs, resolveSongLink } from './song-search.ts'
 
 export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
   const slug = await coupleSlugFromCookie()
@@ -42,6 +46,20 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
     shareOn: share.on,
   }
 })
+
+/**
+ * A couple's /c/<slug> link must open that couple's plan, never whichever
+ * plan this browser happened to open first. When the browser is holding a
+ * different couple's plan, drop it so the passcode gate asks for this link's
+ * passcode instead of silently showing the other plan.
+ */
+export const resolveCoupleLink = createServerFn({ method: 'GET' })
+  .validator((data: { slug: string }) => data)
+  .handler(async ({ data }) => {
+    const current = await coupleSlugFromCookie()
+    if (current && current !== data.slug) await forgetCoupleSlug()
+    return { ok: true as const }
+  })
 
 export const openPortalPasscode = createServerFn({ method: 'POST' })
   .validator((data: { passcode: string }) => data)
@@ -173,6 +191,20 @@ export const searchSongs = createServerFn({ method: 'POST' })
       return await lookupSongs(data.query)
     } catch {
       return []
+    }
+  })
+
+export const resolveLink = createServerFn({ method: 'POST' })
+  .validator((data: { link: string }) => {
+    const link = typeof data.link === 'string' ? data.link : ''
+    return { link: link.slice(0, 300) }
+  })
+  .handler(async ({ data }) => {
+    if (!(await coupleSlugFromCookie()) && !(await isDesk())) return null
+    try {
+      return await resolveSongLink(data.link)
+    } catch {
+      return null
     }
   })
 

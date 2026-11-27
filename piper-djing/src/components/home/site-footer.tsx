@@ -20,6 +20,7 @@ export function SiteFooter() {
           <Link to="/weddings">Weddings</Link>
           <Link to="/faq">FAQ</Link>
           <Link to="/wedding-vendors">Vendors</Link>
+          <Link to="/promos">Promos</Link>
           <Link to="/contact">Contact</Link>
           <a href={LINKS.review} target="_blank" rel="noreferrer">
             Google reviews

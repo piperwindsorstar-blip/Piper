@@ -34,16 +34,12 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS fin_setup (key text PRIMARY KEY)`,
 ]
 
-let ready: Promise<void> | null = null
+let ready = false
 
-function ensureFin(): Promise<void> {
-  if (!ready) {
-    ready = setUp().catch((error: unknown) => {
-      ready = null
-      throw error
-    })
-  }
-  return ready
+async function ensureFin(): Promise<void> {
+  if (ready) return
+  await setUp()
+  ready = true
 }
 
 async function setUp(): Promise<void> {
