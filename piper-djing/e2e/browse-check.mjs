@@ -105,7 +105,31 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 
 const COUPLE = { one: 'Avery', two: 'Jordan', email: 'avery.jordan@example.com' }
-const DATE = '2026-11-21'
+/** A date `months` from now on day `day`, as 2026-11-21, and its "21 November 2026" label. */
+function dayFromNow(months, day) {
+  const now = new Date()
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + months, day))
+  const label = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(d)
+  return { iso: d.toISOString().slice(0, 10), label }
+}
+// An upcoming wedding (stays off the Archive) and one already past (goes to it).
+const AHEAD = dayFromNow(4, 21)
+const DATE = AHEAD.iso
+const PAST = dayFromNow(-3, 12).iso
+
+/** The Desk keeps its "Add …" forms folded away: open the fold and return its form. */
+async function addForm(on, title) {
+  const fold = on.locator('details', { has: on.locator('summary', { hasText: title }) }).first()
+  if (!(await fold.evaluate((el) => el.open))) await fold.locator('summary').click()
+  return fold.locator('form').first()
+}
+
+/** A booking page keeps its invoice and payments folded: open that fold. */
+async function openInvoiceFold(on) {
+  const fold = on.getByRole('button', { name: /Invoice & payments/ }).first()
+  await fold.waitFor({ timeout: 15000 })
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click()
+}
 
 // --- Desk ------------------------------------------------------------------
 
@@ -159,7 +183,7 @@ await step('Desk: Needs you asks to send the invoice', async () => {
   const item = page.locator('li', { hasText: new RegExp(`Send the \\$[\\d,]+ invoice to ${COUPLE.one} and ${COUPLE.two}`) }).first()
   await item.waitFor({ timeout: 8000 })
   const text = (await item.innerText()).replace(/\s+/g, ' ')
-  expect(text.includes('21 November 2026'), `Alert has no wedding date: ${text}`)
+  expect(text.includes(AHEAD.label), `Alert has no wedding date (${AHEAD.label}): ${text}`)
   return text
 })
 
@@ -198,7 +222,7 @@ await step('Desk Bookings: a past wedding moves to the Archive', async () => {
   await form.locator('input[name="partnerOne"]').fill('Morgan')
   await form.locator('input[name="partnerTwo"]').fill('Riley')
   await form.locator('input[name="email"]').fill('morgan.riley@example.com')
-  await form.locator('input[name="eventDate"]').fill('2026-09-12')
+  await form.locator('input[name="eventDate"]').fill(PAST)
   await form.locator('input[name="venueName"]').fill('Polish Hall')
   await form.getByRole('button', { name: 'Save as open' }).click()
   await page.waitForTimeout(2500)
@@ -349,6 +373,7 @@ await step('Desk Vendors: hide one, it leaves the public page right away', async
 
 await step('Desk Vendors: non-empty category refuses to delete', async () => {
   const card = page.locator('section', { hasText: 'Willow Florals' }).last()
+  await card.getByRole('button', { name: 'Edit category' }).click()
   await card.getByRole('button', { name: 'Delete category' }).click()
   await card.getByRole('button', { name: 'Tap again to confirm' }).click()
   await card.getByText('first.').waitFor({ timeout: 10000 })
@@ -421,7 +446,7 @@ const LONG_QUOTE = 'Piper made our whole day feel easy. From the first planning 
 await step('Desk Reviews: add eight shown reviews', async () => {
   for (let i = 1; i <= 8; i += 1) {
     await page.goto(BASE + '/desk/reviews', { waitUntil: 'networkidle' })
-    const form = page.locator('form', { hasText: 'Add a review' })
+    const form = await addForm(page, 'Add a review')
     await form.locator('textarea[name=quote]').fill(i === 2 ? LONG_QUOTE : `Review number ${i}. Great music, great energy and a packed dance floor all night.`)
     await form.locator('input[name=names]').fill(`Couple ${i}`)
     await form.locator('input[name=eventType]').fill('Wedding')
@@ -534,13 +559,15 @@ for (const path of ['/', '/weddings']) {
 }
 
 await step('Desk Gear: loads with the starting list and a $8,659 total', async () => {
+  // Gear lives on the Studio shelf now, not in the daily Desk menu.
+  await page.goto(BASE + '/desk/studio', { waitUntil: 'networkidle' })
+  const nav = await page.locator('main a[href="/desk/gear"]').count()
   await page.goto(BASE + '/desk/gear', { waitUntil: 'networkidle' })
   const total = (await page.locator('[data-gear-total]').innerText()).trim()
   const rows = await page.locator('[data-gear-id]').count()
   expect(total === '$8,659', `Total ${total}`)
   expect(rows === 22, `${rows} items`)
-  const nav = await page.locator('a[href="/desk/gear"]').count()
-  expect(nav > 0, 'No Gear link in the Desk menu')
+  expect(nav > 0, 'No Gear tile on the Studio page')
   return `${rows} items, ${total}`
 })
 
@@ -579,7 +606,7 @@ await step('Desk Financials: loads the sheet; add, edit and delete income', asyn
   const stat = page.locator('[data-fin-stat="Income 2026"]')
   const total = (await stat.innerText()).trim()
   expect(total === '$48,631', `Income total ${total}`)
-  const form = page.locator('form', { hasText: 'Add income' })
+  const form = await addForm(page, 'Add income')
   await form.locator('input[name=date]').fill('2026-10-28')
   await form.locator('input[name=amount]').fill('100')
   await form.locator('input[name=name]').fill('Tip - QA Couple')
@@ -617,7 +644,7 @@ await step('Desk Financials: 2025 is in the Year list and every tab follows the 
     page.evaluate(() => [...document.querySelectorAll('[data-fin-stat]')].map((e) => `${e.getAttribute('data-fin-stat')}=${e.textContent.trim()}`).join(' | '))
   const before = await stats()
   // A 2025 tip and a 2025 shift, then look at 2025 and back at 2026.
-  const income = page.locator('form', { hasText: 'Add income' })
+  const income = await addForm(page, 'Add income')
   await income.locator('input[name=date]').fill('2025-12-20')
   await income.locator('input[name=amount]').fill('75')
   await income.locator('input[name=name]').fill('Tip - QA 2025')
@@ -626,7 +653,7 @@ await step('Desk Financials: 2025 is in the Year list and every tab follows the 
   await page.waitForTimeout(1500)
   const in2026 = await page.locator('[data-fin-row]', { hasText: 'Tip - QA 2025' }).count()
   await page.getByRole('tab', { name: 'Shifts' }).click()
-  const shiftForm = page.locator('form', { hasText: 'Add a Pynx shift' })
+  const shiftForm = await addForm(page, 'Add a Pynx shift')
   await shiftForm.locator('input[name=date]').fill('2025-12-18')
   await shiftForm.locator('input[name=start]').fill('09:00')
   await shiftForm.locator('input[name=end]').fill('17:00')
@@ -870,6 +897,7 @@ await step('Desk: booking the non-wedding lead makes a one-name Custom event wit
 await step('Non-wedding invoice: one name, the event type, no wedding words or couple page', async () => {
   await page.goto(BASE + '/desk/bookings', { waitUntil: 'networkidle' })
   await page.locator('main a[href*="couple="]', { hasText: 'Dana Quinn' }).first().click()
+  await openInvoiceFold(page)
   const link = page.getByRole('link', { name: 'Invoice page' }).first()
   await link.waitFor({ timeout: 15000 })
   const showNumber = (await page.locator('[data-show-number]').first().innerText()).trim()
@@ -912,24 +940,23 @@ await step('/weddings second venue and uplight wording; /book share image size',
   const text = (await pub.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
   expect(text.includes('A second venue is a $75 setup fee. Uplights are $15 each.'), 'New wording missing')
   expect(!/13% HST/.test(text), '13% HST still on /weddings')
-  await pub.goto(BASE + '/book', { waitUntil: 'networkidle' })
-  const og = await pub.evaluate(() => [...document.querySelectorAll('meta[property^="og:image"]')].map((m) => m.getAttribute('content')).join(' '))
-  expect(/brand-beam\.jpg 1152 864/.test(og), `og: ${og}`)
-  return og
+  return await shareImage('/book')
 })
 
 await step('/terms logo and share image; home JSON-LD logo', async () => {
   await pub.goto(BASE + '/terms', { waitUntil: 'networkidle' })
-  const terms = await pub.evaluate(() => ({
-    logo: document.querySelector('main img')?.getAttribute('src'),
-    og: [...document.querySelectorAll('meta[property^="og:image"]')].map((m) => m.getAttribute('content')).join(' '),
-  }))
+  const terms = { logo: await pub.evaluate(() => document.querySelector('main img')?.getAttribute('src')) }
   await pub.goto(BASE + '/', { waitUntil: 'networkidle' })
   const ld = await pub.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join(' '))
   expect(terms.logo === '/brand/dj-piper-p-lined.png', `terms logo ${terms.logo}`)
-  expect(/brand-beam\.jpg 1152 864/.test(terms.og), `terms og ${terms.og}`)
   expect(!ld.includes('logo-inverted') && ld.includes('/brand/dj-piper-p.png'), 'home JSON-LD image')
-  return `${terms.logo}; ${terms.og}`
+  return `${terms.logo}; ${await shareImage('/terms')}`
+})
+
+await step('Share images on the home, weddings and a town page load at their declared size', async () => {
+  const out = []
+  for (const path of ['/', '/weddings', '/hamilton-wedding-dj']) out.push(await shareImage(path))
+  return out.join('; ')
 })
 
 await step('/weddings uplighting section under The Booth & Gear, at 390 and 1280', async () => {
@@ -960,6 +987,38 @@ await step('/weddings uplighting section under The Booth & Gear, at 390 and 1280
   return out.join(' ; ')
 })
 
+/** Width and height of a JPEG or PNG, from its bytes. */
+function imageSize(buf) {
+  if (buf[0] === 0x89 && buf[1] === 0x50) return [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+  let i = 2
+  while (buf[0] === 0xff && buf[1] === 0xd8 && i + 9 < buf.length) {
+    const marker = buf[i + 1]
+    if (marker >= 0xc0 && marker <= 0xc3) return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)]
+    i += 2 + buf.readUInt16BE(i + 2)
+  }
+  return [0, 0]
+}
+
+/**
+ * The page's share image as social sites will see it: the og:image file must
+ * load from this site and be the width and height the page declares.
+ */
+async function shareImage(path) {
+  await pub.goto(BASE + path, { waitUntil: 'networkidle' })
+  const meta = await pub.evaluate(() => {
+    const get = (p) => document.querySelector(`meta[property="${p}"]`)?.getAttribute('content') ?? ''
+    return { url: get('og:image'), width: Number(get('og:image:width')), height: Number(get('og:image:height')) }
+  })
+  const file = new URL(meta.url).pathname
+  const res = await pub.request.get(BASE + file)
+  const body = res.ok() ? await res.body() : Buffer.alloc(0)
+  const [w, h] = res.ok() ? imageSize(body) : [0, 0]
+  const note = `${path}: ${file} declared ${meta.width}x${meta.height}, served ${res.status()} ${w}x${h}`
+  expect(res.ok() && /^image\//.test(res.headers()['content-type'] ?? ''), `${note} (the share image does not load)`)
+  expect(w === meta.width && h === meta.height, `${note} (size does not match)`)
+  return note
+}
+
 async function bookingWithLines(one, two, day, fill) {
   const now = new Date()
   const iso = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 3, day)).toISOString().slice(0, 10)
@@ -975,6 +1034,7 @@ async function bookingWithLines(one, two, day, fill) {
   await page.waitForTimeout(2500)
   await page.goto(BASE + '/desk/bookings', { waitUntil: 'networkidle' })
   await page.locator('main a[href*="couple="]', { hasText: one }).first().click()
+  await openInvoiceFold(page)
   const link = page.getByRole('link', { name: 'Invoice page' }).first()
   await link.waitFor({ timeout: 15000 })
   const deskLines = await page.locator('[data-line-item]').allInnerTexts()
@@ -1028,29 +1088,24 @@ await step('/book past date note', async () => {
 await step('/rsvp prices', async () => {
   await pub.goto(BASE + '/rsvp', { waitUntil: 'networkidle' })
   const text = (await pub.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
-  expect(/Free With a DJ Piper P booking/i.test(text), 'Free price missing')
-  expect(/\$40 On its own/i.test(text), '$40 price missing')
+  expect(/\$79 flat, on its own — free with a DJ Piper P booking/i.test(text), '$79 / free price line missing')
   expect(/Paying by card adds a 3% card fee\./.test(text) && !/13% HST/.test(text), 'Card fee note missing')
 })
 
-await step('/rsvp price boxes are tappable and jump to the form', async () => {
+await step('/rsvp "Get your RSVP page" jumps to the form', async () => {
   const out = []
   for (const width of [390, 1280]) {
     const v = await browser.newPage({ viewport: { width, height: 800 } })
     await v.goto(BASE + '/rsvp', { waitUntil: 'networkidle' })
-    for (const [name, field] of [['$40', 'one'], ['Free', 'ref']]) {
-      await v.locator('a[href="#get-rsvp"]', { hasText: name }).click()
-      await v.waitForTimeout(700)
-      const focused = await v.evaluate(() => document.activeElement?.id ?? '')
-      const inView = await v.evaluate(() => {
-        const r = document.activeElement?.getBoundingClientRect()
-        return !!r && r.top >= 0 && r.bottom <= window.innerHeight
-      })
-      // With card sales off the form is replaced by "Contact us".
-      expect(focused === field || focused === 'rsvp-contact', `${name} at ${width}px focused "${focused}"`)
-      expect(inView, `${name} at ${width}px: target not on screen`)
-      out.push(`${width} ${name} -> ${focused}`)
-    }
+    await v.locator('a[href="#get-rsvp"]', { hasText: 'Get your RSVP page' }).first().click()
+    await v.waitForTimeout(700)
+    const box = await v.evaluate(() => {
+      const r = document.getElementById('get-rsvp')?.getBoundingClientRect()
+      return r ? { top: Math.round(r.top), inView: r.top >= 0 && r.top < window.innerHeight } : null
+    })
+    expect(box?.inView, `At ${width}px the form is not on screen: ${JSON.stringify(box)}`)
+    expect(v.url().endsWith('#get-rsvp'), `At ${width}px: ${v.url()}`)
+    out.push(`${width}: form top ${box.top}px`)
     await v.close()
   }
   return out.join(', ')
