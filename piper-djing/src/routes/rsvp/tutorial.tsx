@@ -1,0 +1,329 @@
+import { Link, createFileRoute } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { DateCalendarDialog } from '../../components/weddings/date-calendar.tsx'
+import { DateDraftProvider } from '../../components/weddings/date-draft.tsx'
+import { Header } from '../../components/weddings/header.tsx'
+import { SiteFooter } from '../../components/weddings/site-footer.tsx'
+import { rsvpHead } from '../../lib/rsvp/head.ts'
+
+export const Route = createFileRoute('/rsvp/tutorial')({
+  head: () => rsvpHead('RSVP Tutorial · DJ Piper P', true, '/rsvp/tutorial'),
+  component: RsvpTutorial,
+})
+
+/* The nine-lesson tutorial Martin approved from the mockup on Nov 26, 2026:
+   every lesson pairs the same graphic the video opens on with plain steps
+   and a narrated video under a minute. Public on purpose — it teaches
+   couples and shows buyers how the product works. */
+const LESSONS: {
+  n: number
+  title: string
+  blurb: string
+  length: string
+  steps: ReactNode[]
+}[] = [
+  {
+    n: 1,
+    title: 'Getting in',
+    blurb: 'Your email link is your key. No password, ever.',
+    length: '0:33',
+    steps: [
+      <>
+        Open the <strong>sign-in link</strong> in your welcome email — it works
+        for 7 days.
+      </>,
+      <>
+        After that, this device <strong>remembers you for 30 days</strong>. Just
+        open the page.
+      </>,
+      <>
+        On a new device? Enter your email on the sign-in page and a{' '}
+        <strong>fresh link</strong> is on its way.
+      </>,
+    ],
+  },
+  {
+    n: 2,
+    title: 'Add your guests',
+    blurb: 'Paste your list, one party per line.',
+    length: '0:38',
+    steps: [
+      <>
+        <strong>Paste your list</strong> — one party per line, commas between
+        people who share a reply.
+      </>,
+      <>
+        Open a party card to tick <strong>Child</strong> or allow a{' '}
+        <strong>plus-one</strong>. Extras live under “More for this party”.
+      </>,
+      <>
+        Tap <strong>Save guest list</strong>.
+      </>,
+    ],
+  },
+  {
+    n: 3,
+    title: 'Dinner choices',
+    blurb: 'The meals your guests pick from.',
+    length: '0:32',
+    steps: [
+      <>
+        Find <strong>Meal options</strong> at the bottom of the guest list card.
+      </>,
+      <>
+        <strong>One meal per box</strong> — these are exactly what guests pick
+        from.
+      </>,
+      <>
+        No save button: <strong>changes save on their own</strong>.
+      </>,
+    ],
+  },
+  {
+    n: 4,
+    title: 'Share your link',
+    blurb: 'One link for everyone. The code rides inside it.',
+    length: '0:39',
+    steps: [
+      <>
+        On the Overview, step 2: tap <strong>Copy guest link</strong>.
+      </>,
+      <>
+        Send it anywhere — wedding website, texts, email.{' '}
+        <strong>The code rides inside it.</strong>
+      </>,
+      <>
+        A party lost theirs? Their own link is on their card, under{' '}
+        <strong>More</strong>.
+      </>,
+    ],
+  },
+  {
+    n: 5,
+    title: 'Watch the replies',
+    blurb: "Who's in, who's out, who's still deciding.",
+    length: '0:30',
+    steps: [
+      <>
+        The Overview shows <strong>who's coming</strong>, who's declined, and
+        who's <strong>still to reply</strong>.
+      </>,
+      <>
+        <strong>Latest replies</strong> shows who just answered.
+      </>,
+      <>
+        On the Guests page, the filter chips show only the parties{' '}
+        <strong>still waiting</strong>.
+      </>,
+    ],
+  },
+  {
+    n: 6,
+    title: 'Mark a reply by hand',
+    blurb: 'For answers that arrive by phone or paper.',
+    length: '0:35',
+    steps: [
+      <>
+        Open the party's card and tap <strong>More for this party</strong>.
+      </>,
+      <>
+        Open <strong>Mark their reply</strong> — set each person attending or
+        not, pick dinners.
+      </>,
+      <>
+        <strong>Save.</strong> It counts everywhere, and no email is sent.
+      </>,
+    ],
+  },
+  {
+    n: 7,
+    title: 'Seat everyone',
+    blurb: 'Drag names onto tables until it feels right.',
+    length: '0:35',
+    steps: [
+      <>
+        <strong>Drag each name onto a table</strong> — on a phone, press and
+        drag.
+      </>,
+      <>
+        Add or rename tables; upload a <strong>floor plan photo</strong> and
+        trace over it.
+      </>,
+      <>
+        It <strong>saves as you go</strong>. Print a copy for the venue when
+        you're done.
+      </>,
+    ],
+  },
+  {
+    n: 8,
+    title: 'Caterer numbers',
+    blurb: 'One report with every count your caterer needs.',
+    length: '0:33',
+    steps: [
+      <>
+        Open <strong>Exports</strong> and download the{' '}
+        <strong>caterer report</strong>.
+      </>,
+      <>
+        It carries the totals, <strong>adults and kids</strong>, every{' '}
+        <strong>meal count</strong>, and every <strong>allergy by name</strong>.
+      </>,
+      <>
+        Send the file straight to your caterer —{' '}
+        <strong>no counting by hand</strong>.
+      </>,
+    ],
+  },
+  {
+    n: 9,
+    title: 'What your guests see',
+    blurb: "Find your name, tap your meal, send. Show them it's easy.",
+    length: '0:36',
+    steps: [
+      <>
+        They tap your link and <strong>find their own name</strong> — no
+        account, no code.
+      </>,
+      <>
+        One screen: coming or not, <strong>tap a meal</strong>, add a dietary
+        note, request a song.
+      </>,
+      <>
+        <strong>Send replies</strong> — done in about a minute, on any phone.
+      </>,
+    ],
+  },
+]
+
+function RsvpTutorial() {
+  return (
+    <DateDraftProvider>
+      <div className="weddings min-h-screen overflow-x-clip bg-paper font-sans text-ink">
+        <Header sectionBase="/weddings" />
+        <DateCalendarDialog />
+        <main className="bg-white text-[#1a1816]">
+          <div className="mx-auto w-full max-w-[880px] px-5 py-16">
+            <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+              RSVP by DJ Piper P · Tutorial
+            </p>
+            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance md:text-6xl">
+              Your RSVP, <span className="text-[#ff007f]">step by step.</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+              Nine short lessons. Each one has a picture, plain steps, and a
+              video under a minute. Watch them in order the first time — after
+              that, jump to the one you need.
+            </p>
+
+            <nav
+              aria-label="Lessons"
+              className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {LESSONS.map((lesson) => (
+                <a
+                  key={lesson.n}
+                  href={`#lesson-${lesson.n}`}
+                  className={
+                    lesson.n === 9
+                      ? 'rounded-[4px] bg-[#1a1816] p-5 text-[#f4f1ec] transition hover:opacity-90'
+                      : 'rounded-[4px] border border-[#e3ddd4] bg-white p-5 transition hover:border-[#ff007f]'
+                  }
+                >
+                  <p className="text-sm font-extrabold text-[#ff007f]">
+                    {lesson.n === 9 ? 'FOR GUESTS' : lesson.n}
+                  </p>
+                  <p className="mt-1.5 font-display text-lg font-extrabold tracking-tight">
+                    {lesson.title}
+                  </p>
+                  <p
+                    className={`mt-1 text-sm leading-relaxed ${lesson.n === 9 ? 'text-[#b9b2a6]' : 'text-[#6f6a64]'}`}
+                  >
+                    {lesson.blurb}
+                  </p>
+                </a>
+              ))}
+            </nav>
+
+            {LESSONS.map((lesson) => (
+              <section
+                key={lesson.n}
+                id={`lesson-${lesson.n}`}
+                aria-labelledby={`lesson-${lesson.n}-title`}
+                className="mt-16 scroll-mt-6 border-t border-[#e3ddd4] pt-10"
+              >
+                <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                  {lesson.n === 9
+                    ? 'For guests'
+                    : `Lesson ${lesson.n} of 9`}
+                </p>
+                <h2
+                  id={`lesson-${lesson.n}-title`}
+                  className="mt-2 font-display text-3xl font-extrabold tracking-tight md:text-4xl"
+                >
+                  {lesson.title}
+                </h2>
+                <img
+                  src={`/tutorial/lesson-${lesson.n}.png`}
+                  alt={`The ${lesson.title} screen, with the key parts marked`}
+                  className="mt-6 w-full rounded-[4px] border border-[#e3ddd4]"
+                  loading="lazy"
+                />
+                <div className="mt-7 grid items-start gap-7 md:grid-cols-2">
+                  <ol className="grid gap-4">
+                    {lesson.steps.map((step, i) => (
+                      <li key={i} className="flex gap-3 leading-relaxed">
+                        <span
+                          aria-hidden
+                          className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[#ff007f] text-sm font-bold text-white"
+                        >
+                          {i + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div>
+                    <video
+                      controls
+                      preload="none"
+                      poster={`/tutorial/lesson-${lesson.n}.png`}
+                      className="aspect-video w-full rounded-[4px] bg-[#1a1816]"
+                    >
+                      <source
+                        src={`/tutorial/lesson-${lesson.n}.mp4`}
+                        type="video/mp4"
+                      />
+                    </video>
+                    <p className="mt-2 text-sm text-[#6f6a64]">
+                      Watch: {lesson.title} · {lesson.length} · with narration
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ))}
+
+            <section className="mt-16 bg-[#1a1816] px-7 py-8 text-[#f4f1ec]">
+              <h2 className="font-display text-3xl font-extrabold tracking-tight">
+                Don't have your RSVP yet?
+              </h2>
+              <p className="mt-2 max-w-xl leading-relaxed text-[#cfc9c0]">
+                It's free with a DJ Piper P booking, or $79 on its own. Five
+                minutes from paying to your page being live.
+              </p>
+              <p className="mt-5">
+                <Link
+                  to="/rsvp"
+                  className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
+                >
+                  Get your RSVP page
+                </Link>
+              </p>
+            </section>
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    </DateDraftProvider>
+  )
+}
