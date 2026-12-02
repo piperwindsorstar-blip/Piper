@@ -49,6 +49,7 @@ import type { BookingView, BotRole } from '../crm/store.server.ts'
 import { loadMoneySummary } from '../crm/money-summary.server.ts'
 import { botSettings } from './settings.server.ts'
 import { travelFields } from './travel-fields.ts'
+import { deskToday } from './desk-today.server.ts'
 import { pairNames } from '../crm/names.ts'
 
 type Bot = { id: number; name: string; role: BotRole }
@@ -145,6 +146,8 @@ async function readResource(resource: string): Promise<Response> {
       return Response.json({ payments: await listPayments() })
     case 'money':
       return Response.json({ money: await loadMoneySummary() })
+    case 'today':
+      return Response.json({ today: await deskToday() })
     case 'leads':
       return Response.json({ leads: await listLeads() })
     case 'packages':
