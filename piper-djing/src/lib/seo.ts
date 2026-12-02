@@ -32,7 +32,7 @@ export const HOME_DESCRIPTION =
 export const WEDDING_DESCRIPTION =
   'Custom playlists, premium sound and lighting, and stress-free coordination for weddings in Brantford, Paris, Hamilton, Cambridge, and nearby Ontario.'
 
-export const WEDDING_OG_IMAGE = `${site.url}/og-card.jpg`
+export const WEDDING_OG_IMAGE = `${site.url}/og.jpg`
 
 export function publicHead(opts: {
   path:
