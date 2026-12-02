@@ -8,6 +8,10 @@ import {
   searchGooglePlaces,
 } from './google-reviews.server.ts'
 import { forgetPublicSite } from './public-memory.ts'
+import { readFinancials } from '../fin/fin.server.ts'
+import { mondayOf, shiftHours, weeklyHours } from '../fin/fin.ts'
+import { gigDaySnapshot, readHubFeed } from '../hub-feed.server.ts'
+import { todayInToronto } from './date-request.ts'
 import { drivingKm, mapsConfigured } from './travel.server.ts'
 import { travelFromKm } from './travel.ts'
 import { listRsvpPurchases } from '../rsvp/purchase.server.ts'
@@ -189,9 +193,32 @@ export const getDesk = createServerFn({ method: 'GET' }).handler(async () => {
     listBlockedDates().catch(() => []),
   ])
   const plans = await listPlanProgress().catch(() => [])
+  // The hub's two mirror tiles: this week's Pynx hours from Financials,
+  // and the latest Gig Day snapshot Vows pushed into the hub feed.
+  const today = todayInToronto()
+  const fin = await readFinancials().catch(() => null)
+  const week = fin
+    ? weeklyHours(fin.shifts).find((row) => row.monday === mondayOf(today))
+    : undefined
+  const pynxWeek = {
+    total: week?.total ?? 0,
+    gigs: week?.gigs ?? 0,
+    today: fin
+      ? fin.shifts
+          .filter((shift) => shift.date === today && shift.kind === 'hourly')
+          .map((shift) => ({
+            start: shift.start,
+            end: shift.end,
+            hours: shiftHours(shift),
+          }))
+      : [],
+  }
+  const gigFeed = await readHubFeed('gigday').catch(() => null)
   return {
     overview: overviewFrom(bookings, leads, externalDates),
     plans,
+    pynxWeek,
+    gigDay: gigFeed ? gigDaySnapshot(gigFeed.value) : null,
     bookings,
     payments,
     leads,
@@ -467,7 +494,9 @@ export const getSettings = createServerFn({ method: 'GET' }).handler(
 )
 
 export const saveSettings = createServerFn({ method: 'POST' })
-  .validator((data: { email: string; homeBase: string }) => data)
+  .validator(
+    (data: { email: string; homeBase: string; dunsNumber?: string }) => data,
+  )
   .handler(async ({ data }) => {
     await requireDesk()
     try {
@@ -548,8 +577,6 @@ export const savePortalDesk = createServerFn({ method: 'POST' })
   .validator(
     (data: {
       slug: string
-      arrivalTime: string
-      dueDate: string
       unlock: boolean
     }) => data,
   )

@@ -100,11 +100,19 @@ describe('desk edits', { skip: liveBook }, () => {
 
     const profile = await deskProfile()
     assert.match(profile.email, /@/)
+    assert.equal(typeof profile.dunsNumber, 'string')
     const next = await saveDeskProfile({
       email: 'piper@example.com',
       homeBase: '39 Butcher Crescent',
+      dunsNumber: '123456789',
     })
     assert.equal(next.email, 'piper@example.com')
+    assert.equal(next.dunsNumber, '123456789')
+    const kept = await saveDeskProfile({
+      email: 'piper@example.com',
+      homeBase: '39 Butcher Crescent',
+    })
+    assert.equal(kept.dunsNumber, '123456789')
     await inviteBot('Editor', 'writer')
   })
 })

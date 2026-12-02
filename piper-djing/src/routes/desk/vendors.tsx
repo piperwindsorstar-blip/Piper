@@ -145,30 +145,34 @@ function VendorsPage() {
         />
       ))}
 
-      <form className={`${deskCard} grid gap-3`} onSubmit={(event) => event.preventDefault()}>
-        <h2 className={deskH2}>Add a category</h2>
-        <label className="field">
-          Category name
-          <input name="name" required maxLength={80} />
-        </label>
-        <ActionButton
-          className={`${deskPrimary} w-fit`}
-          checkForm
-          busy="Saving…"
-          done="Added"
-          surface={deskSurface}
-          onRun={async (form, element) => {
-            const result = await addCategory({ data: { name: String(form.get('name') ?? '') } })
-            if (result.ok) {
-              element?.reset()
-              await router.invalidate()
-            }
-            return asRun(result, 'Added.')
-          }}
-        >
-          Add the category
-        </ActionButton>
-      </form>
+      <details className={deskCard}>
+        <summary className="min-h-11 cursor-pointer py-2 font-display text-xl font-bold">
+          Add a category
+        </summary>
+        <form className="grid gap-3 pt-2" onSubmit={(event) => event.preventDefault()}>
+          <label className="field">
+            Category name
+            <input name="name" required maxLength={80} />
+          </label>
+          <ActionButton
+            className={`${deskPrimary} w-fit`}
+            checkForm
+            busy="Saving…"
+            done="Added"
+            surface={deskSurface}
+            onRun={async (form, element) => {
+              const result = await addCategory({ data: { name: String(form.get('name') ?? '') } })
+              if (result.ok) {
+                element?.reset()
+                await router.invalidate()
+              }
+              return asRun(result, 'Added.')
+            }}
+          >
+            Add the category
+          </ActionButton>
+        </form>
+      </details>
     </div>
   )
 }
@@ -231,16 +235,16 @@ function CategoryCard({
   const remove = useServerFn(deleteCategory)
   const shift = useServerFn(shiftCategory)
   const [notice, setNotice] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const visible = category.vendors.filter((vendor) => vendor.shown).length
 
   return (
     <section className={`${deskCard} grid gap-4`}>
-      <form className="grid gap-3" onSubmit={(event) => event.preventDefault()}>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="field min-w-0 flex-1">
-            Category
-            <input name="name" required maxLength={80} defaultValue={category.name} />
-          </label>
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="min-w-0 flex-1 font-display text-xl font-bold">
+            {category.name}
+          </h3>
           <MoveButtons
             first={first}
             last={last}
@@ -251,43 +255,59 @@ function CategoryCard({
               await router.invalidate()
             }}
           />
+          <button
+            type="button"
+            aria-expanded={editing}
+            onClick={() => setEditing((value) => !value)}
+            className="min-h-11 text-sm font-semibold text-pink-deep hover:underline"
+          >
+            {editing ? 'Close' : 'Edit category'}
+          </button>
         </div>
         <p className="text-sm text-plum-soft">
           {category.vendors.length === 0
             ? 'No vendors yet · hidden on the site'
             : `${category.vendors.length} ${category.vendors.length === 1 ? 'vendor' : 'vendors'} · ${visible} shown${visible === 0 ? ' · hidden on the site' : ''}`}
         </p>
-        <div className="flex flex-wrap gap-3">
-          <ActionButton
-            className={deskGhost}
-            checkForm
-            busy="Saving…"
-            done="Renamed"
-            surface={deskSurface}
-            onRun={async (form) => {
-              const result = await rename({
-                data: { id: category.id, name: String(form.get('name') ?? '') },
-              })
-              if (result.ok) await router.invalidate()
-              return asRun(result, 'Renamed.')
-            }}
-          >
-            Rename
-          </ActionButton>
-          <ConfirmDelete
-            className={deskDanger}
-            onConfirm={() => {
-              void remove({ data: { id: category.id } }).then(async (result) => {
-                setNotice(result.ok ? null : result.error)
-                if (result.ok) await router.invalidate()
-              })
-            }}
-          >
-            Delete category
-          </ConfirmDelete>
-        </div>
+        {editing ? (
+          <form className="grid gap-3" onSubmit={(event) => event.preventDefault()}>
+            <label className="field">
+              Category name
+              <input name="name" required maxLength={80} defaultValue={category.name} />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <ActionButton
+                className={deskGhost}
+                checkForm
+                busy="Saving…"
+                done="Renamed"
+                surface={deskSurface}
+                onRun={async (form) => {
+                  const result = await rename({
+                    data: { id: category.id, name: String(form.get('name') ?? '') },
+                  })
+                  if (result.ok) await router.invalidate()
+                  return asRun(result, 'Renamed.')
+                }}
+              >
+                Rename
+              </ActionButton>
+              <ConfirmDelete
+                className={deskDanger}
+                onConfirm={() => {
+                  void remove({ data: { id: category.id } }).then(async (result) => {
+                    setNotice(result.ok ? null : result.error)
+                    if (result.ok) await router.invalidate()
+                  })
+                }}
+              >
+                Delete category
+              </ConfirmDelete>
+            </div>
+          </form>
+        ) : null}
         {notice ? <p className="text-sm text-rose-700">{notice}</p> : null}
-      </form>
+      </div>
       {category.vendors.length > 0 ? (
         <ul className="grid gap-2">
           {category.vendors.map((vendor, index) => (

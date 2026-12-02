@@ -6,12 +6,13 @@ import {
   bookChartLabel,
   channelMeter,
   daysUntil,
+  feedOnlyGigs,
   meterSegments,
   monthActivity,
   onTheBook,
   upcomingMonths,
 } from './desk-console.ts'
-import type { ConsoleBooking, ConsoleLead } from './desk-console.ts'
+import type { ConsoleBooking, ConsoleLead, FeedGig } from './desk-console.ts'
 
 const today = '2026-10-09'
 
@@ -285,5 +286,74 @@ describe('coming up checklist', () => {
       '2026-10-15',
     )[0]
     assert.equal(done.open, 0)
+  })
+})
+
+describe('feedOnlyGigs', () => {
+  const gig = (patch: Partial<FeedGig> & Pick<FeedGig, 'date'>): FeedGig => ({
+    title: 'Gig',
+    venue: '',
+    lane: 'Pynx',
+    ...patch,
+  })
+
+  it('keeps calendar-only gigs the Desk has no listing for', () => {
+    const feed = [gig({ date: '2026-12-02', title: 'Epic at Elora Mill', venue: 'Elora Mill' })]
+    assert.deepEqual(feedOnlyGigs(feed, []), feed)
+  })
+
+  it('drops a feed gig the Desk lists under the same name', () => {
+    const feed = [gig({ date: '2026-12-19', title: 'Sara & Faith', venue: 'Rivers Edge', lane: 'Pynx' })]
+    const listed = [{ date: '2026-12-19', name: 'Sara & Faith', venue: 'Rivers Edge' }]
+    assert.deepEqual(feedOnlyGigs(feed, listed), [])
+  })
+
+  it('drops a feed gig whose couple is listed in the other order', () => {
+    const feed = [gig({ date: '2026-12-19', title: 'Faith McQueen & Sara Gajic', venue: '' })]
+    const listed = [{ date: '2026-12-19', name: 'Sara & Faith', venue: '' }]
+    assert.deepEqual(feedOnlyGigs(feed, listed), [])
+  })
+
+  it('drops a feed gig matched by venue when the titles differ', () => {
+    const feed = [
+      gig({
+        date: '2026-12-03',
+        title: "BGCC Women's Christmas Event",
+        venue: 'Brantford Golf and Country Club',
+        lane: 'Piper P',
+      }),
+    ]
+    const listed = [
+      { date: '2026-12-03', name: 'Kelly Brooks', venue: 'Brantford Golf and Country Club' },
+    ]
+    assert.deepEqual(feedOnlyGigs(feed, listed), [])
+  })
+
+  it('drops a feed gig carried under a longer title than the Desk listing', () => {
+    const feed = [
+      gig({ date: '2026-12-03', title: 'Kelly Brooks — BGCC Christmas Event', venue: '', lane: 'Piper P' }),
+    ]
+    const listed = [{ date: '2026-12-03', name: 'Kelly Brooks', venue: '' }]
+    assert.deepEqual(feedOnlyGigs(feed, listed), [])
+  })
+
+  it('keeps a different gig on the same date', () => {
+    const feed = [gig({ date: '2026-12-05', title: 'Tigercat Christmas Party', venue: 'Bingemans' })]
+    const listed = [{ date: '2026-12-05', name: 'Alex & Taylor', venue: 'Rivers Edge' }]
+    assert.deepEqual(feedOnlyGigs(feed, listed), feed)
+  })
+
+  it('ignores listings on other dates', () => {
+    const feed = [gig({ date: '2026-12-02', title: 'Epic at Elora Mill', venue: 'Elora Mill' })]
+    const listed = [{ date: '2026-12-03', name: 'Epic at Elora Mill', venue: 'Elora Mill' }]
+    assert.deepEqual(feedOnlyGigs(feed, listed), feed)
+  })
+
+  it('dedupes the feed against itself', () => {
+    const feed = [
+      gig({ date: '2026-12-04', title: 'Bingemans Holiday Gala', venue: 'Bingemans' }),
+      gig({ date: '2026-12-04', title: 'Holiday Gala', venue: 'Bingemans' }),
+    ]
+    assert.deepEqual(feedOnlyGigs(feed, []), [feed[0]])
   })
 })

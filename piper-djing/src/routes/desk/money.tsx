@@ -77,7 +77,6 @@ function MoneyPage() {
 
   const summary = moneySummary(data.bookings, data.payments, data.rsvp)
   const { totals, whoOwes } = summary
-  const noEmail = whoOwes.filter((row) => !row.hasEmail).length
   const payable = data.bookings.filter(
     (booking) => booking.invoice && booking.invoice.status !== 'void',
   )
@@ -184,7 +183,7 @@ function MoneyPage() {
             track="bg-[#3a2f5c]"
           />
           <p className="text-sm text-[#d9d0ea]">
-            {`${dollars(totals.collectedCents) ?? ''} collected of ${dollars(totals.bookedCents) ?? ''} booked, across ${totals.weddings ?? ''} ${totals.weddings === 1 ? 'wedding' : 'weddings'}. Pynx dates are paid by Pynx and are not counted.`}</p>
+            {`Across ${totals.weddings ?? ''} ${totals.weddings === 1 ? 'wedding' : 'weddings'}. Pynx dates are paid by Pynx and are not counted.`}</p>
         </section>
         <SmallTotal label="Refunded" value={dollars(totals.refundedCents)} note={totals.refundedCents === 0 ? 'Nothing sent back' : 'Sent back to couples'} />
         <SmallTotal label="Card fees" value={dollars(totals.cardFeeCents)} note="On top, never part of a balance" />
@@ -236,19 +235,6 @@ function MoneyPage() {
           {tab === 'owes' ? (
             <div className="grid gap-3">
               <BalanceReminders on={data.reminders.on} />
-              {noEmail > 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#f3b6d3] bg-[#fff5fa] p-4">
-                  <p className="font-semibold text-[#a3004f]">
-                    {noEmail === whoOwes.length
-                      ? 'None of these couples has an email yet.'
-                      : `${noEmail} of these couples ${noEmail === 1 ? 'has' : 'have'} no email yet.`}
-                  </p>
-                  <p className="mt-1 text-sm text-plum-soft">
-                    Invoices and card links can only go out by email once you add one on their
-                    booking.
-                  </p>
-                </div>
-              ) : null}
               {whoOwes.length === 0 ? (
                 <p className={`${deskCard} text-plum-muted`}>
                   Nobody owes anything right now. Every held or booked couple is paid up.
@@ -725,12 +711,6 @@ function PaymentCard({
           className="grid gap-3 border-t border-[#eee8f7] bg-[#faf8fd] px-4 py-4 sm:grid-cols-2"
           onSubmit={(event) => event.preventDefault()}
         >
-          {payment.hstCents > 0 ? (
-            <p className="text-sm text-plum-muted sm:col-span-2">{`Card HST ${cad(payment.hstCents) ?? ''} (13% of this payment) · charged ${cad(Math.abs(payment.cents) + payment.hstCents + (payment.feeCents ?? 0))} in total. HST is on top and does not count toward the balance.`}</p>
-          ) : null}
-          {(payment.feeCents ?? 0) > 0 ? (
-            <p className="text-sm text-plum-muted sm:col-span-2">{`Card fee ${cad(payment.feeCents ?? 0) ?? ''} on top of this payment; it does not count toward the balance.`}</p>
-          ) : null}
           <label className="field">
             Amount
             <input

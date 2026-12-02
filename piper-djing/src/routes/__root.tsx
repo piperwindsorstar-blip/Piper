@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import appCss from '../styles.css?url'
 import { SITE_FONTS } from '../lib/site-fonts.ts'
+import { manifestHref } from '../lib/desk-head.ts'
 
 /**
  * Older phones and tablets (Safari before 15.4, Chrome before 93, older
@@ -20,7 +21,7 @@ if(typeof structuredClone!=='function')window.structuredClone=function(v){return
 })();`
 
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ matches }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -46,7 +47,10 @@ export const Route = createRootRoute({
         rel: 'stylesheet',
         href: SITE_FONTS,
       },
-      { rel: 'manifest', href: '/manifest.webmanifest' },
+      {
+        rel: 'manifest',
+        href: manifestHref(matches.map((match) => match.routeId)),
+      },
       { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
     ],
     scripts: [{ children: OLD_BROWSER_FILLS }],

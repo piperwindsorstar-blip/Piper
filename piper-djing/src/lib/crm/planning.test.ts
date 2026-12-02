@@ -10,8 +10,10 @@ import {
 import {
   TIMELINE,
   blankPlanning,
+  djArrivalTime,
   isPlanLocked,
   mergeCoupleSave,
+  planFinishBy,
   planningFromUnknown,
 } from './planning.ts'
 
@@ -80,7 +82,7 @@ describe('planning form', { skip: liveBook }, () => {
     )
   })
 
-  it('locks a sent plan and a past finish-by date', async () => {
+  it('locks a sent plan; the desk can unlock it', async () => {
     const booking = await createBooking({
       partnerOne: 'Nora',
       partnerTwo: 'Ellis',
@@ -112,20 +114,13 @@ describe('planning form', { skip: liveBook }, () => {
       /locked/,
     )
     const opened = await savePortalDeskFields(booking.slug, {
-      arrivalTime: '3:00 pm',
-      dueDate: '',
       unlock: true,
     })
     assert.equal(opened.planLocked, false)
-    assert.equal(opened.arrivalTime, '3:00 pm')
-    const dated = await savePortalDeskFields(booking.slug, {
-      arrivalTime: '3:00 pm',
-      dueDate: '2020-01-01',
-      unlock: false,
-    })
-    assert.equal(dated.dueDate, '2020-01-01')
+    const relocked = await lockCouplePlan(booking.slug)
+    assert.equal(relocked.planLocked, true)
     await assert.rejects(
-      () => saveCouplePlanning(booking.slug, dated),
+      () => saveCouplePlanning(booking.slug, relocked),
       /locked/,
     )
   })
@@ -157,11 +152,11 @@ describe('planning values', () => {
     assert.equal(merged.arrivalTime, '')
     assert.equal(merged.mustPlay, 'Stay')
     assert.equal(
-      isPlanLocked({ ...existing, dueDate: '2020-01-01' }, '2026-10-11'),
+      isPlanLocked({ ...existing, planLocked: true }),
       true,
     )
     assert.equal(
-      isPlanLocked({ ...existing, dueDate: '2026-10-11' }, '2026-10-11'),
+      isPlanLocked({ ...existing, planLocked: false }),
       false,
     )
     const parsed = planningFromUnknown(
@@ -177,5 +172,34 @@ describe('planning values', () => {
     assert.equal(parsed.timeline[0]?.song, 'At Last')
     assert.equal(parsed.timeline[0]?.activity, 'Guest arrival & seating')
     assert.equal(parsed.timeline.length, TIMELINE.length)
+  })
+
+  it('finish-by is 5 days before, and arrival is 3 hours before the ceremony', () => {
+    assert.equal(planFinishBy('2027-03-12'), '2027-03-07')
+    assert.equal(planFinishBy(''), '')
+    const planning = blankPlanning(seed)
+    assert.equal(djArrivalTime(planning), '')
+    const timed = {
+      ...planning,
+      timeline: planning.timeline.map((row) =>
+        row.presetKey === 'guest-arrival'
+          ? { ...row, time: '4:00 PM' }
+          : row.presetKey === 'bride-processional'
+            ? { ...row, time: '4:30 PM' }
+            : row,
+      ),
+    }
+    assert.equal(djArrivalTime(timed), '1:00 PM')
+    const hidden = {
+      ...timed,
+      timeline: timed.timeline.map((row) =>
+        row.presetKey === 'guest-arrival'
+          ? { ...row, hidden: true }
+          : row.presetKey === 'recessional'
+            ? { ...row, time: '17:00' }
+            : row,
+      ),
+    }
+    assert.equal(djArrivalTime(hidden), '1:30 PM')
   })
 })

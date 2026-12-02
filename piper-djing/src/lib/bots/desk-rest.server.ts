@@ -16,6 +16,7 @@ import {
   inviteBot,
   listBots,
   listBookings,
+  listSongPlans,
   listExternalDates,
   listVenues,
   listLeads,
@@ -79,13 +80,26 @@ import { listRsvpEmails } from '../rsvp/mailer.server.ts'
 import { notifyCouplePaid } from '../rsvp/notify.server.ts'
 import { legacyRole } from './desk-leads.server.ts'
 import { selectLeads, toBotLead } from './desk-leads.ts'
-import { deskBotTarget, rsvpBotTarget } from './desk-rest.ts'
+import {
+  deskBotTarget,
+  hubFeedKey,
+  isImportedPlansPath,
+  rsvpBotTarget,
+} from './desk-rest.ts'
+import { readHubFeed, writeHubFeed } from '../hub-feed.server.ts'
+import {
+  importedPlanCounts,
+  readImportedPlans,
+  replaceImportedPlans,
+} from '../imported-plans.server.ts'
+import { songInsights } from '../portal/song-insights.ts'
 import { loadMoneySummary } from '../crm/money-summary.server.ts'
 import { torontoToday } from '../piper/rules.ts'
 import type { DeskBotTarget, RsvpBotAction } from './desk-rest.ts'
 import { pairNames } from '../crm/names.ts'
 
-const DENIED = 'Send Authorization: Bearer and the token from the desk Bots page.'
+const DENIED =
+  'Send Authorization: Bearer and the token from the desk Bots page.'
 
 type Verdict = 'yes' | 'no' | 'unknown' | BotRole
 
@@ -108,7 +122,9 @@ export async function deskBotResponse(
   const pathname = new URL(request.url).pathname
   const nested = rsvpBotTarget(pathname)
   const target = deskBotTarget(pathname)
-  if (!target && !nested) {
+  const hubKey = hubFeedKey(pathname)
+  const importedPlans = isImportedPlansPath(pathname)
+  if (!target && !nested && !hubKey && !importedPlans) {
     return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
   const token = bearer(request)
@@ -134,7 +150,14 @@ export async function deskBotResponse(
     const saved = await remembered(token, key)
     if (saved) return saved
   }
-  const response = await dispatch(request, target, nested, role)
+  const response = await dispatch(
+    request,
+    target,
+    nested,
+    role,
+    hubKey,
+    importedPlans,
+  )
   if (writing && key && response.status < 500) {
     await remember(token, key, response)
   }
@@ -242,6 +265,8 @@ async function dispatch(
   target: DeskBotTarget | null,
   nested: RsvpBotAction | null,
   role: BotRole,
+  hubKey: string | null = null,
+  importedPlans = false,
 ): Promise<Response> {
   const method = request.method
   if (
@@ -259,6 +284,8 @@ async function dispatch(
   const body =
     method === 'GET' || method === 'DELETE' ? {} : await readBody(request)
   try {
+    if (hubKey) return await hubFeed(method, hubKey, body)
+    if (importedPlans) return await importedPlansRoute(method, body)
     if (nested) return await rsvpNested(method, nested, body)
     if (!target) {
       return botJson({ error: 'That resource is not on the desk.' }, 404)
@@ -275,6 +302,68 @@ async function dispatch(
       error instanceof Error ? error.message : 'That did not save.'
     return botJson({ error: message }, 400)
   }
+}
+
+/**
+ * GET /api/bots/v1/hub-feed/{key} reads the latest snapshot saved under
+ * that key; POST saves the request body as the new snapshot. Any bot can
+ * read; the write itself is gated by dispatch (writer or CEO only). The
+ * Today page mirrors the 'gigday' key.
+ */
+async function hubFeed(
+  method: string,
+  key: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  if (method === 'GET') {
+    const entry = await readHubFeed(key)
+    if (!entry) {
+      return botJson({ error: 'Nothing is saved under that key yet.' }, 404)
+    }
+    return botJson({ key, updatedAt: entry.updatedAt, value: entry.value })
+  }
+  if (method === 'POST') {
+    const updatedAt = await writeHubFeed(key, body)
+    return botJson({ key, updatedAt, value: body })
+  }
+  return botJson({ error: 'Use GET or POST.' }, 405)
+}
+
+/**
+ * GET /api/bots/v1/imported-plans reads the imported planning-form set,
+ * with the Songs page totals worked out the same way the page works
+ * them out. POST replaces the whole set with the body's plans (writer
+ * or CEO, gated by dispatch). Re-importing the same set changes
+ * nothing: plans are keyed by couple + wedding date.
+ */
+async function importedPlansRoute(
+  method: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  if (method === 'GET') {
+    const { records, updatedAt } = await readImportedPlans()
+    const insights = songInsights(await listSongPlans())
+    return botJson({
+      updatedAt,
+      counts: importedPlanCounts(records),
+      plans: records,
+      insights: {
+        couples: insights.couples,
+        couplesWithMusic: insights.couplesWithMusic,
+        picks: insights.picks.length,
+        doNotPlay: insights.doNotPlay.length,
+      },
+    })
+  }
+  if (method === 'POST') {
+    const { records, updatedAt } = await replaceImportedPlans(body)
+    return botJson({
+      updatedAt,
+      counts: importedPlanCounts(records),
+      plans: records,
+    })
+  }
+  return botJson({ error: 'Use GET or POST.' }, 405)
 }
 
 async function route(
@@ -689,8 +778,10 @@ async function moneyResource(
   if (!id) return botJson({ money: summary })
   const bookingId = intId(id)
   const booking = (await listBookings()).find((row) => row.id === bookingId)
-  if (!booking) return botJson({ error: 'That booking is not on the book.' }, 404)
-  const owing = summary.whoOwes.find((row) => row.bookingId === bookingId) ?? null
+  if (!booking)
+    return botJson({ error: 'That booking is not on the book.' }, 404)
+  const owing =
+    summary.whoOwes.find((row) => row.bookingId === bookingId) ?? null
   const paymentsIn = summary.paymentsIn.flatMap((month) =>
     month.payments.filter((payment) => payment.bookingId === bookingId),
   )
@@ -703,7 +794,8 @@ async function moneyResource(
       invoice: booking.invoice
         ? { ...booking.invoice, status: invoiceShownStatus(booking.invoice) }
         : null,
-      leftCents: owing?.leftCents ?? Math.max(0, booking.invoice?.balanceCents ?? 0),
+      leftCents:
+        owing?.leftCents ?? Math.max(0, booking.invoice?.balanceCents ?? 0),
       hasEmail: booking.email.trim().length > 0,
       payments: paymentsIn,
     },
@@ -943,6 +1035,7 @@ async function settings(
     await saveDeskProfile({
       email: str(body, 'email') || current.email,
       homeBase: str(body, 'homeBase') || current.homeBase,
+      dunsNumber: str(body, 'dunsNumber') || current.dunsNumber,
     })
     return botJson({ settings: await botSettings() })
   }

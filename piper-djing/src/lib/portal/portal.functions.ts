@@ -40,7 +40,7 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
     ...page,
     slug,
     today,
-    locked: isPlanLocked(page.planning, today),
+    locked: isPlanLocked(page.planning),
     master: await readPortalMaster(),
     shareToken: share.token,
     shareOn: share.on,
@@ -105,7 +105,7 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
       return { ok: false as const, error: 'Open the link Piper sent you.' }
     const page = await coupleBySlug(slug)
     if (!page) return { ok: false as const, error: 'That page was not found.' }
-    if (isPlanLocked(page.planning, torontoToday())) {
+    if (isPlanLocked(page.planning)) {
       return { ok: false as const, error: 'This plan is already locked.' }
     }
     const progress = overallProgress(page.planning, await readPortalMaster())

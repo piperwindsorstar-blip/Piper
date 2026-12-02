@@ -50,6 +50,19 @@ export function deskBotTarget(pathname: string): DeskBotTarget | null {
   }
 }
 
+/** /api/bots/v1/hub-feed/{key} — snapshot keys Vows jobs push for the Today page. */
+export function hubFeedKey(pathname: string): string | null {
+  const match = /^\/api\/bots\/v1\/hub-feed\/([a-z0-9][a-z0-9-]{0,39})$/.exec(
+    bareBotPath(pathname),
+  )
+  return match?.[1] ?? null
+}
+
+/** /api/bots/v1/imported-plans — planning-form song picks fed into the Songs page. */
+export function isImportedPlansPath(pathname: string): boolean {
+  return bareBotPath(pathname) === '/api/bots/v1/imported-plans'
+}
+
 const RSVP_SLUG = '([a-z0-9]+(?:-[a-z0-9]+)*)'
 const RSVP_TOKEN = '([A-Za-z0-9_-]+)'
 

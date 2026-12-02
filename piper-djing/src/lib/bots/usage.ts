@@ -47,7 +47,8 @@ export function usageDocument(packages: UsagePackage[]) {
     dates: 'YYYY-MM-DD',
     token: {
       how: 'Piper invites a bot on the desk Bots page (or the Ceo bot sends action invite_bot). The token is shown once there. Send it as Authorization: Bearer <token>. There is no join call.',
-      oneBot: 'One token, one bot. Lost tokens are not shown again: remove the bot and invite it again.',
+      oneBot:
+        'One token, one bot. Lost tokens are not shown again: remove the bot and invite it again.',
     },
     reads: {
       usage: 'GET /api/bots/v1',
@@ -55,6 +56,10 @@ export function usageDocument(packages: UsagePackage[]) {
       list: 'GET /api/bots/v1/{leads|bookings|invoices|payments|money|packages|terms|questions|media|reviews|bots|emails|externals|venues|settings|rsvps}',
       money: MONEY_READ,
       one: 'GET /api/bots/v1/{resource}/{id}',
+      hubFeed:
+        'GET /api/bots/v1/hub-feed/{key} returns the latest snapshot saved under that key as {key, updatedAt, value}, or a 404 when nothing is saved there yet.',
+      importedPlans:
+        'GET /api/bots/v1/imported-plans returns the imported planning-form song picks as {updatedAt, counts, plans}, plus the Songs page totals (insights) worked out from every plan on the desk.',
       filters: 'List leads with ?date=YYYY-MM-DD or ?q=text',
     },
     writes: {
@@ -71,7 +76,7 @@ export function usageDocument(packages: UsagePackage[]) {
       terms:
         'PATCH /api/bots/v1/terms with {body}. CEO only. There is one document. Change it. Do not delete it.',
       settings:
-        'PATCH /api/bots/v1/settings with {email, homeBase}. CEO only. Owner messages go to that email. Travel is still calculated from the kilometres on the booking. GET /api/bots/v1/settings also returns payByCard (true or false), read-only: it is true only when Stripe is set up and Pay by card is turned on at the desk.',
+        'PATCH /api/bots/v1/settings with {email, homeBase, dunsNumber}. CEO only. Owner messages go to that email. Travel is still calculated from the kilometres on the booking. The dunsNumber is the business D-U-N-S number, stored for reference. GET /api/bots/v1/settings also returns payByCard (true or false), read-only: it is true only when Stripe is set up and Pay by card is turned on at the desk.',
       reviews:
         'POST /api/bots/v1/reviews (or action add_review) with {quote, names, eventType, town, date, source, show} plus optional stars (whole number 1 to 5), link (the review URL, e.g. its Google review link) and externalId (your id for the review). A review with the same externalId, or the same names, source and date, is not added again: the reply is {duplicate:true, review} with the review already on the page. PATCH /api/bots/v1/reviews/{id} keeps stars, link and externalId unless they are sent; send stars null to clear them.',
       invites:
@@ -81,6 +86,10 @@ export function usageDocument(packages: UsagePackage[]) {
         'GET /api/bots/v1/rsvps and GET /api/bots/v1/rsvps/{id}. Readers and writers can read. PATCH /api/bots/v1/rsvps/{id} with {guestLink:"on"} turns the guest link on. The CEO bot only. GET /api/bots/v1/rsvps/{id}/questions lists that couple\'s questions. GET /api/bots/v1/rsvps/questions?open=true lists unanswered questions. POST /api/bots/v1/rsvps/{id}/questions/{qid}/reply with {text} answers one. Writers and the CEO can reply. The reply shows under the question on the couple page and marks it answered. A new question emails PiperPWeddingDJ@gmail.com. GET /api/bots/v1/rsvps/{id} includes totals for yes, no, noReply, plusOnes, and meals. GET /api/bots/v1/rsvps/{id}/guests returns name, partyId, attending (yes, no, or no reply), meal, dietaryNote, isPlusOne, and plusOneOf. POST /api/bots/v1/rsvps/{id}/guests with {names:[...]} adds names. PATCH /api/bots/v1/rsvps/{id}/guests/{guestId} with {partyId} moves a guest into a party. DELETE /api/bots/v1/rsvps/{id}/guests/{guestId} removes one. Writers and the CEO can add, move, or remove a name. Guest names stay with that couple and the owner.',
       venues:
         'POST /api/bots/v1/venues with {name, street} saves a venue. PATCH /api/bots/v1/venues/{id} with {name, street} edits that venue. The same name updates the address. An empty street clears it. DELETE /api/bots/v1/venues/{id} removes it from the list until that name is saved again. A booking or an external date also saves its venues. Choosing a saved venue fills its address.',
+      hubFeed:
+        'POST /api/bots/v1/hub-feed/{key} with a JSON snapshot saves it under that key (writer or CEO); GET reads it back. The Today page mirrors the "gigday" key: send {refreshedAt, gigs} where gigs is a list in date order of {date (YYYY-MM-DD), title, venue, lane ("Piper P" or "Pynx"), timeLabel, collectLabel (optional, money to collect on the day)}. The tile shows the gig for today when there is one, otherwise the next gig coming.',
+      importedPlans:
+        'POST /api/bots/v1/imported-plans with {plans} replaces the whole imported set (writer or CEO). Each plan is {couple, eventDate, lane, source, timeline: [{label, presetKey, song, artist, link}], mustPlayItems: [{song, artist, link}], doNotPlayItems: [{song, artist, link}]}. Plans are keyed by couple + eventDate, so re-importing the same set changes nothing. Imported plans merge into the Songs page next to portal plans and are tagged Imported there.',
       idempotency:
         'Send Idempotency-Key on writes. A repeat returns the first result.',
     },

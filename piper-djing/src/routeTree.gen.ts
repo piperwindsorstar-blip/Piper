@@ -11,44 +11,48 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BookRouteImport } from './routes/book'
+import { Route as BurlingtonWeddingDjRouteImport } from './routes/burlington-wedding-dj'
+import { Route as CambridgeWeddingDjRouteImport } from './routes/cambridge-wedding-dj'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DateTakenRouteImport } from './routes/date-taken'
 import { Route as DeskRouteRouteImport } from './routes/desk/route'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
+import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
+import { Route as ParisWeddingDjRouteImport } from './routes/paris-wedding-dj'
 import { Route as PortalRouteRouteImport } from './routes/portal/route'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as PromosRouteImport } from './routes/promos'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as FaqRouteImport } from './routes/faq'
 import { Route as WeddingVendorsRouteImport } from './routes/wedding-vendors'
-import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
-import { Route as CambridgeWeddingDjRouteImport } from './routes/cambridge-wedding-dj'
-import { Route as ParisWeddingDjRouteImport } from './routes/paris-wedding-dj'
-import { Route as WoodstockWeddingDjRouteImport } from './routes/woodstock-wedding-dj'
-import { Route as BurlingtonWeddingDjRouteImport } from './routes/burlington-wedding-dj'
-import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
-import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
 import { Route as WeddingsRouteImport } from './routes/weddings'
+import { Route as WoodstockWeddingDjRouteImport } from './routes/woodstock-wedding-dj'
 import { Route as CSlugRouteImport } from './routes/c/$slug'
 import { Route as DeskIndexRouteImport } from './routes/desk/index'
 import { Route as DeskBookingsRouteImport } from './routes/desk/bookings'
 import { Route as DeskBotsRouteImport } from './routes/desk/bots'
+import { Route as DeskBrandsRouteImport } from './routes/desk/brands'
+import { Route as DeskFinancialsRouteImport } from './routes/desk/financials'
+import { Route as DeskGearRouteImport } from './routes/desk/gear'
 import { Route as DeskInvoicesRouteImport } from './routes/desk/invoices'
 import { Route as DeskLeadsRouteImport } from './routes/desk/leads'
 import { Route as DeskMediaRouteImport } from './routes/desk/media'
 import { Route as DeskMoneyRouteImport } from './routes/desk/money'
 import { Route as DeskPackagesRouteImport } from './routes/desk/packages'
-import { Route as DeskVendorsRouteImport } from './routes/desk/vendors'
-import { Route as DeskGearRouteImport } from './routes/desk/gear'
-import { Route as DeskSecurityRouteImport } from './routes/desk/security'
-import { Route as DeskFinancialsRouteImport } from './routes/desk/financials'
-import { Route as DeskBrandsRouteImport } from './routes/desk/brands'
 import { Route as DeskPaymentsRouteImport } from './routes/desk/payments'
 import { Route as DeskQuestionsRouteImport } from './routes/desk/questions'
 import { Route as DeskReviewsRouteImport } from './routes/desk/reviews'
 import { Route as DeskRsvpRouteImport } from './routes/desk/rsvp'
-import { Route as DeskSongsRouteImport } from './routes/desk/songs'
+import { Route as DeskSecurityRouteImport } from './routes/desk/security'
 import { Route as DeskSettingsRouteImport } from './routes/desk/settings'
+import { Route as DeskSongsRouteImport } from './routes/desk/songs'
+import { Route as DeskStudioRouteImport } from './routes/desk/studio'
 import { Route as DeskTermsRouteImport } from './routes/desk/terms'
+import { Route as DeskVendorsRouteImport } from './routes/desk/vendors'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalAppearanceRouteImport } from './routes/portal/appearance'
@@ -57,10 +61,13 @@ import { Route as PortalMusicRouteImport } from './routes/portal/music'
 import { Route as PortalPlanRouteImport } from './routes/portal/plan'
 import { Route as PortalReviewRouteImport } from './routes/portal/review'
 import { Route as PortalTimelineRouteImport } from './routes/portal/timeline'
+import { Route as PortalTutorialRouteImport } from './routes/portal/tutorial'
 import { Route as RsvpIndexRouteImport } from './routes/rsvp/index'
 import { Route as RsvpManageRouteRouteImport } from './routes/rsvp/manage/route'
 import { Route as RsvpSignInRouteImport } from './routes/rsvp/sign-in'
+import { Route as RsvpTutorialRouteImport } from './routes/rsvp/tutorial'
 import { Route as ShareTokenRouteImport } from './routes/share/$token'
+import { Route as VendorLogoIdRouteImport } from './routes/vendor-logo/$id'
 import { Route as ApiBotsV1RouteImport } from './routes/api/bots/v1'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as DeskPortalsIndexRouteImport } from './routes/desk/portals/index'
@@ -77,7 +84,6 @@ import { Route as RsvpManageSongsRouteImport } from './routes/rsvp/manage/songs'
 import { Route as RsvpManageTimelineRouteImport } from './routes/rsvp/manage/timeline'
 import { Route as RsvpOpenTokenRouteImport } from './routes/rsvp/open/$token'
 import { Route as ApiRsvpSlugPhotoRouteImport } from './routes/api/rsvp/$slug/photo'
-import { Route as VendorLogoIdRouteImport } from './routes/vendor-logo/$id'
 import { Route as DeskPortalsSlugIndexRouteImport } from './routes/desk/portals/$slug/index'
 import { Route as DeskPortalsSlugPlanRouteImport } from './routes/desk/portals/$slug/plan'
 import { Route as RsvpSlugPTokenIndexRouteImport } from './routes/rsvp/$slug/p/$token/index'
@@ -94,9 +100,44 @@ const BookRoute = BookRouteImport.update({
   path: '/book',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BurlingtonWeddingDjRoute = BurlingtonWeddingDjRouteImport.update({
+  id: '/burlington-wedding-dj',
+  path: '/burlington-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CambridgeWeddingDjRoute = CambridgeWeddingDjRouteImport.update({
+  id: '/cambridge-wedding-dj',
+  path: '/cambridge-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DateTakenRoute = DateTakenRouteImport.update({
+  id: '/date-taken',
+  path: '/date-taken',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeskRouteRoute = DeskRouteRouteImport.update({
   id: '/desk',
   path: '/desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuelphWeddingDjRoute = GuelphWeddingDjRouteImport.update({
+  id: '/guelph-wedding-dj',
+  path: '/guelph-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HamiltonWeddingDjRoute = HamiltonWeddingDjRouteImport.update({
+  id: '/hamilton-wedding-dj',
+  path: '/hamilton-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -104,9 +145,29 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OakvilleWeddingDjRoute = OakvilleWeddingDjRouteImport.update({
+  id: '/oakville-wedding-dj',
+  path: '/oakville-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParisWeddingDjRoute = ParisWeddingDjRouteImport.update({
+  id: '/paris-wedding-dj',
+  path: '/paris-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalRouteRoute = PortalRouteRouteImport.update({
   id: '/portal',
   path: '/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromosRoute = PromosRouteImport.update({
+  id: '/promos',
+  path: '/promos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -119,54 +180,9 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HamiltonWeddingDjRoute = HamiltonWeddingDjRouteImport.update({
-  id: '/hamilton-wedding-dj',
-  path: '/hamilton-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CambridgeWeddingDjRoute = CambridgeWeddingDjRouteImport.update({
-  id: '/cambridge-wedding-dj',
-  path: '/cambridge-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ParisWeddingDjRoute = ParisWeddingDjRouteImport.update({
-  id: '/paris-wedding-dj',
-  path: '/paris-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WoodstockWeddingDjRoute = WoodstockWeddingDjRouteImport.update({
-  id: '/woodstock-wedding-dj',
-  path: '/woodstock-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BurlingtonWeddingDjRoute = BurlingtonWeddingDjRouteImport.update({
-  id: '/burlington-wedding-dj',
-  path: '/burlington-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GuelphWeddingDjRoute = GuelphWeddingDjRouteImport.update({
-  id: '/guelph-wedding-dj',
-  path: '/guelph-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OakvilleWeddingDjRoute = OakvilleWeddingDjRouteImport.update({
-  id: '/oakville-wedding-dj',
-  path: '/oakville-wedding-dj',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WeddingVendorsRoute = WeddingVendorsRouteImport.update({
@@ -177,6 +193,11 @@ const WeddingVendorsRoute = WeddingVendorsRouteImport.update({
 const WeddingsRoute = WeddingsRouteImport.update({
   id: '/weddings',
   path: '/weddings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WoodstockWeddingDjRoute = WoodstockWeddingDjRouteImport.update({
+  id: '/woodstock-wedding-dj',
+  path: '/woodstock-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CSlugRoute = CSlugRouteImport.update({
@@ -197,6 +218,21 @@ const DeskBookingsRoute = DeskBookingsRouteImport.update({
 const DeskBotsRoute = DeskBotsRouteImport.update({
   id: '/bots',
   path: '/bots',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskBrandsRoute = DeskBrandsRouteImport.update({
+  id: '/brands',
+  path: '/brands',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskFinancialsRoute = DeskFinancialsRouteImport.update({
+  id: '/financials',
+  path: '/financials',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskGearRoute = DeskGearRouteImport.update({
+  id: '/gear',
+  path: '/gear',
   getParentRoute: () => DeskRouteRoute,
 } as any)
 const DeskInvoicesRoute = DeskInvoicesRouteImport.update({
@@ -224,31 +260,6 @@ const DeskPackagesRoute = DeskPackagesRouteImport.update({
   path: '/packages',
   getParentRoute: () => DeskRouteRoute,
 } as any)
-const DeskVendorsRoute = DeskVendorsRouteImport.update({
-  id: '/vendors',
-  path: '/vendors',
-  getParentRoute: () => DeskRouteRoute,
-} as any)
-const DeskGearRoute = DeskGearRouteImport.update({
-  id: '/gear',
-  path: '/gear',
-  getParentRoute: () => DeskRouteRoute,
-} as any)
-const DeskSecurityRoute = DeskSecurityRouteImport.update({
-  id: '/security',
-  path: '/security',
-  getParentRoute: () => DeskRouteRoute,
-} as any)
-const DeskFinancialsRoute = DeskFinancialsRouteImport.update({
-  id: '/financials',
-  path: '/financials',
-  getParentRoute: () => DeskRouteRoute,
-} as any)
-const DeskBrandsRoute = DeskBrandsRouteImport.update({
-  id: '/brands',
-  path: '/brands',
-  getParentRoute: () => DeskRouteRoute,
-} as any)
 const DeskPaymentsRoute = DeskPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -269,9 +280,9 @@ const DeskRsvpRoute = DeskRsvpRouteImport.update({
   path: '/rsvp',
   getParentRoute: () => DeskRouteRoute,
 } as any)
-const DeskSongsRoute = DeskSongsRouteImport.update({
-  id: '/songs',
-  path: '/songs',
+const DeskSecurityRoute = DeskSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => DeskRouteRoute,
 } as any)
 const DeskSettingsRoute = DeskSettingsRouteImport.update({
@@ -279,9 +290,24 @@ const DeskSettingsRoute = DeskSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => DeskRouteRoute,
 } as any)
+const DeskSongsRoute = DeskSongsRouteImport.update({
+  id: '/songs',
+  path: '/songs',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskStudioRoute = DeskStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
 const DeskTermsRoute = DeskTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskVendorsRoute = DeskVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
   getParentRoute: () => DeskRouteRoute,
 } as any)
 const PSlugRoute = PSlugRouteImport.update({
@@ -324,6 +350,11 @@ const PortalTimelineRoute = PortalTimelineRouteImport.update({
   path: '/timeline',
   getParentRoute: () => PortalRouteRoute,
 } as any)
+const PortalTutorialRoute = PortalTutorialRouteImport.update({
+  id: '/tutorial',
+  path: '/tutorial',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
 const RsvpIndexRoute = RsvpIndexRouteImport.update({
   id: '/rsvp/',
   path: '/rsvp/',
@@ -339,9 +370,19 @@ const RsvpSignInRoute = RsvpSignInRouteImport.update({
   path: '/rsvp/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RsvpTutorialRoute = RsvpTutorialRouteImport.update({
+  id: '/rsvp/tutorial',
+  path: '/rsvp/tutorial',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShareTokenRoute = ShareTokenRouteImport.update({
   id: '/share/$token',
   path: '/share/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendorLogoIdRoute = VendorLogoIdRouteImport.update({
+  id: '/vendor-logo/$id',
+  path: '/vendor-logo/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBotsV1Route = ApiBotsV1RouteImport.update({
@@ -424,11 +465,6 @@ const ApiRsvpSlugPhotoRoute = ApiRsvpSlugPhotoRouteImport.update({
   path: '/api/rsvp/$slug/photo',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VendorLogoIdRoute = VendorLogoIdRouteImport.update({
-  id: '/vendor-logo/$id',
-  path: '/vendor-logo/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DeskPortalsSlugIndexRoute = DeskPortalsSlugIndexRouteImport.update({
   id: '/portals/$slug/',
   path: '/portals/$slug/',
@@ -460,42 +496,46 @@ export interface FileRoutesByFullPath {
   '/desk': typeof DeskRouteRouteWithChildren
   '/portal': typeof PortalRouteRouteWithChildren
   '/book': typeof BookRoute
+  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
+  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/contact': typeof ContactRoute
+  '/date-taken': typeof DateTakenRoute
+  '/faq': typeof FaqRoute
+  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
+  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
+  '/paris-wedding-dj': typeof ParisWeddingDjRoute
+  '/privacy': typeof PrivacyRoute
+  '/promos': typeof PromosRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
-  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
-  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
-  '/paris-wedding-dj': typeof ParisWeddingDjRoute
-  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
-  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
-  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
-  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/weddings': typeof WeddingsRoute
+  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/rsvp/manage': typeof RsvpManageRouteRouteWithChildren
   '/c/$slug': typeof CSlugRoute
   '/desk/bookings': typeof DeskBookingsRoute
   '/desk/bots': typeof DeskBotsRoute
+  '/desk/brands': typeof DeskBrandsRoute
+  '/desk/financials': typeof DeskFinancialsRoute
+  '/desk/gear': typeof DeskGearRoute
   '/desk/invoices': typeof DeskInvoicesRoute
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
   '/desk/packages': typeof DeskPackagesRoute
-  '/desk/vendors': typeof DeskVendorsRoute
-  '/desk/gear': typeof DeskGearRoute
-  '/desk/security': typeof DeskSecurityRoute
-  '/desk/financials': typeof DeskFinancialsRoute
-  '/desk/brands': typeof DeskBrandsRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
   '/desk/reviews': typeof DeskReviewsRoute
   '/desk/rsvp': typeof DeskRsvpRoute
-  '/desk/songs': typeof DeskSongsRoute
+  '/desk/security': typeof DeskSecurityRoute
   '/desk/settings': typeof DeskSettingsRoute
+  '/desk/songs': typeof DeskSongsRoute
+  '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
+  '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
@@ -503,8 +543,11 @@ export interface FileRoutesByFullPath {
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
+  '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
+  '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
+  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk/': typeof DeskIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/rsvp/': typeof RsvpIndexRoute
@@ -524,7 +567,6 @@ export interface FileRoutesByFullPath {
   '/rsvp/$slug/': typeof RsvpSlugIndexRoute
   '/rsvp/manage/': typeof RsvpManageIndexRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
-  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug/': typeof DeskPortalsSlugIndexRoute
   '/rsvp/$slug/p/$token/done': typeof RsvpSlugPTokenDoneRoute
@@ -534,41 +576,45 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/book': typeof BookRoute
+  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
+  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/contact': typeof ContactRoute
+  '/date-taken': typeof DateTakenRoute
+  '/faq': typeof FaqRoute
+  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
+  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
+  '/paris-wedding-dj': typeof ParisWeddingDjRoute
+  '/privacy': typeof PrivacyRoute
+  '/promos': typeof PromosRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
-  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
-  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
-  '/paris-wedding-dj': typeof ParisWeddingDjRoute
-  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
-  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
-  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
-  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/weddings': typeof WeddingsRoute
+  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/c/$slug': typeof CSlugRoute
   '/desk/bookings': typeof DeskBookingsRoute
   '/desk/bots': typeof DeskBotsRoute
+  '/desk/brands': typeof DeskBrandsRoute
+  '/desk/financials': typeof DeskFinancialsRoute
+  '/desk/gear': typeof DeskGearRoute
   '/desk/invoices': typeof DeskInvoicesRoute
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
   '/desk/packages': typeof DeskPackagesRoute
-  '/desk/vendors': typeof DeskVendorsRoute
-  '/desk/gear': typeof DeskGearRoute
-  '/desk/security': typeof DeskSecurityRoute
-  '/desk/financials': typeof DeskFinancialsRoute
-  '/desk/brands': typeof DeskBrandsRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
   '/desk/reviews': typeof DeskReviewsRoute
   '/desk/rsvp': typeof DeskRsvpRoute
-  '/desk/songs': typeof DeskSongsRoute
+  '/desk/security': typeof DeskSecurityRoute
   '/desk/settings': typeof DeskSettingsRoute
+  '/desk/songs': typeof DeskSongsRoute
+  '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
+  '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
@@ -576,8 +622,11 @@ export interface FileRoutesByTo {
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
+  '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
+  '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
+  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk': typeof DeskIndexRoute
   '/portal': typeof PortalIndexRoute
   '/rsvp': typeof RsvpIndexRoute
@@ -597,7 +646,6 @@ export interface FileRoutesByTo {
   '/rsvp/$slug': typeof RsvpSlugIndexRoute
   '/rsvp/manage': typeof RsvpManageIndexRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
-  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug': typeof DeskPortalsSlugIndexRoute
   '/rsvp/$slug/p/$token/done': typeof RsvpSlugPTokenDoneRoute
@@ -610,42 +658,46 @@ export interface FileRoutesById {
   '/desk': typeof DeskRouteRouteWithChildren
   '/portal': typeof PortalRouteRouteWithChildren
   '/book': typeof BookRoute
+  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
+  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/contact': typeof ContactRoute
+  '/date-taken': typeof DateTakenRoute
+  '/faq': typeof FaqRoute
+  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
+  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
+  '/paris-wedding-dj': typeof ParisWeddingDjRoute
+  '/privacy': typeof PrivacyRoute
+  '/promos': typeof PromosRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
-  '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
-  '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
-  '/paris-wedding-dj': typeof ParisWeddingDjRoute
-  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
-  '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
-  '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
-  '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/weddings': typeof WeddingsRoute
+  '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/rsvp/manage': typeof RsvpManageRouteRouteWithChildren
   '/c/$slug': typeof CSlugRoute
   '/desk/bookings': typeof DeskBookingsRoute
   '/desk/bots': typeof DeskBotsRoute
+  '/desk/brands': typeof DeskBrandsRoute
+  '/desk/financials': typeof DeskFinancialsRoute
+  '/desk/gear': typeof DeskGearRoute
   '/desk/invoices': typeof DeskInvoicesRoute
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
   '/desk/packages': typeof DeskPackagesRoute
-  '/desk/vendors': typeof DeskVendorsRoute
-  '/desk/gear': typeof DeskGearRoute
-  '/desk/security': typeof DeskSecurityRoute
-  '/desk/financials': typeof DeskFinancialsRoute
-  '/desk/brands': typeof DeskBrandsRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
   '/desk/reviews': typeof DeskReviewsRoute
   '/desk/rsvp': typeof DeskRsvpRoute
-  '/desk/songs': typeof DeskSongsRoute
+  '/desk/security': typeof DeskSecurityRoute
   '/desk/settings': typeof DeskSettingsRoute
+  '/desk/songs': typeof DeskSongsRoute
+  '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
+  '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
@@ -653,8 +705,11 @@ export interface FileRoutesById {
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
+  '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
+  '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
+  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk/': typeof DeskIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/rsvp/': typeof RsvpIndexRoute
@@ -674,7 +729,6 @@ export interface FileRoutesById {
   '/rsvp/$slug/': typeof RsvpSlugIndexRoute
   '/rsvp/manage/': typeof RsvpManageIndexRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
-  '/vendor-logo/$id': typeof VendorLogoIdRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug/': typeof DeskPortalsSlugIndexRoute
   '/rsvp/$slug/p/$token/done': typeof RsvpSlugPTokenDoneRoute
@@ -688,42 +742,46 @@ export interface FileRouteTypes {
     | '/desk'
     | '/portal'
     | '/book'
+    | '/burlington-wedding-dj'
+    | '/cambridge-wedding-dj'
+    | '/contact'
+    | '/date-taken'
+    | '/faq'
+    | '/guelph-wedding-dj'
+    | '/hamilton-wedding-dj'
     | '/login'
+    | '/oakville-wedding-dj'
+    | '/paris-wedding-dj'
+    | '/privacy'
+    | '/promos'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
-    | '/contact'
-    | '/faq'
     | '/wedding-vendors'
-    | '/hamilton-wedding-dj'
-    | '/cambridge-wedding-dj'
-    | '/paris-wedding-dj'
-    | '/woodstock-wedding-dj'
-    | '/burlington-wedding-dj'
-    | '/guelph-wedding-dj'
-    | '/oakville-wedding-dj'
     | '/weddings'
+    | '/woodstock-wedding-dj'
     | '/rsvp/manage'
     | '/c/$slug'
     | '/desk/bookings'
     | '/desk/bots'
+    | '/desk/brands'
+    | '/desk/financials'
+    | '/desk/gear'
     | '/desk/invoices'
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
     | '/desk/packages'
-    | '/desk/vendors'
-    | '/desk/gear'
-    | '/desk/security'
-    | '/desk/financials'
-    | '/desk/brands'
     | '/desk/payments'
     | '/desk/questions'
     | '/desk/reviews'
     | '/desk/rsvp'
-    | '/desk/songs'
+    | '/desk/security'
     | '/desk/settings'
+    | '/desk/songs'
+    | '/desk/studio'
     | '/desk/terms'
+    | '/desk/vendors'
     | '/p/$slug'
     | '/portal/appearance'
     | '/portal/details'
@@ -731,8 +789,11 @@ export interface FileRouteTypes {
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
+    | '/portal/tutorial'
     | '/rsvp/sign-in'
+    | '/rsvp/tutorial'
     | '/share/$token'
+    | '/vendor-logo/$id'
     | '/desk/'
     | '/portal/'
     | '/rsvp/'
@@ -752,7 +813,6 @@ export interface FileRouteTypes {
     | '/rsvp/$slug/'
     | '/rsvp/manage/'
     | '/api/rsvp/$slug/photo'
-    | '/vendor-logo/$id'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug/'
     | '/rsvp/$slug/p/$token/done'
@@ -762,41 +822,45 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/book'
+    | '/burlington-wedding-dj'
+    | '/cambridge-wedding-dj'
+    | '/contact'
+    | '/date-taken'
+    | '/faq'
+    | '/guelph-wedding-dj'
+    | '/hamilton-wedding-dj'
     | '/login'
+    | '/oakville-wedding-dj'
+    | '/paris-wedding-dj'
+    | '/privacy'
+    | '/promos'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
-    | '/contact'
-    | '/faq'
     | '/wedding-vendors'
-    | '/hamilton-wedding-dj'
-    | '/cambridge-wedding-dj'
-    | '/paris-wedding-dj'
-    | '/woodstock-wedding-dj'
-    | '/burlington-wedding-dj'
-    | '/guelph-wedding-dj'
-    | '/oakville-wedding-dj'
     | '/weddings'
+    | '/woodstock-wedding-dj'
     | '/c/$slug'
     | '/desk/bookings'
     | '/desk/bots'
+    | '/desk/brands'
+    | '/desk/financials'
+    | '/desk/gear'
     | '/desk/invoices'
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
     | '/desk/packages'
-    | '/desk/vendors'
-    | '/desk/gear'
-    | '/desk/security'
-    | '/desk/financials'
-    | '/desk/brands'
     | '/desk/payments'
     | '/desk/questions'
     | '/desk/reviews'
     | '/desk/rsvp'
-    | '/desk/songs'
+    | '/desk/security'
     | '/desk/settings'
+    | '/desk/songs'
+    | '/desk/studio'
     | '/desk/terms'
+    | '/desk/vendors'
     | '/p/$slug'
     | '/portal/appearance'
     | '/portal/details'
@@ -804,8 +868,11 @@ export interface FileRouteTypes {
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
+    | '/portal/tutorial'
     | '/rsvp/sign-in'
+    | '/rsvp/tutorial'
     | '/share/$token'
+    | '/vendor-logo/$id'
     | '/desk'
     | '/portal'
     | '/rsvp'
@@ -825,7 +892,6 @@ export interface FileRouteTypes {
     | '/rsvp/$slug'
     | '/rsvp/manage'
     | '/api/rsvp/$slug/photo'
-    | '/vendor-logo/$id'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug'
     | '/rsvp/$slug/p/$token/done'
@@ -837,42 +903,46 @@ export interface FileRouteTypes {
     | '/desk'
     | '/portal'
     | '/book'
+    | '/burlington-wedding-dj'
+    | '/cambridge-wedding-dj'
+    | '/contact'
+    | '/date-taken'
+    | '/faq'
+    | '/guelph-wedding-dj'
+    | '/hamilton-wedding-dj'
     | '/login'
+    | '/oakville-wedding-dj'
+    | '/paris-wedding-dj'
+    | '/privacy'
+    | '/promos'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
-    | '/contact'
-    | '/faq'
     | '/wedding-vendors'
-    | '/hamilton-wedding-dj'
-    | '/cambridge-wedding-dj'
-    | '/paris-wedding-dj'
-    | '/woodstock-wedding-dj'
-    | '/burlington-wedding-dj'
-    | '/guelph-wedding-dj'
-    | '/oakville-wedding-dj'
     | '/weddings'
+    | '/woodstock-wedding-dj'
     | '/rsvp/manage'
     | '/c/$slug'
     | '/desk/bookings'
     | '/desk/bots'
+    | '/desk/brands'
+    | '/desk/financials'
+    | '/desk/gear'
     | '/desk/invoices'
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
     | '/desk/packages'
-    | '/desk/vendors'
-    | '/desk/gear'
-    | '/desk/security'
-    | '/desk/financials'
-    | '/desk/brands'
     | '/desk/payments'
     | '/desk/questions'
     | '/desk/reviews'
     | '/desk/rsvp'
-    | '/desk/songs'
+    | '/desk/security'
     | '/desk/settings'
+    | '/desk/songs'
+    | '/desk/studio'
     | '/desk/terms'
+    | '/desk/vendors'
     | '/p/$slug'
     | '/portal/appearance'
     | '/portal/details'
@@ -880,8 +950,11 @@ export interface FileRouteTypes {
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
+    | '/portal/tutorial'
     | '/rsvp/sign-in'
+    | '/rsvp/tutorial'
     | '/share/$token'
+    | '/vendor-logo/$id'
     | '/desk/'
     | '/portal/'
     | '/rsvp/'
@@ -901,7 +974,6 @@ export interface FileRouteTypes {
     | '/rsvp/$slug/'
     | '/rsvp/manage/'
     | '/api/rsvp/$slug/photo'
-    | '/vendor-logo/$id'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug/'
     | '/rsvp/$slug/p/$token/done'
@@ -914,26 +986,31 @@ export interface RootRouteChildren {
   DeskRouteRoute: typeof DeskRouteRouteWithChildren
   PortalRouteRoute: typeof PortalRouteRouteWithChildren
   BookRoute: typeof BookRoute
+  BurlingtonWeddingDjRoute: typeof BurlingtonWeddingDjRoute
+  CambridgeWeddingDjRoute: typeof CambridgeWeddingDjRoute
+  ContactRoute: typeof ContactRoute
+  DateTakenRoute: typeof DateTakenRoute
+  FaqRoute: typeof FaqRoute
+  GuelphWeddingDjRoute: typeof GuelphWeddingDjRoute
+  HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
   LoginRoute: typeof LoginRoute
+  OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
+  ParisWeddingDjRoute: typeof ParisWeddingDjRoute
+  PrivacyRoute: typeof PrivacyRoute
+  PromosRoute: typeof PromosRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
-  ContactRoute: typeof ContactRoute
-  FaqRoute: typeof FaqRoute
   WeddingVendorsRoute: typeof WeddingVendorsRoute
-  HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
-  CambridgeWeddingDjRoute: typeof CambridgeWeddingDjRoute
-  ParisWeddingDjRoute: typeof ParisWeddingDjRoute
-  WoodstockWeddingDjRoute: typeof WoodstockWeddingDjRoute
-  BurlingtonWeddingDjRoute: typeof BurlingtonWeddingDjRoute
-  GuelphWeddingDjRoute: typeof GuelphWeddingDjRoute
-  OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
   WeddingsRoute: typeof WeddingsRoute
+  WoodstockWeddingDjRoute: typeof WoodstockWeddingDjRoute
   RsvpManageRouteRoute: typeof RsvpManageRouteRouteWithChildren
   CSlugRoute: typeof CSlugRoute
   PSlugRoute: typeof PSlugRoute
   RsvpSignInRoute: typeof RsvpSignInRoute
+  RsvpTutorialRoute: typeof RsvpTutorialRoute
   ShareTokenRoute: typeof ShareTokenRoute
+  VendorLogoIdRoute: typeof VendorLogoIdRoute
   RsvpIndexRoute: typeof RsvpIndexRoute
   ApiBotsV1Route: typeof ApiBotsV1Route
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
@@ -941,7 +1018,6 @@ export interface RootRouteChildren {
   RsvpOpenTokenRoute: typeof RsvpOpenTokenRoute
   RsvpSlugIndexRoute: typeof RsvpSlugIndexRoute
   ApiRsvpSlugPhotoRoute: typeof ApiRsvpSlugPhotoRoute
-  VendorLogoIdRoute: typeof VendorLogoIdRoute
   RsvpSlugPTokenDoneRoute: typeof RsvpSlugPTokenDoneRoute
   RsvpSlugPTokenReviewRoute: typeof RsvpSlugPTokenReviewRoute
   RsvpSlugPTokenIndexRoute: typeof RsvpSlugPTokenIndexRoute
@@ -963,11 +1039,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/burlington-wedding-dj': {
+      id: '/burlington-wedding-dj'
+      path: '/burlington-wedding-dj'
+      fullPath: '/burlington-wedding-dj'
+      preLoaderRoute: typeof BurlingtonWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cambridge-wedding-dj': {
+      id: '/cambridge-wedding-dj'
+      path: '/cambridge-wedding-dj'
+      fullPath: '/cambridge-wedding-dj'
+      preLoaderRoute: typeof CambridgeWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/date-taken': {
+      id: '/date-taken'
+      path: '/date-taken'
+      fullPath: '/date-taken'
+      preLoaderRoute: typeof DateTakenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/desk': {
       id: '/desk'
       path: '/desk'
       fullPath: '/desk'
       preLoaderRoute: typeof DeskRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guelph-wedding-dj': {
+      id: '/guelph-wedding-dj'
+      path: '/guelph-wedding-dj'
+      fullPath: '/guelph-wedding-dj'
+      preLoaderRoute: typeof GuelphWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hamilton-wedding-dj': {
+      id: '/hamilton-wedding-dj'
+      path: '/hamilton-wedding-dj'
+      fullPath: '/hamilton-wedding-dj'
+      preLoaderRoute: typeof HamiltonWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -977,11 +1102,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oakville-wedding-dj': {
+      id: '/oakville-wedding-dj'
+      path: '/oakville-wedding-dj'
+      fullPath: '/oakville-wedding-dj'
+      preLoaderRoute: typeof OakvilleWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/paris-wedding-dj': {
+      id: '/paris-wedding-dj'
+      path: '/paris-wedding-dj'
+      fullPath: '/paris-wedding-dj'
+      preLoaderRoute: typeof ParisWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal': {
       id: '/portal'
       path: '/portal'
       fullPath: '/portal'
       preLoaderRoute: typeof PortalRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/promos': {
+      id: '/promos'
+      path: '/promos'
+      fullPath: '/promos'
+      preLoaderRoute: typeof PromosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -998,74 +1151,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hamilton-wedding-dj': {
-      id: '/hamilton-wedding-dj'
-      path: '/hamilton-wedding-dj'
-      fullPath: '/hamilton-wedding-dj'
-      preLoaderRoute: typeof HamiltonWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cambridge-wedding-dj': {
-      id: '/cambridge-wedding-dj'
-      path: '/cambridge-wedding-dj'
-      fullPath: '/cambridge-wedding-dj'
-      preLoaderRoute: typeof CambridgeWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/paris-wedding-dj': {
-      id: '/paris-wedding-dj'
-      path: '/paris-wedding-dj'
-      fullPath: '/paris-wedding-dj'
-      preLoaderRoute: typeof ParisWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/woodstock-wedding-dj': {
-      id: '/woodstock-wedding-dj'
-      path: '/woodstock-wedding-dj'
-      fullPath: '/woodstock-wedding-dj'
-      preLoaderRoute: typeof WoodstockWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/burlington-wedding-dj': {
-      id: '/burlington-wedding-dj'
-      path: '/burlington-wedding-dj'
-      fullPath: '/burlington-wedding-dj'
-      preLoaderRoute: typeof BurlingtonWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/guelph-wedding-dj': {
-      id: '/guelph-wedding-dj'
-      path: '/guelph-wedding-dj'
-      fullPath: '/guelph-wedding-dj'
-      preLoaderRoute: typeof GuelphWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/oakville-wedding-dj': {
-      id: '/oakville-wedding-dj'
-      path: '/oakville-wedding-dj'
-      fullPath: '/oakville-wedding-dj'
-      preLoaderRoute: typeof OakvilleWeddingDjRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wedding-vendors': {
@@ -1080,6 +1170,13 @@ declare module '@tanstack/react-router' {
       path: '/weddings'
       fullPath: '/weddings'
       preLoaderRoute: typeof WeddingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/woodstock-wedding-dj': {
+      id: '/woodstock-wedding-dj'
+      path: '/woodstock-wedding-dj'
+      fullPath: '/woodstock-wedding-dj'
+      preLoaderRoute: typeof WoodstockWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$slug': {
@@ -1108,6 +1205,27 @@ declare module '@tanstack/react-router' {
       path: '/bots'
       fullPath: '/desk/bots'
       preLoaderRoute: typeof DeskBotsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
+    '/desk/brands': {
+      id: '/desk/brands'
+      path: '/brands'
+      fullPath: '/desk/brands'
+      preLoaderRoute: typeof DeskBrandsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
+    '/desk/financials': {
+      id: '/desk/financials'
+      path: '/financials'
+      fullPath: '/desk/financials'
+      preLoaderRoute: typeof DeskFinancialsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
+    '/desk/gear': {
+      id: '/desk/gear'
+      path: '/gear'
+      fullPath: '/desk/gear'
+      preLoaderRoute: typeof DeskGearRouteImport
       parentRoute: typeof DeskRouteRoute
     }
     '/desk/invoices': {
@@ -1145,41 +1263,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskPackagesRouteImport
       parentRoute: typeof DeskRouteRoute
     }
-    '/desk/vendors': {
-      id: '/desk/vendors'
-      path: '/vendors'
-      fullPath: '/desk/vendors'
-      preLoaderRoute: typeof DeskVendorsRouteImport
-      parentRoute: typeof DeskRouteRoute
-    }
-    '/desk/gear': {
-      id: '/desk/gear'
-      path: '/gear'
-      fullPath: '/desk/gear'
-      preLoaderRoute: typeof DeskGearRouteImport
-      parentRoute: typeof DeskRouteRoute
-    }
-    '/desk/security': {
-      id: '/desk/security'
-      path: '/security'
-      fullPath: '/desk/security'
-      preLoaderRoute: typeof DeskSecurityRouteImport
-      parentRoute: typeof DeskRouteRoute
-    }
-    '/desk/financials': {
-      id: '/desk/financials'
-      path: '/financials'
-      fullPath: '/desk/financials'
-      preLoaderRoute: typeof DeskFinancialsRouteImport
-      parentRoute: typeof DeskRouteRoute
-    }
-    '/desk/brands': {
-      id: '/desk/brands'
-      path: '/brands'
-      fullPath: '/desk/brands'
-      preLoaderRoute: typeof DeskBrandsRouteImport
-      parentRoute: typeof DeskRouteRoute
-    }
     '/desk/payments': {
       id: '/desk/payments'
       path: '/payments'
@@ -1208,11 +1291,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskRsvpRouteImport
       parentRoute: typeof DeskRouteRoute
     }
-    '/desk/songs': {
-      id: '/desk/songs'
-      path: '/songs'
-      fullPath: '/desk/songs'
-      preLoaderRoute: typeof DeskSongsRouteImport
+    '/desk/security': {
+      id: '/desk/security'
+      path: '/security'
+      fullPath: '/desk/security'
+      preLoaderRoute: typeof DeskSecurityRouteImport
       parentRoute: typeof DeskRouteRoute
     }
     '/desk/settings': {
@@ -1222,11 +1305,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskSettingsRouteImport
       parentRoute: typeof DeskRouteRoute
     }
+    '/desk/songs': {
+      id: '/desk/songs'
+      path: '/songs'
+      fullPath: '/desk/songs'
+      preLoaderRoute: typeof DeskSongsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
+    '/desk/studio': {
+      id: '/desk/studio'
+      path: '/studio'
+      fullPath: '/desk/studio'
+      preLoaderRoute: typeof DeskStudioRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
     '/desk/terms': {
       id: '/desk/terms'
       path: '/terms'
       fullPath: '/desk/terms'
       preLoaderRoute: typeof DeskTermsRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
+    '/desk/vendors': {
+      id: '/desk/vendors'
+      path: '/vendors'
+      fullPath: '/desk/vendors'
+      preLoaderRoute: typeof DeskVendorsRouteImport
       parentRoute: typeof DeskRouteRoute
     }
     '/p/$slug': {
@@ -1285,6 +1389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalTimelineRouteImport
       parentRoute: typeof PortalRouteRoute
     }
+    '/portal/tutorial': {
+      id: '/portal/tutorial'
+      path: '/tutorial'
+      fullPath: '/portal/tutorial'
+      preLoaderRoute: typeof PortalTutorialRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
     '/rsvp/': {
       id: '/rsvp/'
       path: '/rsvp'
@@ -1306,11 +1417,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rsvp/tutorial': {
+      id: '/rsvp/tutorial'
+      path: '/rsvp/tutorial'
+      fullPath: '/rsvp/tutorial'
+      preLoaderRoute: typeof RsvpTutorialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/share/$token': {
       id: '/share/$token'
       path: '/share/$token'
       fullPath: '/share/$token'
       preLoaderRoute: typeof ShareTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendor-logo/$id': {
+      id: '/vendor-logo/$id'
+      path: '/vendor-logo/$id'
+      fullPath: '/vendor-logo/$id'
+      preLoaderRoute: typeof VendorLogoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bots/v1': {
@@ -1425,13 +1550,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRsvpSlugPhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vendor-logo/$id': {
-      id: '/vendor-logo/$id'
-      path: '/vendor-logo/$id'
-      fullPath: '/vendor-logo/$id'
-      preLoaderRoute: typeof VendorLogoIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/desk/portals/$slug/': {
       id: '/desk/portals/$slug/'
       path: '/portals/$slug'
@@ -1473,23 +1591,24 @@ declare module '@tanstack/react-router' {
 interface DeskRouteRouteChildren {
   DeskBookingsRoute: typeof DeskBookingsRoute
   DeskBotsRoute: typeof DeskBotsRoute
+  DeskBrandsRoute: typeof DeskBrandsRoute
+  DeskFinancialsRoute: typeof DeskFinancialsRoute
+  DeskGearRoute: typeof DeskGearRoute
   DeskInvoicesRoute: typeof DeskInvoicesRoute
   DeskLeadsRoute: typeof DeskLeadsRoute
   DeskMediaRoute: typeof DeskMediaRoute
   DeskMoneyRoute: typeof DeskMoneyRoute
   DeskPackagesRoute: typeof DeskPackagesRoute
-  DeskVendorsRoute: typeof DeskVendorsRoute
-  DeskGearRoute: typeof DeskGearRoute
-  DeskSecurityRoute: typeof DeskSecurityRoute
-  DeskFinancialsRoute: typeof DeskFinancialsRoute
-  DeskBrandsRoute: typeof DeskBrandsRoute
   DeskPaymentsRoute: typeof DeskPaymentsRoute
   DeskQuestionsRoute: typeof DeskQuestionsRoute
   DeskReviewsRoute: typeof DeskReviewsRoute
   DeskRsvpRoute: typeof DeskRsvpRoute
-  DeskSongsRoute: typeof DeskSongsRoute
+  DeskSecurityRoute: typeof DeskSecurityRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
+  DeskSongsRoute: typeof DeskSongsRoute
+  DeskStudioRoute: typeof DeskStudioRoute
   DeskTermsRoute: typeof DeskTermsRoute
+  DeskVendorsRoute: typeof DeskVendorsRoute
   DeskIndexRoute: typeof DeskIndexRoute
   DeskPortalsIndexRoute: typeof DeskPortalsIndexRoute
   DeskPortalsSlugPlanRoute: typeof DeskPortalsSlugPlanRoute
@@ -1499,23 +1618,24 @@ interface DeskRouteRouteChildren {
 const DeskRouteRouteChildren: DeskRouteRouteChildren = {
   DeskBookingsRoute: DeskBookingsRoute,
   DeskBotsRoute: DeskBotsRoute,
+  DeskBrandsRoute: DeskBrandsRoute,
+  DeskFinancialsRoute: DeskFinancialsRoute,
+  DeskGearRoute: DeskGearRoute,
   DeskInvoicesRoute: DeskInvoicesRoute,
   DeskLeadsRoute: DeskLeadsRoute,
   DeskMediaRoute: DeskMediaRoute,
   DeskMoneyRoute: DeskMoneyRoute,
   DeskPackagesRoute: DeskPackagesRoute,
-  DeskVendorsRoute: DeskVendorsRoute,
-  DeskGearRoute: DeskGearRoute,
-  DeskSecurityRoute: DeskSecurityRoute,
-  DeskFinancialsRoute: DeskFinancialsRoute,
-  DeskBrandsRoute: DeskBrandsRoute,
   DeskPaymentsRoute: DeskPaymentsRoute,
   DeskQuestionsRoute: DeskQuestionsRoute,
   DeskReviewsRoute: DeskReviewsRoute,
   DeskRsvpRoute: DeskRsvpRoute,
-  DeskSongsRoute: DeskSongsRoute,
+  DeskSecurityRoute: DeskSecurityRoute,
   DeskSettingsRoute: DeskSettingsRoute,
+  DeskSongsRoute: DeskSongsRoute,
+  DeskStudioRoute: DeskStudioRoute,
   DeskTermsRoute: DeskTermsRoute,
+  DeskVendorsRoute: DeskVendorsRoute,
   DeskIndexRoute: DeskIndexRoute,
   DeskPortalsIndexRoute: DeskPortalsIndexRoute,
   DeskPortalsSlugPlanRoute: DeskPortalsSlugPlanRoute,
@@ -1533,6 +1653,7 @@ interface PortalRouteRouteChildren {
   PortalPlanRoute: typeof PortalPlanRoute
   PortalReviewRoute: typeof PortalReviewRoute
   PortalTimelineRoute: typeof PortalTimelineRoute
+  PortalTutorialRoute: typeof PortalTutorialRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
@@ -1543,6 +1664,7 @@ const PortalRouteRouteChildren: PortalRouteRouteChildren = {
   PortalPlanRoute: PortalPlanRoute,
   PortalReviewRoute: PortalReviewRoute,
   PortalTimelineRoute: PortalTimelineRoute,
+  PortalTutorialRoute: PortalTutorialRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 
@@ -1583,26 +1705,31 @@ const rootRouteChildren: RootRouteChildren = {
   DeskRouteRoute: DeskRouteRouteWithChildren,
   PortalRouteRoute: PortalRouteRouteWithChildren,
   BookRoute: BookRoute,
+  BurlingtonWeddingDjRoute: BurlingtonWeddingDjRoute,
+  CambridgeWeddingDjRoute: CambridgeWeddingDjRoute,
+  ContactRoute: ContactRoute,
+  DateTakenRoute: DateTakenRoute,
+  FaqRoute: FaqRoute,
+  GuelphWeddingDjRoute: GuelphWeddingDjRoute,
+  HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
   LoginRoute: LoginRoute,
+  OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
+  ParisWeddingDjRoute: ParisWeddingDjRoute,
+  PrivacyRoute: PrivacyRoute,
+  PromosRoute: PromosRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
-  ContactRoute: ContactRoute,
-  FaqRoute: FaqRoute,
   WeddingVendorsRoute: WeddingVendorsRoute,
-  HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
-  CambridgeWeddingDjRoute: CambridgeWeddingDjRoute,
-  ParisWeddingDjRoute: ParisWeddingDjRoute,
-  WoodstockWeddingDjRoute: WoodstockWeddingDjRoute,
-  BurlingtonWeddingDjRoute: BurlingtonWeddingDjRoute,
-  GuelphWeddingDjRoute: GuelphWeddingDjRoute,
-  OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
   WeddingsRoute: WeddingsRoute,
+  WoodstockWeddingDjRoute: WoodstockWeddingDjRoute,
   RsvpManageRouteRoute: RsvpManageRouteRouteWithChildren,
   CSlugRoute: CSlugRoute,
   PSlugRoute: PSlugRoute,
   RsvpSignInRoute: RsvpSignInRoute,
+  RsvpTutorialRoute: RsvpTutorialRoute,
   ShareTokenRoute: ShareTokenRoute,
+  VendorLogoIdRoute: VendorLogoIdRoute,
   RsvpIndexRoute: RsvpIndexRoute,
   ApiBotsV1Route: ApiBotsV1Route,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
@@ -1610,7 +1737,6 @@ const rootRouteChildren: RootRouteChildren = {
   RsvpOpenTokenRoute: RsvpOpenTokenRoute,
   RsvpSlugIndexRoute: RsvpSlugIndexRoute,
   ApiRsvpSlugPhotoRoute: ApiRsvpSlugPhotoRoute,
-  VendorLogoIdRoute: VendorLogoIdRoute,
   RsvpSlugPTokenDoneRoute: RsvpSlugPTokenDoneRoute,
   RsvpSlugPTokenReviewRoute: RsvpSlugPTokenReviewRoute,
   RsvpSlugPTokenIndexRoute: RsvpSlugPTokenIndexRoute,

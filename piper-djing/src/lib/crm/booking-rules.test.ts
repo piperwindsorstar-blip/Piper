@@ -4,6 +4,7 @@ import {
   cancelBooking,
   countedCents,
   dateIsTaken,
+  depositCovered,
   figuresFor,
   invoiceBalance,
   invoiceControls,
@@ -154,7 +155,7 @@ describe('status', () => {
     assert.equal(covered.booking.status, 'booked')
   })
 
-  it('does not book a $0 total or a $0 deposit', () => {
+  it('does not book a $0 total', () => {
     const held = markInvoiceSent(
       base(),
       { ...draft(), totalCents: 0, depositCents: 0 },
@@ -255,6 +256,76 @@ describe('the public date check', () => {
     assert.equal(
       countedCents([{ ...base(), sample: true, totalCents: 999 }, base()]),
       235000,
+    )
+  })
+})
+
+describe('a booking with no deposit', () => {
+  const event = (): BookingState => ({
+    ...base(),
+    partnerOne: 'Kelly',
+    partnerTwo: '',
+    packageId: 'custom',
+    withStag: false,
+    stagDate: null,
+    totalCents: 27500,
+    depositCents: 0,
+  })
+  const sent = (): InvoiceState => ({
+    status: 'sent',
+    totalCents: 27500,
+    depositCents: 0,
+    receivedCents: 0,
+  })
+
+  it('counts a $0 deposit as covered with nothing received', () => {
+    assert.equal(depositCovered(0, 0), true)
+    assert.equal(depositCovered(50000, 49999), false)
+    assert.equal(depositCovered(50000, 50000), true)
+  })
+
+  it('books when its invoice is sent, with nothing received', () => {
+    const result = markInvoiceSent(
+      event(),
+      { ...sent(), status: 'draft' },
+      new Date('2026-11-30T15:00:00.000Z'),
+    )
+    assert.equal(result.booking.status, 'booked')
+    assert.equal(result.newlyBooked, true)
+    assert.equal(result.invoice.status, 'sent')
+    assert.equal(result.invoice.receivedCents, 0)
+  })
+
+  it('books on a no-money recheck of a sent invoice (an edit save)', () => {
+    const result = recordMoney(event(), sent(), 0)
+    assert.equal(result.booking.status, 'booked')
+    assert.equal(result.newlyBooked, true)
+  })
+
+  it('a deposit still has to clear when one is asked', () => {
+    const booking = { ...event(), depositCents: 10000 }
+    const invoice = { ...sent(), depositCents: 10000 }
+    const short = recordMoney(booking, invoice, 9999)
+    assert.equal(short.booking.status, 'open')
+    assert.equal(short.newlyBooked, false)
+    const covered = recordMoney(booking, invoice, 10000)
+    assert.equal(covered.booking.status, 'booked')
+    assert.equal(covered.newlyBooked, true)
+  })
+
+  it('never books a void invoice, a cancelled date or a $0 total', () => {
+    assert.equal(
+      recordMoney(event(), { ...sent(), status: 'void' }, 0).booking.status,
+      'open',
+    )
+    assert.equal(
+      recordMoney({ ...event(), status: 'cancelled' }, sent(), 0).booking
+        .status,
+      'cancelled',
+    )
+    assert.equal(
+      recordMoney(event(), { ...sent(), totalCents: 0 }, 0).booking.status,
+      'open',
     )
   })
 })

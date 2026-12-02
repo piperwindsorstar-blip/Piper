@@ -453,6 +453,7 @@ async function writeAction(
         settings: await saveDeskProfile({
           email: str(body, 'email'),
           homeBase: str(body, 'homeBase'),
+          dunsNumber: str(body, 'dunsNumber') || undefined,
         }),
       })
     case 'update_bot':

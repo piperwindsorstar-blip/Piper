@@ -36,9 +36,14 @@ function SongsPage() {
       <DeskTitle kicker="Couples" title="Songs">
         Every song and music choice couples have made in their plans.
       </DeskTitle>
-      <section className={`${deskCard} flex flex-wrap items-center justify-between gap-4`}>
+      <section
+        className={`${deskCard} flex flex-wrap items-center justify-between gap-4`}
+      >
         <div className="flex flex-wrap gap-6">
-          <Stat value={picked} label={picked === 1 ? 'song picked' : 'songs picked'} />
+          <Stat
+            value={picked}
+            label={picked === 1 ? 'song picked' : 'songs picked'}
+          />
           <Stat
             value={data.couplesWithMusic}
             label={`of ${data.couples} couples started their music`}
@@ -125,47 +130,66 @@ function SongsPage() {
         </Section>
       ) : null}
 
-      {data.perCouple.some(hasMusic) ? (
+      {data.perCouple.some((row) => hasMusic(row) || showsImported(row)) ? (
         <Section title="Each couple">
           <div className="grid gap-4 md:grid-cols-2">
-            {data.perCouple.filter(hasMusic).map((row) => (
-              <article
-                key={row.bookingId}
-                className="min-w-0 rounded-[16px] border border-[#eee8f8] p-4"
-              >
-                <h3 className="font-bold">{row.couple}</h3>
-                <p className="text-sm text-[#6b6385]">{longDate(row.eventDate)}</p>
-                {row.genres.length ? (
-                  <p className="mt-2 text-sm">{row.genres.join(' · ')}</p>
-                ) : null}
-                {row.vibe ? (
-                  <p className="mt-2 text-sm whitespace-pre-line text-[#3b3352]">
-                    {row.vibe}
+            {data.perCouple
+              .filter((row) => hasMusic(row) || showsImported(row))
+              .map((row) => (
+                <article
+                  key={row.bookingId}
+                  className="min-w-0 rounded-[16px] border border-[#eee8f8] p-4"
+                >
+                  <h3 className="font-bold">
+                    {row.couple}
+                    {row.imported ? (
+                      <span className="ml-2 align-middle rounded-full border border-[#e2dbf5] bg-[#faf8fe] px-2 py-0.5 text-xs font-semibold text-plum-soft">
+                        Imported
+                      </span>
+                    ) : null}
+                  </h3>
+                  <p className="text-sm text-[#6b6385]">
+                    {longDate(row.eventDate)}
                   </p>
-                ) : null}
-                {row.guestRequests ? (
-                  <p className="mt-2 text-sm text-plum-soft">{`Guest requests: ${row.guestRequests ?? ''}`}
-                  </p>
-                ) : null}
-                {row.dedications ? (
-                  <p className="mt-2 text-sm whitespace-pre-line text-plum-soft">{`Dedications: ${row.dedications ?? ''}`}
-                  </p>
-                ) : null}
-                {row.playlists.length ? (
-                  <p className="mt-2 flex flex-wrap gap-x-3 text-sm">
-                    {row.playlists.map((list) => (
-                      <SafeLink key={list.name} href={list.link}>
-                        {`${list.name ?? ''} playlist`}</SafeLink>
-                    ))}
-                  </p>
-                ) : null}
-                {row.specialPlaylists ? (
-                  <p className="mt-2 text-sm whitespace-pre-line text-plum-soft">
-                    {row.specialPlaylists}
-                  </p>
-                ) : null}
-              </article>
-            ))}
+                  {row.imported ? (
+                    <p className="mt-2 text-sm text-plum-soft">
+                      {`${row.picks} song ${row.picks === 1 ? 'pick' : 'picks'} from their planning form`}
+                    </p>
+                  ) : null}
+                  {row.genres.length ? (
+                    <p className="mt-2 text-sm">{row.genres.join(' · ')}</p>
+                  ) : null}
+                  {row.vibe ? (
+                    <p className="mt-2 text-sm whitespace-pre-line text-[#3b3352]">
+                      {row.vibe}
+                    </p>
+                  ) : null}
+                  {row.guestRequests ? (
+                    <p className="mt-2 text-sm text-plum-soft">
+                      {`Guest requests: ${row.guestRequests ?? ''}`}
+                    </p>
+                  ) : null}
+                  {row.dedications ? (
+                    <p className="mt-2 text-sm whitespace-pre-line text-plum-soft">
+                      {`Dedications: ${row.dedications ?? ''}`}
+                    </p>
+                  ) : null}
+                  {row.playlists.length ? (
+                    <p className="mt-2 flex flex-wrap gap-x-3 text-sm">
+                      {row.playlists.map((list) => (
+                        <SafeLink key={list.name} href={list.link}>
+                          {`${list.name ?? ''} playlist`}
+                        </SafeLink>
+                      ))}
+                    </p>
+                  ) : null}
+                  {row.specialPlaylists ? (
+                    <p className="mt-2 text-sm whitespace-pre-line text-plum-soft">
+                      {row.specialPlaylists}
+                    </p>
+                  ) : null}
+                </article>
+              ))}
           </div>
         </Section>
       ) : null}
@@ -176,18 +200,25 @@ function SongsPage() {
 function hasMusic(row: SongInsights['perCouple'][number]): boolean {
   return Boolean(
     row.genres.length ||
-      row.vibe ||
-      row.guestRequests ||
-      row.dedications ||
-      row.playlists.length ||
-      row.specialPlaylists,
+    row.vibe ||
+    row.guestRequests ||
+    row.dedications ||
+    row.playlists.length ||
+    row.specialPlaylists,
   )
+}
+
+/** Imported planning-form couples show on their picks alone. */
+function showsImported(row: SongInsights['perCouple'][number]): boolean {
+  return row.imported === true && row.picks > 0
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <p className="min-w-0">
-      <span className="block font-display text-3xl font-extrabold">{value}</span>
+      <span className="block font-display text-3xl font-extrabold">
+        {value}
+      </span>
       <span className="text-sm text-plum-soft">{label}</span>
     </p>
   )
@@ -202,11 +233,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function SongTitle({ song, artist, link }: { song: string; artist: string; link: string }) {
+function SongTitle({
+  song,
+  artist,
+  link,
+}: {
+  song: string
+  artist: string
+  link: string
+}) {
   const name = (
     <>
       <span className="font-semibold">{song}</span>
-      {artist ? <span className="text-[#6b6385]">{` · ${artist ?? ''}`}</span> : null}
+      {artist ? (
+        <span className="text-[#6b6385]">{` · ${artist ?? ''}`}</span>
+      ) : null}
     </>
   )
   return link ? <SafeLink href={link}>{name}</SafeLink> : name

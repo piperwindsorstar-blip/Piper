@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { longDate } from '../../lib/crm/dates.ts'
+import { djArrivalTime, planFinishBy } from '../../lib/crm/planning.ts'
 import {
   answeredLabel,
   daysToWedding,
@@ -8,7 +9,6 @@ import {
   overallProgress,
   questionAnswered,
   sectionProgress,
-  shiftIso,
 } from '../../lib/portal/progress.ts'
 import {
   SECTION_LABEL,
@@ -33,7 +33,7 @@ export function OverviewScreen() {
   const { page, planning, locked } = usePortal()
   const progress = overallProgress(planning, page.master)
   const next = firstUnanswered(planning, page.master)
-  const finish = planning.dueDate || shiftIso(page.eventDate, -5)
+  const finish = planFinishBy(page.eventDate)
   const days = daysToWedding(page.today, page.eventDate) ?? 0
   const venue = planning.venueName.trim() || page.venueName.trim() || 'Venue'
   const note = locked
@@ -72,7 +72,7 @@ export function OverviewScreen() {
         <Stat value={`${progress.percent}%`} label="planned" pink />
         <Stat
           value={finish ? shortDate(finish) : '—'}
-          label={planning.dueDate ? 'finish by' : 'suggested finish'}
+          label={'finish by'}
           title={finish ? longDate(finish) : undefined}
         />
       </div>
@@ -429,7 +429,7 @@ function PlanRail({
               <span className="block font-bold">
                 {planning.djName.trim() || 'Martin Piper · DJ Piper P'}
               </span>
-              <span className="text-[var(--text-muted)]">{`Arrives ${planning.arrivalTime.trim() || 'later'}`}
+              <span className="text-[var(--text-muted)]">{`Arrives ${djArrivalTime(planning) || '3 hours before the ceremony'}`}
               </span>
             </p>
             <p>

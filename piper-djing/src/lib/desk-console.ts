@@ -119,7 +119,7 @@ export function comingUp(
       })
       if (plan && plan.arrivalTime !== undefined) {
         const arrival = plan.arrivalTime.trim()
-        items.push({ id: 'arrival', label: arrival ? `Arriving ${arrival}` : 'No arrival time set', done: Boolean(arrival) })
+        items.push({ id: 'arrival', label: arrival ? `Arriving ${arrival}` : 'No ceremony time yet', done: Boolean(arrival) })
       }
       if (booking.venueStreet !== undefined) {
         const street = booking.venueStreet.trim()
@@ -142,6 +142,88 @@ export function comingUp(
         open: items.filter((item) => !item.done).length,
       }
     })
+}
+
+/** One gig mirrored from the Gig Day hub feed: a summary, never a booking. */
+export type FeedGig = { date: string; title: string; venue: string; lane: string }
+
+/** Words that appear in almost every gig listing; they prove nothing. */
+const GIG_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'wedding',
+  'event',
+  'events',
+  'party',
+  'gala',
+  'social',
+  'christmas',
+  'xmas',
+  'holiday',
+  'reception',
+  'dance',
+])
+
+function gigText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function gigWords(text: string): Set<string> {
+  return new Set(
+    gigText(text)
+      .split(' ')
+      .filter((word) => word.length >= 4 && !GIG_STOP_WORDS.has(word)),
+  )
+}
+
+/**
+ * Whether two listings are the same gig: the names match outright, the
+ * venues match outright, or the names share distinctive words — a couple
+ * listed in either order, or an event the feed carries under a longer
+ * title than the Desk's. Callers compare listings on the same date only.
+ */
+export function sameGig(
+  a: { name: string; venue: string },
+  b: { name: string; venue: string },
+): boolean {
+  const aName = gigText(a.name)
+  const bName = gigText(b.name)
+  if (aName && bName && (aName === bName || aName.includes(bName) || bName.includes(aName)))
+    return true
+  const aVenue = gigText(a.venue)
+  const bVenue = gigText(b.venue)
+  if (aVenue && bVenue && (aVenue === bVenue || aVenue.includes(bVenue) || bVenue.includes(aVenue)))
+    return true
+  const bWords = gigWords(b.name)
+  const shared = [...gigWords(a.name)].filter((word) => bWords.has(word))
+  return shared.length >= 2 || shared.some((word) => word.length >= 6)
+}
+
+/**
+ * The feed gigs the Desk does not already list. A feed gig drops out when
+ * a Desk listing on the same date is clearly the same gig, and the feed
+ * is deduped against itself the same way, so every gig shows once.
+ */
+export function feedOnlyGigs(
+  feed: FeedGig[],
+  listed: { date: string; name: string; venue: string }[],
+): FeedGig[] {
+  const seen = [...listed]
+  const kept: FeedGig[] = []
+  for (const gig of feed) {
+    const self = { date: gig.date, name: gig.title, venue: gig.venue }
+    if (seen.some((row) => row.date === gig.date && sameGig(row, self))) continue
+    kept.push(gig)
+    seen.push(self)
+  }
+  return kept
 }
 
 /** A balance this close to the wedding goes on Needs you. */
@@ -324,6 +406,8 @@ export function attention(
   for (const booking of bookings) {
     if (booking.sample || booking.status !== 'hold' || !booking.holdLastDay)
       continue
+    // A booking that asks for no deposit has no deposit due.
+    if (booking.invoice?.depositCents === 0) continue
     const left = daysUntil(today, booking.holdLastDay)
     const deposit = Math.max(
       0,

@@ -480,9 +480,57 @@ export function mergeCoupleSave(
   }
 }
 
-export function isPlanLocked(planning: Planning, today: string): boolean {
-  if (planning.planLocked) return true
-  return Boolean(planning.dueDate) && today > planning.dueDate
+/** The couple's finish-by date: always 5 days before the wedding. */
+export function planFinishBy(eventDate: string): string {
+  const day = new Date(`${eventDate}T00:00:00Z`)
+  if (!Number.isFinite(day.getTime())) return ''
+  day.setUTCDate(day.getUTCDate() - 5)
+  return day.toISOString().slice(0, 10)
+}
+
+export function isPlanLocked(planning: Planning): boolean {
+  return planning.planLocked
+}
+
+/** Tolerant clock reading: "4", "4:30", "4pm", "4:30 PM" and "16:30" all parse. */
+function timeToMinutes(raw: string): number | null {
+  const text = raw.trim().toLowerCase().replace(/\./g, '')
+  const match = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/)
+  if (!match) return null
+  let hour = Number(match[1])
+  const minute = Number(match[2] ?? '0')
+  const half = match[3]
+  if (minute > 59) return null
+  if (half) {
+    if (hour < 1 || hour > 12) return null
+    if (half === 'am') hour = hour === 12 ? 0 : hour
+    else hour = hour === 12 ? 12 : hour + 12
+  } else if (hour > 23) {
+    return null
+  }
+  return hour * 60 + minute
+}
+
+function minutesLabel(total: number): string {
+  const hour24 = Math.floor(total / 60)
+  const minute = total % 60
+  const half = hour24 < 12 ? 'AM' : 'PM'
+  const twelve = hour24 % 12 === 0 ? 12 : hour24 % 12
+  return `${twelve}:${String(minute).padStart(2, '0')} ${half}`
+}
+
+/**
+ * The DJ's arrival: always 3 hours before the ceremony. The ceremony start
+ * is the earliest time the couple set on a ceremony moment in their
+ * timeline. Empty until they set one.
+ */
+export function djArrivalTime(planning: Planning): string {
+  const starts = planning.timeline
+    .filter((row) => !row.hidden && row.section === 'Ceremony')
+    .map((row) => timeToMinutes(row.time))
+    .filter((value): value is number => value !== null)
+  if (starts.length === 0) return ''
+  return minutesLabel(Math.max(0, Math.min(...starts) - 180))
 }
 
 const LEGACY_MOMENT: Record<string, string> = {

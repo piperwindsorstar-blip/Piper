@@ -18,7 +18,7 @@ import {
   Plus,
   X,
 } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { PortalDeskFields } from '../../components/portal/desk-fields.tsx'
 import { CouplesPanel } from '../../components/desk/couples-panel.tsx'
 import { LeadsPanel } from '../../components/desk/leads-panel.tsx'
@@ -31,7 +31,6 @@ import {
   deskCard,
   deskDark,
   deskH2,
-  deskKicker,
   deskDanger,
   deskGhost,
   deskPrimary,
@@ -79,7 +78,7 @@ import {
   saveNotes,
   saveInvoiceNote,
 } from '../../lib/crm/desk.functions.ts'
-import { invoiceShownStatus, invoiceControls } from '../../lib/crm/booking-rules.ts'
+import { depositCovered, invoiceShownStatus, invoiceControls } from '../../lib/crm/booking-rules.ts'
 import { hasCoupleAddress } from '../../lib/crm/mail-copy.ts'
 import { joinNames, daysUntil } from '../../lib/desk-console.ts'
 import { deskHead } from '../../lib/desk-head.ts'
@@ -734,6 +733,45 @@ function MonthCalendar({
 }
 
 /** One couple: where things stand, their money, the day, their plan, and every tool. */
+function Fold({
+  title,
+  summary,
+  keep = false,
+  children,
+}: {
+  title: string
+  summary: string
+  /** Keep children mounted while closed (forms whose fields must stay live). */
+  keep?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className={`${deskCard} grid gap-0`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-11 w-full items-center gap-3 text-left"
+      >
+        <span className="grid gap-0.5">
+          <span className="font-display text-xl font-extrabold">{title}</span>
+          <span className="text-sm text-plum-muted">{summary}</span>
+        </span>
+        <ChevronDown
+          className={`desk-motion ml-auto h-5 w-5 shrink-0 text-pink-deep ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {keep ? (
+        <div className={open ? 'grid gap-5 pt-4' : 'hidden'}>{children}</div>
+      ) : open ? (
+        <div className="grid gap-5 pt-4">{children}</div>
+      ) : null}
+    </section>
+  )
+}
+
 function CouplePage({ booking }: { booking: BookingRow }) {
   const { payments, packages, venues, plans } = deskRoute.useLoaderData()
   const today = todayInToronto()
@@ -755,7 +793,7 @@ function CouplePage({ booking }: { booking: BookingRow }) {
   const base = total + booking.discountCents - travelFee - customLines.reduce((sum, item) => sum + item.cents, 0)
   const sent = invoice ? invoice.status === 'sent' : false
   const firstPaid = own.find((payment) => payment.cents > 0)
-  const depositDone = paid > 0 && paid >= deposit
+  const depositDone = depositCovered(deposit, paid)
   const hasContact = booking.email.trim() !== '' || booking.phone.trim() !== ''
 
   const steps: { name: string; note: string; state: 'done' | 'now' | 'later' }[] = [
@@ -768,7 +806,9 @@ function CouplePage({ booking }: { booking: BookingRow }) {
     {
       name: 'Deposit paid',
       note: depositDone
-        ? `${dollars(paid >= deposit ? deposit : paid)}${firstPaid?.paidOn ? ` on ${shortDay(firstPaid.paidOn)}` : ''}`
+        ? deposit === 0
+          ? 'No deposit required'
+          : `${dollars(paid >= deposit ? deposit : paid)}${firstPaid?.paidOn ? ` on ${shortDay(firstPaid.paidOn)}` : ''}`
         : `${dollars(deposit)} due${booking.depositDue ? ` ${shortDay(booking.depositDue)}` : ''}`,
       state: depositDone ? 'done' : sent ? 'now' : 'later',
     },
@@ -793,6 +833,23 @@ function CouplePage({ booking }: { booking: BookingRow }) {
 
   const day = new Date(`${booking.eventDate}T12:00:00Z`)
   const when = days < 0 ? `${-days} days ago` : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
+  const travelText = event
+    ? travelFee > 0
+      ? `Distance fee ${cad(travelFee)}`
+      : 'No distance fee'
+    : booking.travel.feeCents == null
+      ? 'Travel not worked out'
+      : booking.travel.feeCents === 0
+        ? 'Travel included'
+        : `Travel ${cad(booking.travel.feeCents)}`
+  const invoiceSummary = invoice
+    ? `Invoice ${invoiceShownStatus(invoice)} · ${dollars(paid)} paid · ${dollars(left)} left${
+        left > 0 && booking.balanceDueOn ? `, due ${shortDay(booking.balanceDueOn)}` : ''
+      }`
+    : 'No invoice yet'
+  const notesSummary = booking.notes.trim()
+    ? booking.notes.trim().slice(0, 80)
+    : 'Only you see these'
 
   return (
     <div className="grid gap-5">
@@ -801,59 +858,72 @@ function CouplePage({ booking }: { booking: BookingRow }) {
         All bookings
       </Link>
 
-      <header className="grid overflow-hidden rounded-[20px] bg-plum text-[#fff] shadow-[0_18px_40px_-24px_rgba(28,21,51,0.6)] sm:grid-cols-[8.5rem_minmax(0,1fr)]">
-        <div className="flex items-center justify-between gap-3 bg-[#ff007f] px-5 py-3 text-plum sm:flex-col sm:justify-center sm:gap-0.5 sm:py-6 sm:text-center">
-          <span className="text-[13px] font-bold tracking-[0.16em]">
-            {day.toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()}
-          </span>
-          <span className="font-display text-3xl leading-[0.9] font-extrabold tracking-[-0.04em] sm:text-[64px]">
-            {day.getUTCDate()}
-          </span>
-          <span className="text-[13px] font-bold tracking-[0.16em]">
-            {day.toLocaleDateString('en-CA', { month: 'short', timeZone: 'UTC' }).toUpperCase()}{` ${day.getUTCFullYear() ?? ''}`}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-5 border-[#4b3f72] p-5 sm:border-l-2 sm:border-dashed sm:p-7">
-          <div className="grid min-w-0 gap-1.5">
-            <span className="flex flex-wrap gap-2">
-              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.1em] uppercase ${
-                booking.status === 'booked' ? 'bg-[#7ee2b0] text-[#0b3d2a]' : booking.status === 'hold' ? 'bg-[#ffd27a] text-[#4a2e00]' : booking.status === 'cancelled' || booking.status === 'released' ? 'bg-rose-200 text-rose-900' : 'bg-[#e2dbf5] text-[#2f2550]'
-              }`}>
-                {statusLabel(booking.status)}
+      <header className={`${deskCard} grid gap-5`}>
+        <div className="flex flex-wrap items-start gap-5">
+          <div className="flex items-center gap-4">
+            <div className="grid min-w-[5.25rem] justify-items-center gap-0.5 rounded-2xl bg-[#ff007f] px-3 py-3 text-plum">
+              <span className="text-[12px] font-bold tracking-[0.16em]">
+                {day.toLocaleDateString('en-CA', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()}
               </span>
-              {booking.sample ? (
-                <span className="rounded-md bg-rose-200 px-2 py-0.5 text-[11px] font-bold tracking-[0.1em] text-rose-900 uppercase">Test</span>
-              ) : null}
-              {booking.showNumber ? (
-                <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.1em]" data-show-number>
-                  {booking.showNumber}
+              <span className="font-display text-5xl leading-[0.9] font-extrabold tracking-[-0.04em]">
+                {day.getUTCDate()}
+              </span>
+              <span className="text-[12px] font-bold tracking-[0.16em]">
+                {day.toLocaleDateString('en-CA', { month: 'short', timeZone: 'UTC' }).toUpperCase()}{` ${day.getUTCFullYear() ?? ''}`}
+              </span>
+            </div>
+            <div className="grid min-w-0 gap-1.5">
+              <span className="flex flex-wrap gap-2">
+                <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.1em] uppercase ${
+                  booking.status === 'booked' ? 'bg-[#7ee2b0] text-[#0b3d2a]' : booking.status === 'hold' ? 'bg-[#ffd27a] text-[#4a2e00]' : booking.status === 'cancelled' || booking.status === 'released' ? 'bg-rose-200 text-rose-900' : 'bg-[#e2dbf5] text-[#2f2550]'
+                }`}>
+                  {statusLabel(booking.status)}
                 </span>
-              ) : null}
-            </span>
-            <h1 className="font-display text-[36px] leading-[1.02] font-extrabold tracking-[-0.02em] md:text-[52px]">
-              <CoupleName one={booking.partnerOne} two={booking.partnerTwo} amp="text-[#ff8cc6]" />
-            </h1>
-            <p className="text-[#d9d0ea]">
-              {[when, event ? booking.businessName : '', booking.venueName, event ? booking.eventType || booking.packageName : booking.packageName].filter(Boolean).join(' · ')}
-            </p>
+                {booking.sample ? (
+                  <span className="rounded-md bg-rose-200 px-2 py-0.5 text-[11px] font-bold tracking-[0.1em] text-rose-900 uppercase">Test</span>
+                ) : null}
+                {booking.showNumber ? (
+                  <span className="rounded-md bg-[#eee8f7] px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.1em] text-plum" data-show-number>
+                    {booking.showNumber}
+                  </span>
+                ) : null}
+              </span>
+              <h1 className="font-display text-[34px] leading-[1.02] font-extrabold tracking-[-0.02em] md:text-[44px]">
+                <CoupleName one={booking.partnerOne} two={booking.partnerTwo} amp="text-[#ff007f]" />
+              </h1>
+              <p className="text-plum-muted">
+                {[when, event ? booking.businessName : '', booking.venueName, event ? booking.eventType || booking.packageName : booking.packageName].filter(Boolean).join(' · ')}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <a href="#everything" className="inline-flex min-h-11 items-center rounded-lg border border-[#5a4c86] px-4 font-semibold !text-white hover:bg-white/8">
-              Edit details
-            </a>
-            {event ? null : (
-              <Link
-                to="/desk/portals/$slug/plan"
-                params={{ slug: booking.slug }}
-                className="inline-flex min-h-11 items-center rounded-lg border border-[#5a4c86] px-4 font-semibold !text-white hover:bg-white/8"
-              >
-                Their plan
-              </Link>
+          <div className="ml-auto grid min-w-[11rem] gap-1">
+            {total > 0 ? (
+              <>
+                <p className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-display text-5xl leading-none font-extrabold tracking-[-0.03em] text-plum tabular-nums">
+                    {dollars(left)}
+                  </span>
+                  <span className="text-plum-muted">{`left of ${dollars(total) ?? ''}`}</span>
+                </p>
+                <Bar value={(paid / total) * 100} label={`${cad(paid)} of ${cad(total)} paid`} height="h-2" />
+              </>
+            ) : (
+              <p className="text-plum-muted">No price yet</p>
             )}
-            <Link to="/desk/money" className="inline-flex min-h-11 items-center rounded-lg bg-[#ff007f] px-4 font-bold text-plum hover:bg-[#ff3d9a]">
-              Record a payment
-            </Link>
           </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/desk/money" className={deskPrimary}>
+            Record a payment
+          </Link>
+          {event ? null : (
+            <Link to="/desk/portals/$slug/plan" params={{ slug: booking.slug }} className={deskGhost}>
+              Their plan
+            </Link>
+          )}
+          <a href="#everything" className={deskGhost}>
+            Edit details
+          </a>
         </div>
       </header>
 
@@ -884,133 +954,10 @@ function CouplePage({ booking }: { booking: BookingRow }) {
         ))}
       </ol>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="grid gap-5">
-          <section aria-labelledby="couple-money" className={`${deskCard} grid gap-4`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p id="couple-money" className={deskKicker}>Money</p>
-                <p className="mt-1 flex flex-wrap items-baseline gap-2">
-                  <span className="font-display text-5xl leading-none font-extrabold tracking-[-0.03em] text-plum tabular-nums">
-                    {dollars(left)}
-                  </span>
-                  <span className="text-plum-muted">{`left of ${dollars(total) ?? ''}`}</span>
-                </p>
-              </div>
-              {invoice ? <Chip tone={invoiceTone(invoiceShownStatus(invoice))}>{`Invoice ${invoiceShownStatus(invoice)}`}</Chip> : <Chip>No invoice</Chip>}
-            </div>
-            <Bar value={total > 0 ? (paid / total) * 100 : 0} label={`${cad(paid)} of ${cad(total)} paid`} height="h-2.5" />
-            <div className="grid gap-5 sm:grid-cols-2">
-              <dl className="grid grid-cols-[1fr_auto] content-start gap-x-4 gap-y-1.5 text-sm">
-                <dt className="text-plum-muted">{event ? booking.eventType || booking.packageName : booking.packageName}</dt>
-                <dd className="text-right tabular-nums">{cad(base)}</dd>
-                {customLines.map((item, index) => (
-                  <Fragment key={`${index}-${item.label}`}>
-                    <dt className="text-plum-muted" data-line-item>{item.label}</dt>
-                    <dd className="text-right tabular-nums">{cad(item.cents)}</dd>
-                  </Fragment>
-                ))}
-                {booking.discountCents > 0 ? (
-                  <>
-                    <dt className="text-plum-muted">Discount</dt>
-                    <dd className="text-right tabular-nums">{`−${cad(booking.discountCents) ?? ''}`}</dd>
-                  </>
-                ) : null}
-                <dt className="text-plum-muted">{event ? 'Distance fee' : 'Travel'}</dt>
-                <dd className="text-right tabular-nums">
-                  {event
-                    ? travelFee > 0 ? cad(travelFee) : 'None'
-                    : booking.travel.feeCents == null ? 'Not worked out' : booking.travel.feeCents === 0 ? 'Included' : cad(booking.travel.feeCents)}
-                </dd>
-                <dt className="border-t border-[#eee8f7] pt-1.5 font-bold">Total</dt>
-                <dd className="border-t border-[#eee8f7] pt-1.5 text-right font-bold tabular-nums">{cad(total)}</dd>
-              </dl>
-              <div className="grid content-start gap-2">
-                <p className="text-xs font-bold tracking-[0.14em] text-[#6b5fa0] uppercase">Payments</p>
-                {own.length === 0 ? (
-                  <p className="text-sm text-plum-muted">Nothing paid yet.</p>
-                ) : (
-                  own.map((payment) => (
-                    <p
-                      key={payment.id}
-                      className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm ${payment.cents < 0 ? 'bg-rose-50' : 'bg-[#f1faf5]'}`}
-                    >
-                      <span>
-                        <span className="block font-semibold">{payment.cents < 0 ? 'Refund' : payment.note || 'Payment'}</span>
-                        <span className="text-plum-muted">
-                          {[payment.paidOn ? shortDay(payment.paidOn) : '', METHOD_NAME[payment.method] ?? ''].filter(Boolean).join(' · ')}
-                        </span>
-                      </span>
-                      <span className={`font-bold tabular-nums ${payment.cents < 0 ? 'text-rose-700' : 'text-[#0b5e41]'}`}>
-                        {cad(payment.cents)}
-                      </span>
-                    </p>
-                  ))
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link to="/desk/money" className={deskDark}>
-                Record a payment
-              </Link>
-              {invoice ? (
-                <>
-                  <button type="button" className={deskGhost} onClick={() => copy('pay', `/p/${invoice.slug}`)}>
-                    {copied === 'pay' ? 'Pay link copied' : 'Copy pay link'}
-                  </button>
-                  <Link to="/p/$slug" params={{ slug: invoice.slug }} className={deskGhost}>
-                    Invoice page
-                  </Link>
-                </>
-              ) : null}
-            </div>
-          </section>
-
-          <section aria-labelledby="couple-day" className={`${deskCard} grid gap-4`}>
-            <div>
-              <p className={deskKicker}>{event ? 'The event' : 'The day'}</p>
-              <h2 id="couple-day" className={`${deskH2} mt-1`}>
-                {booking.venueName || 'No venue yet'}
-              </h2>
-              {booking.venueStreet ? (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${booking.venueName} ${booking.venueStreet}`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm text-pink-deep underline underline-offset-2"
-                >
-                  {booking.venueStreet}
-                </a>
-              ) : (
-                <p className="text-sm text-plum-muted">Add the venue name and street below. The hold starts when both are in.</p>
-              )}
-              {booking.venueTwoName ? (
-                <p className="mt-2 text-sm text-plum-soft">{`Ceremony at ${booking.venueTwoName ?? ''}`}
-                  {booking.venueTwoStreet ? `, ${booking.venueTwoStreet}` : ''}
-                </p>
-              ) : null}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[#efe9f8] bg-[#faf8fe] p-4">
-                <p className="font-semibold">{event ? booking.eventType || booking.packageName : booking.packageName}</p>
-                {offer?.detail && !event ? <p className="mt-1 text-sm text-plum-soft">{offer.detail}</p> : null}
-                {booking.withStag && booking.stagDate ? (
-                  <p className="mt-2 text-sm text-plum-soft">{`Stag and doe on ${longDate(booking.stagDate) ?? ''}.`}</p>
-                ) : null}
-                {booking.uplights > 0 ? (
-                  <p className="mt-1 text-sm text-plum-soft">{`${booking.uplights ?? ''} uplights.`}</p>
-                ) : null}
-              </div>
-              {event ? null : <TravelPanel booking={booking} />}
-            </div>
-          </section>
-        </div>
-
-        <div className="grid gap-5">
-          <section aria-labelledby="couple-contact" className={`${deskCard} grid gap-3`}>
-            <h2 id="couple-contact" className={deskH2}>
-              {event ? 'The client' : 'The couple'}
-            </h2>
+      <section aria-label="The facts" className={`${deskCard} grid gap-6`}>
+        <div className={`grid gap-6 ${event ? 'sm:grid-cols-2' : 'lg:grid-cols-3 sm:grid-cols-2'}`}>
+          <div className="grid content-start gap-2">
+            <h2 className={deskH2}>{event ? 'The client' : 'The couple'}</h2>
             {event && booking.businessName ? <p className="font-semibold">{booking.businessName}</p> : null}
             {hasContact ? (
               <div className="grid gap-1">
@@ -1038,40 +985,152 @@ function CouplePage({ booking }: { booking: BookingRow }) {
                 </a>
               </div>
             )}
-          </section>
+          </div>
+
+          <div className="grid content-start gap-2">
+            <h2 className={deskH2}>{event ? 'The event' : 'The day'}</h2>
+            <p className="font-semibold">{booking.venueName || 'No venue yet'}</p>
+            {booking.venueStreet ? (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${booking.venueName} ${booking.venueStreet}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-pink-deep underline underline-offset-2"
+              >
+                {booking.venueStreet}
+              </a>
+            ) : (
+              <p className="text-sm text-plum-muted">Add the venue name and street below. The hold starts when both are in.</p>
+            )}
+            {booking.venueTwoName ? (
+              <p className="text-sm text-plum-soft">{`Ceremony at ${booking.venueTwoName ?? ''}`}
+                {booking.venueTwoStreet ? `, ${booking.venueTwoStreet}` : ''}
+              </p>
+            ) : null}
+            <p className="text-sm text-plum-soft">
+              {event ? booking.eventType || booking.packageName : booking.packageName}
+              {offer?.detail && !event ? ` — ${offer.detail}` : ''}
+            </p>
+            {booking.withStag && booking.stagDate ? (
+              <p className="text-sm text-plum-soft">{`Stag and doe on ${longDate(booking.stagDate) ?? ''}.`}</p>
+            ) : null}
+            {booking.uplights > 0 ? (
+              <p className="text-sm text-plum-soft">{`${booking.uplights ?? ''} uplights.`}</p>
+            ) : null}
+            <p className="text-sm text-plum-soft">{travelText}</p>
+          </div>
 
           {event ? null : (
-          <section aria-labelledby="couple-plan" className={`${deskCard} grid gap-3`}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="couple-plan" className={deskH2}>
-                Their plan
-              </h2>
-              {plan ? <span className="font-display text-2xl font-extrabold text-pink-deep">{`${plan.percent ?? ''}%`}</span> : null}
+            <div className="grid content-start gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className={deskH2}>Their plan</h2>
+                {plan ? <span className="font-display text-2xl font-extrabold text-pink-deep">{`${plan.percent ?? ''}%`}</span> : null}
+              </div>
+              {plan ? (
+                <>
+                  <Bar value={plan.percent} label={`${plan.percent}% planned`} color="bg-[#ff007f]" />
+                  <p className="text-sm text-plum-soft">
+                    {`${plan.answered ?? ''} of ${plan.total ?? ''} answers in.`}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-plum-muted">Their plan has not started.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Link to="/desk/portals/$slug/plan" params={{ slug: booking.slug }} className={deskGhost}>
+                  Open plan sheet
+                </Link>
+                <button type="button" className={deskGhost} onClick={() => copy('portal', `/c/${booking.slug}`)}>
+                  {copied === 'portal' ? 'Portal link copied' : 'Copy portal link'}
+                </button>
+              </div>
             </div>
-            {plan ? (
-              <>
-                <Bar value={plan.percent} label={`${plan.percent}% planned`} color="bg-[#ff007f]" />
-                <p className="text-sm text-plum-soft">
-                  {`${plan.answered ?? ''} of ${plan.total ?? ''} answers in.`}</p>
-              </>
-            ) : (
-              <p className="text-sm text-plum-muted">Their plan has not started.</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Link to="/desk/portals/$slug/plan" params={{ slug: booking.slug }} className={deskGhost}>
-                Open plan sheet
-              </Link>
-              <button type="button" className={deskGhost} onClick={() => copy('portal', `/c/${booking.slug}`)}>
-                {copied === 'portal' ? 'Portal link copied' : 'Copy portal link'}
-              </button>
-            </div>
-          </section>
           )}
-
-          <InvoiceNoteCard id={booking.id} note={booking.invoiceNote ?? ''} />
-          <NotesCard id={booking.id} notes={booking.notes} />
         </div>
-      </div>
+        {event ? null : <TravelPanel booking={booking} />}
+      </section>
+
+      <Fold title="Invoice & payments" summary={invoiceSummary}>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex flex-wrap items-baseline gap-2">
+            <span className="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] text-plum tabular-nums">
+              {dollars(left)}
+            </span>
+            <span className="text-plum-muted">{`left of ${dollars(total) ?? ''}`}</span>
+          </p>
+          {invoice ? <Chip tone={invoiceTone(invoiceShownStatus(invoice))}>{`Invoice ${invoiceShownStatus(invoice)}`}</Chip> : <Chip>No invoice</Chip>}
+        </div>
+        <Bar value={total > 0 ? (paid / total) * 100 : 0} label={`${cad(paid)} of ${cad(total)} paid`} height="h-2.5" />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <dl className="grid grid-cols-[1fr_auto] content-start gap-x-4 gap-y-1.5 text-sm">
+            <dt className="text-plum-muted">{event ? booking.eventType || booking.packageName : booking.packageName}</dt>
+            <dd className="text-right tabular-nums">{cad(base)}</dd>
+            {customLines.map((item, index) => (
+              <Fragment key={`${index}-${item.label}`}>
+                <dt className="text-plum-muted" data-line-item>{item.label}</dt>
+                <dd className="text-right tabular-nums">{cad(item.cents)}</dd>
+              </Fragment>
+            ))}
+            {booking.discountCents > 0 ? (
+              <>
+                <dt className="text-plum-muted">Discount</dt>
+                <dd className="text-right tabular-nums">{`−${cad(booking.discountCents) ?? ''}`}</dd>
+              </>
+            ) : null}
+            <dt className="text-plum-muted">{event ? 'Distance fee' : 'Travel'}</dt>
+            <dd className="text-right tabular-nums">
+              {event
+                ? travelFee > 0 ? cad(travelFee) : 'None'
+                : booking.travel.feeCents == null ? 'Not worked out' : booking.travel.feeCents === 0 ? 'Included' : cad(booking.travel.feeCents)}
+            </dd>
+            <dt className="border-t border-[#eee8f7] pt-1.5 font-bold">Total</dt>
+            <dd className="border-t border-[#eee8f7] pt-1.5 text-right font-bold tabular-nums">{cad(total)}</dd>
+          </dl>
+          <div className="grid content-start gap-2">
+            <p className="text-xs font-bold tracking-[0.14em] text-[#6b5fa0] uppercase">Payments</p>
+            {own.length === 0 ? (
+              <p className="text-sm text-plum-muted">Nothing paid yet.</p>
+            ) : (
+              own.map((payment) => (
+                <p
+                  key={payment.id}
+                  className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm ${payment.cents < 0 ? 'bg-rose-50' : 'bg-[#f1faf5]'}`}
+                >
+                  <span>
+                    <span className="block font-semibold">{payment.cents < 0 ? 'Refund' : payment.note || 'Payment'}</span>
+                    <span className="text-plum-muted">
+                      {[payment.paidOn ? shortDay(payment.paidOn) : '', METHOD_NAME[payment.method] ?? ''].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className={`font-bold tabular-nums ${payment.cents < 0 ? 'text-rose-700' : 'text-[#0b5e41]'}`}>
+                    {cad(payment.cents)}
+                  </span>
+                </p>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/desk/money" className={deskDark}>
+            Record a payment
+          </Link>
+          {invoice ? (
+            <>
+              <button type="button" className={deskGhost} onClick={() => copy('pay', `/p/${invoice.slug}`)}>
+                {copied === 'pay' ? 'Pay link copied' : 'Copy pay link'}
+              </button>
+              <Link to="/p/$slug" params={{ slug: invoice.slug }} className={deskGhost}>
+                Invoice page
+              </Link>
+            </>
+          ) : null}
+        </div>
+        <InvoiceNoteCard id={booking.id} note={booking.invoiceNote ?? ''} />
+      </Fold>
+
+      <Fold title="Notes" summary={notesSummary}>
+        <NotesCard id={booking.id} notes={booking.notes} />
+      </Fold>
 
       <section id="everything" aria-labelledby="everything-title" className="grid scroll-mt-20 gap-3">
         <h2 id="everything-title" className="font-display text-xl font-extrabold">
@@ -2159,6 +2218,33 @@ function readDiscount(
   }
 }
 
+/** A fold on the dark booking card: native details, so form fields inside stay mounted. */
+function DarkFold({
+  title,
+  summary,
+  children,
+}: {
+  title: string
+  summary: string
+  children: ReactNode
+}) {
+  return (
+    <details className="group rounded-2xl border border-white/10 p-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="grid gap-0.5">
+          <span className="font-semibold">{title}</span>
+          <span className="text-sm text-white/55">{summary}</span>
+        </span>
+        <ChevronDown
+          className="desk-motion h-5 w-5 shrink-0 text-white/40 group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="grid gap-5 pt-4">{children}</div>
+    </details>
+  )
+}
+
 function BookingCard({
   booking,
   payments,
@@ -2406,7 +2492,9 @@ function BookingCard({
           onChange={() => setError(null)}
           onSubmit={(event) => event.preventDefault()}
         >
+          <p className="font-display text-lg font-extrabold">The basics</p>
           <BookingFields
+            part="basics"
             packageId={packageId}
             onPackage={setPackageId}
             packages={packages}
@@ -2449,6 +2537,53 @@ function BookingCard({
               sent and both are filled in.
             </p>
           ) : null}
+          <DarkFold
+            title="Money setup"
+            summary={
+              booking.nonWedding
+                ? 'Price, distance fee, deposit & due dates, line items'
+                : 'Package, price, discount, line items, uplights, stag'
+            }
+          >
+            <BookingFields
+              part="money"
+              packageId={packageId}
+              onPackage={setPackageId}
+              packages={packages}
+              venues={venues}
+              columns={3}
+              defaults={{
+                partnerOne: booking.partnerOne,
+                partnerTwo: booking.partnerTwo,
+                email: booking.email,
+                nonWedding: booking.nonWedding ?? false,
+                eventType: booking.eventType ?? '',
+                depositDueOn: booking.depositDueOn ?? '',
+                balanceDueOn: booking.balanceDueOn ?? '',
+                emailTwo: booking.emailTwo ?? '',
+                phone: booking.phone,
+                eventDate: booking.eventDate,
+                stagDate: booking.stagDate ?? '',
+                withStag: booking.withStag,
+                uplights: booking.uplights,
+                kmOne: booking.venueKm[0] ?? '',
+                kmTwo: booking.venueKm[1] ?? '',
+                venueName: booking.venueName,
+                venueStreet: booking.venueStreet,
+                venueTwoName: booking.venueTwoName,
+                venueTwoStreet: booking.venueTwoStreet,
+                sample: booking.sample,
+                notes: booking.notes,
+                discountCents: booking.discountCents,
+                customTotalCents: booking.customTotalCents,
+                depositCents: booking.invoice?.depositCents ?? 0,
+                distanceFeeCents: booking.distanceFeeCents ?? 0,
+                lineItems: booking.lineItems ?? [],
+                businessName: booking.businessName ?? '',
+                lockedTotal: booking.lockedTotal,
+              }}
+            />
+          </DarkFold>
           <ActionButton
             className={`${deskGhost} w-fit`}
             checkForm
@@ -2511,6 +2646,12 @@ function BookingCard({
             Save details
           </ActionButton>
         </form>
+        {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+        {notice ? <p className="text-sm text-white/85">{notice}</p> : null}
+        <DarkFold
+          title="Invoice & status"
+          summary="Mark sent, void, email the booking or invoice, change status, record a refund"
+        >
         <div className="flex flex-wrap gap-2">
           {controls.send ? (
             <button
@@ -2651,8 +2792,6 @@ function BookingCard({
             This booking has no email address.
           </p>
         ) : null}
-        {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-        {notice ? <p className="text-sm text-white/85">{notice}</p> : null}
         <div className="grid gap-5 md:grid-cols-2">
           <form
             className="rounded-xl border border-white/10 bg-ink-950 p-4"
@@ -2739,6 +2878,7 @@ function BookingCard({
             ) : null}
           </form>
         </div>
+        </DarkFold>
         <div className="rounded-xl border border-white/10 bg-ink-950 p-4">
           <p className="font-semibold">Delete this booking</p>
           <p className="mt-1 text-sm text-white/65">
@@ -3165,12 +3305,15 @@ function BookingFields({
   venues,
   defaults,
   columns = 2,
+  part = 'all',
 }: {
   packageId: string
   onPackage: (value: string) => void
   packages: { id: string; name: string }[]
   venues: SavedVenue[]
   columns?: 2 | 3
+  /** Split rendering for the simplified editor: basics stay open, money folds. */
+  part?: 'all' | 'basics' | 'money'
   defaults?: {
     partnerOne: string
     partnerTwo: string
@@ -3203,6 +3346,8 @@ function BookingFields({
   }
 }) {
   const span = columns === 3 ? 'md:col-span-3' : 'md:col-span-2'
+  const showBasics = part !== 'money'
+  const showMoney = part !== 'basics'
   const [kind, setKind] = useState<string>(
     defaults?.nonWedding ? defaults.eventType || 'Private' : 'Wedding',
   )
@@ -3231,6 +3376,8 @@ function BookingFields({
       <div
         className={`grid gap-3 ${columns === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
       >
+        {showBasics && (
+          <>
         {typeSelect}
         <input type="hidden" name="nonWedding" value="on" />
         <input type="hidden" name="eventType" value={kind} />
@@ -3263,6 +3410,10 @@ function BookingFields({
           span={span}
           labelClass="field"
         />
+          </>
+        )}
+        {showMoney && (
+          <>
         <label className="field">
           Price
           <input
@@ -3320,6 +3471,8 @@ function BookingFields({
         <input type="hidden" name="notes" defaultValue={defaults?.notes ?? ''} />
         {defaults?.lockedTotal ? <input type="hidden" name="lockedTotal" value="on" /> : null}
         {defaults?.sample ? <input type="hidden" name="sample" value="on" /> : null}
+          </>
+        )}
       </div>
     )
   }
@@ -3328,6 +3481,8 @@ function BookingFields({
     <div
       className={`grid gap-3 ${columns === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
     >
+      {showBasics && (
+        <>
       {typeSelect}
       <label className="field">
         First partner
@@ -3358,6 +3513,10 @@ function BookingFields({
           defaultValue={defaults?.eventDate}
         />
       </label>
+        </>
+      )}
+      {showMoney && (
+        <>
       <label className="field">
         Package
         <select
@@ -3447,6 +3606,10 @@ function BookingFields({
         />
       </label>
       <LineItemsField defaults={defaults?.lineItems} />
+        </>
+      )}
+      {showBasics && (
+        <>
       <VenuePair
         venues={venues}
         chooseLabel="Choose a venue"
@@ -3466,6 +3629,10 @@ function BookingFields({
         span={span}
         labelClass="field"
       />
+        </>
+      )}
+      {showMoney && (
+        <>
       <label className={`field ${span}`}>
         Notes
         <textarea name="notes" rows={3} defaultValue={defaults?.notes} />
@@ -3481,6 +3648,8 @@ function BookingFields({
         TEST sample. Off the public date check, off the calendar, and out of
         totals.
       </label>
+        </>
+      )}
     </div>
   )
 }

@@ -129,7 +129,7 @@ function FinancialsPage() {
         <Stat
           label="Pynx hours"
           value={hoursText(hours)}
-          hint={`${gigs} Pynx weddings · about ${dollars(hourlyPay)} hourly pay, already in Pynx pay`}
+          hint={`${gigs} Pynx weddings · about ${dollars(hourlyPay)} hourly pay`}
         />
       </section>
 
@@ -230,9 +230,12 @@ function IncomeTab({ income, byMonth }: { income: IncomeEntry[]; byMonth: number
         </ul>
       </section>
 
-      <form className={`${deskCard} grid gap-3`} onSubmit={(event) => event.preventDefault()}>
-        <h2 className={deskH2}>Add income</h2>
-        <IncomeFields />
+      <details className={deskCard}>
+        <summary className="min-h-11 cursor-pointer py-2 font-display text-xl font-bold">
+          Add income
+        </summary>
+        <form className="grid gap-3 pt-2" onSubmit={(event) => event.preventDefault()}>
+          <IncomeFields />
         <ActionButton
           className={`${deskPrimary} w-fit`}
           checkForm
@@ -252,7 +255,8 @@ function IncomeTab({ income, byMonth }: { income: IncomeEntry[]; byMonth: number
         >
           Add income
         </ActionButton>
-      </form>
+        </form>
+      </details>
 
       <ul className="grid gap-2" aria-label="Income">
         {income.length === 0 ? <li className="text-sm text-plum-soft">No income this year yet.</li> : null}
@@ -444,26 +448,31 @@ function PeriodsTab({
             />
           ))}
         </ul>
-        <form className="grid gap-3" onSubmit={(event) => event.preventDefault()}>
-          <RateFields />
-          <ActionButton
-            className={`${deskGhost} w-fit`}
-            checkForm
-            busy="Saving…"
-            done="Added"
-            surface={deskSurface}
-            onRun={async (form, element) => {
-              const result = await save({ data: { from: field(form, 'from'), amount: field(form, 'amount') } })
-              if (result.ok) {
-                element?.reset()
-                await router.invalidate()
-              }
-              return asRun(result, 'Added.')
-            }}
-          >
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold">
             Add a new rate
-          </ActionButton>
-        </form>
+          </summary>
+          <form className="grid gap-3 pt-2" onSubmit={(event) => event.preventDefault()}>
+            <RateFields />
+            <ActionButton
+              className={`${deskGhost} w-fit`}
+              checkForm
+              busy="Saving…"
+              done="Added"
+              surface={deskSurface}
+              onRun={async (form, element) => {
+                const result = await save({ data: { from: field(form, 'from'), amount: field(form, 'amount') } })
+                if (result.ok) {
+                  element?.reset()
+                  await router.invalidate()
+                }
+                return asRun(result, 'Added.')
+              }}
+            >
+              Add a new rate
+            </ActionButton>
+          </form>
+        </details>
       </section>
     </div>
   )
@@ -610,9 +619,12 @@ function ShiftsTab({ shifts }: { shifts: Shift[] }) {
   const save = useServerFn(saveShift)
   return (
     <div className="grid gap-5">
-      <form className={`${deskCard} grid gap-3`} onSubmit={(event) => event.preventDefault()}>
-        <h2 className={deskH2}>Add a Pynx shift</h2>
-        <ShiftFields />
+      <details className={deskCard}>
+        <summary className="min-h-11 cursor-pointer py-2 font-display text-xl font-bold">
+          Add a Pynx shift
+        </summary>
+        <form className="grid gap-3 pt-2" onSubmit={(event) => event.preventDefault()}>
+          <ShiftFields />
         <ActionButton
           className={`${deskPrimary} w-fit`}
           checkForm
@@ -630,7 +642,8 @@ function ShiftsTab({ shifts }: { shifts: Shift[] }) {
         >
           Add the shift
         </ActionButton>
-      </form>
+        </form>
+      </details>
       <ul className="grid gap-2" aria-label="Shifts">
         {shifts.length === 0 ? <li className="text-sm text-plum-soft">No shifts this year yet.</li> : null}
         {shifts.map((shift) => (

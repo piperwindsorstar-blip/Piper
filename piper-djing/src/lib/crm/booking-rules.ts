@@ -259,19 +259,34 @@ export type Transition = {
   newlyBooked: boolean
 }
 
+/**
+ * A deposit is covered when what arrived meets what was asked. A booking
+ * that asks for no deposit at all is covered with nothing received: no
+ * deposit due means no deposit owing.
+ */
+export function depositCovered(
+  requiredCents: number,
+  receivedCents: number,
+): boolean {
+  return receivedCents >= requiredCents
+}
+
 function bookIfCovered(
   booking: BookingState,
   invoice: InvoiceState,
   ceremonyCents = CEREMONY_DEPOSIT_CENTS,
 ): Transition {
   const required = depositToBook(booking, invoice, ceremonyCents)
+  const covered = depositCovered(required, invoice.receivedCents)
   // A deposit received on a draft invoice means the couple has it: it is
-  // sent, and never shows DRAFT after payment.
+  // sent, and never shows DRAFT after payment. Money must actually have
+  // arrived, so a booking that asks for no deposit does not send its own
+  // invoice just by being saved.
   if (
     invoice.status === 'draft' &&
     invoice.totalCents > 0 &&
-    required > 0 &&
-    invoice.receivedCents >= required &&
+    invoice.receivedCents > 0 &&
+    covered &&
     (booking.status === 'open' || booking.status === 'hold' || booking.status === 'booked')
   ) {
     invoice = { ...invoice, status: 'sent' }
@@ -280,15 +295,15 @@ function bookIfCovered(
     return { booking, invoice, newlyBooked: false }
   }
   // Clause 4.5: the deposit received is agreement, so it books an open or
-  // held date alike. A void invoice never does. Cancelled and released dates
-  // are never revived.
-  const covered =
+  // held date alike. A booking that asks for no deposit is agreed with
+  // nothing received. A void invoice never does. Cancelled and released
+  // dates are never revived.
+  const books =
     invoice.status !== 'void' &&
     invoice.totalCents > 0 &&
-    required > 0 &&
-    invoice.receivedCents >= required &&
+    covered &&
     (booking.status === 'hold' || booking.status === 'open')
-  if (!covered) {
+  if (!books) {
     return { booking, invoice, newlyBooked: false }
   }
   return {

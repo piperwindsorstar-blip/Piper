@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { entryName, momentKind, PARTY_OPTIONS } from '../../lib/crm/planning.ts'
+import { djArrivalTime, entryName, momentKind, PARTY_OPTIONS } from '../../lib/crm/planning.ts'
 import type { Planning, TimelineRow } from '../../lib/crm/planning.ts'
 import { linkPlatform, songsOf } from '../../lib/portal/questions.ts'
 import { pairNames } from '../../lib/crm/names.ts'
@@ -121,7 +121,7 @@ export function PlanSheet({
             />
             <Pair label="Last name to be taken" value={planning.lastName} />
             <Pair label="Guest count" value={planning.guestCount} />
-            <Pair label="DJ arrival" value={planning.arrivalTime} />
+            <Pair label="DJ arrival" value={djArrivalTime(planning) || '3 hours before the ceremony'} />
             <Pair label="Package" value={packageName} />
           </dl>
         </Section>

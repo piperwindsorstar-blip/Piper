@@ -117,11 +117,34 @@ function SavedReview({ review }: { review: ReviewView }) {
   const router = useRouter()
   const [notice, setNotice] = useState<string | null>(null)
   const [shown, setShown] = useState(review.show)
+  const [editing, setEditing] = useState(false)
 
   return (
     <li className="grid gap-3 rounded-2xl border border-white/10 bg-ink-900 p-5">
-      <form className="grid gap-3" onSubmit={(event) => event.preventDefault()}>
-        <ReviewFields review={review} />
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm text-white/85">
+            {`“${review.quote}”`}
+          </p>
+          <p className="mt-1 text-sm text-white/55">
+            {[
+              review.names,
+              review.eventType,
+              review.town,
+              review.date,
+              reviewSourceLabel(review.source),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${shown ? 'bg-emerald-400/15 text-emerald-200' : 'bg-white/10 text-white/55'}`}
+        >
+          {shown ? 'Shown' : 'Hidden'}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <ShowSwitch
           checked={shown}
           onChange={(show) => {
@@ -144,47 +167,60 @@ function SavedReview({ review }: { review: ReviewView }) {
             )
           }}
         />
-        <div className="flex flex-wrap gap-3">
-          <ActionButton
-            className={deskPrimary}
-            checkForm
-            busy="Saving…"
-            done="Saved"
-            surface={deskSurface}
-            onRun={async (
-              _form: FormData,
-              formElement: HTMLFormElement | null,
-            ): Promise<RunResult | undefined> => {
-              if (!formElement) return { ok: false, message: 'Try again.' }
-              const result = await save({
-                data: { id: review.id, ...draftFrom(formElement) },
-              })
-              setNotice(result.ok ? 'Review saved.' : result.error)
-              if (result.ok) {
-                setShown(result.review.show)
-                await router.invalidate()
-              }
-              return {
-                ok: result.ok,
-                message: result.ok ? 'Review saved.' : result.error,
-              }
-            }}
-          >
-            Save
-          </ActionButton>
-          <ConfirmDelete
-                className={deskDanger}
-                onConfirm={() => {
-              void remove({ data: { id: review.id } }).then(async (result) => {
-                setNotice(result.ok ? 'Review deleted.' : result.error)
-                if (result.ok) await router.invalidate()
-              })
-            }}
-              >
-                Delete
-              </ConfirmDelete>
-        </div>
-      </form>
+        <button
+          type="button"
+          aria-expanded={editing}
+          onClick={() => setEditing((value) => !value)}
+          className="min-h-11 text-sm font-semibold text-hot hover:underline"
+        >
+          {editing ? 'Close' : 'Edit'}
+        </button>
+      </div>
+      {editing ? (
+        <form className="grid gap-3" onSubmit={(event) => event.preventDefault()}>
+          <ReviewFields review={review} />
+          <div className="flex flex-wrap gap-3">
+            <ActionButton
+              className={deskPrimary}
+              checkForm
+              busy="Saving…"
+              done="Saved"
+              surface={deskSurface}
+              onRun={async (
+                _form: FormData,
+                formElement: HTMLFormElement | null,
+              ): Promise<RunResult | undefined> => {
+                if (!formElement) return { ok: false, message: 'Try again.' }
+                const result = await save({
+                  data: { id: review.id, ...draftFrom(formElement), show: shown },
+                })
+                setNotice(result.ok ? 'Review saved.' : result.error)
+                if (result.ok) {
+                  setShown(result.review.show)
+                  await router.invalidate()
+                }
+                return {
+                  ok: result.ok,
+                  message: result.ok ? 'Review saved.' : result.error,
+                }
+              }}
+            >
+              Save
+            </ActionButton>
+            <ConfirmDelete
+                  className={deskDanger}
+                  onConfirm={() => {
+                void remove({ data: { id: review.id } }).then(async (result) => {
+                  setNotice(result.ok ? 'Review deleted.' : result.error)
+                  if (result.ok) await router.invalidate()
+                })
+              }}
+                >
+                  Delete
+                </ConfirmDelete>
+          </div>
+        </form>
+      ) : null}
       {notice ? <p className="text-sm text-white/85">{notice}</p> : null}
     </li>
   )
@@ -206,12 +242,15 @@ function ReviewsPage() {
         </p>
       </DeskTitle>
       <DeskGoogleReviews />
-      <form
-        className={`${deskCard} grid gap-3`}
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <h2 className="font-display text-xl font-bold">Add a review</h2>
-        <ReviewFields />
+      <details className={deskCard}>
+        <summary className="min-h-11 cursor-pointer py-2 font-display text-xl font-bold">
+          Add a review
+        </summary>
+        <form
+          className="grid gap-3 pt-2"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <ReviewFields />
         <ShowSwitch checked={show} onChange={setShow} />
         <ActionButton
           className={`${deskPrimary} w-fit`}
@@ -239,7 +278,8 @@ function ReviewsPage() {
         >
           Add the review
         </ActionButton>
-      </form>
+        </form>
+      </details>
       {notice ? <p className="text-sm text-white/85">{notice}</p> : null}
       {reviews.length === 0 ? (
         <p className="text-sm text-white/65">No reviews yet.</p>

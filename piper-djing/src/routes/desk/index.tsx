@@ -1,5 +1,5 @@
 import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { ArrowRight, Check, Lock, Mail, Plus, Wallet } from 'lucide-react'
+import { ArrowRight, Calendar, Check, LayoutGrid, Lock, Mail, Plus, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Bar, CoupleName, deskCard, deskGhost, deskH2, deskKicker } from '../../components/desk-ui.tsx'
@@ -7,10 +7,13 @@ import { externalCouple, externalVenues } from '../../lib/crm/external-dates.ts'
 import { cad } from '../../lib/crm/money.ts'
 import { todayInToronto } from '../../lib/crm/date-request.ts'
 import { moneySummary } from '../../lib/crm/money-summary.ts'
-import { joinNames, attention, comingUp, daysUntil, onTheBook } from '../../lib/desk-console.ts'
-import type { Attention, WeddingChecklist } from '../../lib/desk-console.ts'
+import { hoursText } from '../../lib/fin/fin.ts'
+import { joinNames, attention, comingUp, daysUntil, feedOnlyGigs, onTheBook } from '../../lib/desk-console.ts'
+import type { Attention, FeedGig, WeddingChecklist } from '../../lib/desk-console.ts'
 import type { getDesk } from '../../lib/crm/desk.functions.ts'
 import { deskHead } from '../../lib/desk-head.ts'
+import { MAIN, STUDIO_GROUPS, STUDIO_PATH } from '../../lib/desk-nav.ts'
+import type { MainPath } from '../../lib/desk-nav.ts'
 
 export const Route = createFileRoute('/desk/')({
   head: () => deskHead('Today · DJ Piper P'),
@@ -92,6 +95,36 @@ function OverviewPage() {
       ? 'A quiet day. Nothing needs you right now.'
       : `${NUMBER_WORDS[count] ?? count} ${count === 1 ? 'thing needs' : 'things need'} you.`
 
+  const checklist = comingUp(
+    desk.bookings.map((booking) => ({
+      ...booking,
+      venueStreet: booking.venueStreet,
+      travelKm: booking.travel.km,
+    })),
+    plans,
+    today,
+  )
+  const extras: ComingExtra[] = desk.externalDates
+    .filter((row) => !row.released && row.eventDate >= today && row.eventDate <= addDays(today, 30))
+    .map((row) => ({
+      id: row.id,
+      date: row.eventDate,
+      couple: (externalCouple(row) || row.company).replace(' and ', ' & '),
+      venue: row.venueName || (externalVenues(row)[0] ?? '').split(',')[0] || '',
+      company: row.company,
+    }))
+  // Every gig once: the Gig Day feed carries calendar-only gigs the Desk
+  // has no booking for; feedOnlyGigs drops the ones the Desk already lists.
+  const feed = feedOnlyGigs(
+    (desk.gigDay?.gigs ?? [])
+      .filter((gig) => gig.date >= today && gig.date <= addDays(today, 30))
+      .map((gig) => ({ date: gig.date, title: gig.title, venue: gig.venue, lane: gig.lane })),
+    [
+      ...checklist.map((row) => ({ date: row.eventDate, name: row.couple, venue: '' })),
+      ...extras.map((extra) => ({ date: extra.date, name: extra.couple, venue: extra.venue })),
+    ],
+  )
+
   return (
     <div className="grid gap-6">
       <header className="flex flex-wrap items-end justify-between gap-5">
@@ -124,27 +157,11 @@ function OverviewPage() {
 
       {next ? <NextWedding booking={next} days={days} plans={plans} /> : <QuietHero />}
 
-      <ComingUp
-        rows={comingUp(
-          desk.bookings.map((booking) => ({
-            ...booking,
-            venueStreet: booking.venueStreet,
-            travelKm: booking.travel.km,
-          })),
-          plans,
-          today,
-        )}
-        extras={desk.externalDates
-          .filter((row) => !row.released && row.eventDate >= today && row.eventDate <= addDays(today, 30))
-          .map((row) => ({
-            id: row.id,
-            date: row.eventDate,
-            couple: (externalCouple(row) || row.company).replace(' and ', ' & '),
-            venue: row.venueName || (externalVenues(row)[0] ?? '').split(',')[0] || '',
-            company: row.company,
-          }))}
-        today={today}
-      />
+      <ComingUp rows={checklist} extras={extras} feed={feed} today={today} />
+
+      <MirrorTiles desk={desk} today={today} next={next} />
+
+      <Branches />
     </div>
   )
 }
@@ -315,15 +332,24 @@ type ComingExtra = { id: number; date: string; couple: string; venue: string; co
 function ComingUp({
   rows,
   extras,
+  feed,
   today,
 }: {
   rows: WeddingChecklist[]
   extras: ComingExtra[]
+  feed: FeedGig[]
   today: string
 }) {
-  const items: { date: string; key: string; row?: WeddingChecklist; extra?: ComingExtra }[] = [
+  const items: {
+    date: string
+    key: string
+    row?: WeddingChecklist
+    extra?: ComingExtra
+    feed?: FeedGig
+  }[] = [
     ...rows.map((row) => ({ date: row.eventDate, key: `c-${row.id}`, row })),
     ...extras.map((extra) => ({ date: extra.date, key: `x-${extra.id}`, extra })),
+    ...feed.map((gig, index) => ({ date: gig.date, key: `f-${index}-${gig.date}`, feed: gig })),
   ].sort((a, b) => a.date.localeCompare(b.date))
   if (items.length === 0) return null
   return (
@@ -388,6 +414,24 @@ function ComingUp({
               <span className="inline-flex items-center rounded-full bg-[#efe9fb] px-3 py-1 text-sm font-semibold text-[#4b3f72]">
                 {`For ${item.extra.company}`}
               </span>
+            </li>
+          ) : item.feed ? (
+            <li
+              key={item.key}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#efe9f8] bg-[#faf8fe] p-3.5"
+            >
+              <span className="grid min-w-0">
+                <span className="font-semibold">{item.feed.title}</span>
+                <span className="text-sm text-plum-muted">
+                  {`${shortDate(item.feed.date) ?? ''} · ${inDays(daysUntil(today, item.feed.date)) ?? ''}`}
+                  {item.feed.venue ? ` · ${item.feed.venue}` : ''}
+                </span>
+              </span>
+              {item.feed.lane ? (
+                <span className="inline-flex items-center rounded-full bg-[#efe9fb] px-3 py-1 text-sm font-semibold text-[#4b3f72]">
+                  {`For ${item.feed.lane}`}
+                </span>
+              ) : null}
             </li>
           ) : null,
         )}
@@ -522,6 +566,253 @@ function MoneyLine({ summary }: { summary: ReturnType<typeof moneySummary> }) {
         Money
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
+    </section>
+  )
+}
+
+/** "09:15" → "9:15" for display. */
+function clock(time: string): string {
+  const [hour, minute] = time.split(':')
+  return `${Number(hour ?? 0)}:${minute ?? '00'}`
+}
+
+/**
+ * The hub's two mirror tiles (Martin, Nov 30, 2026): Pynx hours read
+ * straight from Financials, and the next gig mirrored from the Gig Day
+ * space through the hub feed. The daily glance, above the Branches.
+ */
+function MirrorTiles({
+  desk,
+  today,
+  next,
+}: {
+  desk: DeskData
+  today: string
+  next: Booking | undefined
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <PynxHoursTile week={desk.pynxWeek} />
+      <NextGigTile desk={desk} today={today} next={next} />
+    </div>
+  )
+}
+
+function PynxHoursTile({ week }: { week: DeskData['pynxWeek'] }) {
+  return (
+    <section
+      aria-labelledby="pynx-hours"
+      className={`${deskCard} grid content-start gap-2.5`}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="pynx-hours" className={deskH2}>
+          Pynx hours
+        </h2>
+        <span className="text-sm text-plum-muted">This week · Mon–Sun</span>
+      </div>
+      <p className="font-display text-[34px] leading-none font-extrabold tabular-nums">
+        {week.total > 0 ? `${hoursText(week.total)} h` : 'No hours yet'}
+      </p>
+      {week.today.map((shift) => (
+        <p
+          key={`${shift.start}-${shift.end}`}
+          className="text-sm font-semibold text-plum-soft"
+        >
+          {`Today: ${clock(shift.start)} – ${clock(shift.end)} · ${hoursText(shift.hours)} h`}
+        </p>
+      ))}
+      {week.gigs > 0 ? (
+        <p className="text-sm text-plum-muted">
+          {`Plus ${week.gigs} Pynx ${week.gigs === 1 ? 'wedding' : 'weddings'} this week — paid per gig, no hours.`}
+        </p>
+      ) : null}
+      {week.total === 0 && week.today.length === 0 && week.gigs === 0 ? (
+        <p className="text-sm text-plum-muted">
+          Nothing logged yet this week.
+        </p>
+      ) : null}
+      <Link
+        to="/desk/financials"
+        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-pink-deep hover:underline"
+      >
+        Financials
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </section>
+  )
+}
+
+function NextGigTile({
+  desk,
+  today,
+  next,
+}: {
+  desk: DeskData
+  today: string
+  next: Booking | undefined
+}) {
+  const gig = (desk.gigDay?.gigs ?? [])
+    .filter((row) => row.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+  const extra = desk.externalDates
+    .filter((row) => !row.released && row.eventDate >= today)
+    .sort((a, b) => a.eventDate.localeCompare(b.eventDate))[0]
+
+  return (
+    <section
+      aria-labelledby="next-gig"
+      className={`${deskCard} grid content-start gap-2.5`}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="next-gig" className={deskH2}>
+          {gig && gig.date === today ? "Today's gig" : 'Next gig'}
+        </h2>
+        <span className="text-sm text-plum-muted">
+          {gig ? 'From Gig Day' : 'From the book'}
+        </span>
+      </div>
+      {gig ? (
+        <>
+          <p className="font-display text-[26px] leading-tight font-extrabold">
+            {gig.title}
+          </p>
+          <p className="text-sm text-plum-soft">
+            {[
+              gig.date === today
+                ? 'Today'
+                : `${shortDate(gig.date)} · ${inDays(daysUntil(today, gig.date))}`,
+              gig.venue,
+              gig.timeLabel,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {gig.lane ? (
+            <span className="inline-flex w-fit items-center rounded-full bg-[#efe9fb] px-3 py-1 text-sm font-semibold text-[#4b3f72]">
+              {gig.lane === 'Pynx' ? 'For Pynx' : gig.lane}
+            </span>
+          ) : null}
+          {gig.collectLabel ? (
+            <p className="rounded-xl bg-[#fff3d6] px-3.5 py-2.5 font-semibold text-[#7c4a03]">
+              {gig.collectLabel}
+            </p>
+          ) : null}
+        </>
+      ) : next ? (
+        <>
+          <p className="font-display text-[26px] leading-tight font-extrabold">
+            <CoupleName one={next.partnerOne} two={next.partnerTwo} />
+          </p>
+          <p className="text-sm text-plum-soft">
+            {[
+              `${shortDate(next.eventDate)} · ${inDays(daysUntil(today, next.eventDate))}`,
+              next.venueName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </>
+      ) : extra ? (
+        <>
+          <p className="font-display text-[26px] leading-tight font-extrabold">
+            {(externalCouple(extra) || extra.company).replace(' and ', ' & ')}
+          </p>
+          <p className="text-sm text-plum-soft">
+            {[
+              `${shortDate(extra.eventDate)} · ${inDays(daysUntil(today, extra.eventDate))}`,
+              extra.venueName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <span className="inline-flex w-fit items-center rounded-full bg-[#efe9fb] px-3 py-1 text-sm font-semibold text-[#4b3f72]">
+            {`For ${extra.company}`}
+          </span>
+        </>
+      ) : (
+        <p className="text-sm text-plum-muted">
+          Nothing on the calendar right now — the next gig lands here.
+        </p>
+      )}
+    </section>
+  )
+}
+
+const BRANCH_ICONS = { calendar: Calendar, wallet: Wallet, mail: Mail } as const
+
+const BRANCH_DESCS: Partial<Record<MainPath, string>> = {
+  '/desk/bookings': 'Couples, leads and the calendar',
+  '/desk/money': 'Who owes, payments in and invoices',
+  '/desk/rsvp': 'RSVP sites, guests and seating',
+}
+
+/**
+ * The hub's branches (Martin, Nov 30, 2026): Today is the one home base,
+ * and everything else hangs off it — the daily areas as big cards, then
+ * the Studio shelf group by group. All link data comes from desk-nav.ts,
+ * the same map the shell and the Studio page read.
+ */
+function Branches() {
+  const areas = MAIN.filter((item) => item.to !== '/desk')
+  return (
+    <section aria-labelledby="branches" className="grid content-start gap-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="branches" className={deskH2}>
+          Branches
+        </h2>
+        <span className="text-sm text-plum-muted">Everything, one tap away</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {areas.map((item) => {
+          const Icon = BRANCH_ICONS[item.icon as keyof typeof BRANCH_ICONS] ?? LayoutGrid
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`${deskCard} grid gap-2.5 transition hover:border-[#ff007f]`}
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-[#ffe3f0] text-pink-deep">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="grid gap-0.5">
+                <span className="font-display text-xl leading-tight font-extrabold">{item.name}</span>
+                <span className="text-sm text-plum-muted">{BRANCH_DESCS[item.to]}</span>
+              </span>
+            </Link>
+          )
+        })}
+        <Link
+          to={STUDIO_PATH}
+          className={`${deskCard} grid gap-2.5 transition hover:border-[#ff007f]`}
+        >
+          <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-[#ffe3f0] text-pink-deep">
+            <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="grid gap-0.5">
+            <span className="font-display text-xl leading-tight font-extrabold">Studio</span>
+            <span className="text-sm text-plum-muted">The set-once shelf — everything else</span>
+          </span>
+        </Link>
+      </div>
+      {STUDIO_GROUPS.map((group) => (
+        <div key={group.name} className="grid gap-2.5">
+          <h3 className="text-xs font-bold tracking-[0.16em] text-plum-muted uppercase">
+            {group.name}
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {group.links.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`${deskCard} grid gap-1 !p-4 transition hover:border-[#ff007f]`}
+              >
+                <span className="font-bold">{link.name}</span>
+                <span className="text-sm text-plum-muted">{link.desc}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   )
 }

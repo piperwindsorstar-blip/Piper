@@ -11,6 +11,8 @@ export type SongPlan = {
   couple: string
   eventDate: string
   planning: Planning
+  /** True for plans imported from historical planning forms, not the portal. */
+  imported?: boolean
 }
 
 /** One song a couple picked, and where in the night it goes. */
@@ -27,6 +29,8 @@ export type SongPick = {
   song: string
   artist: string
   link: string
+  /** True when the pick came from an imported planning form. */
+  imported?: boolean
 }
 
 export type SongCount = {
@@ -49,6 +53,8 @@ export type CoupleMusic = {
   playlists: { name: string; link: string }[]
   specialPlaylists: string
   picks: number
+  /** True when the couple's picks came from an imported planning form. */
+  imported?: boolean
 }
 
 export type SongInsights = {
@@ -109,6 +115,7 @@ function pick(
     song: song || link,
     artist: clean(item.artist),
     link,
+    imported: plan.imported === true,
   }
 }
 
@@ -135,7 +142,10 @@ export function picksFromPlan(plan: SongPlan): {
       if (found) picks.push(found)
     }
   }
-  for (const item of listOf(plan.planning.mustPlayItems, plan.planning.mustPlay)) {
+  for (const item of listOf(
+    plan.planning.mustPlayItems,
+    plan.planning.mustPlay,
+  )) {
     const found = pick(plan, MUST_PLAY, item)
     if (found) picks.push(found)
   }
@@ -200,7 +210,8 @@ function tally(values: readonly string[]): { name: string; count: number }[] {
     else counts.set(key, { name, count: 1 })
   }
   return [...counts.values()].sort(
-    (left, right) => right.count - left.count || left.name.localeCompare(right.name),
+    (left, right) =>
+      right.count - left.count || left.name.localeCompare(right.name),
   )
 }
 
@@ -218,7 +229,9 @@ export function songInsights(plans: readonly SongPlan[]): SongInsights {
       couple: plan.couple,
       eventDate: plan.eventDate,
       genres: planning.genreChips.map(clean).filter(Boolean),
-      vibe: [clean(planning.genres), clean(planning.mood)].filter(Boolean).join('\n'),
+      vibe: [clean(planning.genres), clean(planning.mood)]
+        .filter(Boolean)
+        .join('\n'),
       guestRequests: clean(planning.guestRequests),
       dedications: clean(planning.dedications),
       playlists: PLAYLISTS.map(([key, name]) => ({
@@ -227,6 +240,7 @@ export function songInsights(plans: readonly SongPlan[]): SongInsights {
       })).filter((row) => row.link),
       specialPlaylists: clean(planning.specialPlaylists),
       picks: found.picks.length + found.doNotPlay.length,
+      imported: plan.imported === true,
     })
   }
   const byMoment = new Map<string, SongPick[]>()
@@ -273,7 +287,15 @@ function csvCell(value: string): string {
 
 /** Every pick as a spreadsheet: one row per song. */
 export function songsCsv(insights: SongInsights): string {
-  const header = ['Couple', 'Wedding date', 'Where', 'For', 'Song', 'Artist', 'Link']
+  const header = [
+    'Couple',
+    'Wedding date',
+    'Where',
+    'For',
+    'Song',
+    'Artist',
+    'Link',
+  ]
   const rows = [...insights.picks, ...insights.doNotPlay].map((row) => [
     row.couple,
     row.eventDate,

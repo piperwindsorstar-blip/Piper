@@ -56,6 +56,10 @@ function SettingsPage() {
           Home base for travel
           <input name="homeBase" required defaultValue={settings.homeBase} />
         </label>
+        <label className="field">
+          D-U-N-S number
+          <input name="dunsNumber" defaultValue={settings.dunsNumber} />
+        </label>
         <ActionButton
           className={`${deskPrimary} w-fit`}
           checkForm
@@ -67,6 +71,7 @@ function SettingsPage() {
               data: {
                 email: String(form.get('email') ?? ''),
                 homeBase: String(form.get('homeBase') ?? ''),
+                dunsNumber: String(form.get('dunsNumber') ?? ''),
               },
             })
             setNotice(result.ok ? 'Saved.' : result.error)

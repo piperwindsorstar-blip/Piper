@@ -10,6 +10,16 @@ import site from './og/site.json' with { type: 'json' }
 
 const SAME_AS = [INSTAGRAM_URL, FACEBOOK_PAGE_URL].filter(Boolean)
 
+/** The other names the business answers to — it performs as DJ Piper P. */
+const ALTERNATE_NAMES = ['Piper DJing', 'Piper P Wedding DJ']
+
+/** Every public package price as one schema.org priceRange: "$350–$1,650". */
+const PRICE_RANGE = (() => {
+  const priced = Object.values(PACKAGE_CENTS).filter((cents) => cents > 0)
+  const fmt = (cents: number) => `$${(cents / 100).toLocaleString('en-CA')}`
+  return `${fmt(Math.min(...priced))}–${fmt(Math.max(...priced))}`
+})()
+
 function lockedUrl(path: string): string {
   const base = site.url.replace(/\/$/, '')
   if (path === '/') return `${base}/`
@@ -96,8 +106,9 @@ export function professionalServiceJsonLd(
     '@context': 'https://schema.org',
     '@type': 'ProfessionalService',
     name: 'DJ Piper P',
-    alternateName: 'Piper DJing',
+    alternateName: ALTERNATE_NAMES,
     url: lockedUrl('/weddings'),
+    priceRange: PRICE_RANGE,
     image: [
       `${site.url}/photos/dj-piper-at-the-booth.jpg`,
       `${site.url}/photos/wedding-reception-dance-2.jpg`,
@@ -148,7 +159,9 @@ export function weddingLocalBusinessJsonLd(): string {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: 'DJ Piper P',
+    alternateName: ALTERNATE_NAMES,
     url: lockedUrl('/weddings'),
+    priceRange: PRICE_RANGE,
     image: WEDDING_OG_IMAGE,
     description: WEDDING_DESCRIPTION,
     email: PUBLIC_EMAIL,
@@ -179,7 +192,9 @@ export function townLocalBusinessJsonLd(town: {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: 'DJ Piper P',
+    alternateName: ALTERNATE_NAMES,
     url: lockedUrl(town.path),
+    priceRange: PRICE_RANGE,
     image: WEDDING_OG_IMAGE,
     description: town.description,
     email: PUBLIC_EMAIL,
@@ -205,7 +220,9 @@ export function homeLocalBusinessJsonLd(): string {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: 'DJ Piper P',
+    alternateName: ALTERNATE_NAMES,
     url: lockedUrl('/'),
+    priceRange: PRICE_RANGE,
     image: WEDDING_OG_IMAGE,
     description: HOME_DESCRIPTION,
     email: PUBLIC_EMAIL,

@@ -29,6 +29,7 @@ import { DESK_OWNER_EMAIL } from './desk-owner.ts'
 import { HOME_BASE } from './home-base.ts'
 import type { PackageOffer } from './packages.ts'
 import {
+  djArrivalTime,
   isPlanLocked,
   contactToFill,
   mergeCoupleSave,
@@ -57,6 +58,7 @@ import { rankSuggestions, songsFromPlans } from '../portal/song-suggestions.ts'
 import type { SongHit } from '../portal/song-search.ts'
 import type { MasterMap } from '../portal/questions.ts'
 import type { SongPlan } from '../portal/song-insights.ts'
+import { listImportedSongPlans } from '../imported-plans.server.ts'
 import { firstUnanswered, overallProgress } from '../portal/progress.ts'
 import { forgetPublicSite } from './public-memory.ts'
 import {
@@ -358,7 +360,9 @@ function toState(row: BookingRow): BookingState {
 
 function travelSourceOf(row: BookingRow): TravelSource {
   const value = row.travel_source ?? ''
-  return value === 'auto' || value === 'manual' || value === 'failed' ? value : ''
+  return value === 'auto' || value === 'manual' || value === 'failed'
+    ? value
+    : ''
 }
 
 function nullableWhole(value: unknown): number | null {
@@ -445,7 +449,9 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
     depositDueOn: (row.deposit_due ?? '').trim(),
     depositDue:
       (flag(row.non_wedding) && (row.deposit_due ?? '').trim()) ||
-      (state.holdStartedOn ? depositDueAfterHold(state.holdStartedOn, state.eventDate) : null),
+      (state.holdStartedOn
+        ? depositDueAfterHold(state.holdStartedOn, state.eventDate)
+        : null),
     balanceDueOn: (row.balance_due ?? '').trim(),
     businessName: (row.business_name ?? '').trim(),
     distanceFeeCents: Math.max(0, Number(row.distance_fee_cents ?? 0) || 0),
@@ -472,7 +478,9 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
     lockedTotal: state.lockedTotal ?? false,
     lineItems: state.lineItems ?? [],
     holdStartedOn: state.holdStartedOn,
-    holdLastDay: state.holdStartedOn ? holdLastDay(state.holdStartedOn, state.eventDate) : null,
+    holdLastDay: state.holdStartedOn
+      ? holdLastDay(state.holdStartedOn, state.eventDate)
+      : null,
     stagReleased: state.stagReleased,
     notes: row.notes,
     travel: travelViewOf(row),
@@ -684,7 +692,10 @@ async function dateTakenByOthers(
       params: [day],
     },
     { sql: BLOCKED_TABLE },
-    { sql: 'SELECT event_date FROM blocked_dates WHERE event_date = $1', params: [day] },
+    {
+      sql: 'SELECT event_date FROM blocked_dates WHERE event_date = $1',
+      params: [day],
+    },
   ])
   const dismissed = results[1] as { partner_one: string; partner_two: string }[]
   const externals = results[2] as { id: number }[]
@@ -788,7 +799,9 @@ function normalize(input: BookingInput) {
   if (withStag && !stagDate) throw new Error('A stag needs its own date.')
   const eventDate = input.eventDate
   if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))
-    throw new Error(input.nonWedding ? 'Choose the event date.' : 'Choose a wedding date.')
+    throw new Error(
+      input.nonWedding ? 'Choose the event date.' : 'Choose a wedding date.',
+    )
   if (stagDate && !/^\d{4}-\d{2}-\d{2}$/.test(stagDate))
     throw new Error('Choose a stag date.')
   const venueKm = parseKm(input.venueKm)
@@ -821,8 +834,13 @@ function normalize(input: BookingInput) {
         : wholeOrZero(input.customDepositCents),
     lockedTotal: input.lockedTotal ?? false,
     nonWedding: input.nonWedding ?? false,
-    distanceFeeCents: input.nonWedding ? wholeOrZero(input.distanceFeeCents) : 0,
-    lineItems: input.lineItems === undefined ? undefined : cleanLineItems(input.lineItems),
+    distanceFeeCents: input.nonWedding
+      ? wholeOrZero(input.distanceFeeCents)
+      : 0,
+    lineItems:
+      input.lineItems === undefined
+        ? undefined
+        : cleanLineItems(input.lineItems),
   }
 }
 
@@ -865,7 +883,8 @@ async function ensureDateFree(
   exceptId: number | null,
 ) {
   const taken = await dateTakenByOthers(eventDate, exceptId)
-  if (taken === 'blocked') throw new Error('You blocked that date off. Unblock it first.')
+  if (taken === 'blocked')
+    throw new Error('You blocked that date off. Unblock it first.')
   if (taken) throw new Error('That wedding date is already held.')
   if (
     stagDate &&
@@ -1003,9 +1022,12 @@ async function ensureSavedWeddingsStep(): Promise<void> {
 /** Gives every booking without a show number (or one from another year) its number. */
 async function numberShows(): Promise<void> {
   await ensureCustomColumns()
-  const rows = await query<{ id: number; event_date: string; sample: unknown; show_number: string | null }>(
-    'SELECT id, event_date, sample, show_number FROM bookings',
-  )
+  const rows = await query<{
+    id: number
+    event_date: string
+    sample: unknown
+    show_number: string | null
+  }>('SELECT id, event_date, sample, show_number FROM bookings')
   const next = missingNumbers(
     rows.map((row) => ({
       id: row.id,
@@ -1015,7 +1037,10 @@ async function numberShows(): Promise<void> {
     })),
   )
   for (const row of next) {
-    await query('UPDATE bookings SET show_number = $1 WHERE id = $2', [row.showNumber, row.id])
+    await query('UPDATE bookings SET show_number = $1 WHERE id = $2', [
+      row.showNumber,
+      row.id,
+    ])
   }
 }
 
@@ -1078,7 +1103,10 @@ async function rememberVenue(name: string, street: string): Promise<void> {
   await ensureVenues()
   // One Book call: show it again, add it if new, take a newer street.
   await queryBatch([
-    { sql: 'DELETE FROM hidden_venues WHERE name = $1', params: [cleanName.toLowerCase()] },
+    {
+      sql: 'DELETE FROM hidden_venues WHERE name = $1',
+      params: [cleanName.toLowerCase()],
+    },
     {
       sql: 'INSERT INTO venues (name, street) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       params: [cleanName, cleanStreet],
@@ -1098,20 +1126,31 @@ async function seedKnownVenues(): Promise<VenueRowLite[]> {
   await ensureVenues()
   await ensureExternalDates()
   const [bookings, externals, venues, hidden] = (await queryBatch([
-    { sql: 'SELECT venue_name, venue_street, venue_two_name, venue_two_street FROM bookings' },
-    { sql: 'SELECT venue_name, venue_street, venue_two_name, venue_two_street FROM external_dates' },
+    {
+      sql: 'SELECT venue_name, venue_street, venue_two_name, venue_two_street FROM bookings',
+    },
+    {
+      sql: 'SELECT venue_name, venue_street, venue_two_name, venue_two_street FROM external_dates',
+    },
     { sql: 'SELECT id, name, street FROM venues ORDER BY lower(name), id' },
     { sql: 'SELECT name FROM hidden_venues' },
   ])) as [VenuePair[], VenuePair[], VenueRowLite[], { name: string }[]]
-  const hiddenNames = new Set(hidden.map((row) => row.name.trim().toLowerCase()))
-  const known = new Map(venues.map((row) => [row.name.trim().toLowerCase(), { ...row }]))
+  const hiddenNames = new Set(
+    hidden.map((row) => row.name.trim().toLowerCase()),
+  )
+  const known = new Map(
+    venues.map((row) => [row.name.trim().toLowerCase(), { ...row }]),
+  )
   const writes: { sql: string; params: unknown[] }[] = []
   const candidates: [string, string][] = [
     ...[...bookings, ...externals].flatMap((row): [string, string][] => [
       [row.venue_name, row.venue_street],
       [row.venue_two_name, row.venue_two_street],
     ]),
-    ...SAVED_WEDDINGS.map((wedding): [string, string] => [wedding.venueName, '']),
+    ...SAVED_WEDDINGS.map((wedding): [string, string] => [
+      wedding.venueName,
+      '',
+    ]),
   ]
   for (const [name, street] of candidates) {
     const cleanName = optional(name, 160)
@@ -1306,12 +1345,14 @@ export async function createBooking(input: BookingInput): Promise<BookingView> {
   await rememberVenue(next.venueName, next.venueStreet)
   await rememberVenue(next.venueTwoName, next.venueTwoStreet)
   await saveEmailTwo(id, input.emailTwo)
-  if ((next.lineItems ?? []).length > 0) await saveLineItems(id, next.lineItems ?? [])
+  if ((next.lineItems ?? []).length > 0)
+    await saveLineItems(id, next.lineItems ?? [])
   if (!next.sample) await numberShows()
   // New bookings start as weddings, so only a non-wedding event needs a write.
   if (input.nonWedding) await saveNonWedding(id, true)
   if (input.nonWedding) await saveEventType(id, input.eventType)
-  if (input.nonWedding) await saveDueDates(id, input.depositDueOn, input.balanceDueOn)
+  if (input.nonWedding)
+    await saveDueDates(id, input.depositDueOn, input.balanceDueOn)
   if (input.nonWedding) await saveBusinessName(id, input.businessName)
   if (input.nonWedding) await saveDistanceFee(id, next.distanceFeeCents)
   try {
@@ -1330,7 +1371,10 @@ function checkEmailTwo(value: string | undefined): void {
   }
 }
 
-async function saveEmailTwo(id: number, value: string | undefined): Promise<void> {
+async function saveEmailTwo(
+  id: number,
+  value: string | undefined,
+): Promise<void> {
   if (value === undefined) return
   checkEmailTwo(value)
   await ensureCustomColumns()
@@ -1339,40 +1383,65 @@ async function saveEmailTwo(id: number, value: string | undefined): Promise<void
 }
 
 /** Marks a booking as a non-wedding event. Undefined leaves it as it is. */
-async function saveNonWedding(id: number, value: boolean | undefined): Promise<void> {
+async function saveNonWedding(
+  id: number,
+  value: boolean | undefined,
+): Promise<void> {
   if (value === undefined) return
   await ensureCustomColumns()
-  await query('UPDATE bookings SET non_wedding = $1 WHERE id = $2', [value ? 1 : 0, id])
+  await query('UPDATE bookings SET non_wedding = $1 WHERE id = $2', [
+    value ? 1 : 0,
+    id,
+  ])
 }
 
 /** A non-wedding event's type. Undefined leaves it as it is. */
-async function saveEventType(id: number, value: string | undefined): Promise<void> {
+async function saveEventType(
+  id: number,
+  value: string | undefined,
+): Promise<void> {
   if (value === undefined) return
   await ensureCustomColumns()
-  await query('UPDATE bookings SET event_type = $1 WHERE id = $2', [value.trim().slice(0, 60), id])
+  await query('UPDATE bookings SET event_type = $1 WHERE id = $2', [
+    value.trim().slice(0, 60),
+    id,
+  ])
 }
 
 async function saveLineItems(id: number, items: LineItem[]): Promise<void> {
   await ensureCustomColumns()
-  await query('UPDATE bookings SET line_items = $1 WHERE id = $2', [JSON.stringify(items), id])
+  await query('UPDATE bookings SET line_items = $1 WHERE id = $2', [
+    JSON.stringify(items),
+    id,
+  ])
 }
 
 async function saveDistanceFee(id: number, cents: number): Promise<void> {
   await ensureCustomColumns()
-  await query('UPDATE bookings SET distance_fee_cents = $1 WHERE id = $2', [cents, id])
+  await query('UPDATE bookings SET distance_fee_cents = $1 WHERE id = $2', [
+    cents,
+    id,
+  ])
 }
 
 /** A non-wedding client's business name. Undefined leaves it as it is. */
-async function saveBusinessName(id: number, value: string | undefined): Promise<void> {
+async function saveBusinessName(
+  id: number,
+  value: string | undefined,
+): Promise<void> {
   if (value === undefined) return
   await ensureCustomColumns()
-  await query('UPDATE bookings SET business_name = $1 WHERE id = $2', [value.trim().slice(0, 120), id])
+  await query('UPDATE bookings SET business_name = $1 WHERE id = $2', [
+    value.trim().slice(0, 120),
+    id,
+  ])
 }
 
 function dueDate(value: string | undefined, what: string): string | undefined {
   if (value === undefined) return undefined
   const clean = value.trim()
-  if (clean && !/^\d{4}-\d{2}-\d{2}$/.test(clean)) throw new Error(`Choose the ${what} date.`)
+  if (clean && !/^\d{4}-\d{2}-\d{2}$/.test(clean))
+    throw new Error(`Choose the ${what} date.`)
   return clean
 }
 
@@ -1386,8 +1455,16 @@ async function saveDueDates(
   const balance = dueDate(balanceDueOn, 'balance due')
   if (deposit === undefined && balance === undefined) return
   await ensureCustomColumns()
-  if (deposit !== undefined) await query('UPDATE bookings SET deposit_due = $1 WHERE id = $2', [deposit, id])
-  if (balance !== undefined) await query('UPDATE bookings SET balance_due = $1 WHERE id = $2', [balance, id])
+  if (deposit !== undefined)
+    await query('UPDATE bookings SET deposit_due = $1 WHERE id = $2', [
+      deposit,
+      id,
+    ])
+  if (balance !== undefined)
+    await query('UPDATE bookings SET balance_due = $1 WHERE id = $2', [
+      balance,
+      id,
+    ])
 }
 
 // --- travel ------------------------------------------------------------------
@@ -1406,7 +1483,9 @@ export async function refreshTravel(
   const source = travelSourceOf(row)
   const street = (row.venue_street ?? '').trim()
   const key = addressKey(street)
-  const paid = Boolean(invoiceRow && whole(invoiceRow.received_cents, 'Received') > 0)
+  const paid = Boolean(
+    invoiceRow && whole(invoiceRow.received_cents, 'Received') > 0,
+  )
   const done = () => viewOf(bookingId)
   if (!options.force) {
     if (source === 'manual') return done()
@@ -1415,7 +1494,14 @@ export async function refreshTravel(
   }
   if (!street) {
     if (source === '' && !options.force) return done()
-    await writeTravel(bookingId, { km: null, feeCents: null, hotel: false, source: '', address: '', error: '' })
+    await writeTravel(bookingId, {
+      km: null,
+      feeCents: null,
+      hotel: false,
+      source: '',
+      address: '',
+      error: '',
+    })
     await repriceBooking(bookingId)
     return done()
   }
@@ -1468,13 +1554,21 @@ export async function setTravelManual(
   input: { km: number | null; feeCents: number | null },
 ): Promise<BookingView> {
   if (input.km == null && input.feeCents == null) {
-    await query("UPDATE bookings SET travel_source = '' WHERE id = $1", [bookingId])
+    await query("UPDATE bookings SET travel_source = '' WHERE id = $1", [
+      bookingId,
+    ])
     return refreshTravel(bookingId, { force: true })
   }
-  if (input.km != null && (!Number.isFinite(input.km) || input.km < 0 || input.km > 5000)) {
+  if (
+    input.km != null &&
+    (!Number.isFinite(input.km) || input.km < 0 || input.km > 5000)
+  ) {
     throw new Error('Enter the distance in kilometres.')
   }
-  if (input.feeCents != null && (!Number.isInteger(input.feeCents) || input.feeCents < 0)) {
+  if (
+    input.feeCents != null &&
+    (!Number.isInteger(input.feeCents) || input.feeCents < 0)
+  ) {
     throw new Error('Enter the travel fee in dollars.')
   }
   const row = await bookingRow(bookingId)
@@ -1492,7 +1586,9 @@ export async function setTravelManual(
     error: '',
   })
   await repriceBooking(bookingId)
-  return present(toView(await bookingRow(bookingId), await invoiceFor(bookingId)))
+  return present(
+    toView(await bookingRow(bookingId), await invoiceFor(bookingId)),
+  )
 }
 
 async function writeTravel(
@@ -1553,7 +1649,11 @@ async function repriceBooking(bookingId: number): Promise<void> {
     const refreshed = toState(await bookingRow(bookingId))
     const transition = recordMoney(
       refreshed,
-      { ...invoice, totalCents: figures.totalCents, depositCents: figures.depositCents },
+      {
+        ...invoice,
+        totalCents: figures.totalCents,
+        depositCents: figures.depositCents,
+      },
       0,
       prices.ceremony,
     )
@@ -1652,7 +1752,7 @@ export async function createInquiry(
     const stagDate = input.withStag ? input.stagDate : null
     const unavailable = Boolean(
       (await dateTakenByOthers(input.eventDate, null)) ||
-        (stagDate != null && (await dateTakenByOthers(stagDate, null))),
+      (stagDate != null && (await dateTakenByOthers(stagDate, null))),
     )
     await ensureLeadColumns()
     const venueName = optional(input.venueName ?? '', 160)
@@ -1720,7 +1820,10 @@ export type BlockedDate = { eventDate: string; note: string }
 async function dateBlockedOff(day: string): Promise<boolean> {
   const results = await queryBatch([
     { sql: BLOCKED_TABLE },
-    { sql: 'SELECT event_date FROM blocked_dates WHERE event_date = $1', params: [day] },
+    {
+      sql: 'SELECT event_date FROM blocked_dates WHERE event_date = $1',
+      params: [day],
+    },
   ])
   return (results[1] as unknown[]).length > 0
 }
@@ -1730,18 +1833,25 @@ export async function listBlockedDates(): Promise<BlockedDate[]> {
     { sql: BLOCKED_TABLE },
     { sql: 'SELECT event_date, note FROM blocked_dates ORDER BY event_date' },
   ])
-  return (results[1] as { event_date: string; note: string | null }[]).map((row) => ({
-    eventDate: row.event_date,
-    note: (row.note ?? '').trim(),
-  }))
+  return (results[1] as { event_date: string; note: string | null }[]).map(
+    (row) => ({
+      eventDate: row.event_date,
+      note: (row.note ?? '').trim(),
+    }),
+  )
 }
 
 /** Blocks a free date off; a date with a booking or a Pynx date stays as it is. */
-export async function blockDate(day: string, note: string): Promise<BlockedDate[]> {
+export async function blockDate(
+  day: string,
+  note: string,
+): Promise<BlockedDate[]> {
   const eventDate = day.trim()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) throw new Error('Choose a date.')
-  if (await dateBlockedOff(eventDate)) throw new Error('That date is already blocked off.')
-  if (!(await dateOpen(eventDate))) throw new Error('That date already has a booking or a hold.')
+  if (await dateBlockedOff(eventDate))
+    throw new Error('That date is already blocked off.')
+  if (!(await dateOpen(eventDate)))
+    throw new Error('That date already has a booking or a hold.')
   await query('INSERT INTO blocked_dates (event_date, note) VALUES ($1, $2)', [
     eventDate,
     note.trim().slice(0, 200),
@@ -1752,7 +1862,10 @@ export async function blockDate(day: string, note: string): Promise<BlockedDate[
 export async function unblockDate(day: string): Promise<BlockedDate[]> {
   await queryBatch([
     { sql: BLOCKED_TABLE },
-    { sql: 'DELETE FROM blocked_dates WHERE event_date = $1', params: [day.trim()] },
+    {
+      sql: 'DELETE FROM blocked_dates WHERE event_date = $1',
+      params: [day.trim()],
+    },
   ])
   return listBlockedDates()
 }
@@ -2062,7 +2175,8 @@ export async function updateBooking(patch: BookingPatch): Promise<BookingView> {
     ...patch,
     nonWedding: patch.nonWedding ?? flag(current.non_wedding),
     distanceFeeCents:
-      patch.distanceFeeCents ?? Math.max(0, Number(current.distance_fee_cents ?? 0) || 0),
+      patch.distanceFeeCents ??
+      Math.max(0, Number(current.distance_fee_cents ?? 0) || 0),
   })
   const savedWedding = matchCustom(
     state.partnerOne,
@@ -2090,7 +2204,11 @@ export async function updateBooking(patch: BookingPatch): Promise<BookingView> {
   const prices = await packagePriceMap()
   // A locked total can't take a new discount. The discount already on it
   // (the form shows it again) is fine, so the rest of the details still save.
-  if (locked && next.discountCents > 0 && next.discountCents !== state.discountCents) {
+  if (
+    locked &&
+    next.discountCents > 0 &&
+    next.discountCents !== state.discountCents
+  ) {
     throw new Error('That agreed total stays.')
   }
   // Lines left out keep what is saved; a locked total keeps its lines too.
@@ -2168,18 +2286,28 @@ export async function updateBooking(patch: BookingPatch): Promise<BookingView> {
   // A new event year, or a sample made real, takes its next show number.
   if (
     !next.sample &&
-    (flag(current.sample) || next.eventDate.slice(0, 4) !== current.event_date.slice(0, 4) || !(current.show_number ?? '').trim())
+    (flag(current.sample) ||
+      next.eventDate.slice(0, 4) !== current.event_date.slice(0, 4) ||
+      !(current.show_number ?? '').trim())
   ) {
     await numberShows()
   }
-  if (patch.nonWedding !== undefined && patch.nonWedding !== flag(current.non_wedding)) {
+  if (
+    patch.nonWedding !== undefined &&
+    patch.nonWedding !== flag(current.non_wedding)
+  ) {
     await saveNonWedding(current.id, patch.nonWedding)
   }
-  if (patch.eventType !== undefined && patch.eventType !== (current.event_type ?? '').trim()) {
+  if (
+    patch.eventType !== undefined &&
+    patch.eventType !== (current.event_type ?? '').trim()
+  ) {
     await saveEventType(current.id, patch.eventType)
   }
-  if (next.nonWedding) await saveDueDates(current.id, patch.depositDueOn, patch.balanceDueOn)
-  if (!sameLineItems(lineItems, state.lineItems ?? [])) await saveLineItems(current.id, lineItems)
+  if (next.nonWedding)
+    await saveDueDates(current.id, patch.depositDueOn, patch.balanceDueOn)
+  if (!sameLineItems(lineItems, state.lineItems ?? []))
+    await saveLineItems(current.id, lineItems)
   if (next.nonWedding) await saveBusinessName(current.id, patch.businessName)
   if (next.nonWedding) await saveDistanceFee(current.id, next.distanceFeeCents)
   const invoiceRow = await invoiceFor(current.id)
@@ -2301,7 +2429,8 @@ function paymentMethod(value: string | undefined): string {
 function paymentDate(value: string | undefined): string {
   const day = (value ?? '').trim()
   if (day === '') return ''
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Choose a payment date.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
+    throw new Error('Choose a payment date.')
   return day
 }
 
@@ -2685,6 +2814,7 @@ async function ensureProfileColumnsStep(): Promise<void> {
   await ensureSite()
   await addSiteColumn('owner_email', 'text')
   await addSiteColumn('home_base', 'text')
+  await addSiteColumn('duns_number', 'text')
 }
 
 async function addSiteColumn(name: string, definition: string): Promise<void> {
@@ -2700,34 +2830,44 @@ async function addSiteColumn(name: string, definition: string): Promise<void> {
 export async function deskProfile(): Promise<{
   email: string
   homeBase: string
+  dunsNumber: string
 }> {
   await ensureProfileColumns()
   const rows = await query<{
     owner_email: string | null
     home_base: string | null
-  }>('SELECT owner_email, home_base FROM site WHERE id = 1')
+    duns_number: string | null
+  }>('SELECT owner_email, home_base, duns_number FROM site WHERE id = 1')
   const row = rows.at(0)
   if (!row) {
-    return { email: DESK_OWNER_EMAIL, homeBase: HOME_BASE }
+    return { email: DESK_OWNER_EMAIL, homeBase: HOME_BASE, dunsNumber: '' }
   }
   return {
     email: (row.owner_email ?? '').trim() || DESK_OWNER_EMAIL,
     homeBase: (row.home_base ?? '').trim() || HOME_BASE,
+    dunsNumber: (row.duns_number ?? '').trim(),
   }
 }
 
 export async function saveDeskProfile(input: {
   email: string
   homeBase: string
-}): Promise<{ email: string; homeBase: string }> {
+  dunsNumber?: string
+}): Promise<{ email: string; homeBase: string; dunsNumber: string }> {
   await ensureProfileColumns()
   const email = text(input.email, 120, 'The desk email')
   if (!email.includes('@')) throw new Error('Enter an email address.')
   const homeBase = text(input.homeBase, 120, 'The home base')
-  await query('UPDATE site SET owner_email = $1, home_base = $2 WHERE id = 1', [
-    email,
-    homeBase,
-  ])
+  // The D-U-N-S number is optional: an omitted value keeps what is stored,
+  // a provided value (even blank) replaces it.
+  const dunsNumber =
+    input.dunsNumber === undefined
+      ? (await deskProfile()).dunsNumber
+      : optional(input.dunsNumber, 32)
+  await query(
+    'UPDATE site SET owner_email = $1, home_base = $2, duns_number = $3 WHERE id = 1',
+    [email, homeBase, dunsNumber],
+  )
   return deskProfile()
 }
 
@@ -2853,8 +2993,14 @@ function parseReview(
     date,
     source: input.source,
     show: input.show,
-    stars: input.stars === undefined ? (current?.stars ?? null) : parseStars(input.stars),
-    link: input.link === undefined ? (current?.link ?? '') : parseReviewLink(input.link),
+    stars:
+      input.stars === undefined
+        ? (current?.stars ?? null)
+        : parseStars(input.stars),
+    link:
+      input.link === undefined
+        ? (current?.link ?? '')
+        : parseReviewLink(input.link),
     externalId:
       input.externalId === undefined
         ? (current?.externalId ?? '')
@@ -2936,7 +3082,9 @@ export async function updateReview(
 ): Promise<ReviewView> {
   const reviewIdValue = reviewId(id)
   await ensureReviews()
-  const current = (await listReviews()).find((item) => item.id === reviewIdValue)
+  const current = (await listReviews()).find(
+    (item) => item.id === reviewIdValue,
+  )
   const review = parseReview(input, current)
   const rows = await query<ReviewRow>(
     `UPDATE reviews
@@ -3251,7 +3399,10 @@ export function reviewDisplayFrom(
     weddings: 'both',
   }
   for (const row of rows) {
-    if ((row.page === 'home' || row.page === 'weddings') && isReviewDisplay(row.mode)) {
+    if (
+      (row.page === 'home' || row.page === 'weddings') &&
+      isReviewDisplay(row.mode)
+    ) {
       display[row.page] = row.mode
     }
   }
@@ -3343,13 +3494,18 @@ async function uniqueBotNames(): Promise<void> {
 }
 
 async function ensureBotNameFree(name: string, exceptId: number | null) {
-  const rows = await query<{ id: number; name: string }>('SELECT id, name FROM bots')
+  const rows = await query<{ id: number; name: string }>(
+    'SELECT id, name FROM bots',
+  )
   const clash = rows.find(
     (row) =>
       row.id !== exceptId &&
       row.name.trim().toLowerCase() === name.trim().toLowerCase(),
   )
-  if (clash) throw new Error(`Another bot is already named ${clash.name}. Pick a different name.`)
+  if (clash)
+    throw new Error(
+      `Another bot is already named ${clash.name}. Pick a different name.`,
+    )
 }
 
 export async function listBots(): Promise<
@@ -3515,7 +3671,7 @@ export async function saveCouplePlanning(
   const row = rows.at(0)
   if (!row) throw new Error('That page was not found.')
   const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  if (isPlanLocked(existing, torontoToday())) {
+  if (isPlanLocked(existing)) {
     throw new Error('This plan is locked.')
   }
   const planning = mergeCoupleSave(
@@ -3528,19 +3684,28 @@ export async function saveCouplePlanning(
   ])
   // A couple who booked without an email or phone fills it in here; copy it
   // onto the booking so Piper can reach them. Never replaces what he has.
-  const fill = contactToFill({ email: row.email ?? '', phone: row.phone ?? '' }, planning)
+  const fill = contactToFill(
+    { email: row.email ?? '', phone: row.phone ?? '' },
+    planning,
+  )
   if (fill.email) {
-    await query("UPDATE bookings SET email = $1 WHERE id = $2 AND COALESCE(email, '') = ''", [fill.email, row.id])
+    await query(
+      "UPDATE bookings SET email = $1 WHERE id = $2 AND COALESCE(email, '') = ''",
+      [fill.email, row.id],
+    )
   }
   if (fill.phone) {
-    await query("UPDATE bookings SET phone = $1 WHERE id = $2 AND COALESCE(phone, '') = ''", [fill.phone, row.id])
+    await query(
+      "UPDATE bookings SET phone = $1 WHERE id = $2 AND COALESCE(phone, '') = ''",
+      [fill.phone, row.id],
+    )
   }
   return planning
 }
 
 export async function savePortalDeskFields(
   slugValue: string,
-  fields: { arrivalTime: string; dueDate: string; unlock: boolean },
+  fields: { unlock: boolean },
 ): Promise<Planning> {
   await ensurePlanningColumn()
   const rows = await query<BookingRow & { planning?: string }>(
@@ -3552,8 +3717,6 @@ export async function savePortalDeskFields(
   const existing = parsePlanning(row.planning, planningSeed(row)).planning
   const planning = {
     ...existing,
-    arrivalTime: clipPortal(fields.arrivalTime, 200),
-    dueDate: /^\d{4}-\d{2}-\d{2}$/.test(fields.dueDate) ? fields.dueDate : '',
     planLocked: fields.unlock ? false : existing.planLocked,
   }
   await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
@@ -3630,7 +3793,6 @@ export async function listCouplePortals() {
       .map((row) => (row.portal_passcode ?? '').trim().toUpperCase())
       .filter(Boolean),
   )
-  const today = torontoToday()
   const portals = []
   for (const row of rows) {
     // The planning portal is weddings only: no page or passcode for events.
@@ -3657,7 +3819,7 @@ export async function listCouplePortals() {
       percent: progress.percent,
       answered: progress.answered,
       total: progress.total,
-      locked: isPlanLocked(planning, today),
+      locked: isPlanLocked(planning),
     })
   }
   portals.sort(
@@ -3688,7 +3850,7 @@ export async function listSongPlans(): Promise<SongPlan[]> {
   const rows = await query<BookingRow & { planning?: string }>(
     'SELECT * FROM bookings ORDER BY event_date, id',
   )
-  return rows
+  const own = rows
     .filter(
       (row) =>
         !flag(row.sample) &&
@@ -3704,6 +3866,10 @@ export async function listSongPlans(): Promise<SongPlan[]> {
       eventDate: row.event_date,
       planning: parsePlanning(row.planning, planningSeed(row)).planning,
     }))
+  // Historical planning-form picks ride along with the portal plans, so
+  // the Songs page aggregates the whole book, not just portal couples.
+  const imported = await listImportedSongPlans()
+  return [...own, ...imported]
 }
 
 export async function listPlanProgress(): Promise<PlanProgress[]> {
@@ -3713,21 +3879,22 @@ export async function listPlanProgress(): Promise<PlanProgress[]> {
   const rows = await query<BookingRow & { planning?: string }>(
     'SELECT * FROM bookings ORDER BY event_date, id',
   )
-  const today = torontoToday()
   // The planning portal is weddings only: non-wedding events plan by email.
-  return rows.filter((row) => !flag(row.non_wedding)).map((row) => {
-    const planning = parsePlanning(row.planning, planningSeed(row)).planning
-    const progress = overallProgress(planning, master)
-    return {
-      bookingId: row.id,
-      slug: row.slug,
-      percent: progress.percent,
-      answered: progress.answered,
-      total: progress.total,
-      arrivalTime: planning.arrivalTime.trim(),
-      locked: isPlanLocked(planning, today),
-    }
-  })
+  return rows
+    .filter((row) => !flag(row.non_wedding))
+    .map((row) => {
+      const planning = parsePlanning(row.planning, planningSeed(row)).planning
+      const progress = overallProgress(planning, master)
+      return {
+        bookingId: row.id,
+        slug: row.slug,
+        percent: progress.percent,
+        answered: progress.answered,
+        total: progress.total,
+        arrivalTime: djArrivalTime(planning),
+        locked: isPlanLocked(planning),
+      }
+    })
 }
 
 export type PlanContact = {
@@ -3758,32 +3925,37 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
     'SELECT * FROM bookings ORDER BY event_date, id',
   )
   // The planning portal is weddings only: non-wedding events plan by email.
-  return rows.filter((row) => !flag(row.non_wedding)).map((row) => {
-    const planning = parsePlanning(row.planning, planningSeed(row)).planning
-    const progress = overallProgress(planning, master)
-    return {
-      bookingId: row.id,
-      slug: row.slug,
-      partnerOne: row.partner_one,
-      partnerTwo: row.partner_two,
-      eventDate: row.event_date,
-      status: row.status,
-      sample: flag(row.sample),
-      email: (row.email ?? '').trim(),
-      emailTwo: (row.email_two ?? '').trim(),
-      phone: (row.phone ?? '').trim(),
-      venueName: (row.venue_name ?? '').trim(),
-      planning,
-      percent: progress.percent,
-      answered: progress.answered,
-      total: progress.total,
-      next: firstUnanswered(planning, master)?.rail ?? '',
-    }
-  })
+  return rows
+    .filter((row) => !flag(row.non_wedding))
+    .map((row) => {
+      const planning = parsePlanning(row.planning, planningSeed(row)).planning
+      const progress = overallProgress(planning, master)
+      return {
+        bookingId: row.id,
+        slug: row.slug,
+        partnerOne: row.partner_one,
+        partnerTwo: row.partner_two,
+        eventDate: row.event_date,
+        status: row.status,
+        sample: flag(row.sample),
+        email: (row.email ?? '').trim(),
+        emailTwo: (row.email_two ?? '').trim(),
+        phone: (row.phone ?? '').trim(),
+        venueName: (row.venue_name ?? '').trim(),
+        planning,
+        percent: progress.percent,
+        answered: progress.answered,
+        total: progress.total,
+        next: firstUnanswered(planning, master)?.rail ?? '',
+      }
+    })
 }
 
 /** The couple's email on their booking, from the desk. Blank clears it. */
-export async function setCoupleEmail(slugValue: string, email: string): Promise<string> {
+export async function setCoupleEmail(
+  slugValue: string,
+  email: string,
+): Promise<string> {
   const clean = email.trim().slice(0, 200)
   if (clean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
     throw new Error('That does not look like an email address.')
@@ -3808,7 +3980,10 @@ export async function setInvoiceNote(id: number, note: string): Promise<void> {
 }
 
 /** Piper's private notes on a booking, saved on their own. */
-export async function setBookingNotes(id: number, notes: string): Promise<void> {
+export async function setBookingNotes(
+  id: number,
+  notes: string,
+): Promise<void> {
   if (!Number.isInteger(id)) throw new Error('Choose a booking.')
   const text = notes.slice(0, 2000)
   const rows = await query<{ id: number }>(
@@ -3851,7 +4026,9 @@ export async function saveCouplePasscode(
  */
 export function cleanPasscode(code: string): string {
   const letters = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
-  return letters.startsWith('PASSCODE') && letters.length > 8 ? letters.slice(8) : letters
+  return letters.startsWith('PASSCODE') && letters.length > 8
+    ? letters.slice(8)
+    : letters
 }
 
 export async function coupleByPasscode(code: string): Promise<string | null> {
@@ -3948,7 +4125,9 @@ export async function ensureCouplePasscode(slugValue: string): Promise<string> {
   if (current) return current
   const taken = new Set(
     (
-      await query<{ portal_passcode?: string }>('SELECT portal_passcode FROM bookings')
+      await query<{ portal_passcode?: string }>(
+        'SELECT portal_passcode FROM bookings',
+      )
     ).map((row) => (row.portal_passcode ?? '').trim().toUpperCase()),
   )
   const passcode = unusedPasscode(taken)
@@ -3975,7 +4154,7 @@ export async function couplePortalForDesk(slugValue: string) {
     passcode: (rows.at(0)?.portal_passcode ?? '').trim().toUpperCase(),
     master,
     today,
-    locked: isPlanLocked(page.planning, today),
+    locked: isPlanLocked(page.planning),
   }
 }
 
@@ -4021,10 +4200,6 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
   return planning
 }
 
-function clipPortal(value: string, max: number): string {
-  return value.trim().slice(0, max)
-}
-
 export async function invoiceBySlug(slugValue: string) {
   const invoices = await query<InvoiceRow>(
     'SELECT * FROM invoices WHERE slug = $1',
@@ -4053,7 +4228,9 @@ export async function invoiceBySlug(slugValue: string) {
     packageId: view.packageId,
     withStag: view.withStag,
     lockedTotal: view.lockedTotal,
-    travelFeeCents: view.nonWedding ? 0 : Math.max(0, view.travel?.feeCents ?? 0),
+    travelFeeCents: view.nonWedding
+      ? 0
+      : Math.max(0, view.travel?.feeCents ?? 0),
     partnerOne: view.partnerOne,
     partnerTwo: view.partnerTwo,
     eventDate: view.eventDate,

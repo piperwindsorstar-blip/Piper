@@ -7,41 +7,39 @@ import { shiftIso } from './progress.ts'
 import { pairNames } from '../crm/names.ts'
 
 /**
- * Plan reminders: a short email to a booked couple whose music plan is not
- * finished, at set points before their finish-by date. Each step goes once
- * per couple; a couple who finishes, or whose plan is locked, gets nothing.
+ * Plan reminders: three gentle automated emails to a booked couple whose
+ * music plan is not finished — 9 weeks and 3 weeks before the wedding, and
+ * 10 days before the plan locks (the finish-by date, 5 days before the
+ * wedding). Each step goes once per couple; a couple who finishes, or whose
+ * plan is locked, gets nothing. The letters never mention money and never
+ * state plan progress — no percentages, no answered counts.
  */
 
-export type NudgeStep =
-  | 'eight-weeks'
-  | 'four-weeks'
-  | 'two-weeks'
-  | 'one-week'
-  | 'two-days'
-  | 'past-due'
+export type NudgeStep = 'nine-weeks' | 'three-weeks' | 'lock-warning'
 
-/** Days before the finish-by date each step covers, newest last. */
+/**
+ * Days before the finish-by date each step covers, newest last. The steps
+ * are anchored to the wedding date: finish-by is the wedding minus 5 days,
+ * so 9 weeks before the wedding is 58 days before finish-by, 3 weeks
+ * before is 16, and 10 days before the lock date is 10. Each window runs
+ * until the next step's day, so a missed daily run still catches up, and
+ * nothing is due past the finish-by date.
+ */
 export const NUDGE_STEPS: { step: NudgeStep; from: number; to: number }[] = [
-  { step: 'eight-weeks', from: 60, to: 31 },
-  { step: 'four-weeks', from: 30, to: 15 },
-  { step: 'two-weeks', from: 14, to: 8 },
-  { step: 'one-week', from: 7, to: 3 },
-  { step: 'two-days', from: 2, to: 0 },
-  { step: 'past-due', from: -1, to: -Infinity },
+  { step: 'nine-weeks', from: 58, to: 17 },
+  { step: 'three-weeks', from: 16, to: 11 },
+  { step: 'lock-warning', from: 10, to: 0 },
 ]
 
 export const NUDGE_LABEL: Record<NudgeStep, string> = {
-  'eight-weeks': '8 weeks before',
-  'four-weeks': '4 weeks before',
-  'two-weeks': '2 weeks before',
-  'one-week': '1 week before',
-  'two-days': '2 days before',
-  'past-due': 'Past the finish date',
+  'nine-weeks': '9 weeks before the wedding',
+  'three-weeks': '3 weeks before the wedding',
+  'lock-warning': '10 days before the plan locks',
 }
 
-/** The couple's finish-by date: the one Piper set, or 5 days before the wedding. */
-export function finishDate(planning: Pick<Planning, 'dueDate'>, eventDate: string): string {
-  return planning.dueDate || shiftIso(eventDate, -5)
+/** The couple's finish-by date: always 5 days before the wedding. */
+export function finishDate(_planning: Pick<Planning, 'dueDate'>, eventDate: string): string {
+  return shiftIso(eventDate, -5)
 }
 
 /** Whole days from one ISO date to another; negative once it has passed. */
@@ -75,11 +73,11 @@ export function nudgeBlock(couple: NudgeCouple, today: string): string {
   if (!(couple.eventDate > today)) return 'Wedding has passed'
   if (couple.percent >= 100) return 'Plan finished'
   const finish = finishDate(couple.planning, couple.eventDate)
-  if (couple.planning.planLocked || (couple.planning.dueDate && today > couple.planning.dueDate)) {
+  if (couple.planning.planLocked) {
     return 'Plan locked'
   }
   const days = daysBetween(today, finish)
-  if (days > 60) return 'More than 8 weeks to go'
+  if (days > 58) return 'More than 9 weeks to go'
   if (!hasCoupleAddress(couple.email)) return 'No email on file'
   return ''
 }
@@ -106,31 +104,28 @@ export function nudgeLetter(input: {
 }): Letter {
   const { due } = input
   const finish = longDate(due.finish)
-  const left = Math.max(0, input.total - input.answered)
-  const where =
-    input.answered === 0
-      ? "You haven't started your music plan yet."
-      : `Your music plan is ${input.percent}% done: ${input.answered} of ${input.total} answered, ${left} to go.`
+  // No progress statements and no money talk in these letters, ever: the
+  // only state a letter may name is a not-yet-started plan, in plain words.
+  const notStarted =
+    due.step === 'nine-weeks' && input.answered === 0
+      ? "You haven't started your music plan yet. "
+      : ''
   const ask =
-    due.step === 'past-due'
-      ? `It was due ${finish}. Send me what you have, and anything still open we can sort out together.`
-      : due.step === 'two-days'
-        ? `Please finish it by ${finish}. That's ${due.days === 0 ? 'today' : due.days === 1 ? 'tomorrow' : 'in two days'}.`
-        : `Please finish it by ${finish} so I can build your night around it.`
+    due.step === 'lock-warning'
+      ? `Your plan locks on ${finish} — five days before your wedding — so please finish it by then, and I can build your night around it.`
+      : `Please finish it by ${finish} so I can build your night around it.`
   const subject =
-    due.step === 'past-due'
-      ? 'Your music plan is past due'
-      : due.step === 'two-days'
-        ? 'Your music plan is due soon'
-        : input.answered === 0
-          ? 'Time to start your music plan'
-          : 'Your music plan: a few questions left'
+    due.step === 'lock-warning'
+      ? 'Your music plan locks soon'
+      : due.step === 'three-weeks'
+        ? 'Your music plan: three weeks to go'
+        : 'A gentle reminder about your music plan'
   const lines = [
     `Hello ${pairNames(input.partnerOne, input.partnerTwo)},`,
     '',
-    'This is a friendly automated email.',
+    'This is a gentle automated reminder.',
     '',
-    `${where} ${ask}`,
+    `${notStarted}${ask}`,
     input.next ? `Next up: ${input.next}.` : '',
     '',
     `Open your plan: ${input.link}`,

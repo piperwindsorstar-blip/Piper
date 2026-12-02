@@ -77,8 +77,15 @@ function CouplePortalPage() {
           This plan is locked for the couple. You can still edit it here.
         </p>
       ) : null}
-      <PasscodeEditor slug={page.slug} passcode={page.passcode} />
-      <PortalDeskFields slug={page.slug} />
+      <details>
+        <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+          Portal settings · passcode, finish-by, arrival
+        </summary>
+        <div className="grid gap-3 pt-1">
+          <PasscodeEditor slug={page.slug} passcode={page.passcode} />
+          <PortalDeskFields slug={page.slug} />
+        </div>
+      </details>
       <div className="flex flex-wrap gap-2">
         <Link to="/desk/portals" className={deskGhost}>
           All portals
@@ -217,10 +224,9 @@ function AnswerEditor() {
         ))}
       </div>
       <p className="text-sm text-[var(--text-muted)]">
-        {SECTION_LABEL[section]}
-        {saveState === 'saving' ? ' · Saving…' : ''}
-        {saveState === 'saved' ? ' · Saved' : ''}
-        {saveState === 'error' ? ` · ${saveError}` : ''}
+        {saveState === 'saving' ? 'Saving…' : ''}
+        {saveState === 'saved' ? 'Saved' : ''}
+        {saveState === 'error' ? saveError : ''}
       </p>
       <h2 className="portal-display mt-3 text-[32px] leading-[1.02]">
         {current.label}

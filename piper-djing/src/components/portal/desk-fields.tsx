@@ -1,14 +1,14 @@
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState } from 'react'
 import { getCouple, savePortalDesk } from '../../lib/crm/desk.functions.ts'
-import { todayInToronto } from '../../lib/crm/date-request.ts'
-import { isPlanLocked } from '../../lib/crm/planning.ts'
+import { longDate } from '../../lib/crm/dates.ts'
+import { djArrivalTime, isPlanLocked, planFinishBy } from '../../lib/crm/planning.ts'
 
 export function PortalDeskFields({ slug }: { slug: string }) {
   const load = useServerFn(getCouple)
   const save = useServerFn(savePortalDesk)
+  const [finish, setFinish] = useState('')
   const [arrival, setArrival] = useState('')
-  const [due, setDue] = useState('')
   const [locked, setLocked] = useState(false)
   const [unlock, setUnlock] = useState(false)
   const [ready, setReady] = useState(false)
@@ -18,9 +18,9 @@ export function PortalDeskFields({ slug }: { slug: string }) {
     let cancel = false
     void load({ data: { slug } }).then((page) => {
       if (cancel || !page) return
-      setArrival(page.planning.arrivalTime)
-      setDue(page.planning.dueDate)
-      setLocked(isPlanLocked(page.planning, todayInToronto()))
+      setFinish(planFinishBy(page.eventDate))
+      setArrival(djArrivalTime(page.planning))
+      setLocked(isPlanLocked(page.planning))
       setReady(true)
     })
     return () => {
@@ -37,55 +37,59 @@ export function PortalDeskFields({ slug }: { slug: string }) {
         event.preventDefault()
         setNote('')
         void save({
-          data: { slug, arrivalTime: arrival, dueDate: due, unlock },
+          data: { slug, unlock },
         }).then((result) => {
           if (!result.ok) {
             setNote(result.error)
             return
           }
-          setArrival(result.planning.arrivalTime)
-          setDue(result.planning.dueDate)
-          setLocked(isPlanLocked(result.planning, todayInToronto()))
+          setLocked(false)
           setUnlock(false)
           setNote('Portal fields saved.')
         })
       }}
     >
       <p className="text-sm font-semibold">Couple portal</p>
-      <label className="grid gap-1 text-sm">
-        Arrival time
-        <input
-          className="rounded-xl border border-white/15 bg-black/30 px-3 py-2"
-          value={arrival}
-          onChange={(event) => setArrival(event.target.value)}
-        />
-      </label>
-      <label className="grid gap-1 text-sm">
-        Finish-by date
-        <input
-          type="date"
-          className="rounded-xl border border-white/15 bg-black/30 px-3 py-2"
-          value={due}
-          onChange={(event) => setDue(event.target.value)}
-        />
-      </label>
+      <div className="grid gap-2 text-sm">
+        <p className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-white/65">Finish by</span>
+          <span className="font-semibold">
+            {`${longDate(finish) ?? finish} · automatic`}
+          </span>
+        </p>
+        <p className="text-sm text-plum-muted">
+          Always 5 days before the wedding. Their reminders count down to it.
+        </p>
+        <p className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-white/65">DJ arrival</span>
+          <span className="font-semibold">
+            {arrival ? `${arrival} · automatic` : '3 hours before the ceremony'}
+          </span>
+        </p>
+        <p className="text-sm text-plum-muted">
+          Always 3 hours before the ceremony, from the ceremony time in their
+          timeline.
+        </p>
+      </div>
       {locked ? (
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={unlock}
-            onChange={(event) => setUnlock(event.target.checked)}
-          />
-          Unlock the plan
-        </label>
+        <>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={unlock}
+              onChange={(event) => setUnlock(event.target.checked)}
+            />
+            Unlock the plan
+          </label>
+          <button
+            type="submit"
+            className="min-h-11 w-fit rounded-full bg-white px-4 text-sm font-semibold text-black"
+          >
+            Save portal fields
+          </button>
+        </>
       ) : null}
-      <button
-        type="submit"
-        className="min-h-11 w-fit rounded-full bg-white px-4 text-sm font-semibold text-black"
-      >
-        Save portal fields
-      </button>
-      {note ? <p className="text-sm text-white/70">{note}</p> : null}
+      {note ? <p className="text-sm text-plum-muted">{note}</p> : null}
     </form>
   )
 }
