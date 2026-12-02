@@ -55,7 +55,7 @@ async function step(name, fn) {
     let where = ''
     try {
       const body = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500))
-      where = ` [at ${page.url().replace(BASE, '')}: ${body}]`
+      where = ` [Desk tab was on ${page.url().replace(BASE, '')}: ${body}]`
     } catch { /* page not ready */ }
     results.push({ name, ok: false, detail: String(error?.message ?? error).split('Call log')[0].slice(0, 400) + where })
   }
@@ -458,6 +458,8 @@ await step('Desk Reviews: add eight shown reviews', async () => {
 })
 
 for (const path of ['/', '/weddings']) {
+  // The home page keeps its reviews in the Reviews tab; #reviews opens it.
+  const shown = path === '/' ? '/#reviews' : path
   await step(`Reviews carousel on ${path}: server HTML has all eight`, async () => {
     const html = await (await page.request.get(BASE + path)).text()
     const missing = [1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !html.includes(`Couple ${i}`))
@@ -469,7 +471,7 @@ for (const path of ['/', '/weddings']) {
     await step(`Reviews carousel on ${path} at ${width}px`, async () => {
       const v = await browser.newPage({ viewport: { width, height: 900 } })
       v.on('pageerror', (e) => errors.push(e.message))
-      await v.goto(BASE + path, { waitUntil: 'networkidle' })
+      await v.goto(BASE + shown, { waitUntil: 'networkidle' })
       const region = v.locator('[aria-roledescription="carousel"]').last()
       await region.scrollIntoViewIfNeeded()
       await v.mouse.move(1, 1)
@@ -523,7 +525,7 @@ for (const path of ['/', '/weddings']) {
   }
   await step(`Reviews carousel on ${path}: Read more opens the long review in place`, async () => {
     const v = await browser.newPage({ viewport: { width: 390, height: 900 } })
-    await v.goto(BASE + path, { waitUntil: 'networkidle' })
+    await v.goto(BASE + shown, { waitUntil: 'networkidle' })
     const card = v.locator('figure', { hasText: 'Couple 2' }).last()
     const more = card.getByRole('button', { name: 'Read more' })
     await more.waitFor({ timeout: 10000 })
@@ -538,7 +540,7 @@ for (const path of ['/', '/weddings']) {
   await step(`Reviews carousel on ${path}: advances by itself, not with reduced motion or on hover`, async () => {
     const watch = async (options, hover) => {
       const v = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options })
-      await v.goto(BASE + path, { waitUntil: 'networkidle' })
+      await v.goto(BASE + shown, { waitUntil: 'networkidle' })
       const region = v.locator('[aria-roledescription="carousel"]').last()
       await region.scrollIntoViewIfNeeded()
       if (hover) await region.hover()
