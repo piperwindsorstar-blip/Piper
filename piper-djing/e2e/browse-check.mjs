@@ -52,7 +52,12 @@ async function step(name, fn) {
     const detail = await fn()
     results.push({ name, ok: true, detail: detail ?? '' })
   } catch (error) {
-    results.push({ name, ok: false, detail: String(error?.message ?? error).split('Call log')[0].slice(0, 400) })
+    let where = ''
+    try {
+      const body = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500))
+      where = ` [at ${page.url().replace(BASE, '')}: ${body}]`
+    } catch { /* page not ready */ }
+    results.push({ name, ok: false, detail: String(error?.message ?? error).split('Call log')[0].slice(0, 400) + where })
   }
   const last = results.at(-1)
   console.log(`${last.ok ? 'PASS' : 'FAIL'} ${last.name} ${last.detail}`)
