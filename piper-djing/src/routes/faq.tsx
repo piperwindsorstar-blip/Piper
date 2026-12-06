@@ -85,6 +85,19 @@ function FaqPage() {
             <h2 className="font-display text-2xl font-bold tracking-tight">{FAQ_CLOSING.title}</h2>
             <p className="mt-2 leading-relaxed text-soft">{rich(FAQ_CLOSING.text)}</p>
           </section>
+          <section className="mt-6 rounded-2xl border border-line bg-paper p-6">
+            <h2 className="font-display text-2xl font-bold tracking-tight">
+              Still comparing DJs?
+            </h2>
+            <p className="mt-2 leading-relaxed text-soft">
+              I wrote the guide I wish every couple read first:{' '}
+              <Link to="/choosing-a-wedding-dj" className={link}>
+                How to choose a wedding DJ (without the sales pitch)
+              </Link>{' '}
+              — six questions to ask every DJ you’re considering, what a good answer sounds like,
+              and how I score on them myself.
+            </p>
+          </section>
         </main>
         <SiteFooter />
       </div>

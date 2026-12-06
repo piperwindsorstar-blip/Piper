@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
 import type {
@@ -23,6 +24,7 @@ import { Reviews } from './reviews.tsx'
 import { SiteFooter } from './site-footer.tsx'
 import { StickyBookBar } from './sticky-book-bar.tsx'
 import { TrustBar } from './trust-bar.tsx'
+import { Eyebrow } from './ui.tsx'
 import {
   professionalServiceJsonLd,
   weddingLocalBusinessJsonLd,
@@ -79,6 +81,31 @@ export function WeddingsPage({
           )}
           {showMine ? <Reviews reviews={reviews} /> : null}
           <Faq />
+          <section className="mx-auto max-w-3xl px-5 pb-16">
+            <Eyebrow>Keep reading</Eyebrow>
+            <ul className="mt-4 grid gap-4 text-lg leading-relaxed text-soft">
+              <li>
+                <Link
+                  to="/choosing-a-wedding-dj"
+                  className="font-semibold text-neon underline underline-offset-2 hover:text-ink"
+                >
+                  How to choose a wedding DJ (without the sales pitch)
+                </Link>{' '}
+                — six questions to ask every DJ you’re considering, and how Piper P scores on
+                them.
+              </li>
+              <li>
+                <Link
+                  to="/rivers-edge-wedding-dj"
+                  className="font-semibold text-neon underline underline-offset-2 hover:text-ink"
+                >
+                  A night at River’s Edge, Paris
+                </Link>{' '}
+                — the room Piper plays most, and what a wedding night there looks like from the
+                booth.
+              </li>
+            </ul>
+          </section>
           <FinalCta />
         </main>
         <SiteFooter />
