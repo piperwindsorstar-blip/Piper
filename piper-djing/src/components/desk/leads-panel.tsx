@@ -72,7 +72,7 @@ export function LeadsPanel({ leads }: { leads: LeadsData }) {
     return other ? `${other.company} gig` : null
   }
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <DeskTitle kicker="Your book" title="Leads">
         New inquiries from the website, newest first. Email or call straight
         from here. Deleting an inquiry never opens a booked date.
@@ -114,7 +114,7 @@ export function LeadsPanel({ leads }: { leads: LeadsData }) {
         </section>
       ) : null}
       {leads.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
           {(
             [
               ['ladder', 'Ladder'],
@@ -134,7 +134,7 @@ export function LeadsPanel({ leads }: { leads: LeadsData }) {
               {label}
             </button>
           ))}
-          <span className="ml-auto text-sm text-plum-soft">
+          <span className="max-w-full text-sm text-plum-soft sm:ml-auto">
             Off the ladder:{' '}
             <b className="text-[#241d3d]">
               Date Taken (
@@ -240,24 +240,27 @@ function LadderBoard({
     BOARD_STAGES.some((stage) => stage.id === stageFor(lead)),
   )
   return (
-    <div>
+    <div className="min-w-0">
       <p className="text-sm text-plum-soft">
         {onBoard.length} on the ladder · who&rsquo;s waiting on you, at a glance
       </p>
-      <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
+      <div className="mt-3 grid min-w-0 gap-3 lg:flex lg:overflow-x-auto lg:pb-2">
         {BOARD_STAGES.map(({ id, tint }) => {
           const inStage = onBoard.filter((lead) => stageFor(lead) === id)
           return (
             <section
               key={id}
               aria-label={leadStageLabel(id)}
-              className={`w-60 shrink-0 rounded-2xl p-3 ${tint}`}
+              className={`w-full min-w-0 rounded-2xl p-3 lg:w-60 lg:shrink-0 ${tint}`}
             >
               <div className="flex items-center gap-2 px-1 pb-2">
                 <h3 className="font-display text-[15px] font-extrabold">
                   {leadStageLabel(id)}
                 </h3>
-                <span className="ml-auto rounded-full bg-[#241d3d] px-2 py-0.5 text-xs font-bold text-white">
+                <span
+                  className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold"
+                  style={{ backgroundColor: '#241d3d', color: '#ffffff' }}
+                >
                   {inStage.length}
                 </span>
               </div>
