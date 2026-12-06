@@ -40,6 +40,7 @@ import {
   saveVenue,
   updateVenue,
   sendInvoice,
+  setBookedOn,
   setReviewShown,
   updateBooking,
   updateBot,
@@ -632,6 +633,17 @@ async function bookingResource(
     const current = (await listBookings()).find((item) => item.id === intId(id))
     if (!current)
       return botJson({ error: 'That booking is not on the book.' }, 404)
+    // bookedOn on its own is a one-field write (the mid-way touch backfill);
+    // it never runs the full booking edit.
+    if (body.bookedOn !== undefined) {
+      await setBookedOn(current.id, str(body, 'bookedOn'))
+      const refreshed = (await listBookings()).find(
+        (item) => item.id === current.id,
+      )
+      if (!refreshed)
+        return botJson({ error: 'That booking is not on the book.' }, 404)
+      return botJson({ booking: botBooking(refreshed) })
+    }
     const [one, two] = coupleNames(str(body, 'couple') || str(body, 'name'))
     return botJson({
       booking: botBooking(
@@ -1260,6 +1272,11 @@ function leadDraft(body: Record<string, unknown>, current: LeadView | null) {
       body.message === undefined && body.notes === undefined
         ? (current?.message ?? '')
         : str(body, 'message') || str(body, 'notes'),
+    stage:
+      body.stage === undefined && body.status === undefined
+        ? current?.stage
+        : str(body, 'stage') || str(body, 'status'),
+    fit: body.fit === undefined ? current?.fit : str(body, 'fit'),
   }
 }
 

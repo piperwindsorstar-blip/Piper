@@ -1,4 +1,6 @@
 import { pairNames } from '../crm/names.ts'
+import { asLeadFit, asLeadStage } from '../crm/lead-ladder.ts'
+import type { LeadFit, LeadStage } from '../crm/lead-ladder.ts'
 
 export type SavedLead = {
   id: number
@@ -12,6 +14,9 @@ export type SavedLead = {
   withStag: boolean
   stagDate: string | null
   message: string
+  /** Enquiry ladder stage; older callers may not supply it. */
+  stage?: LeadStage
+  fit?: LeadFit
 }
 
 export type BotLead = {
@@ -30,7 +35,9 @@ export type BotLead = {
   stagDate: string | null
   guestCount: null
   source: string
-  status: 'new'
+  /** The lead's ladder stage ('new' until it is moved). */
+  status: LeadStage
+  fit: LeadFit
   budgetCents: null
   message: string
   notes: string
@@ -63,7 +70,8 @@ export function toBotLead(lead: SavedLead): BotLead {
     stagDate: lead.stagDate,
     guestCount: null,
     source: 'book',
-    status: 'new',
+    status: asLeadStage(lead.stage),
+    fit: asLeadFit(lead.fit),
     budgetCents: null,
     message: lead.message,
     notes: lead.message,

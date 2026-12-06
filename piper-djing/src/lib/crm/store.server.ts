@@ -20,6 +20,8 @@ import {
 } from './booking-rules.ts'
 import type { BookingState, InvoiceState } from './booking-rules.ts'
 import { longDate } from './dates.ts'
+import { asLeadFit, asLeadStage } from './lead-ladder.ts'
+import type { LeadFit, LeadStage } from './lead-ladder.ts'
 import { isPackageId, PACKAGE_BUTTON_COPY, packageName } from './defaults.ts'
 import { asExternalKind } from './external-dates.ts'
 import type { ExternalDate } from './external-dates.ts'
@@ -157,6 +159,8 @@ export type BookingView = {
   lockedTotal: boolean
   holdStartedOn: string | null
   holdLastDay: string | null
+  /** The day the booking was made (YYYY-MM-DD); null when not on file. */
+  bookedOn: string | null
   stagReleased: boolean
   notes: string
   travel: TravelView
@@ -193,6 +197,12 @@ export type LeadView = {
   message: string
   /** Piper has answered this inquiry; clears it from the badge and Today list. */
   responded: boolean
+  /** Enquiry ladder stage (lead-ladder.ts); 'new' until someone moves it. */
+  stage: LeadStage
+  /** Fit tag: 'strong' | 'standard' | 'long', or '' when not tagged yet. */
+  fit: LeadFit
+  /** When the enquiry landed (ISO), for the cadence next-step line. */
+  createdAt: string | null
   /** From the event form on /book; empty for older inquiries. */
   venueName?: string
   venueStreet?: string
@@ -249,6 +259,8 @@ type BookingRow = {
   custom_total_cents?: unknown
   locked_total?: unknown
   hold_started_on: string | null
+  /** The day the booking was made (YYYY-MM-DD); null when not on file. */
+  booked_on?: string | null
   stag_released: unknown
   notes: string
   travel_km_tenths?: unknown
@@ -481,6 +493,7 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
     holdLastDay: state.holdStartedOn
       ? holdLastDay(state.holdStartedOn, state.eventDate)
       : null,
+    bookedOn: (row.booked_on ?? '').trim() || null,
     stagReleased: state.stagReleased,
     notes: row.notes,
     travel: travelViewOf(row),
@@ -539,6 +552,9 @@ async function ensureCustomColumnsStep(): Promise<void> {
     ['show_number', "text NOT NULL DEFAULT ''"],
     // Custom invoice lines as JSON: [{ label, cents }], in the order set.
     ['line_items', "text NOT NULL DEFAULT '[]'"],
+    // The day the booking was made (YYYY-MM-DD); null until it is known.
+    // The mid-way touch reminder is anchored to it.
+    ['booked_on', 'text'],
   ] as const) {
     try {
       await query(`SELECT ${name} FROM bookings LIMIT 0`)
@@ -849,9 +865,26 @@ async function saveBooking(
   state: BookingState,
   invoice: InvoiceState | null,
 ) {
+  // The day a booking flips to booked is the day it was made, for the
+  // mid-way touch: stamp booked_on on the flip itself, and never after —
+  // a booking already on the book as booked keeps the date it has (or
+  // stays without one, which keeps it out of the mid-way touch).
+  let bookedOn: string | null = null
+  if (state.status === 'booked') {
+    await ensureCustomColumns()
+    const before = await query<{ status: string; booked_on: string | null }>(
+      'SELECT status, booked_on FROM bookings WHERE id = $1',
+      [id],
+    )
+    const row = before.at(0)
+    if (row && row.status !== 'booked' && !(row.booked_on ?? '').trim()) {
+      bookedOn = torontoToday()
+    }
+  }
   await query(
     `UPDATE bookings SET
-      status = $1, total_cents = $2, deposit_cents = $3, hold_started_on = $4, stag_released = $5
+      status = $1, total_cents = $2, deposit_cents = $3, hold_started_on = $4, stag_released = $5,
+      booked_on = COALESCE($7, booked_on)
      WHERE id = $6`,
     [
       state.status,
@@ -860,6 +893,7 @@ async function saveBooking(
       state.holdStartedOn,
       state.stagReleased,
       id,
+      bookedOn,
     ],
   )
   if (!invoice) return
@@ -1281,6 +1315,7 @@ export async function removeVenue(id: number): Promise<void> {
 export async function createBooking(input: BookingInput): Promise<BookingView> {
   checkEmailTwo(input.emailTwo)
   await ensureDiscountColumn()
+  await ensureCustomColumns()
   const next = normalize(input)
   await guardIdentity(
     next.partnerOne,
@@ -1306,9 +1341,9 @@ export async function createBooking(input: BookingInput): Promise<BookingView> {
       slug, partner_one, partner_two, email, phone, event_date, stag_date, package_id, with_stag,
       uplights, venue_km, venue_name, venue_street, venue_two_name, venue_two_street, sample,
       status, total_cents, deposit_cents, hold_started_on, stag_released, notes, discount_cents,
-      custom_total_cents, locked_total
+      custom_total_cents, locked_total, booked_on
     ) VALUES (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'open',$17,$18,NULL,false,$19,$20,$21,$22
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'open',$17,$18,NULL,false,$19,$20,$21,$22,$23
     ) RETURNING id`,
     [
       bookingSlug,
@@ -1333,6 +1368,9 @@ export async function createBooking(input: BookingInput): Promise<BookingView> {
       figures.discountCents,
       next.customTotalCents,
       next.lockedTotal,
+      // A booking is made the day it lands on the book; the mid-way
+      // touch counts halfway from here to the wedding.
+      torontoToday(),
     ],
   )
   const id = inserted.at(0)?.id
@@ -1678,6 +1716,37 @@ export type InquiryInput = {
   referral?: string
 }
 
+/**
+ * A couple who submits twice is usually an anxious couple, not a spammer.
+ * If their inquiry — or the booking their first inquiry created — is
+ * already on file for the same names and date, the repeat submit is a
+ * success ("we already have it"), never an error and never a second lead.
+ */
+async function inquiryAlreadyOnFile(
+  partnerOne: string,
+  partnerTwo: string,
+  eventDate: string,
+): Promise<boolean> {
+  const [one, two] = savedNames(partnerOne, partnerTwo)
+  const sameNames = (row: { partner_one: string; partner_two: string }) => {
+    const [a, b] = savedNames(row.partner_one, row.partner_two)
+    return a === one && b === two
+  }
+  const leadRows = await query<{ partner_one: string; partner_two: string }>(
+    'SELECT partner_one, partner_two FROM leads WHERE event_date = $1',
+    [eventDate],
+  )
+  if (leadRows.some(sameNames)) return true
+  const bookingRows = await query<BookingRow>(
+    'SELECT * FROM bookings WHERE event_date = $1',
+    [eventDate],
+  )
+  return bookingRows.some((row) => {
+    const { status } = toState(row)
+    return status !== 'cancelled' && status !== 'released' && sameNames(row)
+  })
+}
+
 export async function createEventInquiry(input: {
   name: string
   email: string
@@ -1688,7 +1757,10 @@ export async function createEventInquiry(input: {
   venueStreet?: string
   referral?: string
   message: string
-}): Promise<{ ok: true; unavailable: boolean } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; unavailable: boolean; alreadyHaveIt?: boolean }
+  | { ok: false; error: string }
+> {
   try {
     const email = text(input.email, 120, 'Email')
     if (!email.includes('@')) throw new Error('Enter an email address.')
@@ -1701,6 +1773,13 @@ export async function createEventInquiry(input: {
     const message = optional(input.message, 2000)
     const unavailable = Boolean(await dateTakenByOthers(eventDate, null))
     await ensureLeadColumns()
+    const repeat = await query<{ id: number }>(
+      `SELECT id FROM leads
+       WHERE event_date = $1 AND lower(email) = $2
+         AND lower(partner_one) = $3 AND partner_two = ''`,
+      [eventDate, email.toLowerCase(), name.toLowerCase()],
+    )
+    if (repeat.length > 0) return { ok: true, unavailable, alreadyHaveIt: true }
     await query(
       `INSERT INTO leads (partner_one, partner_two, email, phone, event_date, package_id, with_stag, stag_date, message,
          venue_name, venue_street, referral)
@@ -1730,18 +1809,33 @@ export async function createEventInquiry(input: {
 
 export async function createInquiry(
   input: InquiryInput,
-): Promise<{ ok: true; unavailable: boolean } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; unavailable: boolean; alreadyHaveIt?: boolean }
+  | { ok: false; error: string }
+> {
   try {
     const email = text(input.email, 120, 'Email')
     if (!email.includes('@')) throw new Error('Enter an email address.')
     const partnerOne = text(input.partnerOne, 80, 'The first name')
     const partnerTwo = text(input.partnerTwo, 80, 'The second name')
-    await guardIdentity(
-      partnerOne,
-      partnerTwo,
-      input.eventDate,
-      input.withStag ? input.stagDate : null,
-    )
+    try {
+      await guardIdentity(
+        partnerOne,
+        partnerTwo,
+        input.eventDate,
+        input.withStag ? input.stagDate : null,
+      )
+    } catch (error) {
+      // Their wedding is already on the book (a transferred booking).
+      // For the couple that is a success, not an error to scold them with.
+      if (
+        error instanceof Error &&
+        error.message === 'That wedding is already on the book.'
+      ) {
+        return { ok: true, unavailable: true, alreadyHaveIt: true }
+      }
+      throw error
+    }
     const packageId = asPackage(input.packageId)
     if (input.withStag && packageId !== 'full') {
       throw new Error('A stag is added to the full wedding day.')
@@ -1755,6 +1849,9 @@ export async function createInquiry(
       (stagDate != null && (await dateTakenByOthers(stagDate, null))),
     )
     await ensureLeadColumns()
+    if (await inquiryAlreadyOnFile(partnerOne, partnerTwo, input.eventDate)) {
+      return { ok: true, unavailable, alreadyHaveIt: true }
+    }
     const venueName = optional(input.venueName ?? '', 160)
     const venueStreet = optional(input.venueStreet ?? '', 160)
     const venueTwoName = optional(input.venueTwoName ?? '', 160)
@@ -2509,6 +2606,8 @@ async function ensureLeadColumnsStep(): Promise<void> {
   await addLeadColumn('venue_two_street', "text NOT NULL DEFAULT ''")
   await addLeadColumn('referral', "text NOT NULL DEFAULT ''")
   await addLeadColumn('responded', 'integer NOT NULL DEFAULT 0')
+  await addLeadColumn('stage', "text NOT NULL DEFAULT 'new'")
+  await addLeadColumn('fit', "text NOT NULL DEFAULT ''")
 }
 
 async function addLeadColumn(name: string, definition: string): Promise<void> {
@@ -2536,6 +2635,9 @@ export async function listLeads(): Promise<LeadView[]> {
     stag_date: string | null
     message: string
     responded?: unknown
+    stage?: string | null
+    fit?: string | null
+    created_at?: unknown
     venue_name?: string | null
     venue_street?: string | null
   }>('SELECT * FROM leads ORDER BY id DESC')
@@ -2552,6 +2654,13 @@ export async function listLeads(): Promise<LeadView[]> {
     stagDate: row.stag_date,
     message: row.message,
     responded: flag(row.responded),
+    stage: asLeadStage(row.stage),
+    fit: asLeadFit(row.fit),
+    createdAt: row.created_at
+      ? row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : String(row.created_at)
+      : null,
     venueName: (row.venue_name ?? '').trim(),
     venueStreet: (row.venue_street ?? '').trim(),
   }))
@@ -2568,6 +2677,9 @@ export type LeadPatch = {
   withStag: boolean
   stagDate: string | null
   message: string
+  /** Ladder fields; only written when the caller supplies them. */
+  stage?: string
+  fit?: string
 }
 
 export async function updateLead(input: LeadPatch): Promise<LeadView> {
@@ -2594,7 +2706,8 @@ export async function updateLead(input: LeadPatch): Promise<LeadView> {
   await query(
     `UPDATE leads SET
       partner_one = $1, partner_two = $2, email = $3, phone = $4, event_date = $5,
-      package_id = $6, with_stag = $7, stag_date = $8, message = $9
+      package_id = $6, with_stag = $7, stag_date = $8, message = $9,
+      stage = $11, fit = $12
      WHERE id = $10`,
     [
       partnerOne,
@@ -2607,6 +2720,8 @@ export async function updateLead(input: LeadPatch): Promise<LeadView> {
       stagDate,
       optional(input.message, 2000),
       id,
+      input.stage === undefined ? existing.stage : asLeadStage(input.stage),
+      input.fit === undefined ? existing.fit : asLeadFit(input.fit),
     ],
   )
   const saved = (await listLeads()).find((lead) => lead.id === id)
@@ -2633,6 +2748,26 @@ export async function setLeadResponded(
   const rows = await query<{ id: number }>(
     'UPDATE leads SET responded = $1 WHERE id = $2 RETURNING id',
     [responded ? 1 : 0, leadId],
+  )
+  if (!rows.at(0)) throw new Error('That inquiry is not on the desk.')
+}
+
+export async function setLeadStage(id: number, stage: string): Promise<void> {
+  const leadId = positiveId(id, 'That inquiry is not on the desk.')
+  await ensureLeadColumns()
+  const rows = await query<{ id: number }>(
+    'UPDATE leads SET stage = $1 WHERE id = $2 RETURNING id',
+    [asLeadStage(stage), leadId],
+  )
+  if (!rows.at(0)) throw new Error('That inquiry is not on the desk.')
+}
+
+export async function setLeadFit(id: number, fit: string): Promise<void> {
+  const leadId = positiveId(id, 'That inquiry is not on the desk.')
+  await ensureLeadColumns()
+  const rows = await query<{ id: number }>(
+    'UPDATE leads SET fit = $1 WHERE id = $2 RETURNING id',
+    [asLeadFit(fit), leadId],
   )
   if (!rows.at(0)) throw new Error('That inquiry is not on the desk.')
 }
@@ -3903,6 +4038,8 @@ export type PlanContact = {
   partnerOne: string
   partnerTwo: string
   eventDate: string
+  /** The day the booking was made (YYYY-MM-DD); '' when not on file. */
+  bookedOn: string
   status: string
   sample: boolean
   email: string
@@ -3936,6 +4073,7 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
         partnerOne: row.partner_one,
         partnerTwo: row.partner_two,
         eventDate: row.event_date,
+        bookedOn: (row.booked_on ?? '').trim(),
         status: row.status,
         sample: flag(row.sample),
         email: (row.email ?? '').trim(),
@@ -3975,6 +4113,25 @@ export async function setInvoiceNote(id: number, note: string): Promise<void> {
   const rows = await query<{ id: number }>(
     'UPDATE bookings SET invoice_note = $1 WHERE id = $2 RETURNING id',
     [note.trim().slice(0, 2000), id],
+  )
+  if (rows.length === 0) throw new Error('That booking is not on the book.')
+}
+
+/**
+ * The day a booking was made, set by hand — the backfill for bookings that
+ * predate the booked_on column. Blank clears it, which keeps the booking
+ * out of the mid-way touch.
+ */
+export async function setBookedOn(id: number, date: string): Promise<void> {
+  if (!Number.isInteger(id)) throw new Error('Choose a booking.')
+  const clean = date.trim()
+  if (clean && !/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    throw new Error('Choose the date the booking was made.')
+  }
+  await ensureCustomColumns()
+  const rows = await query<{ id: number }>(
+    'UPDATE bookings SET booked_on = $1 WHERE id = $2 RETURNING id',
+    [clean || null, id],
   )
   if (rows.length === 0) throw new Error('That booking is not on the book.')
 }

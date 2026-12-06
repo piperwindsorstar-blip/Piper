@@ -94,6 +94,8 @@ import {
   updateLead,
   removeLead,
   setLeadResponded,
+  setLeadStage,
+  setLeadFit,
   updatePayment,
   removePayment,
   deskProfile,
@@ -108,7 +110,10 @@ import {
   setInvoiceNote,
 } from './store.server.ts'
 import { planNudgeOverview, setPlanReminders } from '../portal/nudges.server.ts'
-import { balanceNudgeOverview, setBalanceReminders } from './balance-nudges.server.ts'
+import {
+  balanceNudgeOverview,
+  setBalanceReminders,
+} from './balance-nudges.server.ts'
 import type { BalanceRow } from './balance-nudges.ts'
 import type { BookingPatch } from './store.server.ts'
 
@@ -574,12 +579,7 @@ export const getCouple = createServerFn({ method: 'POST' })
   })
 
 export const savePortalDesk = createServerFn({ method: 'POST' })
-  .validator(
-    (data: {
-      slug: string
-      unlock: boolean
-    }) => data,
-  )
+  .validator((data: { slug: string; unlock: boolean }) => data)
   .handler(async ({ data }) => {
     await requireDesk()
     try {
@@ -622,13 +622,15 @@ export const startCardPayment = createServerFn({ method: 'POST' })
       typeof data.amountCents === 'number' ? data.amountCents : undefined,
   }))
   .handler(async ({ data }) => {
-    if (!data.slug) return { ok: false as const, error: 'That invoice was not found.' }
+    if (!data.slug)
+      return { ok: false as const, error: 'That invoice was not found.' }
     try {
       return await startCheckout(data.slug, data.amountCents)
     } catch {
       return {
         ok: false as const,
-        error: 'Card payment could not start. Please try again, or pay by e-transfer.',
+        error:
+          'Card payment could not start. Please try again, or pay by e-transfer.',
       }
     }
   })
@@ -641,7 +643,8 @@ export const saveCardPayments = createServerFn({ method: 'POST' })
     if (data.on && !status.configured) {
       return {
         ok: false as const,
-        error: 'Add STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in Cloudflare first.',
+        error:
+          'Add STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in Cloudflare first.',
       }
     }
     return { ok: true as const, card: await setCardPayments(data.on) }
@@ -884,6 +887,30 @@ export const markLeadResponded = createServerFn({ method: 'POST' })
     }
   })
 
+export const moveLeadStage = createServerFn({ method: 'POST' })
+  .validator((data: { id: number; stage: string }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await setLeadStage(data.id, data.stage)
+      return { ok: true as const }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+export const setLeadFitTag = createServerFn({ method: 'POST' })
+  .validator((data: { id: number; fit: string }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await setLeadFit(data.id, data.fit)
+      return { ok: true as const }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
 export const editPayment = createServerFn({ method: 'POST' })
   .validator(
     (data: {
@@ -979,7 +1006,10 @@ export const sendInvoiceMail = createServerFn({ method: 'POST' })
         await sendInvoice(data.id)
         return { ok: true as const, ...mail, markedSent: true }
       } catch (error) {
-        const reason = error instanceof Error ? error.message : 'It could not be marked sent.'
+        const reason =
+          error instanceof Error
+            ? error.message
+            : 'It could not be marked sent.'
         return {
           ok: true as const,
           delivered: true,
@@ -1018,7 +1048,9 @@ export const getPortalDesk = createServerFn({ method: 'GET' }).handler(
       planNudgeOverview().catch(() => ({ on: true, lastRun: null, rows: [] })),
       listPlanContacts(),
     ])
-    const emails = Object.fromEntries(contacts.map((item) => [item.slug, item.email]))
+    const emails = Object.fromEntries(
+      contacts.map((item) => [item.slug, item.email]),
+    )
     return { ...portals, nudges, emails }
   },
 )
@@ -1053,7 +1085,10 @@ export const saveCoupleEmailDesk = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     await requireDesk()
     try {
-      return { ok: true as const, email: await setCoupleEmail(data.slug, data.email) }
+      return {
+        ok: true as const,
+        email: await setCoupleEmail(data.slug, data.email),
+      }
     } catch (error) {
       return fail(error)
     }
@@ -1137,25 +1172,26 @@ export const saveBot = createServerFn({ method: 'POST' })
 // --- Google reviews --------------------------------------------------------
 
 /** The desk's Google reviews panel: what the site shows, and where. */
-export const getGoogleReviewSettings = createServerFn({ method: 'GET' }).handler(
-  async () => {
-    await requireDesk()
-    const [status, display] = await Promise.all([
-      googleStatus().catch((error: unknown) => ({
-        configured: false,
-        ok: false,
-        error: error instanceof Error ? error.message : 'Google could not be checked.',
-        rating: 0,
-        count: 0,
-        shown: 0,
-        fetchedAt: '',
-        mapsUri: '',
-      })),
-      readReviewDisplay(),
-    ])
-    return { status, display }
-  },
-)
+export const getGoogleReviewSettings = createServerFn({
+  method: 'GET',
+}).handler(async () => {
+  await requireDesk()
+  const [status, display] = await Promise.all([
+    googleStatus().catch((error: unknown) => ({
+      configured: false,
+      ok: false,
+      error:
+        error instanceof Error ? error.message : 'Google could not be checked.',
+      rating: 0,
+      count: 0,
+      shown: 0,
+      fetchedAt: '',
+      mapsUri: '',
+    })),
+    readReviewDisplay(),
+  ])
+  return { status, display }
+})
 
 export const saveReviewDisplay = createServerFn({ method: 'POST' })
   .validator((data: { page?: string; mode?: string }) => ({
@@ -1178,11 +1214,13 @@ export const refreshGoogle = createServerFn({ method: 'POST' }).handler(
 
 export const findGooglePlace = createServerFn({ method: 'POST' })
   .validator((data: { query?: string }) => ({
-    query: typeof data.query === 'string' ? data.query.trim().slice(0, 200) : '',
+    query:
+      typeof data.query === 'string' ? data.query.trim().slice(0, 200) : '',
   }))
   .handler(async ({ data }) => {
     await requireDesk()
-    if (!data.query) return { ok: false as const, error: 'Type the business name and town.' }
+    if (!data.query)
+      return { ok: false as const, error: 'Type the business name and town.' }
     return searchGooglePlaces(data.query)
   })
 
@@ -1194,7 +1232,10 @@ export const recalcTravel = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     await requireDesk()
     try {
-      return { ok: true as const, booking: await refreshTravel(data.id, { force: true }) }
+      return {
+        ok: true as const,
+        booking: await refreshTravel(data.id, { force: true }),
+      }
     } catch (error) {
       return fail(error)
     }
@@ -1214,7 +1255,12 @@ export const saveTravel = createServerFn({ method: 'POST' })
     return {
       id: Number(data.id),
       km: number(data.km),
-      feeCents: fee == null ? null : Number.isNaN(fee) ? Number.NaN : Math.round(fee * 100),
+      feeCents:
+        fee == null
+          ? null
+          : Number.isNaN(fee)
+            ? Number.NaN
+            : Math.round(fee * 100),
     }
   })
   .handler(async ({ data }) => {
@@ -1222,7 +1268,10 @@ export const saveTravel = createServerFn({ method: 'POST' })
     try {
       return {
         ok: true as const,
-        booking: await setTravelManual(data.id, { km: data.km, feeCents: data.feeCents }),
+        booking: await setTravelManual(data.id, {
+          km: data.km,
+          feeCents: data.feeCents,
+        }),
       }
     } catch (error) {
       return fail(error)
@@ -1232,16 +1281,21 @@ export const saveTravel = createServerFn({ method: 'POST' })
 /** Desk: the driving distance and fee for any address. Changes nothing. */
 export const checkDistance = createServerFn({ method: 'POST' })
   .validator((data: { address?: unknown; packageId?: unknown }) => ({
-    address: typeof data.address === 'string' ? data.address.trim().slice(0, 200) : '',
+    address:
+      typeof data.address === 'string' ? data.address.trim().slice(0, 200) : '',
     packageId: typeof data.packageId === 'string' ? data.packageId : 'full',
   }))
   .handler(async ({ data }) => {
     await requireDesk()
     if (!mapsConfigured()) {
-      return { ok: false as const, error: 'ORS_API_KEY is not set in Cloudflare.' }
+      return {
+        ok: false as const,
+        error: 'ORS_API_KEY is not set in Cloudflare.',
+      }
     }
     const found = await drivingKm(data.address)
-    if (!found.ok) return { ok: false as const, error: `${found.reason}: ${found.detail}` }
+    if (!found.ok)
+      return { ok: false as const, error: `${found.reason}: ${found.detail}` }
     const figure = travelFromKm(found.km, data.packageId)
     return {
       ok: true as const,
