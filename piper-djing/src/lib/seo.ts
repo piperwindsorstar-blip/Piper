@@ -32,7 +32,7 @@ export const HOME_DESCRIPTION =
 export const WEDDING_DESCRIPTION =
   'Custom playlists, premium sound and lighting, and stress-free coordination for weddings in Brantford, Paris, Hamilton, Cambridge, and nearby Ontario.'
 
-export const WEDDING_OG_IMAGE = `${site.url}/og.jpg`
+export const WEDDING_OG_IMAGE = `${site.url}/og-card.jpg`
 
 export function publicHead(opts: {
   path:
@@ -43,6 +43,8 @@ export function publicHead(opts: {
     | '/contact'
     | '/wedding-vendors'
     | '/faq'
+    | '/choosing-a-wedding-dj'
+    | '/rivers-edge-wedding-dj'
     | '/rsvp'
     | '/hamilton-wedding-dj'
     | '/cambridge-wedding-dj'
@@ -237,6 +239,34 @@ export function homeLocalBusinessJsonLd(): string {
       .concat({ '@type': 'AdministrativeArea', name: 'Brant County' }),
     sameAs: SAME_AS,
     memberOf: CPDJA,
+  })
+}
+
+/** An article page (guide / venue story): the piece itself, by DJ Piper P. */
+export function articleJsonLd(opts: {
+  path: '/choosing-a-wedding-dj' | '/rivers-edge-wedding-dj'
+  headline: string
+  description: string
+  image?: string
+}): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: opts.headline,
+    description: opts.description,
+    ...(opts.image ? { image: opts.image } : {}),
+    mainEntityOfPage: lockedUrl(opts.path),
+    author: {
+      '@type': 'Person',
+      name: 'DJ Piper P',
+      alternateName: 'Martin Piper',
+      url: lockedUrl('/'),
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Piper P Wedding DJ',
+      url: lockedUrl('/'),
+    },
   })
 }
 
