@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import appCss from '../styles.css?url'
 import { SITE_FONTS } from '../lib/site-fonts.ts'
 import { manifestHref } from '../lib/desk-head.ts'
+import { GA_MEASUREMENT_ID } from '../lib/analytics.ts'
 
 /**
  * Older phones and tablets (Safari before 15.4, Chrome before 93, older
@@ -19,6 +20,12 @@ d(Array.prototype,'findLastIndex',function(f,t){for(var i=this.length-1;i>=0;i--
 d(String.prototype,'replaceAll',function(a,b){return a instanceof RegExp?this.replace(a,b):this.split(a).join(b)});
 if(typeof structuredClone!=='function')window.structuredClone=function(v){return v===undefined?v:JSON.parse(JSON.stringify(v))};
 })();`
+
+/**
+ * Google Analytics 4 bootstrap: queues the config call before the async
+ * gtag.js library arrives, exactly as Google's install snippet does.
+ */
+const GA_BOOTSTRAP = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_MEASUREMENT_ID}');`
 
 export const Route = createRootRoute({
   head: ({ matches }) => ({
@@ -53,7 +60,14 @@ export const Route = createRootRoute({
       },
       { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
     ],
-    scripts: [{ children: OLD_BROWSER_FILLS }],
+    scripts: [
+      { children: OLD_BROWSER_FILLS },
+      {
+        src: `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`,
+        async: true,
+      },
+      { children: GA_BOOTSTRAP },
+    ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
