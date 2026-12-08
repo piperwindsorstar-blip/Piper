@@ -458,10 +458,9 @@ function BookPage() {
                   />
                 </label>
                 <label className="text-sm font-medium">
-                  Last name
+                  Last name (optional)
                   <input
                     name="partnerOneLast"
-                    required
                     autoComplete="family-name"
                     className={field}
                   />
@@ -479,10 +478,9 @@ function BookPage() {
                   />
                 </label>
                 <label className="text-sm font-medium">
-                  Last name
+                  Last name (optional)
                   <input
                     name="partnerTwoLast"
-                    required
                     autoComplete="family-name"
                     className={field}
                   />
@@ -499,11 +497,10 @@ function BookPage() {
                 />
               </label>
               <label className="text-sm font-medium">
-                Phone
+                Phone (optional)
                 <input
                   name="phone"
                   type="tel"
-                  required
                   autoComplete="tel"
                   className={field}
                 />
@@ -528,7 +525,7 @@ function BookPage() {
                 <input name="venueName" className={field} />
               </label>
               <label className="text-sm font-medium">
-                Venue street address
+                Venue street address (optional)
                 <input
                   name="venueStreet"
                   autoComplete="street-address"
