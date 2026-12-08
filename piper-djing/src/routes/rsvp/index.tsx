@@ -200,32 +200,6 @@ function RsvpProduct() {
               </div>
             </section>
 
-            <section
-              aria-labelledby="rsvp-credit"
-              className="mt-14 rounded-[4px] border border-[#e3ddd4] bg-white p-6 md:p-8"
-            >
-              <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
-                Haven&rsquo;t booked your DJ yet?
-              </p>
-              <h2
-                id="rsvp-credit"
-                className="mt-2 font-display text-3xl font-extrabold tracking-tight uppercase"
-              >
-                The $79 comes off.
-              </h2>
-              <p className="mt-3 max-w-2xl leading-relaxed text-[#2e2926]">
-                Get your RSVP page now, before you&rsquo;ve picked a DJ. If
-                you book DJ Piper P for the wedding later, the full $79 comes
-                off your package — you&rsquo;ll see it as its own line on
-                your invoice.
-              </p>
-              <p className="mt-3 text-sm text-[#6f6a64]">
-                One credit per couple. The page has to be bought before the
-                booking, and the booking made within two years of buying it.
-                Booked with me first? Your page is already free.
-              </p>
-            </section>
-
             <section aria-labelledby="get-rsvp-heading" className="mt-14">
               <h2
                 id="get-rsvp-heading"
