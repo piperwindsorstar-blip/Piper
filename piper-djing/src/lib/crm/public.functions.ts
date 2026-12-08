@@ -9,7 +9,8 @@ import {
   publicDateProblem,
   stagAllowed,
 } from './inquiry-checks.ts'
-import { emailOwner } from './mail.server.ts'
+import { emailLetter, emailOwner } from './mail.server.ts'
+import { inquiryConfirmationLetter } from './mail-copy.ts'
 import { readPublicSite } from './public-site.server.ts'
 import { readGoogleReviews } from './google-reviews.server.ts'
 import { listPublicVendors } from './vendors.server.ts'
@@ -22,6 +23,11 @@ import {
   listPackageOffers,
 } from './store.server.ts'
 import { pairNames } from './names.ts'
+
+/** "Jordan Biggs" → "Jordan": the confirmation greeting uses first names. */
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? ''
+}
 
 export const getPublicSite = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -114,6 +120,9 @@ export const sendEventInquiry = createServerFn({ method: 'POST' })
     if (problem) return { ok: false as const, error: problem }
     const result = await createEventInquiry(data)
     if (!result.ok) return result
+    // A repeat submit: their inquiry is already on file. No second owner
+    // note and no second confirmation — the page tells them itself.
+    if (result.alreadyHaveIt) return result
     try {
       await emailOwner({
         subject: `Inquiry from ${data.name.trim()}`,
@@ -127,6 +136,74 @@ export const sendEventInquiry = createServerFn({ method: 'POST' })
           `Referral: ${data.referral?.trim() || 'none'}`,
           'Custom quote: Piper sets the price.',
           `Note: ${data.message.trim()}`,
+        ].join('\n'),
+      })
+    } catch {
+      // The lead is already saved. Mail trouble must not hide the inquiry.
+    }
+    try {
+      await emailLetter(
+        data.email.trim(),
+        inquiryConfirmationLetter({
+          names: firstName(data.name),
+          eventDate: data.eventDate,
+          unavailable: result.unavailable,
+        }),
+      )
+    } catch {
+      // The lead is already saved. Mail trouble must not hide the inquiry.
+    }
+    return result
+  })
+
+/**
+ * /guest-list-rescue: a Rescue inquiry rides the event-inquiry machinery —
+ * the event label lands in the lead's package_id, so the Ladder shows it
+ * verbatim as "Guest-List Rescue", and the list size rides in the message.
+ * No confirmation letter: the standard letter is wedding-date copy and
+ * does not fit. The page confirms, and Piper replies personally.
+ */
+export const sendRescueInquiry = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      partnerOne: string
+      partnerTwo: string
+      email: string
+      eventDate: string
+      listSize: string
+      company?: string
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    // Honeypot: a filled "company" field means a bot. Fake success, save nothing.
+    if (data.company?.trim()) return { ok: true as const, unavailable: false }
+    const problem = publicDateProblem(
+      data.eventDate,
+      todayInToronto(),
+      'The wedding date',
+    )
+    if (problem) return { ok: false as const, error: problem }
+    const name = pairNames(data.partnerOne, data.partnerTwo)
+    const result = await createEventInquiry({
+      name,
+      email: data.email,
+      phone: '',
+      eventDate: data.eventDate,
+      event: 'Guest-List Rescue',
+      message: `List size: ${data.listSize.trim()}`,
+    })
+    if (!result.ok) return result
+    // A repeat submit: their inquiry is already on file. No second owner note.
+    if (result.alreadyHaveIt) return result
+    try {
+      await emailOwner({
+        subject: `Inquiry from ${name}`,
+        text: [
+          name,
+          data.email.trim(),
+          'Event: Guest-List Rescue',
+          `Date: ${data.eventDate}`,
+          `List size: ${data.listSize.trim()}`,
         ].join('\n'),
       })
     } catch {
@@ -167,13 +244,16 @@ export const sendInquiry = createServerFn({ method: 'POST' })
       (data.withStag && data.stagDate
         ? publicDateProblem(data.stagDate, today, 'The stag and doe date')
         : null) ??
-      phoneProblem(data.phone, true)
+      phoneProblem(data.phone, false)
     if (problem) return { ok: false as const, error: problem }
     const result = await createInquiry({
       ...data,
       stagDate: data.stagDate || null,
     })
     if (!result.ok) return result
+    // A repeat submit: their inquiry is already on file. No second owner
+    // note and no second confirmation — the page tells them itself.
+    if (result.alreadyHaveIt) return result
     const offers = await listPackageOffers()
     const packageLabel =
       offers.find((item) => item.id === data.packageId)?.name ??
@@ -202,6 +282,21 @@ export const sendInquiry = createServerFn({ method: 'POST' })
           `Note: ${data.message.trim()}`,
         ].join('\n'),
       })
+    } catch {
+      // The lead is already saved. Mail trouble must not hide the inquiry.
+    }
+    try {
+      await emailLetter(
+        data.email.trim(),
+        inquiryConfirmationLetter({
+          names: pairNames(
+            firstName(data.partnerOne),
+            firstName(data.partnerTwo),
+          ),
+          eventDate: data.eventDate,
+          unavailable: result.unavailable,
+        }),
+      )
     } catch {
       // The lead is already saved. Mail trouble must not hide the inquiry.
     }

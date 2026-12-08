@@ -8,6 +8,7 @@ import { DateDraftProvider } from '../components/weddings/date-draft.tsx'
 import { Header } from '../components/weddings/header.tsx'
 import { SiteFooter } from '../components/weddings/site-footer.tsx'
 import { publicPackagePrice } from '../lib/crm/packages.ts'
+import { trackEvent } from '../lib/analytics.ts'
 import {
   estimateTravel,
   getPublicSite,
@@ -176,6 +177,13 @@ function BookPage() {
       return { ok: false, message: result.error }
     }
     setDone(true)
+    if (result.alreadyHaveIt) {
+      setMessage(
+        "We already have your inquiry for that date — you're in the queue and I'll write back within one business day.",
+      )
+      return { ok: true, message: 'Sent.' }
+    }
+    trackEvent('generate_lead', { inquiry_type: 'event' })
     setMessage(
       result.unavailable
         ? 'That date is already held. Piper has your note.'
@@ -218,10 +226,17 @@ function BookPage() {
       return { ok: false, message: result.error }
     }
     setDone(true)
+    if (result.alreadyHaveIt) {
+      setMessage(
+        "We already have your inquiry for that date — you're in the queue and I'll write back within one business day.",
+      )
+      return { ok: true, message: 'Sent.' }
+    }
+    trackEvent('generate_lead', { inquiry_type: 'wedding' })
     setMessage(
       result.unavailable
-        ? 'That date is already held. Piper has your note.'
-        : 'Thank you. Piper will write back.',
+        ? 'That date is already held. Piper has your note and will write back within one business day.'
+        : 'Thank you. Piper will write back within one business day.',
     )
     return { ok: true, message: 'Sent.' }
   }

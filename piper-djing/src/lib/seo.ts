@@ -46,6 +46,7 @@ export function publicHead(opts: {
     | '/choosing-a-wedding-dj'
     | '/rivers-edge-wedding-dj'
     | '/rsvp'
+    | '/guest-list-rescue'
     | '/hamilton-wedding-dj'
     | '/cambridge-wedding-dj'
     | '/paris-wedding-dj'

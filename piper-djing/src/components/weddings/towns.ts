@@ -134,10 +134,6 @@ export const TOWNS: Record<TownPath, Town> = {
       'Paris is only about 15 km from Brantford, so there’s no travel charge at all. Weddings here have a small-town feel, often along the Grand River, with family and friends who all seem to know each other.',
     venueLine:
       'I’ve DJ’d weddings at River’s Edge at the Arlington, right on the Grand River in Paris, so I know the room, the load-in and how the night flows there.',
-    venueLink: {
-      href: '/rivers-edge-wedding-dj',
-      label: 'Take a look inside a night at River’s Edge',
-    },
     faq: townFaq('Paris', PARIS_TRAVEL),
   },
   '/woodstock-wedding-dj': {

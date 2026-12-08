@@ -13,11 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as BurlingtonWeddingDjRouteImport } from './routes/burlington-wedding-dj'
 import { Route as CambridgeWeddingDjRouteImport } from './routes/cambridge-wedding-dj'
+import { Route as ChoosingAWeddingDjRouteImport } from './routes/choosing-a-wedding-dj'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DateTakenRouteImport } from './routes/date-taken'
 import { Route as DeskRouteRouteImport } from './routes/desk/route'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
+import { Route as GuestListRescueRouteImport } from './routes/guest-list-rescue'
 import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
@@ -25,6 +27,7 @@ import { Route as ParisWeddingDjRouteImport } from './routes/paris-wedding-dj'
 import { Route as PortalRouteRouteImport } from './routes/portal/route'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PromosRouteImport } from './routes/promos'
+import { Route as RiversEdgeWeddingDjRouteImport } from './routes/rivers-edge-wedding-dj'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -110,6 +113,11 @@ const CambridgeWeddingDjRoute = CambridgeWeddingDjRouteImport.update({
   path: '/cambridge-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChoosingAWeddingDjRoute = ChoosingAWeddingDjRouteImport.update({
+  id: '/choosing-a-wedding-dj',
+  path: '/choosing-a-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -133,6 +141,11 @@ const FaqRoute = FaqRouteImport.update({
 const GuelphWeddingDjRoute = GuelphWeddingDjRouteImport.update({
   id: '/guelph-wedding-dj',
   path: '/guelph-wedding-dj',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestListRescueRoute = GuestListRescueRouteImport.update({
+  id: '/guest-list-rescue',
+  path: '/guest-list-rescue',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HamiltonWeddingDjRoute = HamiltonWeddingDjRouteImport.update({
@@ -168,6 +181,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const PromosRoute = PromosRouteImport.update({
   id: '/promos',
   path: '/promos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RiversEdgeWeddingDjRoute = RiversEdgeWeddingDjRouteImport.update({
+  id: '/rivers-edge-wedding-dj',
+  path: '/rivers-edge-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -498,16 +516,19 @@ export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
   '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
   '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/guest-list-rescue': typeof GuestListRescueRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
   '/promos': typeof PromosRoute
+  '/rivers-edge-wedding-dj': typeof RiversEdgeWeddingDjRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -578,16 +599,19 @@ export interface FileRoutesByTo {
   '/book': typeof BookRoute
   '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
   '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/guest-list-rescue': typeof GuestListRescueRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
   '/promos': typeof PromosRoute
+  '/rivers-edge-wedding-dj': typeof RiversEdgeWeddingDjRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -660,16 +684,19 @@ export interface FileRoutesById {
   '/book': typeof BookRoute
   '/burlington-wedding-dj': typeof BurlingtonWeddingDjRoute
   '/cambridge-wedding-dj': typeof CambridgeWeddingDjRoute
+  '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
+  '/guest-list-rescue': typeof GuestListRescueRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
   '/promos': typeof PromosRoute
+  '/rivers-edge-wedding-dj': typeof RiversEdgeWeddingDjRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -744,16 +771,19 @@ export interface FileRouteTypes {
     | '/book'
     | '/burlington-wedding-dj'
     | '/cambridge-wedding-dj'
+    | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
     | '/faq'
     | '/guelph-wedding-dj'
+    | '/guest-list-rescue'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
     | '/promos'
+    | '/rivers-edge-wedding-dj'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
@@ -824,16 +854,19 @@ export interface FileRouteTypes {
     | '/book'
     | '/burlington-wedding-dj'
     | '/cambridge-wedding-dj'
+    | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
     | '/faq'
     | '/guelph-wedding-dj'
+    | '/guest-list-rescue'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
     | '/promos'
+    | '/rivers-edge-wedding-dj'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
@@ -905,16 +938,19 @@ export interface FileRouteTypes {
     | '/book'
     | '/burlington-wedding-dj'
     | '/cambridge-wedding-dj'
+    | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
     | '/faq'
     | '/guelph-wedding-dj'
+    | '/guest-list-rescue'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
     | '/promos'
+    | '/rivers-edge-wedding-dj'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/terms'
@@ -988,16 +1024,19 @@ export interface RootRouteChildren {
   BookRoute: typeof BookRoute
   BurlingtonWeddingDjRoute: typeof BurlingtonWeddingDjRoute
   CambridgeWeddingDjRoute: typeof CambridgeWeddingDjRoute
+  ChoosingAWeddingDjRoute: typeof ChoosingAWeddingDjRoute
   ContactRoute: typeof ContactRoute
   DateTakenRoute: typeof DateTakenRoute
   FaqRoute: typeof FaqRoute
   GuelphWeddingDjRoute: typeof GuelphWeddingDjRoute
+  GuestListRescueRoute: typeof GuestListRescueRoute
   HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
   LoginRoute: typeof LoginRoute
   OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
   ParisWeddingDjRoute: typeof ParisWeddingDjRoute
   PrivacyRoute: typeof PrivacyRoute
   PromosRoute: typeof PromosRoute
+  RiversEdgeWeddingDjRoute: typeof RiversEdgeWeddingDjRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
@@ -1053,6 +1092,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CambridgeWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/choosing-a-wedding-dj': {
+      id: '/choosing-a-wedding-dj'
+      path: '/choosing-a-wedding-dj'
+      fullPath: '/choosing-a-wedding-dj'
+      preLoaderRoute: typeof ChoosingAWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -1086,6 +1132,13 @@ declare module '@tanstack/react-router' {
       path: '/guelph-wedding-dj'
       fullPath: '/guelph-wedding-dj'
       preLoaderRoute: typeof GuelphWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guest-list-rescue': {
+      id: '/guest-list-rescue'
+      path: '/guest-list-rescue'
+      fullPath: '/guest-list-rescue'
+      preLoaderRoute: typeof GuestListRescueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hamilton-wedding-dj': {
@@ -1135,6 +1188,13 @@ declare module '@tanstack/react-router' {
       path: '/promos'
       fullPath: '/promos'
       preLoaderRoute: typeof PromosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rivers-edge-wedding-dj': {
+      id: '/rivers-edge-wedding-dj'
+      path: '/rivers-edge-wedding-dj'
+      fullPath: '/rivers-edge-wedding-dj'
+      preLoaderRoute: typeof RiversEdgeWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -1707,16 +1767,19 @@ const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   BurlingtonWeddingDjRoute: BurlingtonWeddingDjRoute,
   CambridgeWeddingDjRoute: CambridgeWeddingDjRoute,
+  ChoosingAWeddingDjRoute: ChoosingAWeddingDjRoute,
   ContactRoute: ContactRoute,
   DateTakenRoute: DateTakenRoute,
   FaqRoute: FaqRoute,
   GuelphWeddingDjRoute: GuelphWeddingDjRoute,
+  GuestListRescueRoute: GuestListRescueRoute,
   HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
   LoginRoute: LoginRoute,
   OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
   ParisWeddingDjRoute: ParisWeddingDjRoute,
   PrivacyRoute: PrivacyRoute,
   PromosRoute: PromosRoute,
+  RiversEdgeWeddingDjRoute: RiversEdgeWeddingDjRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
