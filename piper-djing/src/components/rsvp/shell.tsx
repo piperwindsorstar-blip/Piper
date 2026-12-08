@@ -119,6 +119,18 @@ export function RsvpFrame({
         {photo && !hidePhoto ? <RsvpPhoto photo={photo} /> : null}
         {children}
       </div>
+      <footer className="mx-auto mt-10 w-full max-w-[430px] text-center">
+        <p className="text-xs text-[var(--text-muted)]">
+          RSVP by{' '}
+          <a
+            href="https://piperpweddingdj.services"
+            className="underline underline-offset-2"
+          >
+            DJ Piper P
+          </a>{' '}
+          · piperpweddingdj.services
+        </p>
+      </footer>
     </main>
   )
 }
