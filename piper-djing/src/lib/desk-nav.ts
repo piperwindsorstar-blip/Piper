@@ -16,6 +16,7 @@ export type StudioPath =
   | '/desk/vendors'
   | '/desk/brands'
   | '/desk/gear'
+  | '/desk/notes'
   | '/desk/bots'
   | '/desk/settings'
   | '/desk/security'
@@ -60,6 +61,7 @@ export const STUDIO_GROUPS: {
     name: 'Business',
     links: [
       { name: 'Gear', to: '/desk/gear', desc: 'Your kit list, values and serials' },
+      { name: 'Notes', to: '/desk/notes', desc: 'What Vows has learned — your copy, in the Desk' },
     ],
   },
   {

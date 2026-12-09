@@ -15,6 +15,7 @@ const RESOURCES = [
   'venues',
   'settings',
   'rsvps',
+  'notes',
 ] as const
 
 export type DeskBotTarget = {

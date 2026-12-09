@@ -98,6 +98,13 @@ import { loadMoneySummary } from '../crm/money-summary.server.ts'
 import { torontoToday } from '../piper/rules.ts'
 import type { DeskBotTarget, RsvpBotAction } from './desk-rest.ts'
 import { pairNames } from '../crm/names.ts'
+import {
+  addNote,
+  getNote,
+  listNotes,
+  removeNote,
+  updateNote,
+} from '../notes/notes.server.ts'
 
 const DENIED =
   'Send Authorization: Bearer and the token from the desk Bots page.'
@@ -410,6 +417,8 @@ async function route(
       return settings(method, body, role)
     case 'rsvps':
       return rsvps(method, target.id, body, role, search)
+    case 'notes':
+      return notesResource(method, target.id, body, search)
     default:
       return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
@@ -936,6 +945,59 @@ async function questions(
   if (method === 'DELETE' && id) {
     await removeQuestion(intId(id))
     return botJson({ questions: await listQuestions() })
+  }
+  return botJson({ error: 'That action is not on the desk.' }, 405)
+}
+
+/**
+ * The Desk notes: standing facts Vows keeps in Martin's Desk. GET lists
+ * them (or one, by id; ?q= filters by text), POST adds one, PATCH/PUT
+ * edits one (fields left out keep their current values), DELETE removes
+ * one. Writes are writer/CEO, gated by dispatch like every resource.
+ */
+async function notesResource(
+  method: string,
+  id: string | null,
+  body: Record<string, unknown>,
+  search: URLSearchParams,
+): Promise<Response> {
+  if (method === 'GET' && !id) {
+    const q = (search.get('q') ?? '').trim().toLowerCase()
+    const all = await listNotes()
+    const notes = q
+      ? all.filter((note) =>
+          `${note.title} ${note.category} ${note.body}`.toLowerCase().includes(q),
+        )
+      : all
+    return botJson({ notes })
+  }
+  if (method === 'GET' && id) {
+    const note = await getNote(intId(id))
+    if (!note) return botJson({ error: 'That note is not on the desk.' }, 404)
+    return botJson({ note })
+  }
+  if (method === 'POST' && !id) {
+    const note = await addNote({
+      title: str(body, 'title'),
+      body: str(body, 'body'),
+      category: str(body, 'category'),
+    })
+    return botJson({ note, notes: await listNotes() })
+  }
+  if ((method === 'PATCH' || method === 'PUT') && id) {
+    const current = await getNote(intId(id))
+    if (!current) return botJson({ error: 'That note is not on the desk.' }, 404)
+    const note = await updateNote(current.id, {
+      title: body.title === undefined ? current.title : str(body, 'title'),
+      body: body.body === undefined ? current.body : str(body, 'body'),
+      category:
+        body.category === undefined ? current.category : str(body, 'category'),
+    })
+    return botJson({ note })
+  }
+  if (method === 'DELETE' && id) {
+    await removeNote(intId(id))
+    return botJson({ notes: await listNotes() })
   }
   return botJson({ error: 'That action is not on the desk.' }, 405)
 }

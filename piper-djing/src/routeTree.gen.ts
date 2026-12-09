@@ -47,6 +47,7 @@ import { Route as DeskInvoicesRouteImport } from './routes/desk/invoices'
 import { Route as DeskLeadsRouteImport } from './routes/desk/leads'
 import { Route as DeskMediaRouteImport } from './routes/desk/media'
 import { Route as DeskMoneyRouteImport } from './routes/desk/money'
+import { Route as DeskNotesRouteImport } from './routes/desk/notes'
 import { Route as DeskPackagesRouteImport } from './routes/desk/packages'
 import { Route as DeskPaymentsRouteImport } from './routes/desk/payments'
 import { Route as DeskQuestionsRouteImport } from './routes/desk/questions'
@@ -283,6 +284,11 @@ const DeskMediaRoute = DeskMediaRouteImport.update({
 const DeskMoneyRoute = DeskMoneyRouteImport.update({
   id: '/money',
   path: '/money',
+  getParentRoute: () => DeskRouteRoute,
+} as any)
+const DeskNotesRoute = DeskNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
   getParentRoute: () => DeskRouteRoute,
 } as any)
 const DeskPackagesRoute = DeskPackagesRouteImport.update({
@@ -560,6 +566,7 @@ export interface FileRoutesByFullPath {
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
+  '/desk/notes': typeof DeskNotesRoute
   '/desk/packages': typeof DeskPackagesRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
@@ -644,6 +651,7 @@ export interface FileRoutesByTo {
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
+  '/desk/notes': typeof DeskNotesRoute
   '/desk/packages': typeof DeskPackagesRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
@@ -732,6 +740,7 @@ export interface FileRoutesById {
   '/desk/leads': typeof DeskLeadsRoute
   '/desk/media': typeof DeskMediaRoute
   '/desk/money': typeof DeskMoneyRoute
+  '/desk/notes': typeof DeskNotesRoute
   '/desk/packages': typeof DeskPackagesRoute
   '/desk/payments': typeof DeskPaymentsRoute
   '/desk/questions': typeof DeskQuestionsRoute
@@ -821,6 +830,7 @@ export interface FileRouteTypes {
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
+    | '/desk/notes'
     | '/desk/packages'
     | '/desk/payments'
     | '/desk/questions'
@@ -905,6 +915,7 @@ export interface FileRouteTypes {
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
+    | '/desk/notes'
     | '/desk/packages'
     | '/desk/payments'
     | '/desk/questions'
@@ -992,6 +1003,7 @@ export interface FileRouteTypes {
     | '/desk/leads'
     | '/desk/media'
     | '/desk/money'
+    | '/desk/notes'
     | '/desk/packages'
     | '/desk/payments'
     | '/desk/questions'
@@ -1356,6 +1368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskMoneyRouteImport
       parentRoute: typeof DeskRouteRoute
     }
+    '/desk/notes': {
+      id: '/desk/notes'
+      path: '/notes'
+      fullPath: '/desk/notes'
+      preLoaderRoute: typeof DeskNotesRouteImport
+      parentRoute: typeof DeskRouteRoute
+    }
     '/desk/packages': {
       id: '/desk/packages'
       path: '/packages'
@@ -1698,6 +1717,7 @@ interface DeskRouteRouteChildren {
   DeskLeadsRoute: typeof DeskLeadsRoute
   DeskMediaRoute: typeof DeskMediaRoute
   DeskMoneyRoute: typeof DeskMoneyRoute
+  DeskNotesRoute: typeof DeskNotesRoute
   DeskPackagesRoute: typeof DeskPackagesRoute
   DeskPaymentsRoute: typeof DeskPaymentsRoute
   DeskQuestionsRoute: typeof DeskQuestionsRoute
@@ -1725,6 +1745,7 @@ const DeskRouteRouteChildren: DeskRouteRouteChildren = {
   DeskLeadsRoute: DeskLeadsRoute,
   DeskMediaRoute: DeskMediaRoute,
   DeskMoneyRoute: DeskMoneyRoute,
+  DeskNotesRoute: DeskNotesRoute,
   DeskPackagesRoute: DeskPackagesRoute,
   DeskPaymentsRoute: DeskPaymentsRoute,
   DeskQuestionsRoute: DeskQuestionsRoute,
