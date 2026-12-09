@@ -48,6 +48,7 @@ export function publicHead(opts: {
     | '/rsvp'
     | '/guest-list-rescue'
     | '/guest-photos'
+    | '/weekday'
     | '/hamilton-wedding-dj'
     | '/cambridge-wedding-dj'
     | '/paris-wedding-dj'

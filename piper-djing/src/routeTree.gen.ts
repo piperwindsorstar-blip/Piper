@@ -34,6 +34,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WeddingVendorsRouteImport } from './routes/wedding-vendors'
 import { Route as WeddingsRouteImport } from './routes/weddings'
+import { Route as WeekdayRouteImport } from './routes/weekday'
 import { Route as WoodstockWeddingDjRouteImport } from './routes/woodstock-wedding-dj'
 import { Route as CSlugRouteImport } from './routes/c/$slug'
 import { Route as DeskIndexRouteImport } from './routes/desk/index'
@@ -217,6 +218,11 @@ const WeddingVendorsRoute = WeddingVendorsRouteImport.update({
 const WeddingsRoute = WeddingsRouteImport.update({
   id: '/weddings',
   path: '/weddings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WeekdayRoute = WeekdayRouteImport.update({
+  id: '/weekday',
+  path: '/weekday',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WoodstockWeddingDjRoute = WoodstockWeddingDjRouteImport.update({
@@ -541,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
   '/weddings': typeof WeddingsRoute
+  '/weekday': typeof WeekdayRoute
   '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/rsvp/manage': typeof RsvpManageRouteRouteWithChildren
   '/c/$slug': typeof CSlugRoute
@@ -625,6 +632,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
   '/weddings': typeof WeddingsRoute
+  '/weekday': typeof WeekdayRoute
   '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/c/$slug': typeof CSlugRoute
   '/desk/bookings': typeof DeskBookingsRoute
@@ -711,6 +719,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/wedding-vendors': typeof WeddingVendorsRoute
   '/weddings': typeof WeddingsRoute
+  '/weekday': typeof WeekdayRoute
   '/woodstock-wedding-dj': typeof WoodstockWeddingDjRoute
   '/rsvp/manage': typeof RsvpManageRouteRouteWithChildren
   '/c/$slug': typeof CSlugRoute
@@ -799,6 +808,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wedding-vendors'
     | '/weddings'
+    | '/weekday'
     | '/woodstock-wedding-dj'
     | '/rsvp/manage'
     | '/c/$slug'
@@ -883,6 +893,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wedding-vendors'
     | '/weddings'
+    | '/weekday'
     | '/woodstock-wedding-dj'
     | '/c/$slug'
     | '/desk/bookings'
@@ -968,6 +979,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/wedding-vendors'
     | '/weddings'
+    | '/weekday'
     | '/woodstock-wedding-dj'
     | '/rsvp/manage'
     | '/c/$slug'
@@ -1055,6 +1067,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WeddingVendorsRoute: typeof WeddingVendorsRoute
   WeddingsRoute: typeof WeddingsRoute
+  WeekdayRoute: typeof WeekdayRoute
   WoodstockWeddingDjRoute: typeof WoodstockWeddingDjRoute
   RsvpManageRouteRoute: typeof RsvpManageRouteRouteWithChildren
   CSlugRoute: typeof CSlugRoute
@@ -1250,6 +1263,13 @@ declare module '@tanstack/react-router' {
       path: '/weddings'
       fullPath: '/weddings'
       preLoaderRoute: typeof WeddingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/weekday': {
+      id: '/weekday'
+      path: '/weekday'
+      fullPath: '/weekday'
+      preLoaderRoute: typeof WeekdayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/woodstock-wedding-dj': {
@@ -1806,6 +1826,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WeddingVendorsRoute: WeddingVendorsRoute,
   WeddingsRoute: WeddingsRoute,
+  WeekdayRoute: WeekdayRoute,
   WoodstockWeddingDjRoute: WoodstockWeddingDjRoute,
   RsvpManageRouteRoute: RsvpManageRouteRouteWithChildren,
   CSlugRoute: CSlugRoute,

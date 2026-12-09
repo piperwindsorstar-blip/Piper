@@ -109,6 +109,20 @@ function PromosPage() {
 
             <div className="mt-6 flex flex-wrap gap-4">
               <section className={card}>
+                <h2 className={cardTitle}>
+                  Weekday weddings,{' '}
+                  <span className="text-[#ff007f]">$400 off</span>
+                </h2>
+                <p className={cardText}>
+                  Monday to Wednesday, The Main Event is{' '}
+                  <strong>$1,250</strong> instead of $1,650 — same full day,
+                  nothing cut.{' '}
+                  <Link to="/weekday" className={pageLink}>
+                    Why weekday works
+                  </Link>
+                </p>
+              </section>
+              <section className={card}>
                 <h2 className={cardTitle}>Now booking 2027 &amp; 2028</h2>
                 <p className={cardText}>
                   Dates are already going. Yours is{' '}
