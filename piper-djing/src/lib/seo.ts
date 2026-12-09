@@ -47,6 +47,7 @@ export function publicHead(opts: {
     | '/rivers-edge-wedding-dj'
     | '/rsvp'
     | '/guest-list-rescue'
+    | '/guest-photos'
     | '/hamilton-wedding-dj'
     | '/cambridge-wedding-dj'
     | '/paris-wedding-dj'

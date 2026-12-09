@@ -20,6 +20,7 @@ import { Route as DeskRouteRouteImport } from './routes/desk/route'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
 import { Route as GuestListRescueRouteImport } from './routes/guest-list-rescue'
+import { Route as GuestPhotosRouteImport } from './routes/guest-photos'
 import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
@@ -146,6 +147,11 @@ const GuelphWeddingDjRoute = GuelphWeddingDjRouteImport.update({
 const GuestListRescueRoute = GuestListRescueRouteImport.update({
   id: '/guest-list-rescue',
   path: '/guest-list-rescue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestPhotosRoute = GuestPhotosRouteImport.update({
+  id: '/guest-photos',
+  path: '/guest-photos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HamiltonWeddingDjRoute = HamiltonWeddingDjRouteImport.update({
@@ -522,6 +528,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
   '/guest-list-rescue': typeof GuestListRescueRoute
+  '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
@@ -605,6 +612,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
   '/guest-list-rescue': typeof GuestListRescueRoute
+  '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
@@ -690,6 +698,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
   '/guest-list-rescue': typeof GuestListRescueRoute
+  '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
@@ -777,6 +786,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/guelph-wedding-dj'
     | '/guest-list-rescue'
+    | '/guest-photos'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
@@ -860,6 +870,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/guelph-wedding-dj'
     | '/guest-list-rescue'
+    | '/guest-photos'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
@@ -944,6 +955,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/guelph-wedding-dj'
     | '/guest-list-rescue'
+    | '/guest-photos'
     | '/hamilton-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
@@ -1030,6 +1042,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   GuelphWeddingDjRoute: typeof GuelphWeddingDjRoute
   GuestListRescueRoute: typeof GuestListRescueRoute
+  GuestPhotosRoute: typeof GuestPhotosRoute
   HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
   LoginRoute: typeof LoginRoute
   OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
@@ -1139,6 +1152,13 @@ declare module '@tanstack/react-router' {
       path: '/guest-list-rescue'
       fullPath: '/guest-list-rescue'
       preLoaderRoute: typeof GuestListRescueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guest-photos': {
+      id: '/guest-photos'
+      path: '/guest-photos'
+      fullPath: '/guest-photos'
+      preLoaderRoute: typeof GuestPhotosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hamilton-wedding-dj': {
@@ -1773,6 +1793,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   GuelphWeddingDjRoute: GuelphWeddingDjRoute,
   GuestListRescueRoute: GuestListRescueRoute,
+  GuestPhotosRoute: GuestPhotosRoute,
   HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
   LoginRoute: LoginRoute,
   OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
