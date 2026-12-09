@@ -139,7 +139,9 @@ function PromosPage() {
             </div>
 
             <p className="mt-8 text-sm leading-relaxed text-[#6f6a64]">
-              Promos are not combinable with preferred partner discounts.
+              One offer per booking — offers can&rsquo;t be combined, and
+              promos don&rsquo;t combine with preferred partner discounts
+              either.
             </p>
           </div>
         </main>
