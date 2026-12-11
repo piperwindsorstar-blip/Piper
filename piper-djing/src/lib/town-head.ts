@@ -16,10 +16,10 @@ export function townHead(town: Pick<Town, 'path' | 'title' | 'description'>) {
           return { property: 'og:image', content: WEDDING_OG_IMAGE }
         }
         if ('property' in item && item.property === 'og:image:width') {
-          return { property: 'og:image:width', content: '1200' }
+          return { property: 'og:image:width', content: '1152' }
         }
         if ('property' in item && item.property === 'og:image:height') {
-          return { property: 'og:image:height', content: '630' }
+          return { property: 'og:image:height', content: '864' }
         }
         return item
       }),
