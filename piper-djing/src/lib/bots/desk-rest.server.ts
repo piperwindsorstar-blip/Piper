@@ -2,6 +2,7 @@ import { invoiceShownStatus } from '../crm/booking-rules.ts'
 import { createHash } from 'node:crypto'
 import { query } from '../db.server.ts'
 import { listEmails } from '../crm/mail.server.ts'
+import { readFinancials } from '../fin/fin.server.ts'
 import {
   addMedia,
   bookExternalDate,
@@ -419,9 +420,23 @@ async function route(
       return rsvps(method, target.id, body, role, search)
     case 'notes':
       return notesResource(method, target.id, body, search)
+    case 'finances':
+      return financesResource(method)
     default:
       return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
+}
+
+/**
+ * GET /api/bots/v1/finances is the Desk's Financials data — income, Pynx
+ * shifts and rates — read only, so backups can include it. Financials are
+ * recorded in the Desk itself, never through the Bots API.
+ */
+async function financesResource(method: string): Promise<Response> {
+  if (method !== 'GET') {
+    return botJson({ error: 'Financials are read only here. Record income in the Desk.' }, 405)
+  }
+  return botJson({ finances: await readFinancials() })
 }
 
 async function venues(

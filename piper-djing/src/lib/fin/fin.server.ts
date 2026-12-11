@@ -5,8 +5,10 @@ import { SEED_INCOME, SEED_RATES, SEED_SHIFTS } from './seed.ts'
 
 /**
  * Financials in the Book. Desk only: nothing outside the Desk's own server
- * calls reads these tables. The sheet's data is added once; after that only
- * the Desk changes it, so a deleted row stays deleted.
+ * calls reads these tables, apart from the Bots API's read-only finances
+ * export, which exists so backups can include them. The sheet's data is
+ * added once; after that only the Desk changes it, so a deleted row stays
+ * deleted.
  */
 
 const TABLES = [
