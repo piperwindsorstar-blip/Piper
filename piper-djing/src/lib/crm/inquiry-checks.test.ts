@@ -26,6 +26,15 @@ describe('public inquiry checks', () => {
     assert.equal(phoneProblem('+1 519.555.0100', true), null)
   })
 
+  it('lets an optional phone stay blank, but still checks one that is typed', () => {
+    // Both /book forms now treat the phone as optional: blank is fine,
+    // a half-typed number is not.
+    assert.equal(phoneProblem('   ', false), null)
+    assert.equal(phoneProblem('555', false), 'Enter a full phone number.')
+    assert.equal(phoneProblem('abc', false), 'Enter a phone number using digits.')
+    assert.equal(phoneProblem('(519) 555-0100', false), null)
+  })
+
   it('offers the stag and doe only with the full wedding day', () => {
     assert.equal(stagAllowed('full'), true)
     for (const id of ['reception', 'stag', 'ceremony', 'custom']) {

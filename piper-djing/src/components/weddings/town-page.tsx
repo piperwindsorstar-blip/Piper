@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
 import type {
@@ -104,6 +105,16 @@ export function TownPage({
               <p className="bp-town__lead mt-4">{town.nearby}</p>
               {town.venueLine ? (
                 <p className="bp-town__lead mt-4">{town.venueLine}</p>
+              ) : null}
+              {town.venueLink ? (
+                <p className="bp-town__lead mt-4">
+                  <Link
+                    to={town.venueLink.href}
+                    className="underline underline-offset-4 hover:opacity-80"
+                  >
+                    {town.venueLink.label} →
+                  </Link>
+                </p>
               ) : null}
             </section>
           ) : null}

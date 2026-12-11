@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { daysBetween, finishDate, nudgeBlock, nudgeDue, nudgeLetter } from './nudges.ts'
-import type { NudgeCouple, NudgeStep } from './nudges.ts'
+import {
+  daysBetween,
+  finishDate,
+  midwayBlock,
+  midwayDate,
+  midwayDue,
+  midwayLetter,
+  nudgeBlock,
+  nudgeDue,
+  nudgeLetter,
+} from './nudges.ts'
+import type { MidwayCouple, NudgeCouple, NudgeStep } from './nudges.ts'
 
 const couple = (over: Partial<NudgeCouple> = {}): NudgeCouple => ({
   status: 'booked',
@@ -109,6 +119,110 @@ describe('plan reminders', () => {
         )
       }
     }
+  })
+})
+
+describe('mid-way touch', () => {
+  // Booked 1 September 2026 for a 5 June 2027 wedding: halfway is
+  // 17 January 2027, and the nine-weeks plan reminder window opens
+  // 3 April 2027 (63 days before the wedding).
+  const midwayCouple = (over: Partial<MidwayCouple> = {}): MidwayCouple => ({
+    ...couple({ eventDate: '2027-06-05' }),
+    bookedOn: '2026-09-01',
+    ...over,
+  })
+
+  it('halfway is the middle day between booking and wedding', () => {
+    assert.equal(midwayDate('2026-09-01', '2027-06-05'), '2027-01-17')
+    assert.equal(midwayDate('2026-11-25', '2027-10-30'), '2027-05-13')
+    assert.equal(midwayDate('', '2027-06-05'), null)
+    assert.equal(midwayDate('not-a-date', '2027-06-05'), null)
+    assert.equal(midwayDate('2027-06-05', '2027-06-05'), null)
+    assert.equal(midwayDate('2027-06-06', '2027-06-05'), null)
+  })
+
+  it('fires at the halfway point and catches up until the plan reminders open', () => {
+    const due = (today: string) => midwayDue(midwayCouple(), today)
+    assert.equal(due('2027-01-16'), null) // the day before halfway
+    assert.deepEqual(due('2027-01-17'), {
+      step: 'midway',
+      finish: '2027-01-17',
+      days: 0,
+    })
+    // The claim key (the halfway date) never moves, so the step can only
+    // ever be claimed once, however long the catch-up window runs.
+    assert.equal(due('2027-03-15')?.finish, '2027-01-17')
+    assert.equal(due('2027-04-02')?.step, 'midway') // last catch-up day
+    assert.equal(due('2027-04-03'), null) // nine-weeks window has opened
+    assert.equal(
+      midwayBlock(midwayCouple(), '2027-01-16'),
+      'Halfway point still to come',
+    )
+    assert.equal(
+      midwayBlock(midwayCouple(), '2027-04-03'),
+      'Plan reminders have started',
+    )
+  })
+
+  it('targets the same couples as the plan reminders, plus a booked date', () => {
+    const today = '2027-02-01' // inside the mid-way window
+    assert.equal(midwayDue(midwayCouple(), today)?.step, 'midway')
+    assert.equal(midwayBlock(midwayCouple({ bookedOn: '' }), today), 'No booked date on file')
+    assert.equal(midwayBlock(midwayCouple({ sample: true }), today), 'Test booking')
+    assert.equal(midwayBlock(midwayCouple({ status: 'hold' }), today), 'Not booked yet')
+    assert.equal(midwayBlock(midwayCouple({ percent: 100 }), today), 'Plan finished')
+    assert.equal(
+      midwayBlock(midwayCouple({ planning: { dueDate: '', planLocked: true } }), today),
+      'Plan locked',
+    )
+    assert.equal(midwayBlock(midwayCouple({ email: '' }), today), 'No email on file')
+    assert.equal(midwayBlock(midwayCouple(), '2027-06-05'), 'Wedding has passed')
+  })
+
+  it('the letter is the approved check-in, with the automated line after the greeting', () => {
+    const letter = midwayLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      venueName: "River's Edge",
+      eventDate: '2027-06-05',
+    })
+    assert.equal(letter.subject, 'Just checking in')
+    assert.match(
+      letter.text,
+      /^Hi Pat and Sam,\n\nThis is a gentle automated reminder\.\n\nJust checking in from my side/,
+    )
+    assert.match(
+      letter.text,
+      /your day at River's Edge on 5 June 2027 is getting closer, and I'm looking forward to it\./,
+    )
+    assert.match(letter.text, /No homework and nothing you need to do\./)
+    assert.match(
+      letter.text,
+      /All the best,\nMartin\nDJ Piper P — Piper P Wedding DJ\nInstagram: @dj_piperp$/,
+    )
+    const noVenue = midwayLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      venueName: '',
+      eventDate: '2027-06-05',
+    })
+    assert.match(noVenue.text, /your day on 5 June 2027 is getting closer/)
+  })
+
+  it('the letter never mentions money or plan progress', () => {
+    const letter = midwayLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      venueName: "River's Edge",
+      eventDate: '2027-06-05',
+    })
+    assert.doesNotMatch(
+      `${letter.subject} ${letter.text}`,
+      /\$|owing|invoice|balance|payment|money/i,
+    )
+    assert.doesNotMatch(letter.text, /%/)
+    assert.doesNotMatch(letter.text, /answered/)
+    assert.doesNotMatch(letter.text, /questions left/)
   })
 })
 

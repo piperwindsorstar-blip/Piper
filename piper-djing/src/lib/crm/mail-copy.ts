@@ -1,5 +1,5 @@
 import { invoiceShownStatus } from './booking-rules.ts'
-import { longDate } from './dates.ts'
+import { fullDate, longDate } from './dates.ts'
 import { PUBLIC_EMAIL } from './defaults.ts'
 import { cad } from './money.ts'
 
@@ -177,6 +177,40 @@ export function invoiceLetter(
   return {
     subject: subject('Your invoice from DJ Piper P', booking.sample),
     text: compact(lines),
+  }
+}
+
+export type InquiryConfirmation = {
+  /** Greeting names, first names only ("Casey and Drew", or one name). */
+  names: string
+  eventDate: string
+  /** True when the date is already held by someone else. */
+  unavailable: boolean
+}
+
+/**
+ * The automatic confirmation a couple gets the moment their inquiry lands:
+ * proof it arrived, whether the date is open, and when Piper writes back.
+ */
+export function inquiryConfirmationLetter(input: InquiryConfirmation): Letter {
+  const lines = [
+    `Hi ${input.names},`,
+    '',
+    'Thanks for reaching out — your inquiry just landed with me.',
+    '',
+    input.unavailable
+      ? "Heads up: that date is already booked on my calendar. There's a page on my site with what to do next, including a DJ I trust — piperpweddingdj.services/date-taken"
+      : "Good news: your date is currently open. I hold dates in the order inquiries come in, so you're first in line for it.",
+    '',
+    "I'll write back personally within one business day. If you don't see a reply by then, check your spam folder — or reply to this email and it'll find me.",
+    '',
+    'Martin',
+    'DJ Piper P — Piper P Wedding DJ',
+    'Instagram: @dj_piperp',
+  ]
+  return {
+    subject: `Got it — your inquiry for ${fullDate(input.eventDate)}`,
+    text: lines.join('\n'),
   }
 }
 

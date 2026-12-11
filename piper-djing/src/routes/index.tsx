@@ -27,13 +27,19 @@ export const Route = createFileRoute('/')({
 })
 
 function Home() {
-  const { reviews, google, reviewDisplay, brands, packages } =
-    Route.useLoaderData()
+  const { reviews, google, brands, packages } = Route.useLoaderData()
   return (
     <HomePage
       reviews={reviews}
       google={google}
-      display={reviewDisplay.home}
+      // Martin's call, Dec 3, 2026: the homepage shows the live Google
+      // reviews only — the curated "Kind Words" block sat alongside it
+      // in the Reviews tab and couples saw reviews twice (same fix as
+      // /weddings earlier today). The Desk display setting still
+      // governs the town pages. If the Google feed ever comes back
+      // empty, HomePage falls back to the curated reviews, so the tab
+      // and the #reviews anchor are never lost.
+      display="google"
       brands={brands}
       packages={packages}
     />

@@ -10,6 +10,7 @@ import {
   todayInToronto,
 } from '../../lib/crm/date-request.ts'
 import { checkDate } from '../../lib/crm/public.functions.ts'
+import { trackEvent } from '../../lib/analytics.ts'
 import { useDateDraft } from './date-draft.tsx'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -105,6 +106,7 @@ export function DateCalendarDialog() {
     void check({ data: { date: parsed.date } })
       .then((answer) => {
         if (current !== ticket.current) return
+        trackEvent('date_check', { result: answer.open ? 'open' : 'taken' })
         const text = dateCheckAnswer(answer.open)
         setMessage(text)
         timer.current = window.setTimeout(() => {

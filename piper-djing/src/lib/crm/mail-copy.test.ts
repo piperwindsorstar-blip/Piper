@@ -4,6 +4,7 @@ import {
   bookingLetter,
   coupleAddress,
   hasCoupleAddress,
+  inquiryConfirmationLetter,
   invoiceLetter,
   paymentLetter,
 } from './mail-copy.ts'
@@ -188,5 +189,43 @@ describe('payment receipt', () => {
     )
     assert.match(letter.text, /This payment: 20 October 2026: \$650\.00 by e-transfer\n/)
     assert.match(letter.text, /Remaining: \$0\.00/)
+  })
+})
+
+describe('inquiry confirmation', () => {
+  it('names the full date in the subject and the open news in the body', () => {
+    const letter = inquiryConfirmationLetter({
+      names: 'Casey and Drew',
+      eventDate: '2027-06-05',
+      unavailable: false,
+    })
+    assert.equal(letter.subject, 'Got it — your inquiry for Saturday, June 5, 2027')
+    assert.match(letter.text, /^Hi Casey and Drew,$/m)
+    assert.match(letter.text, /Thanks for reaching out — your inquiry just landed with me\./)
+    assert.match(letter.text, /Good news: your date is currently open\./)
+    assert.match(letter.text, /you're first in line for it\./)
+    assert.doesNotMatch(letter.text, /already booked on my calendar/)
+  })
+
+  it('points to the date-taken page when the date is already booked', () => {
+    const letter = inquiryConfirmationLetter({
+      names: 'Jordan',
+      eventDate: '2027-06-05',
+      unavailable: true,
+    })
+    assert.match(letter.text, /^Hi Jordan,$/m)
+    assert.match(letter.text, /Heads up: that date is already booked on my calendar\./)
+    assert.match(letter.text, /piperpweddingdj\.services\/date-taken/)
+    assert.doesNotMatch(letter.text, /currently open/)
+  })
+
+  it('promises a reply within one business day and signs off as Martin', () => {
+    const letter = inquiryConfirmationLetter({
+      names: 'Casey and Drew',
+      eventDate: '2027-06-05',
+      unavailable: false,
+    })
+    assert.match(letter.text, /I'll write back personally within one business day\./)
+    assert.match(letter.text, /Martin\nDJ Piper P — Piper P Wedding DJ\nInstagram: @dj_piperp$/)
   })
 })

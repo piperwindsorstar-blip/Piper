@@ -11,6 +11,7 @@ import {
   todayInToronto,
 } from '../../lib/crm/date-request.ts'
 import { checkDate } from '../../lib/crm/public.functions.ts'
+import { trackEvent } from '../../lib/analytics.ts'
 import { Eyebrow } from './ui.tsx'
 import { eventTypeLabel } from '../../lib/crm/book-events.ts'
 
@@ -79,6 +80,7 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
     void check({ data: { date: parsed.date } })
       .then((answer) => {
         if (current !== ticket.current) return
+        trackEvent('date_check', { result: answer.open ? 'open' : 'taken' })
         setMessage(dateCheckAnswer(answer.open))
         timer.current = window.setTimeout(() => {
           if (current !== ticket.current) return

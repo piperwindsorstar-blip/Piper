@@ -9,6 +9,7 @@ import {
 } from '../lib/crm/defaults.ts'
 import { cad } from '../lib/crm/money.ts'
 import { checkDate } from '../lib/crm/public.functions.ts'
+import { trackEvent } from '../lib/analytics.ts'
 import { PACKAGE_CENTS } from '../lib/piper/rules.ts'
 import { professionalServiceJsonLd } from '../lib/seo.ts'
 import { SiteFooter, SiteHeader, bigButton } from './site-frame.tsx'
@@ -364,6 +365,9 @@ function DateDialog({
           )
           void check({ data: { date } })
             .then((answer) => {
+              trackEvent('date_check', {
+                result: answer.open ? 'open' : 'taken',
+              })
               if (answer.open) {
                 setResult('That date is open.')
               } else {

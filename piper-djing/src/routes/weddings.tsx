@@ -39,13 +39,18 @@ export const Route = createFileRoute('/weddings')({
 })
 
 function Weddings() {
-  const { reviews, packages, google, reviewDisplay, brands } = Route.useLoaderData()
+  const { reviews, packages, google, brands } = Route.useLoaderData()
   return (
     <WeddingsPage
       reviews={reviews}
       packages={packages}
       google={google}
-      display={reviewDisplay.weddings}
+      // Martin's call, Dec 3, 2026: /weddings shows the live Google
+      // reviews only — the curated block sat underneath it and couples
+      // saw reviews twice. The Desk display setting still governs the
+      // homepage and town pages. If the Google feed ever comes back
+      // empty, WeddingsPage falls back to the curated reviews.
+      display="google"
       brands={brands}
     />
   )

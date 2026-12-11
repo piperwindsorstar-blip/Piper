@@ -7,25 +7,11 @@ type Client = {
 }
 
 let opened: Client | null = null
-let opening: Promise<Client> | null = null
 
-/**
- * The fallback client, opened once and then kept as a value. Callers that
- * arrive while it is still opening share that one open, so two first
- * requests never make two separate in-memory books.
- */
+/** The fallback client, opened once and kept as a value, never a promise. */
 async function openClient(): Promise<Client> {
-  if (opened) return opened
-  if (!opening) {
-    opening = open().then(
-      (client) => (opened = client),
-      (error: unknown) => {
-        opening = null
-        throw error
-      },
-    )
-  }
-  return opening
+  if (!opened) opened = await open()
+  return opened
 }
 
 const SCHEMA = `

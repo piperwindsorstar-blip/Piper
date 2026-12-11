@@ -5,7 +5,16 @@ import { publicUrl } from '../crm/safe-origin.ts'
 import { listPlanContacts, readSiteSetting, writeSiteSetting } from '../crm/store.server.ts'
 import type { PlanContact } from '../crm/store.server.ts'
 import { torontoToday } from '../piper/rules.ts'
-import { NUDGE_LABEL, finishDate, nudgeBlock, nudgeDue, nudgeLetter } from './nudges.ts'
+import {
+  NUDGE_LABEL,
+  finishDate,
+  midwayBlock,
+  midwayDue,
+  midwayLetter,
+  nudgeBlock,
+  nudgeDue,
+  nudgeLetter,
+} from './nudges.ts'
 import type { NudgeDue, NudgeRow, NudgeStep } from './nudges.ts'
 import { pairNames } from '../crm/names.ts'
 
@@ -72,6 +81,14 @@ async function record(
 }
 
 function letterFor(couple: PlanContact, due: NudgeDue) {
+  if (due.step === 'midway') {
+    return midwayLetter({
+      partnerOne: couple.partnerOne,
+      partnerTwo: couple.partnerTwo,
+      venueName: couple.venueName,
+      eventDate: couple.eventDate,
+    })
+  }
   return nudgeLetter({
     partnerOne: couple.partnerOne,
     partnerTwo: couple.partnerTwo,
@@ -100,8 +117,13 @@ export async function deliverPlanNudges(
       noEmail += 1
       continue
     }
-    const due = nudgeDue(couple, today)
-    if (!due) continue
+    // The mid-way touch's window closes before the plan reminders open,
+    // so the two are never due on the same day.
+    const due = nudgeDue(couple, today) ?? midwayDue(couple, today)
+    if (!due) {
+      if (midwayBlock(couple, today) === 'No email on file') noEmail += 1
+      continue
+    }
     try {
       if (!(await claim(couple.bookingId, due, new Date().toISOString()))) continue
       const letter = letterFor(couple, due)
@@ -141,6 +163,7 @@ export async function planNudgeOverview(today = torontoToday()): Promise<{
     .map((couple): NudgeRow => {
       const block = nudgeBlock(couple, today)
       const due = nudgeDue(couple, today)
+      const midway = due ? null : midwayDue(couple, today)
       const last = latest.get(couple.bookingId)
       return {
         slug: couple.slug,
@@ -149,8 +172,8 @@ export async function planNudgeOverview(today = torontoToday()): Promise<{
         finish: finishDate(couple.planning, couple.eventDate),
         percent: couple.percent,
         email: couple.email,
-        block,
-        due: due ? NUDGE_LABEL[due.step] : '',
+        block: midway ? '' : block,
+        due: due ? NUDGE_LABEL[due.step] : midway ? NUDGE_LABEL['midway'] : '',
         last: last
           ? {
               step: NUDGE_LABEL[last.step as NudgeStep] ?? last.step,
