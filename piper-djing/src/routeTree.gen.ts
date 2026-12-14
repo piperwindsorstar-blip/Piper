@@ -17,6 +17,7 @@ import { Route as ChoosingAWeddingDjRouteImport } from './routes/choosing-a-wedd
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DateTakenRouteImport } from './routes/date-taken'
 import { Route as DeskRouteRouteImport } from './routes/desk/route'
+import { Route as DjCancelledRouteImport } from './routes/dj-cancelled'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForDjsRouteImport } from './routes/for-djs'
 import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
@@ -136,6 +137,11 @@ const DateTakenRoute = DateTakenRouteImport.update({
 const DeskRouteRoute = DeskRouteRouteImport.update({
   id: '/desk',
   path: '/desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DjCancelledRoute = DjCancelledRouteImport.update({
+  id: '/dj-cancelled',
+  path: '/dj-cancelled',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -549,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
+  '/dj-cancelled': typeof DjCancelledRoute
   '/faq': typeof FaqRoute
   '/for-djs': typeof ForDjsRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
+  '/dj-cancelled': typeof DjCancelledRoute
   '/faq': typeof FaqRoute
   '/for-djs': typeof ForDjsRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
@@ -727,6 +735,7 @@ export interface FileRoutesById {
   '/choosing-a-wedding-dj': typeof ChoosingAWeddingDjRoute
   '/contact': typeof ContactRoute
   '/date-taken': typeof DateTakenRoute
+  '/dj-cancelled': typeof DjCancelledRoute
   '/faq': typeof FaqRoute
   '/for-djs': typeof ForDjsRoute
   '/guelph-wedding-dj': typeof GuelphWeddingDjRoute
@@ -819,6 +828,7 @@ export interface FileRouteTypes {
     | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
+    | '/dj-cancelled'
     | '/faq'
     | '/for-djs'
     | '/guelph-wedding-dj'
@@ -907,6 +917,7 @@ export interface FileRouteTypes {
     | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
+    | '/dj-cancelled'
     | '/faq'
     | '/for-djs'
     | '/guelph-wedding-dj'
@@ -996,6 +1007,7 @@ export interface FileRouteTypes {
     | '/choosing-a-wedding-dj'
     | '/contact'
     | '/date-taken'
+    | '/dj-cancelled'
     | '/faq'
     | '/for-djs'
     | '/guelph-wedding-dj'
@@ -1087,6 +1099,7 @@ export interface RootRouteChildren {
   ChoosingAWeddingDjRoute: typeof ChoosingAWeddingDjRoute
   ContactRoute: typeof ContactRoute
   DateTakenRoute: typeof DateTakenRoute
+  DjCancelledRoute: typeof DjCancelledRoute
   FaqRoute: typeof FaqRoute
   ForDjsRoute: typeof ForDjsRoute
   GuelphWeddingDjRoute: typeof GuelphWeddingDjRoute
@@ -1182,6 +1195,13 @@ declare module '@tanstack/react-router' {
       path: '/desk'
       fullPath: '/desk'
       preLoaderRoute: typeof DeskRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dj-cancelled': {
+      id: '/dj-cancelled'
+      path: '/dj-cancelled'
+      fullPath: '/dj-cancelled'
+      preLoaderRoute: typeof DjCancelledRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -1871,6 +1891,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChoosingAWeddingDjRoute: ChoosingAWeddingDjRoute,
   ContactRoute: ContactRoute,
   DateTakenRoute: DateTakenRoute,
+  DjCancelledRoute: DjCancelledRoute,
   FaqRoute: FaqRoute,
   ForDjsRoute: ForDjsRoute,
   GuelphWeddingDjRoute: GuelphWeddingDjRoute,
