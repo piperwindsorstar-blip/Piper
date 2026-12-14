@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { query, queryBatch } from '../db.server.ts'
-import { sampleWedding } from './demo.ts'
+import { FIXTURE_SLUGS, fixtureWedding, sampleWedding } from './demo.ts'
+import type { RsvpFixtureKind } from './demo.ts'
 import { deletePlans } from './plans.server.ts'
 import { blankWedding, coupleSlug, parseWedding, quoteRsvp } from './model.ts'
 import type { CoupleBooking, PriceQuote, RsvpWedding } from './model.ts'
@@ -172,11 +173,16 @@ type QuestionRow = {
   asked_at: string
   reply: string
   replied_at: string
+  reply_author: string
 }
 
 async function ensureRsvpDesk(): Promise<void> {
   await ensureRsvp()
   await query(QUESTIONS)
+  // Replies saved before authorship was recorded keep '' — never Martin.
+  await query(
+    `ALTER TABLE rsvp_questions ADD COLUMN IF NOT EXISTS reply_author text NOT NULL DEFAULT ''`,
+  )
   await query(
     'CREATE INDEX IF NOT EXISTS rsvp_questions_slug ON rsvp_questions (slug)',
   )
@@ -191,6 +197,7 @@ function questionFrom(row: QuestionRow): CoupleQuestion {
     askedAt: row.asked_at,
     reply: row.reply,
     repliedAt: row.replied_at,
+    replyAuthor: row.reply_author ?? '',
   }
 }
 
@@ -199,7 +206,8 @@ export async function listCoupleQuestions(
   openOnly = false,
 ): Promise<CoupleQuestion[]> {
   await ensureRsvpDesk()
-  const columns = 'id, slug, couple, question, asked_at, reply, replied_at'
+  const columns =
+    'id, slug, couple, question, asked_at, reply, replied_at, reply_author'
   if (slug) {
     const rows = await query<QuestionRow>(
       `SELECT ${columns} FROM rsvp_questions WHERE slug = $1 ORDER BY asked_at`,
@@ -230,6 +238,7 @@ export async function insertCoupleQuestion(input: {
     askedAt: input.askedAt,
     reply: '',
     repliedAt: '',
+    replyAuthor: '',
   }
   await query(
     `INSERT INTO rsvp_questions (id, slug, couple, question, asked_at, reply, replied_at)
@@ -250,6 +259,7 @@ export async function replyCoupleQuestion(
   id: string,
   text: string,
   repliedAt: string,
+  author = '',
 ): Promise<CoupleQuestion | null> {
   await ensureRsvpDesk()
   const found = await query<{ id: string }>(
@@ -257,12 +267,14 @@ export async function replyCoupleQuestion(
     [id, slug],
   )
   if (found.length === 0) return null
+  // Only an explicit 'martin' is stored as Martin; anything else is the team.
+  const storedAuthor = author === 'martin' ? 'martin' : 'team'
   await query(
-    'UPDATE rsvp_questions SET reply = $1, replied_at = $2 WHERE id = $3 AND slug = $4',
-    [text, repliedAt, id, slug],
+    'UPDATE rsvp_questions SET reply = $1, replied_at = $2, reply_author = $3 WHERE id = $4 AND slug = $5',
+    [text, repliedAt, storedAuthor, id, slug],
   )
   const rows = await query<QuestionRow>(
-    `SELECT id, slug, couple, question, asked_at, reply, replied_at
+    `SELECT id, slug, couple, question, asked_at, reply, replied_at, reply_author
      FROM rsvp_questions WHERE id = $1 AND slug = $2`,
     [id, slug],
   )
@@ -452,6 +464,17 @@ export async function ensureSampleRsvp(): Promise<RsvpWedding> {
   const existing = await readRsvp('sarah-and-michael')
   if (existing) return existing
   const wedding = sampleWedding()
+  await writeRsvp(wedding)
+  return wedding
+}
+
+/** Creates one of the review fixture weddings (demo.ts) if it is missing. */
+export async function ensureFixtureRsvp(
+  kind: RsvpFixtureKind,
+): Promise<RsvpWedding> {
+  const existing = await readRsvp(FIXTURE_SLUGS[kind])
+  if (existing) return existing
+  const wedding = fixtureWedding(kind)
   await writeRsvp(wedding)
   return wedding
 }

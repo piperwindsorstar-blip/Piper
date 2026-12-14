@@ -267,6 +267,9 @@ export function confirmGuestList(
       token: previous?.token || fresh(),
       lastRepliedAt: previous?.lastRepliedAt ?? '',
       phoneReply: Boolean(previous?.phoneReply),
+      replyOverwroteHandMarkAt: previous?.replyOverwroteHandMarkAt ?? '',
+      handMarkSnapshot: previous?.handMarkSnapshot ?? null,
+      lateReplyAt: previous?.lateReplyAt ?? '',
       plusOneAllowed: false,
       eventIds:
         editedIds && editedIds.length > 0
@@ -325,6 +328,9 @@ export function addGuestNames(
       token: fresh(),
       lastRepliedAt: '',
       phoneReply: false,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       plusOneAllowed: false,
       eventIds: events,
       guests: [emptyGuest(fresh(), person.first, person.last, false)],

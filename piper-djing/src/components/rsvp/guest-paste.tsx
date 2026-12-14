@@ -3,13 +3,18 @@ import type { RunResult } from '../action-button.tsx'
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useRef, useState } from 'react'
-import { foldName } from '../../lib/rsvp/model.ts'
+import {
+  foldName,
+  handMarkAttribution,
+  handMarkOverwriteNotice,
+} from '../../lib/rsvp/model.ts'
 import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
 import { partyLabel, splitPartyPaste } from '../../lib/rsvp/guest-list.ts'
 import {
   emailRsvpInvitations,
   markRsvpReply,
   removeRsvpParty,
+  restoreRsvpHandMark,
   saveRsvpGuestList,
   sendRsvpReminders,
 } from '../../lib/rsvp/rsvp.functions.ts'
@@ -378,6 +383,8 @@ export function GuestPaste({
                     allowed={reminder.allowed}
                     lastAt={reminder.lastAt}
                     waitingCount={reminder.waitingCount}
+                    email={saved?.email ?? ''}
+                    partyLink={`${publicLink}/p/${saved?.token ?? ''}`}
                   />
                 </div>
               ) : null}
@@ -386,17 +393,30 @@ export function GuestPaste({
                   {saved?.phoneReply ? (
                     <div className="mb-3">
                       <p className="text-sm text-[var(--text-muted)]">
-                        {`You marked ${saved.name}'s reply — it came in by phone or a paper card${saved.lastRepliedAt ? ` on ${replyDay(saved.lastRepliedAt)}` : ''}. If they reply online themselves, theirs replaces this.`}
+                        {handMarkAttribution(saved)}
                       </p>
-                      <p className="mt-1.5 flex items-center justify-between gap-3 text-sm">
-                        <span className="text-emerald-400 [.light_&]:text-emerald-700">
-                          ✓ Saved
-                        </span>
-                        <span className="text-[var(--text-faint)]">
-                          No email was sent
-                        </span>
+                      <p className="mt-1.5 text-sm text-[var(--text-faint)]">
+                        No email was sent
                       </p>
                     </div>
+                  ) : null}
+                  {saved && handMarkOverwriteNotice(saved) ? (
+                    <div
+                      className="mb-3 rounded-2xl border border-amber-400/60 px-3 py-2"
+                      role="status"
+                    >
+                      <p className="text-sm">
+                        {handMarkOverwriteNotice(saved)}
+                      </p>
+                      {saved.handMarkSnapshot ? (
+                        <KeepMineButton partyId={saved.id} />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {saved?.lateReplyAt && !saved.phoneReply ? (
+                    <p className="mb-3 text-sm text-amber-500" role="status">
+                      {`This reply came in after the deadline${replyDay(saved.lateReplyAt) ? ` on ${replyDay(saved.lateReplyAt)}` : ''} — it counts, and it's flagged here so you see it.`}
+                    </p>
                   ) : null}
                   <ul className="grid gap-3">
                     {members.map((row, index) => (
@@ -493,124 +513,124 @@ export function GuestPaste({
                   </div>
                   {more ? (
                     <>
-                  <label
-                    className="mt-2 block text-sm"
-                    htmlFor={`party-email-${partyKey}`}
-                  >
-                    Email for reminders
-                    <input
-                      id={`party-email-${partyKey}`}
-                      type="email"
-                      className={`${rsvpField} mt-1`}
-                      value={partyDraft.email}
-                      onChange={(event) =>
-                        patchDraft(partyKey, { email: event.target.value })
-                      }
-                    />
-                  </label>
-                  {events.length > 1 ? (
-                    <fieldset className="mt-3">
-                      <legend className="text-sm text-[var(--text-muted)]">
-                        Invited to
-                      </legend>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {events.map((event) => {
-                          const on = partyDraft.eventIds.includes(event.id)
-                          return (
-                            <button
-                              key={event.id}
-                              type="button"
-                              aria-pressed={on}
-                              className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
-                              onClick={() =>
-                                patchDraft(partyKey, {
-                                  eventIds: on
-                                    ? partyDraft.eventIds.filter(
-                                        (id) => id !== event.id,
-                                      )
-                                    : [...partyDraft.eventIds, event.id],
-                                })
-                              }
+                      <label
+                        className="mt-2 block text-sm"
+                        htmlFor={`party-email-${partyKey}`}
+                      >
+                        Email for reminders
+                        <input
+                          id={`party-email-${partyKey}`}
+                          type="email"
+                          className={`${rsvpField} mt-1`}
+                          value={partyDraft.email}
+                          onChange={(event) =>
+                            patchDraft(partyKey, { email: event.target.value })
+                          }
+                        />
+                      </label>
+                      {events.length > 1 ? (
+                        <fieldset className="mt-3">
+                          <legend className="text-sm text-[var(--text-muted)]">
+                            Invited to
+                          </legend>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {events.map((event) => {
+                              const on = partyDraft.eventIds.includes(event.id)
+                              return (
+                                <button
+                                  key={event.id}
+                                  type="button"
+                                  aria-pressed={on}
+                                  className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                                  onClick={() =>
+                                    patchDraft(partyKey, {
+                                      eventIds: on
+                                        ? partyDraft.eventIds.filter(
+                                            (id) => id !== event.id,
+                                          )
+                                        : [...partyDraft.eventIds, event.id],
+                                    })
+                                  }
+                                >
+                                  {event.name}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </fieldset>
+                      ) : null}
+                      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
+                        {saved ? (
+                          <>
+                            <a
+                              className="min-h-11 content-center text-sm text-[var(--text-muted)] underline"
+                              href={`${publicLink}/p/${saved.token}`}
                             >
-                              {event.name}
+                              This party&apos;s link
+                            </a>
+                            <button
+                              type="button"
+                              className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                              onClick={() => {
+                                void navigator.clipboard
+                                  .writeText(`${publicLink}/p/${saved.token}`)
+                                  .then(() => setCopiedKey(partyKey))
+                              }}
+                            >
+                              {copiedKey === partyKey ? 'Copied' : 'Copy link'}
                             </button>
-                          )
-                        })}
+                          </>
+                        ) : null}
+                        {saved ? (
+                          <button
+                            type="button"
+                            className="min-h-11 text-sm font-semibold text-[var(--pink-soft)]"
+                            disabled={removing === partyKey}
+                            onClick={() => removeSavedParty(partyKey)}
+                          >
+                            {removing === partyKey
+                              ? 'Removing…'
+                              : removeArmed === partyKey
+                                ? 'Tap again to remove this party'
+                                : 'Remove party'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                            onClick={() => dropParty(partyKey)}
+                          >
+                            Remove party
+                          </button>
+                        )}
                       </div>
-                    </fieldset>
-                  ) : null}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-                    {saved ? (
-                      <>
-                        <a
-                          className="min-h-11 content-center text-sm text-[var(--text-muted)] underline"
-                          href={`${publicLink}/p/${saved.token}`}
-                        >
-                          This party&apos;s link
-                        </a>
-                        <button
-                          type="button"
-                          className="min-h-11 text-sm text-[var(--text-muted)] underline"
-                          onClick={() => {
-                            void navigator.clipboard
-                              .writeText(`${publicLink}/p/${saved.token}`)
-                              .then(() => setCopiedKey(partyKey))
-                          }}
-                        >
-                          {copiedKey === partyKey ? 'Copied' : 'Copy link'}
-                        </button>
-                      </>
-                    ) : null}
-                    {saved ? (
-                      <button
-                        type="button"
-                        className="min-h-11 text-sm font-semibold text-[var(--pink-soft)]"
-                        disabled={removing === partyKey}
-                        onClick={() => removeSavedParty(partyKey)}
-                      >
-                        {removing === partyKey
-                          ? 'Removing…'
-                          : removeArmed === partyKey
-                            ? 'Tap again to remove this party'
-                            : 'Remove party'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="min-h-11 text-sm text-[var(--text-muted)] underline"
-                        onClick={() => dropParty(partyKey)}
-                      >
-                        Remove party
-                      </button>
-                    )}
-                  </div>
-                  {saved && (saved.gettingHome || saved.seatingNote) ? (
-                    <div className="mt-3 grid gap-1 text-sm">
-                      {saved.gettingHome ? (
-                        <p>
-                          <span className="text-[var(--text-muted)]">
-                            Getting home:{' '}
-                          </span>
-                          {saved.gettingHome}
-                        </p>
+                      {saved && (saved.gettingHome || saved.seatingNote) ? (
+                        <div className="mt-3 grid gap-1 text-sm">
+                          {saved.gettingHome ? (
+                            <p>
+                              <span className="text-[var(--text-muted)]">
+                                Getting home:{' '}
+                              </span>
+                              {saved.gettingHome}
+                            </p>
+                          ) : null}
+                          {saved.seatingNote ? (
+                            <p>
+                              <span className="text-[var(--text-muted)]">
+                                Seating:{' '}
+                              </span>
+                              {saved.seatingNote}
+                            </p>
+                          ) : null}
+                        </div>
                       ) : null}
-                      {saved.seatingNote ? (
-                        <p>
-                          <span className="text-[var(--text-muted)]">
-                            Seating:{' '}
-                          </span>
-                          {saved.seatingNote}
-                        </p>
+                      {saved ? (
+                        <EmailPartyButton
+                          partyId={saved.id}
+                          email={savedEmails[saved.id] ?? saved.email}
+                          invitedAt={invited[saved.id] ?? ''}
+                        />
                       ) : null}
-                    </div>
-                  ) : null}
-                  {saved ? (
-                    <EmailPartyButton
-                      partyId={saved.id}
-                      email={savedEmails[saved.id] ?? saved.email}
-                      invitedAt={invited[saved.id] ?? ''}
-                    />
-                  ) : null}
                     </>
                   ) : null}
                   {saved ? (
@@ -901,22 +921,100 @@ function MarkReply({
   )
 }
 
+/** "tomorrow at 3:24 PM" / "today at 6:02 PM" — when a control frees up. */
+function nextTimeLabel(iso: string): string {
+  const then = new Date(iso)
+  if (Number.isNaN(then.getTime())) return 'tomorrow'
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(then)
+  const stamp = dayStamp(then)
+  if (stamp === dayStamp(new Date())) return `today at ${time}`
+  if (stamp === dayStamp(new Date(Date.now() + 86_400_000))) {
+    return `tomorrow at ${time}`
+  }
+  return `${new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO,
+    month: 'short',
+    day: 'numeric',
+  }).format(then)} at ${time}`
+}
+
+/** "Keep mine": one tap puts the couple's hand-marked answers back. */
+function KeepMineButton({ partyId }: { partyId: string }) {
+  const restore = useServerFn(restoreRsvpHandMark)
+  const router = useRouter()
+  const surface = useRsvpTheme()
+  return (
+    <ActionButton
+      className={`${rsvpGhostFit} mt-2`}
+      busy="Putting yours back…"
+      done="Restored"
+      surface={surface}
+      onRun={async (): Promise<RunResult> => {
+        const result = await restore({ data: { partyId } })
+        if (result.ok) await router.invalidate()
+        return {
+          ok: result.ok,
+          message: result.ok ? 'Your answer is back in place.' : result.error,
+        }
+      }}
+    >
+      Keep mine
+    </ActionButton>
+  )
+}
+
 /**
  * The manual reminder, on each waiting party's card: one send covers every
- * party still waiting, at most once a day (the server holds the limit).
+ * party still waiting, at most once a day — the limit is per wedding, held
+ * by the server, so every waiting card enables and disables together.
+ * A party with no email gets no dead button: the honest reason, and their
+ * own link to send by text instead.
  */
 function ReminderButton({
   allowed,
   lastAt,
   waitingCount,
+  email,
+  partyLink,
 }: {
   allowed: boolean
   lastAt: string
   waitingCount: number
+  email: string
+  partyLink: string
 }) {
   const remind = useServerFn(sendRsvpReminders)
   const router = useRouter()
   const surface = useRsvpTheme()
+  const [copied, setCopied] = useState(false)
+  if (!email.includes('@')) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="text-sm text-[var(--text-muted)]">
+          No email on file for this party — a reminder can&apos;t reach them.
+          Send their link by text instead:
+        </span>
+        <button
+          type="button"
+          className="min-h-11 text-sm font-semibold text-[var(--pink-soft)] underline"
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(partyLink)
+              .then(() => setCopied(true))
+          }}
+        >
+          {copied ? 'Copied' : 'Copy this party\u2019s link'}
+        </button>
+      </div>
+    )
+  }
+  const nextAt = lastAt
+    ? new Date(Date.parse(lastAt) + 86_400_000).toISOString()
+    : ''
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <ActionButton
@@ -925,7 +1023,11 @@ function ReminderButton({
         done="Sent"
         surface={surface}
         disabled={!allowed}
-        disabledHint="A manual reminder already went out in the last 24 hours."
+        disabledHint={
+          nextAt
+            ? `One already went out — you can send another ${nextTimeLabel(nextAt)}.`
+            : 'A manual reminder already went out in the last 24 hours.'
+        }
         lastUsed={lastAt ? `Sent ${shortWhen(lastAt)}` : ''}
         confirmMessage={`Email the reminder to ${waitingCount} ${waitingCount === 1 ? 'party' : 'parties'} still waiting?`}
         onRun={async (): Promise<RunResult> => {
@@ -984,7 +1086,8 @@ function EmailPartyButton({
         Email invitation
       </ActionButton>
       {last ? (
-        <span className="text-sm text-emerald-500" role="status">{`✓ Sent ${shortWhen(last) ?? ''}`}
+        <span className="text-sm text-emerald-500" role="status">
+          {`✓ Sent ${shortWhen(last) ?? ''}`}
         </span>
       ) : null}
     </div>

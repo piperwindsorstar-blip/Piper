@@ -1,6 +1,11 @@
 /** Pure RSVP rules. Guest links are /rsvp/:slug. Free for paid Piper couples; everyone else is $79. */
 
-import { DEFAULT_TEMPLATE, parsePhoto, parseTemplateId, parseTint } from './templates.ts'
+import {
+  DEFAULT_TEMPLATE,
+  parsePhoto,
+  parseTemplateId,
+  parseTint,
+} from './templates.ts'
 import { DEFAULT_WORDING, parseWording } from './invite-words.ts'
 import type { InviteWording } from './invite-words.ts'
 import type { RsvpPhoto, RsvpTemplateId } from './templates.ts'
@@ -55,6 +60,13 @@ export function parseGettingHome(value: unknown): string {
     : ''
 }
 
+/** One guest's hand-marked answers, kept so "Keep mine" can restore them. */
+export type HandMarkSnapshot = {
+  /** The party's lastRepliedAt while the hand-mark stood. */
+  at: string
+  guests: { id: string; replies: Record<string, RsvpStatus>; meal: string }[]
+}
+
 export type RsvpParty = {
   id: string
   name: string
@@ -67,6 +79,20 @@ export type RsvpParty = {
   token: string
   lastRepliedAt: string
   phoneReply: boolean
+  /**
+   * ISO time a guest's own online reply replaced a reply the couple had
+   * marked by hand (phoneReply). '' when that never happened, or once the
+   * couple marks the party by hand again.
+   */
+  replyOverwroteHandMarkAt: string
+  /**
+   * The hand-marked answers as they stood just before a guest's own reply
+   * replaced them, so the couple can put theirs back with one tap
+   * ("Keep mine"). Null when there is nothing to restore.
+   */
+  handMarkSnapshot: HandMarkSnapshot | null
+  /** ISO time of a final reply that arrived after the RSVP deadline. */
+  lateReplyAt: string
   plusOneAllowed: boolean
   eventIds: string[]
   guests: RsvpGuest[]
@@ -115,7 +141,6 @@ export type RsvpWedding = {
   inviteCode: string
   showContact: boolean
   contactPhone: string
-  lockAfterDeadline: boolean
   autoRemind: boolean
   priceCents: number
   priceKind: PriceKind
@@ -135,6 +160,13 @@ export type RsvpWedding = {
   /** Guests open the invitation from an envelope the first time. */
   envelope: boolean
   bookingSlug: string
+  /**
+   * The couple's guest photo album link (HitchPics), pasted in by the couple
+   * or Martin once the album exists. Empty until then. Only meaningful for a
+   * Piper booking — guest photos are a booking perk, never part of a
+   * standalone RSVP (see guestPhotosIncluded).
+   */
+  photoAlbumUrl: string
   /** Where a confirmed guest reply is emailed. The sign-in address stays on `email`. */
   replyEmail: string
   sample: boolean
@@ -156,6 +188,13 @@ export type RsvpWedding = {
   deadlineSummaryOn: string
   /** ISO time "Email all invitations" last sent at least one invitation. */
   invitedAllAt: string
+  /** ISO time the caterer CSV was last downloaded. '' when never. */
+  lastCatererExportAt: string
+  /**
+   * ISO time the couple tapped "Lock final count" after the deadline.
+   * '' while the count is still open. Moving the deadline clears it.
+   */
+  countsLockedAt: string
 }
 
 export type PaidCouple = {
@@ -380,10 +419,83 @@ export function asksSong(wedding: RsvpWedding): boolean {
   return wedding.questions.some((item) => item.type === 'song')
 }
 
-export function repliesLocked(wedding: RsvpWedding, today: string): boolean {
-  if (!wedding.lockAfterDeadline) return false
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(wedding.deadline)) return false
-  return today > wedding.deadline
+/**
+ * Where the wedding sits against its own dates: 'open' while replies can
+ * still come in, 'final' once the RSVP deadline has passed (the counts are
+ * the caterer's counts now), and 'after' once the wedding day itself is
+ * behind us. A missing or unreadable deadline keeps the wedding 'open'.
+ */
+export type RsvpPhase = 'open' | 'final' | 'after'
+
+export function rsvpPhase(
+  wedding: Pick<RsvpWedding, 'deadline' | 'eventDate'>,
+  today: string,
+): RsvpPhase {
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(wedding.eventDate) &&
+    today > wedding.eventDate
+  ) {
+    return 'after'
+  }
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(wedding.deadline) &&
+    today > wedding.deadline
+  ) {
+    return 'final'
+  }
+  return 'open'
+}
+
+/**
+ * Whether this wedding's guests get the photo album. Guest photos
+ * (HitchPics) are a perk of a Piper booking and are never sold on their
+ * own, so the RSVP's own record of "part of a booking" — priceKind
+ * 'piper' — is the flag. The CRM booking carries no guest-photos field
+ * of its own, and bookingSlug is often empty even for booked couples,
+ * so neither of those can answer this. A standalone RSVP never includes
+ * the album.
+ */
+export function guestPhotosIncluded(
+  wedding: Pick<RsvpWedding, 'priceKind'>,
+): boolean {
+  return wedding.priceKind === 'piper'
+}
+
+/**
+ * The stored album link as a link the guest page may use, or '' when it
+ * is unset or not a web address at all — the page then falls back to
+ * pointing guests at the couple's printed QR code instead.
+ */
+export function photoAlbumHref(
+  wedding: Pick<RsvpWedding, 'photoAlbumUrl'>,
+): string {
+  const url = wedding.photoAlbumUrl.trim()
+  return /^https?:\/\/\S+$/i.test(url) ? url : ''
+}
+
+/** True once the RSVP deadline has passed. */
+export function isPastDeadline(
+  wedding: Pick<RsvpWedding, 'deadline' | 'eventDate'>,
+  today: string,
+): boolean {
+  return rsvpPhase(wedding, today) !== 'open'
+}
+
+/**
+ * Whether the counts may be called final: the wedding is over, or the
+ * deadline has passed and either nobody is still waiting or the couple
+ * locked the count themselves. While parties are still waiting after the
+ * deadline the counts are only ever "so far" — never "final".
+ */
+export function countsAreFinal(
+  wedding: Pick<RsvpWedding, 'deadline' | 'eventDate' | 'countsLockedAt'>,
+  stats: Pick<OverviewStats, 'waitingParties'>,
+  today: string,
+): boolean {
+  const phase = rsvpPhase(wedding, today)
+  if (phase === 'after') return true
+  if (phase !== 'final') return false
+  return stats.waitingParties === 0 || wedding.countsLockedAt !== ''
 }
 
 export function shiftDate(iso: string, days: number): string {
@@ -590,13 +702,24 @@ export function applyHousehold(
 ):
   | { ok: true; wedding: RsvpWedding; party: RsvpParty }
   | { ok: false; error: string } {
-  if (repliesLocked(wedding, patch.today)) {
-    return { ok: false, error: 'Replies are closed.' }
-  }
+  // Replies are never refused for being late: a reply after the deadline is
+  // accepted and flagged to the couple instead (see lateReplyAt below).
   const next = structuredClone(wedding)
   const party = next.parties.find((item) => item.token === token)
   if (!party)
     return { ok: false, error: 'That invitation link does not match.' }
+  // If the couple marked this party by hand, keep their answers untouched
+  // until the guest's own final reply actually replaces them.
+  const handMark: HandMarkSnapshot | null = party.phoneReply
+    ? {
+        at: party.lastRepliedAt,
+        guests: party.guests.map((guest) => ({
+          id: guest.id,
+          replies: { ...guest.replies },
+          meal: guest.meal,
+        })),
+      }
+    : null
   const remove = new Set(patch.removePlusOneIds)
   party.guests = party.guests.filter(
     (guest) => !(guest.isPlusOne && remove.has(guest.id)),
@@ -680,8 +803,15 @@ export function applyHousehold(
         }
       }
     }
+    // The guest's own reply replaces one the couple marked by hand. When it
+    // does, keep a record of it — and the couple's answers — so the couple
+    // can be told what changed and can put theirs back if they want.
+    if (handMark) {
+      party.replyOverwroteHandMarkAt = patch.now
+      party.handMarkSnapshot = handMark
+    }
+    if (isPastDeadline(next, patch.today)) party.lateReplyAt = patch.now
     party.lastRepliedAt = patch.now
-    // The guest's own reply replaces one the couple marked by hand.
     party.phoneReply = false
   }
   party.email = patch.email.trim().slice(0, 120)
@@ -755,7 +885,50 @@ export function applyCoupleReply(
   )
   party.lastRepliedAt = answered ? now : ''
   party.phoneReply = answered
+  // The couple has taken the reply back into their own hands, so an older
+  // "the guest replaced your mark" notice no longer applies.
+  party.replyOverwroteHandMarkAt = ''
+  party.handMarkSnapshot = null
+  party.lateReplyAt = ''
   return { ok: true, wedding: next, party }
+}
+
+/**
+ * "Keep mine": the couple puts their hand-marked answers back after a
+ * guest's own reply replaced them. The guest's answers are dropped, the
+ * hand-mark stands again with its original time, and the overwrite record
+ * is cleared.
+ */
+export function restoreHandMark(
+  wedding: RsvpWedding,
+  partyId: string,
+): { ok: true; wedding: RsvpWedding } | { ok: false; error: string } {
+  const next = structuredClone(wedding)
+  const party = next.parties.find((item) => item.id === partyId)
+  if (!party) return { ok: false, error: 'That party is not on your list.' }
+  const snapshot = party.handMarkSnapshot
+  if (!snapshot) {
+    return {
+      ok: false,
+      error: 'There is no earlier answer of yours to put back.',
+    }
+  }
+  for (const saved of snapshot.guests) {
+    const guest = party.guests.find((item) => item.id === saved.id)
+    if (!guest) continue
+    guest.replies = { ...saved.replies }
+    guest.meal = saved.meal
+    if (!party.eventIds.some((id) => guest.replies[id] === 'attending')) {
+      guest.songTitle = ''
+      guest.songArtist = ''
+    }
+  }
+  party.lastRepliedAt = snapshot.at
+  party.phoneReply = true
+  party.replyOverwroteHandMarkAt = ''
+  party.handMarkSnapshot = null
+  party.lateReplyAt = ''
+  return { ok: true, wedding: next }
 }
 
 export type PartyDraft = {
@@ -811,6 +984,9 @@ export function applyPartyDraft(
       token,
       lastRepliedAt: '',
       phoneReply: false,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       plusOneAllowed: draft.plusOneAllowed,
       eventIds,
       guests: guests.map((guest) => ({
@@ -1000,6 +1176,81 @@ export function overviewStats(
   }
 }
 
+/**
+ * Martin's note at the top of the couple's Overview, from the live counts.
+ * Plain words for every state the counts can be in: nothing yet, one reply,
+ * everyone in, mostly declines, the deadline gone, and the day itself over.
+ * No cheerful wording when most replies are "can't make it".
+ */
+export function overviewNote(
+  stats: OverviewStats,
+  phase: RsvpPhase,
+  countsFinal = false,
+): string {
+  const replied = stats.attending + stats.declined
+  if (stats.guests === 0) {
+    return "Hey, it's Martin. Start with your guest list below — each party gets one link to reply, and the answers land here as they come in."
+  }
+  if (phase === 'after') {
+    return `Hey, it's Martin. The day's behind you — the counts below are final: ${stats.attending} came, ${stats.declined} couldn't make it. The caterer report stays here whenever you need it.`
+  }
+  if (phase === 'final') {
+    if (!countsFinal) {
+      return `Hey, it's Martin. The reply deadline has passed, and ${stats.waitingParties} ${stats.waitingParties === 1 ? "party hasn't" : "parties haven't"} replied yet. Mark their replies on their cards, or leave them out — the counts lock once nobody's waiting, or when you lock the final count below.`
+    }
+    const waiting =
+      stats.waitingParties > 0
+        ? ` ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} never replied — they're counted as not coming.`
+        : ''
+    return `Hey, it's Martin. The reply deadline has passed, so these counts are final: ${stats.attending} coming, ${stats.declined} can't make it.${waiting} The caterer report below has the numbers ready to send.`
+  }
+  const tail =
+    'The caterer numbers build themselves from here, and every song request lands in your wedding plan with me.'
+  if (replied === 0) {
+    return `Hey, it's Martin. No replies in yet — share your guest link and the answers land here as they come in. ${tail}`
+  }
+  if (stats.waitingParties === 0) {
+    return `Hey, it's Martin. Every party's in — ${replied} of your ${stats.guests} guests replied. ${tail}`
+  }
+  if (stats.declined > stats.attending) {
+    return `Hey, it's Martin. ${replied} of your ${stats.guests} guests are in — ${stats.declined} can't make it, and ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party is' : 'parties are'} still to reply. A smaller room is normal; the counts here are the ones that matter.`
+  }
+  if (replied === 1) {
+    return `Hey, it's Martin. The first reply is in — 1 of your ${stats.guests} guests so far, with ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} left to chase. ${tail}`
+  }
+  return `Hey, it's Martin. ${replied} of your ${stats.guests} guests are in — ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} left to chase. ${tail}`
+}
+
+/**
+ * The line on a party card saying the couple marked this reply themselves.
+ * Older hand-marks may have no recorded day; the line still has to read
+ * sensibly — never a blank or a dangling "on .".
+ */
+export function handMarkAttribution(
+  party: Pick<RsvpParty, 'name' | 'phoneReply' | 'lastRepliedAt'>,
+): string {
+  if (!party.phoneReply) return ''
+  const day = shortMonthDay(party.lastRepliedAt.slice(0, 10))
+  if (!day) {
+    return `You marked ${party.name}'s reply by hand — the day it came in wasn't recorded. If they reply online themselves, theirs replaces this.`
+  }
+  return `You marked ${party.name}'s reply — it came in by phone or a paper card on ${day}. If they reply online themselves, theirs replaces this.`
+}
+
+/**
+ * The notice for a party whose own online reply replaced the reply the
+ * couple had marked by hand. '' when that never happened (or was undone
+ * by the couple marking the party by hand again).
+ */
+export function handMarkOverwriteNotice(
+  party: Pick<RsvpParty, 'name' | 'replyOverwroteHandMarkAt'>,
+): string {
+  if (!party.replyOverwroteHandMarkAt) return ''
+  const day = shortMonthDay(party.replyOverwroteHandMarkAt.slice(0, 10))
+  const when = day ? ` on ${day}` : ''
+  return `Changed by guest after you marked them — ${party.name} replied online${when}, and their answer counts now. Tap "Keep mine" to put your answer back instead.`
+}
+
 function partySummary(party: RsvpParty): { label: string; tone: 'ok' | 'no' } {
   const outcomes = party.guests.map((guest) => guestOutcome(guest, party))
   const attending = outcomes.filter((item) => item === 'attending').length
@@ -1111,7 +1362,8 @@ export function partiesToRemind(
   // Due from seven days out until the day before the deadline, so a day the
   // check did not run is caught up on the next. Each party is still reminded
   // only once (the caller skips parties already in remindedIds).
-  if (today < shiftDate(wedding.deadline, -7) || today >= wedding.deadline) return []
+  if (today < shiftDate(wedding.deadline, -7) || today >= wedding.deadline)
+    return []
   return unansweredParties(wedding)
 }
 
@@ -1135,9 +1387,33 @@ export function toCsv(rows: string[][]): string {
   return `\uFEFF${body}`
 }
 
+/**
+ * True when a party's latest reply landed after the caterer CSV was last
+ * downloaded, so the caterer can spot what moved since the copy they hold.
+ * With no earlier export there is nothing to compare against: no marker.
+ */
+export function partyChangedSinceExport(
+  wedding: Pick<RsvpWedding, 'lastCatererExportAt'>,
+  party: Pick<RsvpParty, 'lastRepliedAt'>,
+): boolean {
+  if (!wedding.lastCatererExportAt || !party.lastRepliedAt) return false
+  return party.lastRepliedAt > wedding.lastCatererExportAt
+}
+
 export function catererCsv(wedding: RsvpWedding): string {
-  const rows = [['Name', 'Party', 'Event', 'Meal', 'Dietary', 'Child']]
+  const rows = [
+    [
+      'Name',
+      'Party',
+      'Event',
+      'Meal',
+      'Dietary',
+      'Child',
+      'Changed since last export',
+    ],
+  ]
   for (const party of wedding.parties) {
+    const changed = partyChangedSinceExport(wedding, party) ? 'Yes' : ''
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       for (const event of invitedEvents(wedding, party)) {
@@ -1149,6 +1425,7 @@ export function catererCsv(wedding: RsvpWedding): string {
           guest.meal,
           [...guest.dietary, guest.dietaryNote].filter(Boolean).join('; '),
           guest.isChild ? 'yes' : '',
+          changed,
         ])
       }
     }
@@ -1286,7 +1563,6 @@ export function blankWedding(input: {
     inviteCode: input.inviteCode,
     showContact: false,
     contactPhone: '',
-    lockAfterDeadline: true,
     autoRemind: true,
     priceCents: input.priceCents,
     priceKind: input.priceKind,
@@ -1299,6 +1575,7 @@ export function blankWedding(input: {
     monogram: true,
     envelope: true,
     bookingSlug: '',
+    photoAlbumUrl: '',
     replyEmail: '',
     sample: false,
     notes: [],
@@ -1339,6 +1616,8 @@ export function blankWedding(input: {
     remindedManualAt: '',
     deadlineSummaryOn: '',
     invitedAllAt: '',
+    lastCatererExportAt: '',
+    countsLockedAt: '',
   }
 }
 
@@ -1417,7 +1696,6 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
       : 'code'
   base.showContact = asFlag(record.showContact)
   base.contactPhone = asText(record.contactPhone, 40)
-  base.lockAfterDeadline = record.lockAfterDeadline === false ? false : true
   base.autoRemind = record.autoRemind === false ? false : true
   base.paid = asFlag(record.paid)
   base.theme = record.theme === 'light' ? 'light' : 'dark'
@@ -1428,6 +1706,7 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.monogram = record.monogram === false ? false : true
   base.envelope = record.envelope === false ? false : true
   base.bookingSlug = asText(record.bookingSlug, 80)
+  base.photoAlbumUrl = asText(record.photoAlbumUrl, 300)
   base.replyEmail = asText(record.replyEmail, 120)
   base.sample = asFlag(record.sample)
   base.notes = Array.isArray(record.notes)
@@ -1449,6 +1728,8 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.remindedManualAt = asText(record.remindedManualAt, 40)
   base.deadlineSummaryOn = asText(record.deadlineSummaryOn, 10)
   base.invitedAllAt = asText(record.invitedAllAt, 40)
+  base.lastCatererExportAt = asText(record.lastCatererExportAt, 40)
+  base.countsLockedAt = asText(record.countsLockedAt, 40)
   base.slug = slug
   return base
 }
@@ -1522,6 +1803,9 @@ function parseParties(value: unknown): RsvpParty[] {
         token,
         lastRepliedAt: asText(record.lastRepliedAt, 40),
         phoneReply: asFlag(record.phoneReply),
+        replyOverwroteHandMarkAt: asText(record.replyOverwroteHandMarkAt, 40),
+        handMarkSnapshot: parseHandMarkSnapshot(record.handMarkSnapshot),
+        lateReplyAt: asText(record.lateReplyAt, 40),
         plusOneAllowed: asFlag(record.plusOneAllowed),
         eventIds: Array.isArray(record.eventIds)
           ? record.eventIds
@@ -1532,6 +1816,26 @@ function parseParties(value: unknown): RsvpParty[] {
       },
     ]
   })
+}
+
+function parseHandMarkSnapshot(value: unknown): HandMarkSnapshot | null {
+  const record = asRecord(value)
+  if (!record || !Array.isArray(record.guests)) return null
+  const guests = record.guests.flatMap((item) => {
+    const guest = asRecord(item)
+    if (!guest) return []
+    const id = asText(guest.id, 40)
+    if (!id) return []
+    return [
+      {
+        id,
+        replies: parseReplies(guest.replies),
+        meal: asText(guest.meal, 80),
+      },
+    ]
+  })
+  if (guests.length === 0) return null
+  return { at: asText(record.at, 40), guests }
 }
 
 function parseGuests(value: unknown): RsvpGuest[] {

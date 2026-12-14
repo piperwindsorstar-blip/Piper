@@ -21,8 +21,10 @@ import {
   codesMatch,
   findParty,
   guestEntry,
+  guestPhotosIncluded,
   greeting,
   invitedEvents,
+  isPastDeadline,
   longWeddingDate,
   mealOptions,
   noteLookup,
@@ -30,8 +32,11 @@ import {
   parseWedding,
   partiesWaiting,
   partyByToken,
+  photoAlbumHref,
   partyLine,
+  restoreHandMark,
   rsvpPath,
+  rsvpPhase,
   setSongStatus,
   shortMonthDay,
   songRows,
@@ -45,7 +50,11 @@ import type {
   RsvpWedding,
   SongStatus,
 } from './model.ts'
-import { cleanMealList, confirmGuestList, setMealOptions } from './guest-list.ts'
+import {
+  cleanMealList,
+  confirmGuestList,
+  setMealOptions,
+} from './guest-list.ts'
 import type { GuestListRow } from './guest-list.ts'
 import {
   confirmationEmail,
@@ -77,10 +86,13 @@ import {
   writeTimeline,
 } from './plans.server.ts'
 import {
+  declinedGuests,
+  escortCardCsv,
   parseSeating,
   pruneSeating,
   seatableGuests,
   seatingChartCsv,
+  unrepliedGuests,
   validateSeating,
 } from './seating.ts'
 import {
@@ -95,6 +107,7 @@ import {
   coupleBookings,
   createRsvpWedding,
   deleteRsvp,
+  ensureFixtureRsvp,
   ensureSampleRsvp,
   insertCoupleQuestion,
   listCoupleQuestions,
@@ -176,7 +189,8 @@ function partyEdits(
     const id = text(party.id, 60)
     if (!id) continue
     edits[id] = {
-      email: typeof party.email === 'string' ? party.email.slice(0, 120) : undefined,
+      email:
+        typeof party.email === 'string' ? party.email.slice(0, 120) : undefined,
       eventIds: Array.isArray(party.eventIds)
         ? party.eventIds
             .filter((item): item is string => typeof item === 'string')
@@ -225,6 +239,19 @@ async function ownedWedding(): Promise<RsvpWedding | null> {
   const slug = rsvpSlugFromCookie()
   if (!slug) return null
   return readRsvp(slug)
+}
+
+export const READ_ONLY_AFTER_WEDDING =
+  'The wedding has happened, so this page is read-only now. Exports still work.'
+
+/**
+ * Once the wedding day has passed, the couple's portal is read-only:
+ * exports and downloads still work, nothing saves. The desk (Martin) can
+ * still fix a record after the day.
+ */
+async function readOnlyAfterWedding(wedding: RsvpWedding): Promise<boolean> {
+  if (rsvpPhase(wedding, torontoToday()) !== 'after') return false
+  return !(await isDesk())
 }
 
 export const quoteRsvpPage = createServerFn({ method: 'POST' })
@@ -289,7 +316,10 @@ export const quoteRsvpCard = createServerFn({ method: 'POST' })
     try {
       return await quoteRsvpPurchase(data)
     } catch {
-      return { ok: false as const, error: 'The price could not be worked out. Try again.' }
+      return {
+        ok: false as const,
+        error: 'The price could not be worked out. Try again.',
+      }
     }
   })
 
@@ -309,7 +339,9 @@ export const startRsvpCard = createServerFn({ method: 'POST' })
 
 /** Back from Stripe: straight into the new dashboard once it is built. */
 export const openRsvpPurchase = createServerFn({ method: 'POST' })
-  .validator((data: { session?: string }) => ({ session: text(data.session, 200) }))
+  .validator((data: { session?: string }) => ({
+    session: text(data.session, 200),
+  }))
   .handler(async ({ data }) => {
     const result = await openPurchasedSite(data.session)
     if (result.state === 'ready') rememberRsvpSlug(result.slug)
@@ -330,7 +362,8 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
     sendLink: data.sendLink === true,
   }))
   .handler(async ({ data }) => {
-    if (!(await isDesk())) return { ok: false as const, error: 'Sign in to the desk.' }
+    if (!(await isDesk()))
+      return { ok: false as const, error: 'Sign in to the desk.' }
     if (!data.partnerOne || !data.partnerTwo) {
       return { ok: false as const, error: 'Enter both names.' }
     }
@@ -356,7 +389,9 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
     if (data.sendLink) {
       const token = newToken()
       wedding.signInToken = token
-      wedding.signInExpires = new Date(Date.now() + 7 * 86_400_000).toISOString()
+      wedding.signInExpires = new Date(
+        Date.now() + 7 * 86_400_000,
+      ).toISOString()
       await writeRsvp(wedding)
       const sent = await sendRsvpEmail({
         slug: wedding.slug,
@@ -389,7 +424,7 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
         entry,
         theme: wedding.theme,
         template: wedding.template,
-      tint: wedding.tint,
+        tint: wedding.tint,
         photo: photoView(wedding),
         couple: coupleTitle(wedding),
         cents: wedding.priceCents,
@@ -408,6 +443,12 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
       venue: wedding.venue,
       deadline: shortMonthDay(wedding.deadline),
       daysLeft: daysUntil(wedding.deadline, torontoToday()),
+      afterWedding: rsvpPhase(wedding, torontoToday()) === 'after',
+      // Guest photos come with a Piper booking only. The day-after page
+      // points guests at the album: the link when the couple has pasted
+      // it in, the printed QR code otherwise.
+      guestPhotos: guestPhotosIncluded(wedding),
+      photoAlbumUrl: photoAlbumHref(wedding),
       caterer: shortMonthDay(wedding.catererDeadline),
       // Shown when the couple has no timeline yet. It comes from their
       // events, which they can edit, so guests never see a made-up time.
@@ -511,13 +552,22 @@ function householdPayload(
     template: wedding.template,
     tint: wedding.tint,
     photo: photoView(wedding),
-    invite: inviteView(wedding, { addressee: party.name, photo: photoView(wedding) }),
+    invite: inviteView(wedding, {
+      addressee: party.name,
+      photo: photoView(wedding),
+    }),
     couple: coupleTitle(wedding),
     deadline: shortMonthDay(wedding.deadline),
-    locked:
-      wedding.lockAfterDeadline &&
-      Boolean(wedding.deadline) &&
-      torontoToday() > wedding.deadline,
+    // The reply form never closes at the deadline — a late reply is
+    // accepted and flagged to the couple. It closes only once the
+    // wedding itself has happened.
+    pastDeadline: isPastDeadline(wedding, torontoToday()),
+    afterWedding: rsvpPhase(wedding, torontoToday()) === 'after',
+    locked: rsvpPhase(wedding, torontoToday()) === 'after',
+    // Same photo pointer as the shared guest page: a Piper booking
+    // includes guest photos, a standalone RSVP does not.
+    guestPhotos: guestPhotosIncluded(wedding),
+    photoAlbumUrl: photoAlbumHref(wedding),
     party: {
       name: party.name,
       email: party.email,
@@ -588,6 +638,12 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
     const wedding = await readRsvp(slug)
     if (!wedding || !wedding.paid) {
       return { ok: false as const, error: 'That RSVP is not open.' }
+    }
+    if (rsvpPhase(wedding, torontoToday()) === 'after') {
+      return {
+        ok: false as const,
+        error: 'The wedding has happened — replies are closed.',
+      }
     }
     const guests = Array.isArray(data.guests) ? data.guests : []
     const patchGuests: HouseholdGuestPatch[] = guests.flatMap((item) => {
@@ -804,6 +860,7 @@ async function manageView(
     stats: overviewStats(copy, Date.now()),
     songs: songRows(copy),
     greeting: greeting(copy.partnerOne, torontoHour()),
+    today: torontoToday(),
     daysLeft: daysUntil(copy.eventDate, torontoToday()),
     deadlineLabel: shortMonthDay(copy.deadline),
     catererLabel: shortMonthDay(copy.catererDeadline),
@@ -831,6 +888,9 @@ export const setRsvpTheme = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     wedding.theme = data.theme
     await writeRsvp(wedding)
     return { ok: true as const, theme: wedding.theme }
@@ -849,6 +909,9 @@ export const saveRsvpTemplate = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     wedding.template = data.template
     await writeRsvp(wedding)
@@ -885,6 +948,9 @@ export const saveRsvpInvite = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     wedding.template = data.template
     wedding.tint = data.tint
     wedding.wording = data.wording
@@ -918,6 +984,9 @@ export const saveRsvpPhoto = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     const parsed = parsePhotoUpload(data.dataUrl, data.width, data.height)
     if (!parsed.ok) return { ok: false as const, error: parsed.error }
     const photo = await storeRsvpPhoto({
@@ -942,6 +1011,9 @@ export const clearRsvpPhoto = createServerFn({ method: 'POST' }).handler(
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     await dropRsvpPhoto(wedding.slug)
     wedding.photo = null
@@ -1008,20 +1080,22 @@ export const askRsvpQuestion = createServerFn({ method: 'POST' })
   })
 
 export const saveRsvpGuestList = createServerFn({ method: 'POST' })
-  .validator((data: { guests?: unknown; meals?: unknown; parties?: unknown }) => ({
-    guests: guestRows(data.guests),
-    parties: partyEdits(data.parties),
-    // The meals have their own boxes and their own save now. A list that
-    // still sends them (an older open tab) keeps working.
-    meals:
-      typeof data.meals === 'string'
-        ? data.meals.split(',')
-        : Array.isArray(data.meals)
-          ? data.meals.filter(
-              (item): item is string => typeof item === 'string',
-            )
-          : null,
-  }))
+  .validator(
+    (data: { guests?: unknown; meals?: unknown; parties?: unknown }) => ({
+      guests: guestRows(data.guests),
+      parties: partyEdits(data.parties),
+      // The meals have their own boxes and their own save now. A list that
+      // still sends them (an older open tab) keeps working.
+      meals:
+        typeof data.meals === 'string'
+          ? data.meals.split(',')
+          : Array.isArray(data.meals)
+            ? data.meals.filter(
+                (item): item is string => typeof item === 'string',
+              )
+            : null,
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
@@ -1030,6 +1104,9 @@ export const saveRsvpGuestList = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     if (!data.guests) {
       return { ok: false as const, error: 'Send the guest list.' }
@@ -1068,6 +1145,9 @@ export const saveRsvpMeals = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     if (!data.meals) return { ok: false as const, error: 'Send the meals.' }
     const cleaned = cleanMealList(data.meals)
     if (!cleaned.ok) return cleaned
@@ -1087,6 +1167,9 @@ export const saveRsvpReplyEmail = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     if (data.email && !data.email.includes('@')) {
       return { ok: false as const, error: "Enter the couple's email." }
     }
@@ -1105,6 +1188,9 @@ export const saveRsvpParty = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     const guests = Array.isArray(data.guests) ? data.guests : []
     const result = applyPartyDraft(
@@ -1158,6 +1244,9 @@ export const markRsvpReply = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
     const guests = Array.isArray(data.guests) ? data.guests : []
     const result = applyCoupleReply(
       wedding,
@@ -1188,6 +1277,7 @@ export const removeRsvpParty = createServerFn({ method: 'POST' })
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) return { ok: false as const }
+    if (await readOnlyAfterWedding(wedding)) return { ok: false as const }
     await writeRsvp(deleteParty(wedding, data.id))
     return { ok: true as const }
   })
@@ -1202,6 +1292,9 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     // Each page sends only its own fields; anything left out keeps its saved
     // value, so the events page can never reset the access setting.
@@ -1249,6 +1342,9 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
       const kept = party.eventIds.filter((id) => ids.has(id))
       party.eventIds = [...kept, ...added.filter((id) => !kept.includes(id))]
     }
+    // Moving the deadline reverses the post-deadline state cleanly: a
+    // locked final count unlocks, and the phase follows the new date.
+    if (parsed.deadline !== wedding.deadline) parsed.countsLockedAt = ''
     await writeRsvp(parsed)
     return { ok: true as const }
   })
@@ -1264,6 +1360,7 @@ export const saveSongStatus = createServerFn({ method: 'POST' })
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) return { ok: false as const }
+    if (await readOnlyAfterWedding(wedding)) return { ok: false as const }
     await writeRsvp(
       setSongStatus(
         wedding,
@@ -1281,6 +1378,7 @@ export const downloadRsvpCsv = createServerFn({ method: 'GET' })
       data.kind === 'caterer' ||
       data.kind === 'songs' ||
       data.kind === 'seating' ||
+      data.kind === 'escort' ||
       data.kind === 'timeline'
         ? data.kind
         : 'guests',
@@ -1292,8 +1390,21 @@ export const downloadRsvpCsv = createServerFn({ method: 'GET' })
       const seating = await loadSeating(wedding)
       return seatingChartCsv(seating, wedding)
     }
+    if (data.kind === 'escort') {
+      const seating = await loadSeating(wedding)
+      return escortCardCsv(seating, wedding)
+    }
     if (data.kind === 'timeline') {
       return timelineCsv(await readTimeline(wedding.slug), wedding.venue)
+    }
+    if (data.kind === 'caterer') {
+      // Build the file against the previous export time first — its
+      // "Changed since last export" column compares against that — then
+      // stamp this download as the new last export.
+      const body = csvFor(wedding, 'caterer')
+      wedding.lastCatererExportAt = new Date().toISOString()
+      await writeRsvp(wedding)
+      return body
     }
     return csvFor(wedding, data.kind as CsvKind)
   })
@@ -1320,6 +1431,16 @@ export const sendRsvpReminders = createServerFn({ method: 'POST' })
         ok: false as const,
         sent: 0,
         detail: 'A manual reminder went out in the last 24 hours.',
+      }
+    }
+    if (isPastDeadline(wedding, torontoToday())) {
+      // Reminders stop at the deadline — server-side, not just in the UI.
+      // (The automatic 7-day reminder already never runs past it:
+      // partiesToRemind returns nobody from the deadline day on.)
+      return {
+        ok: false as const,
+        sent: 0,
+        detail: 'The reply deadline has passed, so reminders are off.',
       }
     }
     const parties = partiesWaiting(wedding)
@@ -1629,9 +1750,7 @@ export const makeRsvpSignInLink = createServerFn({ method: 'POST' })
     if (!wedding) return { ok: false as const, url: '' }
     const token = newToken()
     wedding.signInToken = token
-    wedding.signInExpires = new Date(
-      Date.now() + 7 * 86_400_000,
-    ).toISOString()
+    wedding.signInExpires = new Date(Date.now() + 7 * 86_400_000).toISOString()
     await writeRsvp(wedding)
     return { ok: true as const, url: publicUrl(`/rsvp/open/${token}`) }
   })
@@ -1644,6 +1763,73 @@ export const createSampleRsvp = createServerFn({ method: 'POST' }).handler(
     return { ok: true as const, slug: wedding.slug }
   },
 )
+
+/** Desk-only: create one of the review fixture weddings (demo.ts). */
+export const createRsvpFixture = createServerFn({ method: 'POST' })
+  .validator((data: { kind?: string }) => ({
+    kind:
+      data.kind === 'deadline'
+        ? ('deadline' as const)
+        : data.kind === 'after'
+          ? ('after' as const)
+          : ('waiting' as const),
+  }))
+  .handler(async ({ data }) => {
+    if (!(await isDesk())) return { ok: false as const, slug: '' }
+    const wedding = await ensureFixtureRsvp(data.kind)
+    rememberRsvpSlug(wedding.slug)
+    return { ok: true as const, slug: wedding.slug }
+  })
+
+/**
+ * "Lock final count": after the deadline, the couple accepts the counts as
+ * they stand — anyone still waiting counts as not coming. Moving the
+ * deadline (saveRsvpSetup) clears the lock, so the state reverses cleanly.
+ */
+export const lockRsvpFinalCount = createServerFn({ method: 'POST' }).handler(
+  async () => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (!isPastDeadline(wedding, torontoToday())) {
+      return {
+        ok: false as const,
+        error: 'The count locks once the reply deadline has passed.',
+      }
+    }
+    wedding.countsLockedAt = new Date().toISOString()
+    await writeRsvp(wedding)
+    return { ok: true as const }
+  },
+)
+
+/** "Keep mine": put the couple's hand-marked answers back for one party. */
+export const restoreRsvpHandMark = createServerFn({ method: 'POST' })
+  .validator((data: { partyId?: string }) => ({
+    partyId: text(data.partyId, 40),
+  }))
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
+    const result = restoreHandMark(wedding, data.partyId)
+    if (!result.ok) return result
+    await writeRsvp(result.wedding)
+    return { ok: true as const }
+  })
 
 export const removeRsvpDesk = createServerFn({ method: 'POST' })
   .validator((data: { slug?: string }) => ({ slug: text(data.slug, 80) }))
@@ -1685,18 +1871,25 @@ async function loadSeating(wedding: RsvpWedding) {
   return pruned.plan
 }
 
-function seatingGuestView(wedding: RsvpWedding) {
-  return seatableGuests(wedding)
-}
-
 export const getRsvpSeating = createServerFn({ method: 'GET' }).handler(
   async () => {
     const wedding = await openWedding()
     if (!wedding) return null
+    const plan = await loadSeating(wedding)
+    // The chart's guest list: everyone coming, plus anyone who declined
+    // after being seated (their seat is kept and flagged, so they must
+    // still render on their table). Declined guests without a seat and
+    // guests who have not replied stay off it.
+    const seatedIds = new Set(Object.keys(plan.seats))
+    const guests = [
+      ...seatableGuests(wedding),
+      ...declinedGuests(wedding).filter((guest) => seatedIds.has(guest.id)),
+    ]
     return {
-      plan: await loadSeating(wedding),
+      plan,
       image: await readFloorImage(wedding.slug).catch(() => ''),
-      guests: seatingGuestView(wedding),
+      guests,
+      waiting: unrepliedGuests(wedding),
       couple: coupleTitle(wedding),
       dateLabel: longWeddingDate(wedding.eventDate),
       venue: wedding.venue,
@@ -1727,6 +1920,9 @@ export const saveRsvpSeating = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     const stored = await readSeating(wedding.slug)
     const checked = validateSeating(
@@ -1760,7 +1956,9 @@ export const saveSeatingImage = createServerFn({ method: 'POST' })
       await deleteFloorImage(wedding.slug)
       return { ok: true as const }
     }
-    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)) {
+    if (
+      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)
+    ) {
       return {
         ok: false as const,
         error: 'Upload a JPG, PNG or WebP picture of the floor plan.',
@@ -1825,6 +2023,9 @@ export const saveRsvpTimeline = createServerFn({ method: 'POST' })
         ok: false as const,
         error: 'Open your RSVP from the sign-in link.',
       }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     if (data.timeline.moments.length < Math.min(data.sent, 40)) {
       return {

@@ -434,7 +434,10 @@ async function route(
  */
 async function financesResource(method: string): Promise<Response> {
   if (method !== 'GET') {
-    return botJson({ error: 'Financials are read only here. Record income in the Desk.' }, 405)
+    return botJson(
+      { error: 'Financials are read only here. Record income in the Desk.' },
+      405,
+    )
   }
   return botJson({ finances: await readFinancials() })
 }
@@ -981,7 +984,9 @@ async function notesResource(
     const all = await listNotes()
     const notes = q
       ? all.filter((note) =>
-          `${note.title} ${note.category} ${note.body}`.toLowerCase().includes(q),
+          `${note.title} ${note.category} ${note.body}`
+            .toLowerCase()
+            .includes(q),
         )
       : all
     return botJson({ notes })
@@ -1001,7 +1006,8 @@ async function notesResource(
   }
   if ((method === 'PATCH' || method === 'PUT') && id) {
     const current = await getNote(intId(id))
-    if (!current) return botJson({ error: 'That note is not on the desk.' }, 404)
+    if (!current)
+      return botJson({ error: 'That note is not on the desk.' }, 404)
     const note = await updateNote(current.id, {
       title: body.title === undefined ? current.title : str(body, 'title'),
       body: body.body === undefined ? current.body : str(body, 'body'),
@@ -1255,6 +1261,9 @@ async function rsvpNested(
       action.questionId,
       text,
       new Date().toISOString(),
+      // 'martin' only when the caller says Martin wrote it himself; the
+      // couple's page labels anything else as the Piper P team.
+      str(body, 'author'),
     )
     if (!question) {
       return botJson({ error: 'That question is not on the desk.' }, 404)

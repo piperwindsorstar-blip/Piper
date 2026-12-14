@@ -7,12 +7,19 @@
  * can be drawn to scale in feet or metres.
  *
  * Only a guest whose RSVP is confirmed attending can be seated. A guest who
- * later says they can't make it comes off their seat on the next load, and the
- * couple sees a notice saying so.
+ * later says they can't make it KEEPS their seat, flagged for the couple —
+ * a seat is only ever taken away by the couple, or when the guest leaves
+ * the list altogether.
  */
 
-import { foldName, guestOutcome, invitedEvents, replyFor, toCsv } from './model.ts'
-import type { RsvpWedding } from './model.ts'
+import {
+  foldName,
+  guestOutcome,
+  invitedEvents,
+  replyFor,
+  toCsv,
+} from './model.ts'
+import type { RsvpGuest, RsvpParty, RsvpWedding } from './model.ts'
 
 export type TableShape = 'round' | 'rectangle' | 'square' | 'banquet'
 
@@ -144,6 +151,8 @@ export type SeatableGuest = {
   isPlusOne: boolean
   meal: string
   events: string[]
+  /** True only for a guest who declined after being seated (seat kept). */
+  declined?: boolean
 }
 
 export function defaultRoom(): FloorRoom {
@@ -221,7 +230,11 @@ function parseRoom(value: unknown): FloorRoom {
   const base = defaultRoom()
   if (!room) return base
   return {
-    width: clamp(Math.round(asNumber(room.width, base.width)), MIN_ROOM, MAX_ROOM),
+    width: clamp(
+      Math.round(asNumber(room.width, base.width)),
+      MIN_ROOM,
+      MAX_ROOM,
+    ),
     length: clamp(
       Math.round(asNumber(room.length, base.length)),
       MIN_ROOM,
@@ -278,7 +291,11 @@ export function parseSeating(raw: unknown): SeatingPlan {
         shape,
         seats,
         x: clamp(Math.round(asNumber(table.x, room.width / 2)), 0, room.width),
-        y: clamp(Math.round(asNumber(table.y, room.length / 2)), 0, room.length),
+        y: clamp(
+          Math.round(asNumber(table.y, room.length / 2)),
+          0,
+          room.length,
+        ),
         w: size.w,
         h: size.h,
         rotation: normalAngle(asNumber(table.rotation, 0)),
@@ -374,6 +391,58 @@ export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
           .filter((event) => replyFor(guest, event.id) === 'attending')
           .map((event) => event.name),
       })
+    }
+  }
+  return guests
+}
+
+function guestView(
+  wedding: RsvpWedding,
+  party: RsvpParty,
+  guest: RsvpGuest,
+  declined: boolean,
+): SeatableGuest {
+  return {
+    id: guest.id,
+    name: `${guest.firstName} ${guest.lastName}`.trim(),
+    firstName: guest.firstName,
+    partyId: party.id,
+    partyName: party.name,
+    isChild: guest.isChild,
+    isPlusOne: guest.isPlusOne,
+    meal: guest.meal,
+    events: invitedEvents(wedding, party)
+      .filter((event) => replyFor(guest, event.id) === 'attending')
+      .map((event) => event.name),
+    ...(declined ? { declined: true } : {}),
+  }
+}
+
+/**
+ * Guests whose party has not replied at all. They cannot be seated yet;
+ * the chart shows them apart, greyed, so "Waiting for a seat" only ever
+ * holds guests who are actually coming.
+ */
+export function unrepliedGuests(wedding: RsvpWedding): SeatableGuest[] {
+  const guests: SeatableGuest[] = []
+  for (const party of wedding.parties) {
+    for (const guest of party.guests) {
+      if (guestOutcome(guest, party) !== 'waiting') continue
+      if (!`${guest.firstName} ${guest.lastName}`.trim()) continue
+      guests.push(guestView(wedding, party, guest, false))
+    }
+  }
+  return guests
+}
+
+/** Guests who declined — shown only while they still hold a seat. */
+export function declinedGuests(wedding: RsvpWedding): SeatableGuest[] {
+  const guests: SeatableGuest[] = []
+  for (const party of wedding.parties) {
+    for (const guest of party.guests) {
+      if (guestOutcome(guest, party) !== 'declined') continue
+      if (!`${guest.firstName} ${guest.lastName}`.trim()) continue
+      guests.push(guestView(wedding, party, guest, true))
     }
   }
   return guests
@@ -730,7 +799,13 @@ export function layoutSeatNames(
     }
     for (const push of [0, fontSize * 0.9, fontSize * 1.8]) {
       for (const lines of options) {
-        const spot = seatNameSpot(seat, centre, lines, fontSize, seatRadius + push)
+        const spot = seatNameSpot(
+          seat,
+          centre,
+          lines,
+          fontSize,
+          seatRadius + push,
+        )
         const longest = Math.max(1, ...lines.map((line) => line.length))
         const halfW = (longest * fontSize * CHAR_WIDTH) / 2
         const rect = {
@@ -776,7 +851,9 @@ export function seatNamePlan(
   if (fits) return { mode: 'names', labels }
   return {
     mode: 'numbers',
-    list: names.flatMap((name, seat) => (name ? [{ seat: seat + 1, name }] : [])),
+    list: names.flatMap((name, seat) =>
+      name ? [{ seat: seat + 1, name }] : [],
+    ),
   }
 }
 
@@ -785,7 +862,10 @@ export type TableNames =
   | { mode: 'numbers'; list: { seat: number; name: string }[] }
 
 /** A name label's floor area, for collision checks. */
-export function labelRect(label: NonNullable<SeatNameLayout>, fontSize: number): LabelRect {
+export function labelRect(
+  label: NonNullable<SeatNameLayout>,
+  fontSize: number,
+): LabelRect {
   const longest = Math.max(1, ...label.lines.map((line) => line.length))
   const halfW = (longest * fontSize * CHAR_WIDTH) / 2
   return {
@@ -858,13 +938,16 @@ export function planSeatNames(
     )
     const fits = seated.every((name, index) => !name || labels[index])
     if (fits) {
-      for (const label of labels) if (label) names.push(labelRect(label, fontSize))
+      for (const label of labels)
+        if (label) names.push(labelRect(label, fontSize))
       result.set(table.id, { mode: 'names', labels })
       continue
     }
     result.set(table.id, {
       mode: 'numbers',
-      list: seated.flatMap((name, seat) => (name ? [{ seat: seat + 1, name }] : [])),
+      list: seated.flatMap((name, seat) =>
+        name ? [{ seat: seat + 1, name }] : [],
+      ),
     })
   }
   return result
@@ -920,9 +1003,10 @@ export function nameListBox(
 }
 
 /** Grows the room 5 ft at a time until Auto-arrange fits every table. */
-export function enlargeRoomToFit(
-  plan: SeatingPlan,
-): { plan: SeatingPlan; unplaced: number } {
+export function enlargeRoomToFit(plan: SeatingPlan): {
+  plan: SeatingPlan
+  unplaced: number
+} {
   let width = plan.room.width
   let length = plan.room.length
   let last = autoArrange(plan)
@@ -962,13 +1046,17 @@ export function seatLabelLines(name: string): string[] {
     line = word
   }
   if (line) lines.push(line)
-  const shown = lines.slice(0, 2).map((item) =>
-    item.length > LABEL_LINE ? `${item.slice(0, LABEL_LINE - 1)}…` : item,
-  )
+  const shown = lines
+    .slice(0, 2)
+    .map((item) =>
+      item.length > LABEL_LINE ? `${item.slice(0, LABEL_LINE - 1)}…` : item,
+    )
   if (lines.length > 2) {
     const last = shown[1] ?? ''
     shown[1] =
-      last.length >= LABEL_LINE ? `${last.slice(0, LABEL_LINE - 1)}…` : `${last}…`
+      last.length >= LABEL_LINE
+        ? `${last.slice(0, LABEL_LINE - 1)}…`
+        : `${last}…`
   }
   return shown
 }
@@ -1042,12 +1130,17 @@ export function contentBox(plan: SeatingPlan): Box | null {
 
 function overlaps(a: Box, b: Box, gap: number): boolean {
   return (
-    a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.y0 < b.y1 + gap && b.y0 < a.y1 + gap
+    a.x0 < b.x1 + gap &&
+    b.x0 < a.x1 + gap &&
+    a.y0 < b.y1 + gap &&
+    b.y0 < a.y1 + gap
   )
 }
 
 function insideRoom(box: Box, room: FloorRoom): boolean {
-  return box.x0 >= 0 && box.y0 >= 0 && box.x1 <= room.width && box.y1 <= room.length
+  return (
+    box.x0 >= 0 && box.y0 >= 0 && box.x1 <= room.width && box.y1 <= room.length
+  )
 }
 
 /** Everything on the floor a new table must keep clear of. */
@@ -1063,7 +1156,10 @@ function obstacles(plan: SeatingPlan, ignoreTableId = ''): Box[] {
 }
 
 function fits(box: Box, room: FloorRoom, taken: Box[]): boolean {
-  return insideRoom(box, room) && taken.every((other) => !overlaps(box, other, AISLE))
+  return (
+    insideRoom(box, room) &&
+    taken.every((other) => !overlaps(box, other, AISLE))
+  )
 }
 
 /**
@@ -1377,7 +1473,9 @@ export function guestsAt(plan: SeatingPlan, tableId: string): string[] {
 function freeSeats(plan: SeatingPlan, table: SeatTable, ignore: Set<string>) {
   const used = new Set(
     Object.entries(plan.seats)
-      .filter(([guestId, spot]) => spot.tableId === table.id && !ignore.has(guestId))
+      .filter(
+        ([guestId, spot]) => spot.tableId === table.id && !ignore.has(guestId),
+      )
       .map(([, spot]) => spot.seat),
   )
   const free: number[] = []
@@ -1387,11 +1485,14 @@ function freeSeats(plan: SeatingPlan, table: SeatTable, ignore: Set<string>) {
   return free
 }
 
-type Change = { ok: true; plan: SeatingPlan } | { ok: false; error: string }
+type Change =
+  | { ok: true; plan: SeatingPlan; warning?: string }
+  | { ok: false; error: string }
 
 /**
  * Seats one guest. With `seat`, that exact seat; otherwise the first free one.
- * A full table refuses with a message that says so.
+ * A full table never refuses: it grows by a seat and the change carries a
+ * warning saying so, up to the plan's seat limit.
  */
 export function assignGuest(
   plan: SeatingPlan,
@@ -1405,7 +1506,10 @@ export function assignGuest(
   const free = freeSeats(plan, table, new Set([guestId]))
   if (seat !== undefined) {
     if (seat < 0 || seat >= table.seats) {
-      return { ok: false, error: `${tableLabel(table.name)} has no seat ${seat + 1}.` }
+      return {
+        ok: false,
+        error: `${tableLabel(table.name)} has no seat ${seat + 1}.`,
+      }
     }
     if (!free.includes(seat)) {
       return {
@@ -1414,21 +1518,45 @@ export function assignGuest(
       }
     }
   }
-  if (current?.tableId === tableId && seat === undefined) return { ok: true, plan }
+  if (current?.tableId === tableId && seat === undefined)
+    return { ok: true, plan }
   const chosen = seat ?? free[0]
   if (chosen === undefined) {
+    // Full: grow the table by one seat rather than refusing the guest.
+    if (table.seats >= MAX_SEATS) {
+      return {
+        ok: false,
+        error: `${tableLabel(table.name)} is full and already at the ${MAX_SEATS}-seat limit. Choose another table.`,
+      }
+    }
+    const grown = table.seats + 1
     return {
-      ok: false,
-      error: `${tableLabel(table.name)} is full (${table.seats} of ${table.seats} seats). Add a seat or choose another table.`,
+      ok: true,
+      warning: `${tableLabel(table.name)} was full (${table.seats} of ${table.seats}) — it now seats ${grown}. Check the table still fits the room.`,
+      plan: {
+        ...plan,
+        tables: plan.tables.map((item) =>
+          item.id === tableId ? { ...item, seats: grown } : item,
+        ),
+        seats: { ...plan.seats, [guestId]: { tableId, seat: table.seats } },
+      },
     }
   }
   return {
     ok: true,
-    plan: { ...plan, seats: { ...plan.seats, [guestId]: { tableId, seat: chosen } } },
+    plan: {
+      ...plan,
+      seats: { ...plan.seats, [guestId]: { tableId, seat: chosen } },
+    },
   }
 }
 
-/** Seats a whole party together, or refuses if the table cannot hold them all. */
+/**
+ * Seats a whole party together — the default way a party is seated. A table
+ * that cannot hold them all grows to fit (with a warning) instead of
+ * refusing, up to the plan's seat limit; splitting a party is done by
+ * moving individual guests afterwards.
+ */
 export function seatParty(
   plan: SeatingPlan,
   guestIds: string[],
@@ -1439,10 +1567,37 @@ export function seatParty(
   const moving = guestIds.filter((id) => plan.seats[id]?.tableId !== tableId)
   const free = freeSeats(plan, table, new Set(moving))
   if (moving.length > free.length) {
-    const left = free.length
+    const sitting = guestsAt(plan, tableId).filter(
+      (id) => !moving.includes(id),
+    ).length
+    const needed = sitting + moving.length
+    if (needed > MAX_SEATS) {
+      return {
+        ok: false,
+        error: `${tableLabel(table.name)} would need ${needed} seats, past the ${MAX_SEATS}-seat limit. Split the party or choose another table.`,
+      }
+    }
+    const extra = Array.from(
+      { length: needed - table.seats },
+      (_, index) => table.seats + index,
+    )
+    const seats = { ...plan.seats }
+    moving.forEach((guestId, index) => {
+      seats[guestId] = {
+        tableId,
+        seat: free[index] ?? extra[index - free.length] ?? 0,
+      }
+    })
     return {
-      ok: false,
-      error: `${tableLabel(table.name)} has ${left} free seat${left === 1 ? '' : 's'}, and this party needs ${moving.length}. Add seats or choose another table.`,
+      ok: true,
+      warning: `${tableLabel(table.name)} now seats ${needed} to hold the whole party. Check the table still fits the room.`,
+      plan: {
+        ...plan,
+        tables: plan.tables.map((item) =>
+          item.id === tableId ? { ...item, seats: needed } : item,
+        ),
+        seats,
+      },
     }
   }
   const seats = { ...plan.seats }
@@ -1486,7 +1641,9 @@ export function resizeTable(
     seats: { ...plan.seats },
   }
   const used = new Set(
-    sitting.map((id) => plan.seats[id]?.seat ?? -1).filter((seat) => seat < size),
+    sitting
+      .map((id) => plan.seats[id]?.seat ?? -1)
+      .filter((seat) => seat < size),
   )
   const open = Array.from({ length: size }, (_, seat) => seat).filter(
     (seat) => !used.has(seat),
@@ -1533,19 +1690,26 @@ export function validateSeating(
     return { ok: false, error: `Up to ${MAX_TABLES} tables fit on one plan.` }
   }
   if (plan.items.length > MAX_ITEMS) {
-    return { ok: false, error: `Up to ${MAX_ITEMS} room items fit on one plan.` }
+    return {
+      ok: false,
+      error: `Up to ${MAX_ITEMS} room items fit on one plan.`,
+    }
   }
   const problem = tableNameProblem(plan.tables)
   if (problem) return { ok: false, error: problem }
   const tables = new Map(plan.tables.map((table) => [table.id, table]))
-  const guests = new Set(seatableGuests(wedding).map((guest) => guest.id))
+  // Every guest still on the list keeps their seat through a save — even one
+  // who declined after being seated (their seat is flagged, not taken).
+  // Only a guest who has left the list altogether drops off.
+  const guests = new Set(
+    wedding.parties.flatMap((party) => party.guests.map((guest) => guest.id)),
+  )
   const taken = new Set<string>()
   const seats: Record<string, SeatSpot> = {}
   const misplaced: { guestId: string; tableId: string }[] = []
   let repaired = 0
   for (const [guestId, spot] of Object.entries(plan.seats)) {
     const table = tables.get(spot.tableId)
-    // A guest who stopped attending since the page loaded simply drops off.
     if (!guests.has(guestId)) continue
     if (!table) {
       repaired += 1
@@ -1576,7 +1740,10 @@ export function validateSeating(
     repaired,
     plan: {
       room: plan.room,
-      tables: plan.tables.map((table) => ({ ...table, name: table.name.trim() })),
+      tables: plan.tables.map((table) => ({
+        ...table,
+        name: table.name.trim(),
+      })),
       items: plan.items,
       seats,
       notices: plan.notices,
@@ -1584,10 +1751,18 @@ export function validateSeating(
   }
 }
 
+/** The notice id flagging a guest who declined but still holds a seat. */
+export function declinedSeatNoticeId(guestId: string): string {
+  return `declined-${guestId}`
+}
+
 /**
- * Takes anyone who is no longer confirmed attending off their seat, with a
- * notice for the couple. Returns whether anything changed so the caller knows
- * to save.
+ * Reconciles the plan with the latest replies on load. A guest who declined
+ * after being seated KEEPS the seat, flagged with a notice the couple acts
+ * on ("Declined after seating. Remove?") — never removed silently. A guest
+ * who left the list, or whose reply is simply no longer confirmed, comes
+ * off with a notice as before. Returns whether anything changed so the
+ * caller knows to save.
  */
 export function pruneSeating(
   plan: SeatingPlan,
@@ -1608,6 +1783,7 @@ export function pruneSeating(
   }
   const seats: Record<string, SeatSpot> = {}
   const notices: SeatingNotice[] = []
+  const flagged = new Set<string>()
   let changed = false
   const used = new Set<string>()
   for (const [guestId, spot] of Object.entries(plan.seats)) {
@@ -1617,30 +1793,50 @@ export function pruneSeating(
       changed = true
       continue
     }
+    const person = people.get(guestId)
+    if (person?.declined) {
+      // Declined after seating: the seat stays, flagged — the couple decides.
+      used.add(key)
+      seats[guestId] = spot
+      flagged.add(guestId)
+      const id = declinedSeatNoticeId(guestId)
+      if (!plan.notices.some((notice) => notice.id === id)) {
+        changed = true
+        notices.push({
+          id,
+          at: now,
+          text: `${person.name} declined after seating — they're still on ${tableLabel(table.name)}. Remove them from the table, or leave the seat as it is.`,
+        })
+      }
+      continue
+    }
     if (!attending.has(guestId)) {
       changed = true
-      const person = people.get(guestId)
       const where = tableLabel(table.name)
       notices.push({
         id: makeId(),
         at: now,
         text: !person
           ? `A guest who is no longer on the list was taken off ${where}.`
-          : person.declined
-            ? `${person.name} changed their RSVP to "Can't make it" and was taken off ${where}.`
-            : `${person.name} is no longer confirmed and was taken off ${where}.`,
+          : `${person.name} is no longer confirmed and was taken off ${where}.`,
       })
       continue
     }
     used.add(key)
     seats[guestId] = spot
   }
+  // Flags for guests who are coming again (or no longer seated) clear themselves.
+  const kept = plan.notices.filter((notice) => {
+    if (!notice.id.startsWith('declined-')) return true
+    return flagged.has(notice.id.slice('declined-'.length))
+  })
+  if (kept.length !== plan.notices.length) changed = true
   if (!changed) return { plan, changed: false }
   return {
     plan: {
       ...plan,
       seats,
-      notices: [...notices, ...plan.notices].slice(0, MAX_NOTICES),
+      notices: [...notices, ...kept].slice(0, MAX_NOTICES),
     },
     changed: true,
   }
@@ -1654,7 +1850,13 @@ export function seatingRows(
   table: SeatTable
   guests: { seat: number; guest: SeatableGuest }[]
 }[] {
-  const guests = new Map(seatableGuests(wedding).map((guest) => [guest.id, guest]))
+  // Declined guests who still hold a seat show on their table, flagged.
+  const guests = new Map(
+    [...seatableGuests(wedding), ...declinedGuests(wedding)].map((guest) => [
+      guest.id,
+      guest,
+    ]),
+  )
   return plan.tables.map((table) => ({
     table,
     guests: guestsAt(plan, table.id).flatMap((guestId) => {
@@ -1669,7 +1871,10 @@ export function seatingRows(
  * The seating chart for the venue: Table, Seat, Party, Guest, Child, Meal,
  * Event. Confirmed guests without a seat come last with the table left blank.
  */
-export function seatingChartCsv(plan: SeatingPlan, wedding: RsvpWedding): string {
+export function seatingChartCsv(
+  plan: SeatingPlan,
+  wedding: RsvpWedding,
+): string {
   const rows = [['Table', 'Seat', 'Party', 'Guest', 'Child', 'Meal', 'Event']]
   const seated = new Set<string>()
   for (const { table, guests } of seatingRows(plan, wedding)) {
@@ -1696,6 +1901,30 @@ export function seatingChartCsv(plan: SeatingPlan, wedding: RsvpWedding): string
       guest.isChild ? 'yes' : '',
       guest.meal,
       guest.events.join('; '),
+    ])
+  }
+  return toCsv(rows)
+}
+
+/**
+ * The escort-card list: every confirmed guest in alphabetical order with
+ * the table (and seat) they need to find. Guests still waiting for a seat
+ * come with the table left blank.
+ */
+export function escortCardCsv(plan: SeatingPlan, wedding: RsvpWedding): string {
+  const rows = [['Guest', 'Party', 'Table', 'Seat']]
+  const tables = new Map(plan.tables.map((table) => [table.id, table]))
+  const guests = seatableGuests(wedding)
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name))
+  for (const guest of guests) {
+    const spot = plan.seats[guest.id]
+    const table = spot ? tables.get(spot.tableId) : undefined
+    rows.push([
+      guest.name,
+      guest.partyName,
+      table ? tableLabel(table.name) : '',
+      spot && table ? String(spot.seat + 1) : '',
     ])
   }
   return toCsv(rows)

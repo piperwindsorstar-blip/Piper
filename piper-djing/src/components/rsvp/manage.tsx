@@ -1,19 +1,20 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import {
-  Armchair,
-  Ellipsis,
-  LayoutDashboard,
-  Users,
-  X,
-} from 'lucide-react'
+import { Armchair, Ellipsis, LayoutDashboard, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { priceLabel } from '../../lib/rsvp/model.ts'
+import {
+  countsAreFinal,
+  overviewNote,
+  priceLabel,
+  rsvpPhase,
+} from '../../lib/rsvp/model.ts'
+import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
   askRsvpQuestion,
   downloadRsvpCsv,
   emailRsvpInvitations,
+  lockRsvpFinalCount,
   requestRsvpSignIn,
   saveRsvpReplyEmail,
   saveRsvpSetup,
@@ -186,10 +187,7 @@ export function ManageShell({
             {data.wedding.email ? (
               <SignInLinkButton email={data.wedding.email} />
             ) : (
-              <Link
-                to="/rsvp/sign-in"
-                className="underline underline-offset-2"
-              >
+              <Link to="/rsvp/sign-in" className="underline underline-offset-2">
                 Email yourself a fresh sign-in link
               </Link>
             )}
@@ -349,7 +347,11 @@ function RepliesProgress({ data }: { data: ReadyManage }) {
           {` of ${stats.guests} replies in`}
         </span>
         {data.deadlineLabel ? (
-          <span>{`Reply by ${data.deadlineLabel}`}</span>
+          <span>
+            {rsvpPhase(data.wedding, data.today) === 'open'
+              ? `Reply by ${data.deadlineLabel}`
+              : `Deadline was ${data.deadlineLabel} — passed`}
+          </span>
         ) : null}
       </div>
       <div
@@ -482,17 +484,117 @@ function NextStep({ data }: { data: ReadyManage }) {
 
 /** Martin's note under the greeting, in his words, from the live counts. */
 function martinNote(data: ReadyManage): string {
+  return overviewNote(
+    data.stats,
+    rsvpPhase(data.wedding, data.today),
+    countsAreFinal(data.wedding, data.stats, data.today),
+  )
+}
+
+/**
+ * The permanent, quiet copy control for the one guest link — the same
+ * link (invite code inside it, in code mode) and the same copy behaviour
+ * as the step card's button.
+ */
+function CopyGuestLink({ data }: { data: ReadyManage }) {
+  const [copied, setCopied] = useState(false)
+  const shareLink =
+    data.wedding.accessMode === 'code'
+      ? `${data.publicLink}?code=${data.wedding.inviteCode}`
+      : data.publicLink
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-sm"
+      onClick={() => {
+        void navigator.clipboard
+          .writeText(shareLink)
+          .then(() => setCopied(true))
+      }}
+    >
+      {copied ? 'Copied' : 'Copy guest link'}
+    </button>
+  )
+}
+
+/**
+ * The post-deadline Overview: no more chasing. The counts lead — called
+ * "final" only once nobody is waiting or the couple locks them — and the
+ * two main actions are the caterer report and the seating chart. After
+ * the wedding the portal is read-only and this just says so, calmly.
+ */
+function FinalActions({ data }: { data: ReadyManage }) {
   const { stats } = data
-  if (stats.guests === 0) {
-    return "Hey, it's Martin. Start with your guest list below — each party gets one link to reply, and the answers land here as they come in."
-  }
-  const tail =
-    'The caterer numbers build themselves from here, and every song request lands in your wedding plan with me.'
-  const replied = stats.attending + stats.declined
-  if (stats.waitingParties === 0) {
-    return `Hey, it's Martin. Every party's in — ${replied} of your ${stats.guests} guests replied. ${tail}`
-  }
-  return `Hey, it's Martin. ${replied} of your ${stats.guests} guests are in — ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} left to chase. ${tail}`
+  const lock = useServerFn(lockRsvpFinalCount)
+  const router = useRouter()
+  const surface = useSurface()
+  const phase = rsvpPhase(data.wedding, data.today)
+  const after = phase === 'after'
+  const final = countsAreFinal(data.wedding, stats, data.today)
+  const pinkAction =
+    'inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]'
+  const ghostAction =
+    'inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold'
+  return (
+    <section
+      aria-label={after ? 'The wedding has happened' : 'Final counts'}
+      className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+    >
+      <p className="text-xs font-semibold tracking-[0.14em] text-[var(--pink)]">
+        {after
+          ? 'THE WEDDING HAS HAPPENED'
+          : final
+            ? 'FINAL COUNTS'
+            : 'DEADLINE PASSED'}
+      </p>
+      <h2 className="portal-display mt-1.5 text-2xl">
+        {after
+          ? 'These are the final counts'
+          : final
+            ? 'Counts are locked in'
+            : 'Counts so far — not final yet'}
+      </h2>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        {`${stats.attending} coming · ${stats.declined} can't make it`}
+        {stats.waitingParties > 0
+          ? ` · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply${final ? ' — counted as not coming' : ''}`
+          : ''}
+        .
+        {after
+          ? ' This portal is read-only now; the exports below still work.'
+          : !final
+            ? ' Mark replies on the Guests page, move the deadline in Events & questions, or lock the count as it stands.'
+            : ''}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link to="/rsvp/manage/exports" className={pinkAction}>
+          Caterer report
+        </Link>
+        <Link to="/rsvp/manage/seating" className={ghostAction}>
+          Seating chart
+        </Link>
+        {!after && !final ? (
+          <ActionButton
+            className={ghostAction}
+            busy="Locking…"
+            done="Locked"
+            surface={surface}
+            confirmMessage="Lock the final count? Anyone still waiting counts as not coming. Moving the deadline unlocks it again."
+            onRun={async (): Promise<RunResult> => {
+              const result = await lock()
+              if (result.ok) await router.invalidate()
+              return {
+                ok: result.ok,
+                message: result.ok ? 'Final count locked.' : result.error,
+              }
+            }}
+          >
+            Lock final count
+          </ActionButton>
+        ) : null}
+      </div>
+    </section>
+  )
 }
 
 export function Overview({ data }: { data: ReadyManage }) {
@@ -536,13 +638,16 @@ export function Overview({ data }: { data: ReadyManage }) {
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="portal-display text-4xl">{data.greeting}</h1>
-        <Link
-          to="/rsvp/$slug"
-          params={{ slug: data.wedding.slug }}
-          className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-sm"
-        >
-          View guest site →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <CopyGuestLink data={data} />
+          <Link
+            to="/rsvp/$slug"
+            params={{ slug: data.wedding.slug }}
+            className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-sm"
+          >
+            View guest site →
+          </Link>
+        </div>
       </div>
       <p className="mt-4 rounded-2xl border-l-4 border-[var(--pink)] bg-[var(--field)] px-4 py-3 text-sm">
         {martinNote(data)}
@@ -566,7 +671,8 @@ export function Overview({ data }: { data: ReadyManage }) {
               <p className="mt-1 text-4xl font-semibold">
                 {replied}
                 <span className="text-xl font-normal text-[var(--text-muted)]">
-                  {` of ${stats.guests ?? ''} guests`}</span>
+                  {` of ${stats.guests ?? ''} guests`}
+                </span>
               </p>
             </div>
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -583,7 +689,8 @@ export function Overview({ data }: { data: ReadyManage }) {
                 text={`${stats.waitingGuests} waiting · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`}
               />
             </ul>
-            {stats.waitingParties > 0 ? (
+            {stats.waitingParties > 0 &&
+            rsvpPhase(data.wedding, data.today) === 'open' ? (
               <Link
                 to="/rsvp/manage/guests"
                 className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
@@ -592,7 +699,11 @@ export function Overview({ data }: { data: ReadyManage }) {
               </Link>
             ) : null}
           </section>
-          <NextStep data={data} />
+          {rsvpPhase(data.wedding, data.today) === 'open' ? (
+            <NextStep data={data} />
+          ) : (
+            <FinalActions data={data} />
+          )}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h2 className="font-semibold">Latest replies</h2>
@@ -632,7 +743,8 @@ export function Overview({ data }: { data: ReadyManage }) {
                   <li key={event.id} className="flex justify-between gap-3">
                     <span>{event.name}</span>
                     <span className="shrink-0">
-                      {`${event.attending ?? ''} attending`}</span>
+                      {`${event.attending ?? ''} attending`}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -750,8 +862,8 @@ function AskQuestion({ questions }: { questions: ReadyManage['questions'] }) {
     >
       <h2 className="text-lg font-semibold">Stuck? Ask Martin.</h2>
       <p className="mt-1 text-sm text-[var(--text-muted)]">
-        Questions about your RSVP page — or the day itself. Martin reads
-        these himself.
+        Questions about your RSVP page — or the day itself. Martin reads these
+        himself.
       </p>
       <form
         className="mt-3 grid gap-3"
@@ -803,8 +915,8 @@ function AskQuestion({ questions }: { questions: ReadyManage['questions'] }) {
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-faint)]">
                   {question.repliedAt
-                    ? `Martin replied · ${askedWhen(question.repliedAt)}`
-                    : 'Martin replied'}
+                    ? `${replyAuthorLabel(question)} · ${askedWhen(question.repliedAt)}`
+                    : replyAuthorLabel(question)}
                 </p>
               </>
             ) : (
@@ -870,7 +982,19 @@ export function Guests({ data }: { data: ReadyManage }) {
         <EmailAllButton data={data} />
       </div>
       <p className="mt-4 rounded-2xl border-l-4 border-[var(--pink)] bg-[var(--field)] px-4 py-3 text-sm">
-        {counts.waiting > 0 ? (
+        {rsvpPhase(data.wedding, data.today) === 'after' ? (
+          <>
+            <strong>The wedding has happened.</strong>
+            {' This page is read-only now — the list below is the final one.'}
+          </>
+        ) : rsvpPhase(data.wedding, data.today) === 'final' ? (
+          <>
+            <strong>The reply deadline has passed.</strong>
+            {counts.waiting > 0
+              ? ` ${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still haven't replied — mark their replies on their cards, or leave them out. Reminders are off now.`
+              : " Everyone's in — nothing left to chase."}
+          </>
+        ) : counts.waiting > 0 ? (
           <>
             <strong>{`${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still to reply.`}</strong>
             {
@@ -881,7 +1005,7 @@ export function Guests({ data }: { data: ReadyManage }) {
           <>
             <strong>Everyone&apos;s replied.</strong>
             {
-              " Nothing left to chase — the list below is final unless someone updates their answer."
+              ' Nothing left to chase — the list below is final unless someone updates their answer.'
             }
           </>
         )}
@@ -934,11 +1058,15 @@ export function Guests({ data }: { data: ReadyManage }) {
           meals={mealsOf(data)}
           invited={data.invited}
           visiblePartyIds={visible.map((party) => party.id)}
-          reminder={{
-            allowed: data.reminderManual.allowed,
-            lastAt: data.reminderManual.lastAt,
-            waitingCount: counts.waiting,
-          }}
+          reminder={
+            rsvpPhase(data.wedding, data.today) === 'open'
+              ? {
+                  allowed: data.reminderManual.allowed,
+                  lastAt: data.reminderManual.lastAt,
+                  waitingCount: counts.waiting,
+                }
+              : undefined
+          }
         />
       </div>
       {visible.length === 0 ? (
@@ -948,8 +1076,8 @@ export function Guests({ data }: { data: ReadyManage }) {
       ) : null}
       <p className="mt-4 text-sm text-[var(--text-muted)]">
         Got an answer by phone or a paper card? Open the party and tap Mark
-        their reply — it counts everywhere (replies, meals, the caterer
-        report), and no email is sent.
+        their reply — it counts everywhere (replies, meals, the caterer report),
+        and no email is sent.
       </p>
     </div>
   )
@@ -1078,7 +1206,6 @@ export function Events({ data }: { data: ReadyManage }) {
   const [events, setEvents] = useState(data.wedding.events)
   const [deadline, setDeadline] = useState(data.wedding.deadline)
   const [caterer, setCaterer] = useState(data.wedding.catererDeadline)
-  const [lockAfter, setLock] = useState(data.wedding.lockAfterDeadline)
   const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
   const [editing, setEditing] = useState('')
   const original = new Set(data.wedding.events.map((item) => item.id))
@@ -1108,13 +1235,12 @@ export function Events({ data }: { data: ReadyManage }) {
     autosave.schedule({
       deadline,
       catererDeadline: caterer,
-      lockAfterDeadline: lockAfter,
       autoRemind,
       events,
     })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, deadline, caterer, lockAfter, autoRemind])
+  }, [events, deadline, caterer, autoRemind])
   // A change made just before leaving the page still saves.
   useEffect(() => () => autosave.flush(), [autosave.flush])
   function patchEvent(id: string, change: Partial<(typeof events)[number]>) {
@@ -1332,14 +1458,6 @@ export function Events({ data }: { data: ReadyManage }) {
             onChange={(event) => setRemind(event.target.checked)}
           />
         </label>
-        <label className="flex min-h-11 items-center justify-between">
-          Lock replies after deadline
-          <input
-            type="checkbox"
-            checked={lockAfter}
-            onChange={(event) => setLock(event.target.checked)}
-          />
-        </label>
         <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
           Changes save on their own.
           <SaveStatus phase={autosave.phase} error={autosave.error} />
@@ -1397,7 +1515,8 @@ export function Songs({ data }: { data: ReadyManage }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold">
-                    {`${index + 1}. `}{song.title}
+                    {`${index + 1}. `}
+                    {song.title}
                   </p>
                   <p className="text-sm text-[var(--text-muted)]">
                     {song.artist || 'Artist not given'}
@@ -1408,7 +1527,8 @@ export function Songs({ data }: { data: ReadyManage }) {
                 </p>
               </div>
               {song.who ? (
-                <p className="mt-1 text-sm text-[var(--text-faint)]">{`Asked by ${song.who ?? ''}`}
+                <p className="mt-1 text-sm text-[var(--text-faint)]">
+                  {`Asked by ${song.who ?? ''}`}
                 </p>
               ) : null}
               <div
@@ -1497,12 +1617,15 @@ export function Exports({
   const [testNote, setTestNote] = useState('')
   const today = data.wedding.eventDate || 'rsvp'
   async function grab(
-    kind: 'caterer' | 'songs' | 'guests' | 'seating' | 'timeline',
+    kind: 'caterer' | 'songs' | 'guests' | 'seating' | 'escort' | 'timeline',
     name: string,
   ) {
     const body = await load({ data: { kind } })
     if (body)
       downloadText(`${name}-${today}.csv`, body, 'text/csv;charset=utf-8')
+    // A caterer download stamps the wedding's last-export time; refresh so
+    // the "last downloaded" line and the change marker stay truthful.
+    if (kind === 'caterer') await router.invalidate()
   }
   return (
     <div>
@@ -1566,19 +1689,37 @@ export function Exports({
             onPrint={sheets.seating ? () => setSeatingPrint(true) : undefined}
           />
           <ExportCard
+            title="Escort cards list"
+            body="Every confirmed guest A–Z with their table and seat — for escort cards and the door."
+            onClick={() => void grab('escort', 'escort-cards')}
+          />
+          <ExportCard
             title="Timeline"
             body="Every moment of the day, private ones included, for you and the DJ"
             onClick={() => void grab('timeline', 'timeline')}
             onPrint={sheets.timeline ? () => print('timeline') : undefined}
           />
         </div>
-        <p className="mt-4 text-sm text-[var(--text-muted)]">
-          {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — the reminder button is on `}
-          <Link to="/rsvp/manage/guests" className="underline">
-            Guests &amp; parties
-          </Link>
-          {', on each waiting party\'s card. The automatic note goes out 7 days before the deadline.'}
-        </p>
+        {data.wedding.lastCatererExportAt ? (
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
+            {`Caterer report last downloaded ${shortWhen(data.wedding.lastCatererExportAt)}. In the next download, any party that replied since then is marked "Changed since last export: Yes" — and the mark clears on the download after that.`}
+          </p>
+        ) : null}
+        {rsvpPhase(data.wedding, data.today) === 'open' ? (
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
+            {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — the reminder button is on `}
+            <Link to="/rsvp/manage/guests" className="underline">
+              Guests &amp; parties
+            </Link>
+            {
+              ", on each waiting party's card. The automatic note goes out 7 days before the deadline."
+            }
+          </p>
+        ) : (
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
+            The reply deadline has passed, so reminders are off.
+          </p>
+        )}
         <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <h2 className="font-semibold">Send me a test</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -1733,6 +1874,7 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [inviteCode, setCode] = useState(data.wedding.inviteCode)
   const [showContact, setShow] = useState(data.wedding.showContact)
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
+  const [photoAlbumUrl, setAlbumUrl] = useState(data.wedding.photoAlbumUrl)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save({ data: payload })
@@ -1755,10 +1897,16 @@ export function Settings({ data }: { data: ReadyManage }) {
       autosave.hold('Add an invite code, or pick another way in.')
       return
     }
-    autosave.schedule({ accessMode, inviteCode, showContact, contactPhone })
+    autosave.schedule({
+      accessMode,
+      inviteCode,
+      showContact,
+      contactPhone,
+      photoAlbumUrl,
+    })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessMode, inviteCode, showContact, contactPhone])
+  }, [accessMode, inviteCode, showContact, contactPhone, photoAlbumUrl])
   useEffect(() => () => autosave.flush(), [autosave.flush])
   return (
     <form
@@ -1865,6 +2013,25 @@ export function Settings({ data }: { data: ReadyManage }) {
             value={contactPhone}
             onChange={(event) => setPhone(event.target.value)}
           />
+        </label>
+      ) : null}
+      {data.wedding.priceKind === 'piper' ? (
+        <label className="text-sm" htmlFor="photo-album">
+          Guest photo album link
+          <input
+            id="photo-album"
+            className={`${rsvpField} mt-1`}
+            type="url"
+            placeholder="https://…"
+            value={photoAlbumUrl}
+            onChange={(event) => setAlbumUrl(event.target.value)}
+          />
+          <span className="mt-1 block text-[var(--text-muted)]">
+            Guest photos are part of your booking. Paste the album link
+            Martin set up for you, and after the wedding your guest page
+            points everyone to it. Leave it empty and the page points
+            guests to your printed QR code instead.
+          </span>
         </label>
       ) : null}
       <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">

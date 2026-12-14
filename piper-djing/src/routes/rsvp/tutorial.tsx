@@ -10,7 +10,7 @@ export const Route = createFileRoute('/rsvp/tutorial')({
 
 /* The nine-lesson tutorial Martin approved from the mockup on Nov 26, 2026:
    every lesson pairs the same graphic the video opens on with plain steps
-   and a narrated video under a minute. Public on purpose — it teaches
+   and a short narrated video. Public on purpose — it teaches
    couples and shows buyers how the product works. Re-presented Dec 14, 2026
    in the couples portal tutorial's dark style (numbered rows, prev/next),
    same lessons, titles, blurbs and lengths. */
@@ -25,7 +25,7 @@ const LESSONS: {
     n: 1,
     title: 'Getting in',
     blurb: 'Your email link is your key. No password, ever.',
-    length: '0:33',
+    length: '0:53',
     steps: [
       <>
         Open the <strong>sign-in link</strong> in your welcome email — it works
@@ -45,7 +45,7 @@ const LESSONS: {
     n: 2,
     title: 'Add your guests',
     blurb: 'Paste your list, one party per line.',
-    length: '0:38',
+    length: '0:43',
     steps: [
       <>
         <strong>Paste your list</strong> — one party per line, commas between
@@ -64,7 +64,7 @@ const LESSONS: {
     n: 3,
     title: 'Dinner choices',
     blurb: 'The meals your guests pick from.',
-    length: '0:32',
+    length: '0:50',
     steps: [
       <>
         Find <strong>Meal options</strong> at the bottom of the guest list card.
@@ -82,7 +82,7 @@ const LESSONS: {
     n: 4,
     title: 'Share your link',
     blurb: 'One link for everyone. The code rides inside it.',
-    length: '0:39',
+    length: '0:59',
     steps: [
       <>
         On the Overview, the <strong>Share your link</strong> step: tap{' '}
@@ -102,7 +102,7 @@ const LESSONS: {
     n: 5,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '0:30',
+    length: '1:19',
     steps: [
       <>
         The Overview shows <strong>who's coming</strong>, who's declined, and
@@ -121,7 +121,7 @@ const LESSONS: {
     n: 6,
     title: 'Mark a reply by hand',
     blurb: 'For answers that arrive by phone or paper.',
-    length: '0:35',
+    length: '1:01',
     steps: [
       <>
         Open the party's card.
@@ -139,7 +139,7 @@ const LESSONS: {
     n: 7,
     title: 'Seat everyone',
     blurb: 'Drag names onto tables until it feels right.',
-    length: '0:35',
+    length: '1:20',
     steps: [
       <>
         <strong>Drag each name onto a table</strong> — on a phone, press and
@@ -159,7 +159,7 @@ const LESSONS: {
     n: 8,
     title: 'Caterer numbers',
     blurb: 'One report with every count your caterer needs.',
-    length: '0:33',
+    length: '1:15',
     steps: [
       <>
         Open <strong>Exports</strong> and download the{' '}
@@ -179,7 +179,7 @@ const LESSONS: {
     n: 9,
     title: 'What your guests see',
     blurb: "Find your name, tap your meal, send. Show them it's easy.",
-    length: '0:36',
+    length: '0:40',
     steps: [
       <>
         They tap your link and <strong>find their own name</strong> — no
@@ -217,7 +217,7 @@ function RsvpTutorial() {
           Your RSVP, step by step.
         </h1>
         <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
-          Nine short lessons, each under a minute — a picture, three plain
+          Nine short lessons, each a minute or so — a picture, three plain
           steps, and a narrated video. Watch them in order the first time;
           after that, jump to the one you need.
         </p>

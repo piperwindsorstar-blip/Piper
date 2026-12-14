@@ -15,6 +15,7 @@ import type { RunResult } from '../../components/action-button.tsx'
 import { priceLabel } from '../../lib/rsvp/model.ts'
 import {
   createRsvpByHand,
+  createRsvpFixture,
   createSampleRsvp,
   getRsvpDailyStatus,
   getRsvpDesk,
@@ -31,7 +32,10 @@ export const Route = createFileRoute('/desk/rsvp')({
   codeSplitGroupings: [['loader', 'component']],
   head: () => deskHead('RSVP · DJ Piper P'),
   loader: async () => {
-    const [rows, daily] = await Promise.all([getRsvpDesk(), getRsvpDailyStatus()])
+    const [rows, daily] = await Promise.all([
+      getRsvpDesk(),
+      getRsvpDailyStatus(),
+    ])
     return { rows, daily }
   },
   component: RsvpDesk,
@@ -40,6 +44,7 @@ export const Route = createFileRoute('/desk/rsvp')({
 function RsvpDesk() {
   const { rows, daily } = Route.useLoaderData()
   const sample = useServerFn(createSampleRsvp)
+  const fixture = useServerFn(createRsvpFixture)
   const open = useServerFn(openRsvpDesk)
   const signInLink = useServerFn(makeRsvpSignInLink)
   const [copiedFor, setCopiedFor] = useState('')
@@ -51,8 +56,8 @@ function RsvpDesk() {
     <div className="grid gap-6">
       <DeskTitle kicker="RSVP" title="Wedding RSVPs">
         Free for a Piper couple (deposit in) and $79 for anyone else, plus a 3%
-        card fee when bought by card on /rsvp. Sites you make here are free. The guest
-        link starts with /rsvp.
+        card fee when bought by card on /rsvp. Sites you make here are free. The
+        guest link starts with /rsvp.
       </DeskTitle>
       <div className="flex flex-wrap gap-2">
         <button
@@ -75,6 +80,33 @@ function RsvpDesk() {
           Public page
         </Link>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-white/60">Review fixtures:</span>
+        {(
+          [
+            ['waiting', 'Mostly waiting'],
+            ['deadline', 'Deadline passed'],
+            ['after', 'Day after the wedding'],
+          ] as const
+        ).map(([kind, label]) => (
+          <button
+            key={kind}
+            type="button"
+            className={deskGhost}
+            onClick={() => {
+              void fixture({ data: { kind } }).then(async (result) => {
+                if (!result.ok) {
+                  setNotice('That fixture could not open. Try again.')
+                  return
+                }
+                await router.navigate({ to: '/rsvp/manage' })
+              })
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
       <p className="text-sm text-white/60">
         {daily
@@ -96,7 +128,9 @@ function RsvpDesk() {
               <p className="font-semibold">{row.couple}</p>
               <p className="text-sm text-white/60">
                 {`${row.path ?? ''} · ${priceLabel(row.cents) ?? ''} · ${row.paid ? 'Paid' : 'Due'}`}
-                {row.sample ? ' · Sample' : ''}{` · ${row.parties ?? ''} parties`}</p>
+                {row.sample ? ' · Sample' : ''}
+                {` · ${row.parties ?? ''} parties`}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -116,19 +150,25 @@ function RsvpDesk() {
                   className={deskGhost}
                   title="A link that signs them in for one day. Text it to the couple."
                   onClick={() => {
-                    void signInLink({ data: { slug: row.slug } }).then(async (result) => {
-                      if (!result.ok) {
-                        setNotice('The sign-in link could not be made.')
-                        return
-                      }
-                      try {
-                        await navigator.clipboard.writeText(result.url)
-                        setCopiedFor(row.slug)
-                        setNotice(`Sign-in link for ${row.couple} copied. It works for one day.`)
-                      } catch {
-                        setNotice(`Sign-in link for ${row.couple}: ${result.url}`)
-                      }
-                    })
+                    void signInLink({ data: { slug: row.slug } }).then(
+                      async (result) => {
+                        if (!result.ok) {
+                          setNotice('The sign-in link could not be made.')
+                          return
+                        }
+                        try {
+                          await navigator.clipboard.writeText(result.url)
+                          setCopiedFor(row.slug)
+                          setNotice(
+                            `Sign-in link for ${row.couple} copied. It works for one day.`,
+                          )
+                        } catch {
+                          setNotice(
+                            `Sign-in link for ${row.couple}: ${result.url}`,
+                          )
+                        }
+                      },
+                    )
                   }}
                 >
                   {copiedFor === row.slug ? 'Link copied' : 'Copy sign-in link'}
@@ -183,7 +223,8 @@ function DeskTimeline({
   return (
     <details className="w-full">
       <summary className="min-h-11 cursor-pointer py-2 text-sm text-white/70">
-        Timeline · {moments.length === 0 ? 'not started' : `${moments.length} moments`}
+        Timeline ·{' '}
+        {moments.length === 0 ? 'not started' : `${moments.length} moments`}
       </summary>
       {moments.length === 0 ? (
         <p className="pb-2 text-sm text-white/50">

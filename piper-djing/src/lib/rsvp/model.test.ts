@@ -15,14 +15,16 @@ import {
   coupleSlug,
   findParty,
   foldName,
+  guestPhotosIncluded,
   invitedEvents,
+  isPastDeadline,
   noteLookup,
   overviewStats,
   partiesToRemind,
   partiesWaiting,
   parseWedding,
+  photoAlbumHref,
   quoteRsvp,
-  repliesLocked,
   rsvpPath,
   songRows,
   splitSong,
@@ -195,7 +197,7 @@ describe('rsvp household', () => {
     assert.deepEqual(names, ['Ceremony & reception', 'Sunday brunch'])
   })
 
-  it('saves one household, drops a plus-one, and locks after the deadline', () => {
+  it('saves one household, drops a plus-one, and stays open after the deadline', () => {
     const wedding = sampleWedding()
     const removed = applyHousehold(wedding, 'miller', {
       email: 'liz.miller@example.com',
@@ -221,7 +223,9 @@ describe('rsvp household', () => {
       false,
     )
     assert.equal(removed.party.note, 'See you there')
-    const locked = applyHousehold(wedding, 'miller', {
+    // After the deadline the form stays open: a late save is accepted, and
+    // isPastDeadline still reports the date state for the screens that ask.
+    const late = applyHousehold(wedding, 'miller', {
       email: '',
       note: '',
       final: false,
@@ -231,8 +235,8 @@ describe('rsvp household', () => {
       removePlusOneIds: [],
       addPlusOne: null,
     })
-    assert.equal(locked.ok, false)
-    assert.equal(repliesLocked(wedding, '2027-05-09'), true)
+    assert.equal(late.ok, true)
+    assert.equal(isPastDeadline(wedding, '2027-05-09'), true)
   })
 
   it('asks for dinner before a final reply', () => {
@@ -540,5 +544,45 @@ describe('rsvp songs, mail, and csv', () => {
     assert.equal(stats.attending, 6)
     assert.equal(stats.declined, 1)
     assert.equal(stats.waitingGuests, 1)
+  })
+})
+
+describe('rsvp guest photos', () => {
+  it('comes with a Piper booking and never with a standalone RSVP', () => {
+    const booked = sampleWedding()
+    assert.equal(booked.priceKind, 'piper')
+    assert.equal(guestPhotosIncluded(booked), true)
+    assert.equal(
+      guestPhotosIncluded({ ...booked, priceKind: 'standalone' }),
+      false,
+    )
+  })
+
+  it('keeps the album link through a save/load round trip', () => {
+    const wedding = sampleWedding()
+    wedding.photoAlbumUrl = 'https://hitchpics.example/album/sarah-michael'
+    const parsed = parseWedding(
+      JSON.parse(JSON.stringify(wedding)),
+      wedding.slug,
+    )
+    assert.equal(
+      parsed?.photoAlbumUrl,
+      'https://hitchpics.example/album/sarah-michael',
+    )
+    // Weddings saved before the field existed read back with no link.
+    const legacy = JSON.parse(JSON.stringify(sampleWedding()))
+    delete legacy.photoAlbumUrl
+    assert.equal(parseWedding(legacy, legacy.slug)?.photoAlbumUrl, '')
+  })
+
+  it('only offers a real web address as the album link', () => {
+    const wedding = sampleWedding()
+    assert.equal(photoAlbumHref(wedding), '')
+    wedding.photoAlbumUrl = '  https://hitchpics.example/album  '
+    assert.equal(photoAlbumHref(wedding), 'https://hitchpics.example/album')
+    wedding.photoAlbumUrl = 'not a link'
+    assert.equal(photoAlbumHref(wedding), '')
+    wedding.photoAlbumUrl = 'javascript:alert(1)'
+    assert.equal(photoAlbumHref(wedding), '')
   })
 })

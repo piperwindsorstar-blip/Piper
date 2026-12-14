@@ -15,7 +15,6 @@ const SAMPLE: RsvpWedding = {
   inviteCode: 'SM2027',
   showContact: true,
   contactPhone: '519-555-0142',
-  lockAfterDeadline: true,
   autoRemind: true,
   priceCents: 0,
   priceKind: 'piper',
@@ -28,6 +27,7 @@ const SAMPLE: RsvpWedding = {
   monogram: true,
   envelope: true,
   bookingSlug: '',
+  photoAlbumUrl: '',
   replyEmail: 'sarah.m@example.com',
   sample: true,
   notes: [
@@ -95,6 +95,9 @@ const SAMPLE: RsvpWedding = {
       token: 'miller',
       lastRepliedAt: '2026-10-11T22:00:00.000Z',
       phoneReply: false,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       seatingNote: '',
       gettingHome: '',
       plusOneAllowed: true,
@@ -174,6 +177,9 @@ const SAMPLE: RsvpWedding = {
       token: 'okafor',
       lastRepliedAt: '2026-10-11T20:00:00.000Z',
       phoneReply: false,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       seatingNote: '',
       gettingHome: '',
       plusOneAllowed: false,
@@ -221,6 +227,9 @@ const SAMPLE: RsvpWedding = {
       token: 'thompson',
       lastRepliedAt: '',
       phoneReply: false,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       seatingNote: '',
       gettingHome: '',
       plusOneAllowed: true,
@@ -252,6 +261,9 @@ const SAMPLE: RsvpWedding = {
       token: 'rose',
       lastRepliedAt: '2026-10-10T15:00:00.000Z',
       phoneReply: true,
+      replyOverwroteHandMarkAt: '',
+      handMarkSnapshot: null,
+      lateReplyAt: '',
       seatingNote: '',
       gettingHome: '',
       plusOneAllowed: false,
@@ -315,9 +327,76 @@ const SAMPLE: RsvpWedding = {
   remindedIds: [],
   remindedManualAt: '',
   invitedAllAt: '',
+  lastCatererExportAt: '',
+  countsLockedAt: '',
   deadlineSummaryOn: '',
 }
 
 export function sampleWedding(): RsvpWedding {
   return structuredClone(SAMPLE)
+}
+
+/**
+ * Review fixtures: states the live sample cannot show, with their dates
+ * pinned so the state holds on any day the local build is opened after
+ * October 2026. Each is a separate wedding the desk can create on demand
+ * (see ensureFixtureRsvp), so the review screenshots can be taken from the
+ * real portal: sign in as the fixture couple from the desk list.
+ */
+
+/** (a) Guests added, almost nobody has replied — the waiting state. */
+export function waitingWedding(): RsvpWedding {
+  const wedding = sampleWedding()
+  wedding.slug = 'alex-and-jordan-waiting'
+  wedding.partnerOne = 'Alex'
+  wedding.partnerTwo = 'Jordan'
+  for (const party of wedding.parties) {
+    if (party.id === 'miller') continue // one reply in, the rest waiting
+    party.lastRepliedAt = ''
+    party.phoneReply = false
+    for (const guest of party.guests) guest.replies = {}
+  }
+  return wedding
+}
+
+/** (b) The RSVP deadline (Oct 1, 2026) has passed; one party never replied. */
+export function pastDeadlineWedding(): RsvpWedding {
+  const wedding = sampleWedding()
+  wedding.slug = 'alex-and-jordan-deadline'
+  wedding.partnerOne = 'Alex'
+  wedding.partnerTwo = 'Jordan'
+  wedding.eventDate = '2026-11-14'
+  wedding.deadline = '2026-10-01'
+  wedding.catererDeadline = '2026-10-29'
+  return wedding
+}
+
+/**
+ * (c) The day after the wedding (Oct 10, 2026): the portal is read-only
+ * and the guest page has closed. The pinned date is the date override —
+ * every screen works out its state from today against these dates.
+ */
+export function dayAfterWedding(): RsvpWedding {
+  const wedding = sampleWedding()
+  wedding.slug = 'alex-and-jordan-after'
+  wedding.partnerOne = 'Alex'
+  wedding.partnerTwo = 'Jordan'
+  wedding.eventDate = '2026-10-10'
+  wedding.deadline = '2026-09-19'
+  wedding.catererDeadline = '2026-09-26'
+  return wedding
+}
+
+export const FIXTURE_SLUGS = {
+  waiting: 'alex-and-jordan-waiting',
+  deadline: 'alex-and-jordan-deadline',
+  after: 'alex-and-jordan-after',
+} as const
+
+export type RsvpFixtureKind = keyof typeof FIXTURE_SLUGS
+
+export function fixtureWedding(kind: RsvpFixtureKind): RsvpWedding {
+  if (kind === 'waiting') return waitingWedding()
+  if (kind === 'deadline') return pastDeadlineWedding()
+  return dayAfterWedding()
 }

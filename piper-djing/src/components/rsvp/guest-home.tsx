@@ -54,6 +54,47 @@ export function GuestHome({
       </RsvpFrame>
     )
   }
+  if (data.afterWedding) {
+    return (
+      <RsvpFrame>
+        <RsvpHeader />
+        <p className="text-xs tracking-[0.18em] text-[var(--text-muted)]">
+          RSVP
+        </p>
+        <h1 className="portal-display mt-3 text-4xl">{data.couple}</h1>
+        <p className="mt-3 text-[var(--text-muted)]">
+          {data.dateLabel}
+          <br />
+          {data.venue}
+        </p>
+        <p className="mt-4 text-[var(--text-muted)]">
+          The wedding has happened — thank you for celebrating with{' '}
+          {data.couple}. Replies are closed now.
+        </p>
+        {data.guestPhotos ? (
+          <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h2 className="portal-display text-2xl">Got photos from the day?</h2>
+            <p className="mt-2 text-[var(--text-muted)]">
+              {data.couple} would love to see the day through your eyes.
+              {data.photoAlbumUrl
+                ? ' Add yours to their guest album — just your name, no app and no sign-up.'
+                : ' Use the photo QR code from the wedding to add yours — just your name, no app and no sign-up. The album stays up for a year.'}
+            </p>
+            {data.photoAlbumUrl ? (
+              <a
+                href={data.photoAlbumUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={`${rsvpButton} mt-4`}
+              >
+                Share your photos
+              </a>
+            ) : null}
+          </section>
+        ) : null}
+      </RsvpFrame>
+    )
+  }
   if (data.entry === 'code')
     return <CodeGate slug={data.slug} home={data} autoCode={autoCode} />
   if (data.entry === 'find') return <FindInvitation slug={data.slug} />
@@ -147,7 +188,8 @@ function CodeGate({
         </button>
       </form>
       {home.showContact && home.contactPhone ? (
-        <p className="mt-6 text-center text-sm text-[var(--text-muted)]">{`Trouble getting in? Text ${home.contactName ?? ''} at ${home.contactPhone ?? ''}`}
+        <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
+          {`Trouble getting in? Text ${home.contactName ?? ''} at ${home.contactPhone ?? ''}`}
         </p>
       ) : null}
     </RsvpFrame>
@@ -367,7 +409,8 @@ export function FindInvitation({
           <a
             className={`${rsvpGhost} mt-4`}
             href={`sms:${contact.phone.replace(/[^\d+]/g, '')}`}
-          >{`Text ${contact.name || 'the couple'} at ${contact.phone ?? ''}`}
+          >
+            {`Text ${contact.name || 'the couple'} at ${contact.phone ?? ''}`}
           </a>
         ) : (
           <Link
