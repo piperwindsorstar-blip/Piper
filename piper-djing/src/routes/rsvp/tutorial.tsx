@@ -1,9 +1,6 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { DateCalendarDialog } from '../../components/weddings/date-calendar.tsx'
-import { DateDraftProvider } from '../../components/weddings/date-draft.tsx'
-import { Header } from '../../components/weddings/header.tsx'
-import { SiteFooter } from '../../components/weddings/site-footer.tsx'
+import { RsvpLogo } from '../../components/rsvp/shell.tsx'
 import { rsvpHead } from '../../lib/rsvp/head.ts'
 
 export const Route = createFileRoute('/rsvp/tutorial')({
@@ -14,7 +11,9 @@ export const Route = createFileRoute('/rsvp/tutorial')({
 /* The nine-lesson tutorial Martin approved from the mockup on Nov 26, 2026:
    every lesson pairs the same graphic the video opens on with plain steps
    and a narrated video under a minute. Public on purpose — it teaches
-   couples and shows buyers how the product works. */
+   couples and shows buyers how the product works. Re-presented Dec 14, 2026
+   in the couples portal tutorial's dark style (numbered rows, prev/next),
+   same lessons, titles, blurbs and lengths. */
 const LESSONS: {
   n: number
   title: string
@@ -86,7 +85,8 @@ const LESSONS: {
     length: '0:39',
     steps: [
       <>
-        On the Overview, step 2: tap <strong>Copy guest link</strong>.
+        On the Overview, the <strong>Share your link</strong> step: tap{' '}
+        <strong>Copy guest link</strong>.
       </>,
       <>
         Send it anywhere — wedding website, texts, email.{' '}
@@ -124,7 +124,7 @@ const LESSONS: {
     length: '0:35',
     steps: [
       <>
-        Open the party's card and tap <strong>More for this party</strong>.
+        Open the party's card.
       </>,
       <>
         Open <strong>Mark their reply</strong> — set each person attending or
@@ -198,132 +198,164 @@ const LESSONS: {
 
 function RsvpTutorial() {
   return (
-    <DateDraftProvider>
-      <div className="weddings min-h-screen overflow-x-clip bg-paper font-sans text-ink">
-        <Header sectionBase="/weddings" />
-        <DateCalendarDialog />
-        <main className="bg-white text-[#1a1816]">
-          <div className="mx-auto w-full max-w-[880px] px-5 py-16">
-            <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
-              RSVP by DJ Piper P · Tutorial
-            </p>
-            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance md:text-6xl">
-              Your RSVP, <span className="text-[#ff007f]">step by step.</span>
-            </h1>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
-              Nine short lessons. Each one has a picture, plain steps, and a
-              video under a minute. Watch them in order the first time — after
-              that, jump to the one you need.
-            </p>
+    <div
+      className="portal min-h-screen"
+      style={{
+        backgroundImage:
+          'radial-gradient(ellipse at left, #2A1220 0%, #0D0D0D 55%)',
+      }}
+    >
+      <div className="mx-auto w-full max-w-[880px] px-5 py-10">
+        <div className="flex items-center justify-between gap-3">
+          <RsvpLogo className="h-9 w-auto" />
+          <p className="text-sm text-[var(--text-muted)]">RSVP Tutorial</p>
+        </div>
+        <p className="mt-10 text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+          Tutorial
+        </p>
+        <h1 className="portal-display mt-3 text-[32px] leading-[1.02] min-[1024px]:text-[52px]">
+          Your RSVP, step by step.
+        </h1>
+        <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
+          Nine short lessons, each under a minute — a picture, three plain
+          steps, and a narrated video. Watch them in order the first time;
+          after that, jump to the one you need.
+        </p>
+        <a
+          href="#lesson-1"
+          className="mt-6 flex min-h-[54px] items-center justify-center rounded-full bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[640px]:inline-flex"
+        >
+          Start with lesson 1
+        </a>
 
-            <nav
-              aria-label="Lessons"
-              className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        <nav aria-label="Lessons" className="mt-8 grid gap-3">
+          {LESSONS.map((lesson) => (
+            <a
+              key={lesson.n}
+              href={`#lesson-${lesson.n}`}
+              className="flex items-center gap-4 rounded-[18px] border-[1.5px] border-[var(--border)] bg-[var(--surface)] px-4 py-4"
             >
-              {LESSONS.map((lesson) => (
-                <a
-                  key={lesson.n}
-                  href={`#lesson-${lesson.n}`}
-                  className={
-                    lesson.n === 9
-                      ? 'rounded-[4px] bg-[#1a1816] p-5 text-[#f4f1ec] transition hover:opacity-90'
-                      : 'rounded-[4px] border border-[#e3ddd4] bg-white p-5 transition hover:border-[#ff007f]'
-                  }
-                >
-                  <p className="text-sm font-extrabold text-[#ff007f]">
-                    {lesson.n === 9 ? 'FOR GUESTS' : lesson.n}
-                  </p>
-                  <p className="mt-1.5 font-display text-lg font-extrabold tracking-tight">
-                    {lesson.title}
-                  </p>
-                  <p
-                    className={`mt-1 text-sm leading-relaxed ${lesson.n === 9 ? 'text-[#b9b2a6]' : 'text-[#6f6a64]'}`}
-                  >
-                    {lesson.blurb}
-                  </p>
-                </a>
-              ))}
-            </nav>
-
-            {LESSONS.map((lesson) => (
-              <section
-                key={lesson.n}
-                id={`lesson-${lesson.n}`}
-                aria-labelledby={`lesson-${lesson.n}-title`}
-                className="mt-16 scroll-mt-6 border-t border-[#e3ddd4] pt-10"
-              >
-                <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
-                  {lesson.n === 9
-                    ? 'For guests'
-                    : `Lesson ${lesson.n} of 9`}
-                </p>
-                <h2
-                  id={`lesson-${lesson.n}-title`}
-                  className="mt-2 font-display text-3xl font-extrabold tracking-tight md:text-4xl"
-                >
+              <span className="portal-display text-[22px] text-[var(--pink)]">
+                {lesson.n}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-bold">
                   {lesson.title}
-                </h2>
-                <img
-                  src={`/tutorial/lesson-${lesson.n}.png`}
-                  alt={`The ${lesson.title} screen, with the key parts marked`}
-                  className="mt-6 w-full rounded-[4px] border border-[#e3ddd4]"
-                  loading="lazy"
-                />
-                <div className="mt-7 grid items-start gap-7 md:grid-cols-2">
-                  <ol className="grid gap-4">
-                    {lesson.steps.map((step, i) => (
-                      <li key={i} className="flex gap-3 leading-relaxed">
-                        <span
-                          aria-hidden
-                          className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[#ff007f] text-sm font-bold text-white"
-                        >
-                          {i + 1}
-                        </span>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <div>
-                    <video
-                      controls
-                      preload="none"
-                      poster={`/tutorial/lesson-${lesson.n}.png`}
-                      className="aspect-video w-full rounded-[4px] bg-[#1a1816]"
-                    >
-                      <source
-                        src={`/tutorial/lesson-${lesson.n}.mp4`}
-                        type="video/mp4"
-                      />
-                    </video>
-                    <p className="mt-2 text-sm text-[#6f6a64]">
-                      Watch: {lesson.title} · {lesson.length} · with narration
-                    </p>
-                  </div>
-                </div>
-              </section>
-            ))}
+                </span>
+                <span className="mt-0.5 block text-sm text-[var(--text-muted)]">
+                  {lesson.blurb}
+                </span>
+              </span>
+              <span className="text-[13px] font-bold text-[var(--text-faint)]">
+                {lesson.length}
+              </span>
+            </a>
+          ))}
+        </nav>
 
-            <section className="mt-16 bg-[#1a1816] px-7 py-8 text-[#f4f1ec]">
-              <h2 className="font-display text-3xl font-extrabold tracking-tight">
-                Don't have your RSVP yet?
+        {LESSONS.map((lesson) => {
+          const prev = LESSONS[lesson.n - 2]
+          const next = LESSONS[lesson.n]
+          return (
+            <section
+              key={lesson.n}
+              id={`lesson-${lesson.n}`}
+              aria-labelledby={`lesson-${lesson.n}-title`}
+              className="mt-14 scroll-mt-6 border-t border-[var(--border)] pt-8"
+            >
+              <p className="text-[12px] font-bold tracking-[0.18em] text-[var(--pink)] uppercase">
+                {`Lesson ${lesson.n} of 9`}
+              </p>
+              <h2
+                id={`lesson-${lesson.n}-title`}
+                className="portal-display mt-2 text-[28px] leading-[1.05]"
+              >
+                {lesson.title}
               </h2>
-              <p className="mt-2 max-w-xl leading-relaxed text-[#cfc9c0]">
-                It's free with a DJ Piper P booking, or $79 on its own. Five
-                minutes from paying to your page being live.
+              <img
+                src={`/tutorial/lesson-${lesson.n}.png`}
+                alt={`The ${lesson.title} screen, with the key parts marked`}
+                className="mt-5 w-full rounded-[14px] border border-[var(--border)]"
+                loading="lazy"
+              />
+              <ol className="mt-6 grid gap-4">
+                {lesson.steps.map((step, i) => (
+                  <li key={i} className="flex gap-3 leading-relaxed">
+                    <span
+                      aria-hidden
+                      className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[var(--pink-tint)] text-sm font-bold text-[var(--pink)]"
+                    >
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <video
+                controls
+                preload="none"
+                poster={`/tutorial/lesson-${lesson.n}.png`}
+                className="mt-6 aspect-video w-full rounded-[14px] bg-black"
+              >
+                <source
+                  src={`/tutorial/lesson-${lesson.n}.mp4`}
+                  type="video/mp4"
+                />
+              </video>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
+                {`Watch: ${lesson.title} · ${lesson.length} · with narration`}
               </p>
-              <p className="mt-5">
-                <Link
-                  to="/rsvp"
-                  className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
-                >
-                  Get your RSVP page
-                </Link>
-              </p>
+              <div className="mt-6 flex gap-3">
+                {prev ? (
+                  <a
+                    href={`#lesson-${prev.n}`}
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-full border-[1.5px] border-[var(--border-strong)] px-4 text-center text-sm font-bold text-[var(--text-muted)]"
+                  >
+                    {`← Lesson ${prev.n} · ${prev.title}`}
+                  </a>
+                ) : (
+                  <span className="flex-1" />
+                )}
+                {next ? (
+                  <a
+                    href={`#lesson-${next.n}`}
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--pink)] px-4 text-center text-sm font-bold text-[#0d0d0d]"
+                  >
+                    {`Lesson ${next.n} · ${next.title} →`}
+                  </a>
+                ) : (
+                  <a
+                    href="#lesson-1"
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--pink)] px-4 text-center text-sm font-bold text-[#0d0d0d]"
+                  >
+                    Back to lesson 1
+                  </a>
+                )}
+              </div>
             </section>
-          </div>
-        </main>
-        <SiteFooter />
+          )
+        })}
+
+        <section className="mt-16 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-7 py-8">
+          <h2 className="portal-display text-3xl">Don't have your RSVP yet?</h2>
+          <p className="mt-2 max-w-xl leading-relaxed text-[var(--text-muted)]">
+            It's free with a DJ Piper P booking, or $79 on its own. Five
+            minutes from paying to your page being live.
+          </p>
+          <p className="mt-5">
+            <Link
+              to="/rsvp"
+              className="inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-6 text-sm font-bold text-[#0d0d0d]"
+            >
+              Get your RSVP page
+            </Link>
+          </p>
+        </section>
+
+        <p className="mt-10 text-center text-sm text-[var(--text-faint)]">
+          RSVP by DJ Piper P · piperpweddingdj.services
+        </p>
       </div>
-    </DateDraftProvider>
+    </div>
   )
 }

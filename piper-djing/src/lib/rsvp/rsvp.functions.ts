@@ -557,6 +557,9 @@ function householdPayload(
     address: wedding.address,
     eventDate: wedding.eventDate,
     dateLabel: longWeddingDate(wedding.eventDate),
+    showContact: wedding.showContact,
+    contactPhone: wedding.showContact ? wedding.contactPhone : '',
+    contactName: `${wedding.partnerOne} & ${wedding.partnerTwo}`,
     day,
   }
 }

@@ -499,8 +499,13 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         Send replies
       </ActionButton>
       <p className="mt-3 text-center text-sm text-[var(--text-faint)]">
-        {`You can change your answers until ${data.deadline || 'the deadline'} — just open this link again.`}
+        {`Changed your mind? You can update your answers until ${data.deadline || 'the deadline'} — just open this link again.`}
       </p>
+      {data.showContact && data.contactPhone ? (
+        <p className="mt-2 text-center text-sm text-[var(--text-faint)]">
+          {`Stuck? Text ${data.contactName} at ${data.contactPhone}.`}
+        </p>
+      ) : null}
       <TheDay moments={data.day} />
       </div>
       </EnvelopeInvitation>

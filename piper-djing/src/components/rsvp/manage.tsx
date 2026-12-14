@@ -14,10 +14,10 @@ import {
   askRsvpQuestion,
   downloadRsvpCsv,
   emailRsvpInvitations,
+  requestRsvpSignIn,
   saveRsvpReplyEmail,
   saveRsvpSetup,
   saveSongStatus,
-  sendRsvpReminders,
   sendTestRsvpEmail,
   setRsvpTheme,
 } from '../../lib/rsvp/rsvp.functions.ts'
@@ -37,7 +37,6 @@ import {
   RsvpLogo,
   RsvpThemeProvider,
   downloadText,
-  rsvpButton,
   rsvpButtonFit,
   rsvpField,
   rsvpGhost,
@@ -83,6 +82,24 @@ const SIDEBAR_MAIN = LINKS.filter((link) =>
 const SIDEBAR_MORE = LINKS.filter(
   (link) => !SIDEBAR_MAIN.some((main) => main.to === link.to),
 )
+
+/** Emails the signed-in couple a fresh sign-in link to their own address. */
+function SignInLinkButton({ email }: { email: string }) {
+  const send = useServerFn(requestRsvpSignIn)
+  const [sent, setSent] = useState(false)
+  if (sent) return <span>Link sent — check your inbox.</span>
+  return (
+    <button
+      type="button"
+      className="underline underline-offset-2 hover:text-[var(--pink-soft)]"
+      onClick={() => {
+        void send({ data: { email } }).then(() => setSent(true))
+      }}
+    >
+      Email yourself a fresh sign-in link
+    </button>
+  )
+}
 
 export function ManageShell({
   data,
@@ -164,6 +181,20 @@ export function ManageShell({
         </aside>
         <div className="min-w-0 p-4 pb-28 print:p-0 md:p-8 md:pb-8">
           {children}
+          <footer className="mt-10 border-t border-[var(--border)] pt-4 text-sm text-[var(--text-muted)] print:hidden">
+            {`Signed in as ${couple}. `}
+            {data.wedding.email ? (
+              <SignInLinkButton email={data.wedding.email} />
+            ) : (
+              <Link
+                to="/rsvp/sign-in"
+                className="underline underline-offset-2"
+              >
+                Email yourself a fresh sign-in link
+              </Link>
+            )}
+            {' — no password, ever.'}
+          </footer>
         </div>
         <nav
           aria-label="Wedding sections"
@@ -304,7 +335,47 @@ export function PayWall({
  * added, a reply in (the link must have been shared), nobody waiting, and
  * the caterer report — the one step that is an action, not a state.
  */
-function SetupSteps({ data }: { data: ReadyManage }) {
+/** Replies progress: the count, the deadline, and the replies bar. */
+function RepliesProgress({ data }: { data: ReadyManage }) {
+  const { stats } = data
+  if (stats.guests === 0) return null
+  const replied = stats.attending + stats.declined
+  const total = Math.max(stats.guests, 1)
+  return (
+    <section aria-label="Replies so far" className="mt-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-[var(--text-muted)]">
+        <span>
+          <span className="font-semibold text-[var(--text)]">{replied}</span>
+          {` of ${stats.guests} replies in`}
+        </span>
+        {data.deadlineLabel ? (
+          <span>{`Reply by ${data.deadlineLabel}`}</span>
+        ) : null}
+      </div>
+      <div
+        className="mt-2 flex h-3 overflow-hidden rounded-full bg-[var(--field)]"
+        role="img"
+        aria-label={`${stats.attending} attending, ${stats.declined} can't make it, ${stats.waitingGuests} waiting`}
+      >
+        <span
+          className="bg-emerald-400"
+          style={{ width: `${(stats.attending / total) * 100}%` }}
+        />
+        <span
+          className="bg-rose-400"
+          style={{ width: `${(stats.declined / total) * 100}%` }}
+        />
+        <span
+          className="bg-amber-400"
+          style={{ width: `${(stats.waitingGuests / total) * 100}%` }}
+        />
+      </div>
+    </section>
+  )
+}
+
+/** The one setup step the couple needs next, out of the four. */
+function NextStep({ data }: { data: ReadyManage }) {
   const { stats } = data
   const [copied, setCopied] = useState(false)
   const replied = stats.attending + stats.declined
@@ -381,7 +452,7 @@ function SetupSteps({ data }: { data: ReadyManage }) {
     {
       title: 'Hand your caterer the numbers',
       done: false,
-      body: "One page: every meal, every dietary need, table by table — kids flagged. It's ready when the replies are.",
+      body: `One page: every meal, every dietary need, table by table — kids flagged. It's ready when the replies are.${data.catererLabel ? ` Caterer counts due ${data.catererLabel}.` : ''}`,
       action: (
         <Link to="/rsvp/manage/exports" className={ghostAction}>
           Caterer report
@@ -390,66 +461,53 @@ function SetupSteps({ data }: { data: ReadyManage }) {
     },
   ]
   const current = steps.findIndex((step) => !step.done)
+  const step = steps[current] ?? steps[steps.length - 1]!
   return (
-    <section aria-label="Getting started" className="mt-6">
-      <h2 className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-        YOUR RSVP IN FOUR STEPS
-      </h2>
-      <ol className="mt-3 grid gap-3">
-        {steps.map((step, index) => (
-          <li
-            key={step.title}
-            className={`flex flex-wrap items-center gap-4 rounded-3xl border bg-[var(--surface)] p-4 sm:flex-nowrap ${
-              index === current
-                ? 'border-[var(--pink)]'
-                : 'border-[var(--border)]'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`grid h-10 w-10 flex-none place-items-center rounded-full font-bold ${
-                step.done
-                  ? 'bg-emerald-500 text-white'
-                  : index === current
-                    ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]'
-                    : 'bg-[var(--field)] text-[var(--text-muted)]'
-              }`}
-            >
-              {step.done ? '✓' : index + 1}
-            </span>
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="font-semibold">{step.title}</p>
-              <p className="mt-0.5 text-sm text-[var(--text-muted)]">
-                {step.body}
-              </p>
-              {step.extra ? (
-                <p className="mt-0.5 text-sm text-[var(--text-faint)]">
-                  {step.extra}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex-none">{step.action}</div>
-          </li>
-        ))}
-      </ol>
+    <section
+      aria-label="Your next step"
+      className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+    >
+      <p className="text-xs font-semibold tracking-[0.14em] text-[var(--pink)]">
+        {`NEXT STEP · ${current + 1} OF 4`}
+      </p>
+      <h2 className="portal-display mt-1.5 text-2xl">{step.title}</h2>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">{step.body}</p>
+      {step.extra ? (
+        <p className="mt-1 text-sm text-[var(--text-faint)]">{step.extra}</p>
+      ) : null}
+      <div className="mt-3">{step.action}</div>
     </section>
   )
+}
+
+/** Martin's note under the greeting, in his words, from the live counts. */
+function martinNote(data: ReadyManage): string {
+  const { stats } = data
+  if (stats.guests === 0) {
+    return "Hey, it's Martin. Start with your guest list below — each party gets one link to reply, and the answers land here as they come in."
+  }
+  const tail =
+    'The caterer numbers build themselves from here, and every song request lands in your wedding plan with me.'
+  const replied = stats.attending + stats.declined
+  if (stats.waitingParties === 0) {
+    return `Hey, it's Martin. Every party's in — ${replied} of your ${stats.guests} guests replied. ${tail}`
+  }
+  return `Hey, it's Martin. ${replied} of your ${stats.guests} guests are in — ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} left to chase. ${tail}`
 }
 
 export function Overview({ data }: { data: ReadyManage }) {
   const { stats } = data
   const replied = stats.attending + stats.declined
-  const total = Math.max(stats.guests, 1)
   const empty = stats.guests === 0
   const setup = (
     <section aria-labelledby="rsvp-setup">
       <h2 id="rsvp-setup" className="portal-display text-2xl">
-        {empty ? 'Start with your guest list' : 'Set up'}
+        {empty ? 'Start with your guest list' : 'When you need them'}
       </h2>
       <p className="mt-1 text-sm text-[var(--text-muted)]">
         {empty
           ? 'Paste the names, and each party gets one link to reply.'
-          : 'Your guest list, meal choices, reply email and questions.'}
+          : 'Your guest list, meal choices and reply email.'}
       </p>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <GuestPaste
@@ -467,7 +525,6 @@ export function Overview({ data }: { data: ReadyManage }) {
         />
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <ReplyEmail data={data} />
-          <AskQuestion questions={data.questions} />
         </div>
       </div>
     </section>
@@ -487,54 +544,30 @@ export function Overview({ data }: { data: ReadyManage }) {
           View guest site →
         </Link>
       </div>
-      <SetupSteps data={data} />
+      <p className="mt-4 rounded-2xl border-l-4 border-[var(--pink)] bg-[var(--field)] px-4 py-3 text-sm">
+        {martinNote(data)}
+      </p>
+      <RepliesProgress data={data} />
       {empty ? (
-        <div className="mt-6">{setup}</div>
+        <>
+          <NextStep data={data} />
+          <div className="mt-6">{setup}</div>
+        </>
       ) : (
         <>
           <section
             aria-label="Replies"
             className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
           >
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-xs tracking-[0.14em] text-[var(--text-muted)]">
-                  REPLIES
-                </p>
-                <p className="mt-1 text-4xl font-semibold">
-                  {replied}
-                  <span className="text-xl font-normal text-[var(--text-muted)]">
-                    {` of ${stats.guests ?? ''} guests`}</span>
-                </p>
-              </div>
-              <div className="text-right text-sm">
-                <p className="text-[var(--text-muted)]">RSVP deadline</p>
-                <p className="font-semibold text-[var(--pink)]">
-                  {data.deadlineLabel || '—'}
-                </p>
-                {data.catererLabel ? (
-                  <p className="text-[var(--text-faint)]">{`Caterer ${data.catererLabel ?? ''}`}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-            <div
-              className="mt-4 flex h-3 overflow-hidden rounded-full bg-[var(--field)]"
-              role="img"
-              aria-label={`${stats.attending} attending, ${stats.declined} can't make it, ${stats.waitingGuests} waiting`}
-            >
-              <span
-                className="bg-emerald-400"
-                style={{ width: `${(stats.attending / total) * 100}%` }}
-              />
-              <span
-                className="bg-rose-400"
-                style={{ width: `${(stats.declined / total) * 100}%` }}
-              />
-              <span
-                className="bg-amber-400"
-                style={{ width: `${(stats.waitingGuests / total) * 100}%` }}
-              />
+            <div>
+              <p className="text-xs tracking-[0.14em] text-[var(--text-muted)]">
+                REPLIES
+              </p>
+              <p className="mt-1 text-4xl font-semibold">
+                {replied}
+                <span className="text-xl font-normal text-[var(--text-muted)]">
+                  {` of ${stats.guests ?? ''} guests`}</span>
+              </p>
             </div>
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               <Legend
@@ -559,6 +592,7 @@ export function Overview({ data }: { data: ReadyManage }) {
               </Link>
             ) : null}
           </section>
+          <NextStep data={data} />
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h2 className="font-semibold">Latest replies</h2>
@@ -623,6 +657,9 @@ export function Overview({ data }: { data: ReadyManage }) {
               </p>
             </section>
           </div>
+          <div className="mt-6">
+            <AskQuestion questions={data.questions} />
+          </div>
           <div className="mt-8">{setup}</div>
         </>
       )}
@@ -661,17 +698,24 @@ function ReplyEmail({ data }: { data: ReadyManage }) {
       className="grid gap-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4"
       onSubmit={(event) => event.preventDefault()}
     >
-      <label className="text-sm" htmlFor="reply-email">
-        Couple's email
-        <input
-          id="reply-email"
-          type="email"
-          autoComplete="email"
-          className={`${rsvpField} mt-1`}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </label>
+      <div className="flex items-center justify-between gap-3">
+        <label className="text-sm font-medium" htmlFor="reply-email">
+          Couple's email
+        </label>
+        {email.trim() !== '' && email === data.wedding.replyEmail ? (
+          <span className="text-sm text-emerald-400 [.light_&]:text-emerald-700">
+            ✓ Saved
+          </span>
+        ) : null}
+      </div>
+      <input
+        id="reply-email"
+        type="email"
+        autoComplete="email"
+        className={rsvpField}
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+      />
       <p className="text-sm text-[var(--text-muted)]">{hint}</p>
       <ActionButton
         className={`${rsvpButtonFit} justify-self-start px-6`}
@@ -700,8 +744,15 @@ function AskQuestion({ questions }: { questions: ReadyManage['questions'] }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <h2 className="font-semibold">Ask a question</h2>
+    <section
+      id="ask-martin"
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+    >
+      <h2 className="text-lg font-semibold">Stuck? Ask Martin.</h2>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        Questions about your RSVP page — or the day itself. Martin reads
+        these himself.
+      </p>
       <form
         className="mt-3 grid gap-3"
         onSubmit={(event) => {
@@ -726,6 +777,7 @@ function AskQuestion({ questions }: { questions: ReadyManage['questions'] }) {
           <textarea
             id="ask-question"
             className={`${rsvpField} mt-1 min-h-28 py-3`}
+            placeholder="Type your question…"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
@@ -745,9 +797,16 @@ function AskQuestion({ questions }: { questions: ReadyManage['questions'] }) {
               {askedWhen(question.askedAt)}
             </p>
             {question.reply ? (
-              <p className="mt-2 rounded-2xl bg-[var(--field)] p-3">
-                {question.reply}
-              </p>
+              <>
+                <p className="mt-2 rounded-2xl bg-[var(--field)] p-3">
+                  {question.reply}
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-faint)]">
+                  {question.repliedAt
+                    ? `Martin replied · ${askedWhen(question.repliedAt)}`
+                    : 'Martin replied'}
+                </p>
+              </>
             ) : (
               <p className="mt-2 text-[var(--text-muted)]">
                 Waiting for a reply
@@ -810,6 +869,23 @@ export function Guests({ data }: { data: ReadyManage }) {
         </div>
         <EmailAllButton data={data} />
       </div>
+      <p className="mt-4 rounded-2xl border-l-4 border-[var(--pink)] bg-[var(--field)] px-4 py-3 text-sm">
+        {counts.waiting > 0 ? (
+          <>
+            <strong>{`${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still to reply.`}</strong>
+            {
+              ' A reminder email is one tap on their card — it goes only to the parties still waiting, and only once a day.'
+            }
+          </>
+        ) : (
+          <>
+            <strong>Everyone&apos;s replied.</strong>
+            {
+              " Nothing left to chase — the list below is final unless someone updates their answer."
+            }
+          </>
+        )}
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           className={`${rsvpField} max-w-xs`}
@@ -821,7 +897,7 @@ export function Guests({ data }: { data: ReadyManage }) {
         {(
           [
             ['all', 'All'],
-            ['waiting', 'Waiting'],
+            ['waiting', 'Still waiting'],
             ['replied', 'Replied'],
             ['plus', 'Plus-ones'],
           ] as const
@@ -848,12 +924,21 @@ export function Guests({ data }: { data: ReadyManage }) {
                 `${party.id}:${party.token}:${party.guests.map((guest) => guest.id).join('.')}`,
             )
             .join('|')}
-          parties={data.wedding.parties}
+          parties={[...everyone].sort(
+            (a, b) =>
+              Number(Boolean(a.lastRepliedAt)) -
+              Number(Boolean(b.lastRepliedAt)),
+          )}
           publicLink={data.publicLink}
           events={data.wedding.events}
           meals={mealsOf(data)}
           invited={data.invited}
           visiblePartyIds={visible.map((party) => party.id)}
+          reminder={{
+            allowed: data.reminderManual.allowed,
+            lastAt: data.reminderManual.lastAt,
+            waitingCount: counts.waiting,
+          }}
         />
       </div>
       {visible.length === 0 ? (
@@ -861,6 +946,11 @@ export function Guests({ data }: { data: ReadyManage }) {
           No parties match that search.
         </p>
       ) : null}
+      <p className="mt-4 text-sm text-[var(--text-muted)]">
+        Got an answer by phone or a paper card? Open the party and tap Mark
+        their reply — it counts everywhere (replies, meals, the caterer
+        report), and no email is sent.
+      </p>
     </div>
   )
 }
@@ -1401,12 +1491,10 @@ export function Exports({
   const [catererPrint, setCatererPrint] = useState(false)
   const load = useServerFn(downloadRsvpCsv)
   const router = useRouter()
-  const remind = useServerFn(sendRsvpReminders)
   const test = useServerFn(sendTestRsvpEmail)
   const surface = useSurface()
   const [testKind, setTestKind] = useState<string>('invitation')
   const [testNote, setTestNote] = useState('')
-  const canRemind = data.reminderManual.allowed
   const today = data.wedding.eventDate || 'rsvp'
   async function grab(
     kind: 'caterer' | 'songs' | 'guests' | 'seating' | 'timeline',
@@ -1484,34 +1572,13 @@ export function Exports({
             onPrint={sheets.timeline ? () => print('timeline') : undefined}
           />
         </div>
-        <div className="mt-4 flex flex-wrap items-start gap-3">
-          <ActionButton
-            className={rsvpButton}
-            wrapperClassName="inline-grid w-auto"
-            busy="Sending…"
-            done="Sent"
-            surface={surface}
-            disabled={!canRemind}
-            disabledHint="A manual reminder already went out in the last 24 hours."
-            lastUsed={
-              data.wedding.remindedManualAt
-                ? `Sent ${shortWhen(data.wedding.remindedManualAt)}`
-                : ''
-            }
-            confirmMessage={`Email the reminder to ${data.stats.waitingParties} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} still waiting?`}
-            onRun={async (): Promise<RunResult> => {
-              const result = await remind({ data: { now: true } })
-              await router.invalidate()
-              return {
-                ok: result.ok,
-                message: result.detail || 'The email was not sent.',
-              }
-            }}
-          >
-            Email parties still waiting
-          </ActionButton>
-          <p className="max-w-xs text-sm text-[var(--text-muted)]">{`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'}. The automatic note goes out 7 days before the deadline.`}</p>
-        </div>
+        <p className="mt-4 text-sm text-[var(--text-muted)]">
+          {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — the reminder button is on `}
+          <Link to="/rsvp/manage/guests" className="underline">
+            Guests &amp; parties
+          </Link>
+          {', on each waiting party\'s card. The automatic note goes out 7 days before the deadline.'}
+        </p>
         <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <h2 className="font-semibold">Send me a test</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">

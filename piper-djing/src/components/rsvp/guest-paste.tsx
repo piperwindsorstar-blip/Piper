@@ -11,6 +11,7 @@ import {
   markRsvpReply,
   removeRsvpParty,
   saveRsvpGuestList,
+  sendRsvpReminders,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import {
   rsvpButton,
@@ -51,6 +52,7 @@ export function GuestPaste({
   meals,
   invited,
   visiblePartyIds,
+  reminder,
 }: {
   parties: RsvpParty[]
   publicLink: string
@@ -59,6 +61,8 @@ export function GuestPaste({
   invited: Record<string, string>
   /** When given, only these saved parties render (search/filter on the Guests page). Draft parties always render. */
   visiblePartyIds?: string[] | null
+  /** When given, waiting parties carry the manual reminder button (Guests page only). */
+  reminder?: { allowed: boolean; lastAt: string; waitingCount: number }
 }) {
   const save = useServerFn(saveRsvpGuestList)
   const removeParty = useServerFn(removeRsvpParty)
@@ -311,10 +315,15 @@ export function GuestPaste({
             eventIds: enabledIds,
           }
           const more = moreOpen.includes(partyKey)
+          const waiting = Boolean(saved) && !saved?.lastRepliedAt
           return (
             <article
               key={partyKey}
-              className="rounded-2xl border border-[var(--border)]"
+              className={`rounded-2xl border ${
+                waiting
+                  ? 'border-[var(--border)] border-l-4 border-l-amber-400'
+                  : 'border-[var(--border)]'
+              }`}
             >
               <button
                 type="button"
@@ -352,7 +361,7 @@ export function GuestPaste({
                         ? saved.phoneReply
                           ? 'Marked by you'
                           : 'Replied'
-                        : 'Waiting'}
+                        : 'Still waiting'}
                     </span>
                   ) : null}
                   <span
@@ -363,8 +372,32 @@ export function GuestPaste({
                   </span>
                 </span>
               </button>
+              {waiting && reminder ? (
+                <div className="px-4 pb-3">
+                  <ReminderButton
+                    allowed={reminder.allowed}
+                    lastAt={reminder.lastAt}
+                    waitingCount={reminder.waitingCount}
+                  />
+                </div>
+              ) : null}
               {open ? (
                 <div className="border-t border-[var(--border)] px-4 pb-4 pt-3">
+                  {saved?.phoneReply ? (
+                    <div className="mb-3">
+                      <p className="text-sm text-[var(--text-muted)]">
+                        {`You marked ${saved.name}'s reply — it came in by phone or a paper card${saved.lastRepliedAt ? ` on ${replyDay(saved.lastRepliedAt)}` : ''}. If they reply online themselves, theirs replaces this.`}
+                      </p>
+                      <p className="mt-1.5 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-emerald-400 [.light_&]:text-emerald-700">
+                          ✓ Saved
+                        </span>
+                        <span className="text-[var(--text-faint)]">
+                          No email was sent
+                        </span>
+                      </p>
+                    </div>
+                  ) : null}
                   <ul className="grid gap-3">
                     {members.map((row, index) => (
                       <li key={row.key} className="grid gap-1">
@@ -572,16 +605,16 @@ export function GuestPaste({
                     </div>
                   ) : null}
                   {saved ? (
-                    <>
-                      <MarkReply party={saved} events={events} meals={meals} />
-                      <EmailPartyButton
-                        partyId={saved.id}
-                        email={savedEmails[saved.id] ?? saved.email}
-                        invitedAt={invited[saved.id] ?? ''}
-                      />
-                    </>
+                    <EmailPartyButton
+                      partyId={saved.id}
+                      email={savedEmails[saved.id] ?? saved.email}
+                      invitedAt={invited[saved.id] ?? ''}
+                    />
                   ) : null}
                     </>
+                  ) : null}
+                  {saved ? (
+                    <MarkReply party={saved} events={events} meals={meals} />
                   ) : null}
                 </div>
               ) : null}
@@ -868,6 +901,51 @@ function MarkReply({
   )
 }
 
+/**
+ * The manual reminder, on each waiting party's card: one send covers every
+ * party still waiting, at most once a day (the server holds the limit).
+ */
+function ReminderButton({
+  allowed,
+  lastAt,
+  waitingCount,
+}: {
+  allowed: boolean
+  lastAt: string
+  waitingCount: number
+}) {
+  const remind = useServerFn(sendRsvpReminders)
+  const router = useRouter()
+  const surface = useRsvpTheme()
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <ActionButton
+        className={rsvpGhostFit}
+        busy="Sending…"
+        done="Sent"
+        surface={surface}
+        disabled={!allowed}
+        disabledHint="A manual reminder already went out in the last 24 hours."
+        lastUsed={lastAt ? `Sent ${shortWhen(lastAt)}` : ''}
+        confirmMessage={`Email the reminder to ${waitingCount} ${waitingCount === 1 ? 'party' : 'parties'} still waiting?`}
+        onRun={async (): Promise<RunResult> => {
+          const result = await remind({ data: { now: true } })
+          await router.invalidate()
+          return {
+            ok: result.ok,
+            message: result.detail || 'The email was not sent.',
+          }
+        }}
+      >
+        Email a reminder
+      </ActionButton>
+      <span className="text-xs text-[var(--text-faint)]">
+        Goes to every party still waiting — once a day at most.
+      </span>
+    </div>
+  )
+}
+
 function EmailPartyButton({
   partyId,
   email,
@@ -914,6 +992,17 @@ function EmailPartyButton({
 }
 
 const TORONTO = 'America/Toronto'
+
+/** "Oct 10" — the day a hand-marked reply came in. */
+function replyDay(iso: string): string {
+  const then = new Date(iso)
+  if (Number.isNaN(then.getTime())) return ''
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO,
+    month: 'short',
+    day: 'numeric',
+  }).format(then)
+}
 
 function dayStamp(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', {

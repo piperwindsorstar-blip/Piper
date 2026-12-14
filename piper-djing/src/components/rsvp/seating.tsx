@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -320,11 +321,22 @@ export function SeatingChart({ data }: { data: SeatingData }) {
             <h1 className="portal-display text-4xl">
               {`${seatedCount ?? ''} of ${guests.length ?? ''} seated`}</h1>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Only guests who said they&apos;re attending can be seated.
+              How it works: add your tables, then drag names onto them. On a
+              phone, press and drag. Only guests who said they&apos;re coming
+              can be seated.
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
+              {autosave.phase === 'idle' ? (
+                <span className="text-emerald-400 [.light_&]:text-emerald-700">
+                  ✓ Saved
+                </span>
+              ) : (
+                <SaveStatus phase={autosave.phase} error={autosave.error} />
+              )}
+              It saves as you go — close it whenever, it&apos;s kept.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <SaveStatus phase={autosave.phase} error={autosave.error} />
             {plan.tables.length === 0 ? null : (
               <button
                 type="button"
@@ -343,7 +355,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
             role="status"
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="font-semibold">Seating changes from RSVPs</h2>
+              <h2 className="font-semibold">New replies changed the seating</h2>
               <button
                 type="button"
                 className="min-h-11 px-2 text-sm text-[var(--pink-soft)]"
@@ -414,6 +426,33 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 plan to change its number, shape, size and seats.
               </p>
             </div>
+          </section>
+        ) : null}
+
+        {plan.tables.length === 0 && unassigned.length > 0 ? (
+          <section className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h2 className="font-semibold">
+              Waiting for a seat
+              <span className="text-[var(--text-muted)]">
+                {` · ${unassigned.length}`}
+              </span>
+            </h2>
+            <ul className="mt-2 grid gap-1.5 text-sm">
+              {unassigned.map((guest) => (
+                <li key={guest.id}>
+                  <span className="font-medium">{guest.name}</span>
+                  <span className="text-[var(--text-muted)]">
+                    {guest.isPlusOne
+                      ? ' · plus-one'
+                      : ` · ${guest.partyName}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
+              Everyone here said they&apos;re coming. Add your tables and
+              they drop onto seats.
+            </p>
           </section>
         ) : null}
 
@@ -921,6 +960,17 @@ export function SeatingChart({ data }: { data: SeatingData }) {
           </span>
           <SaveStatus phase={autosave.phase} error={autosave.error} />
         </div>
+        <p className="mt-4 text-sm text-[var(--text-muted)]">
+          Stuck on the room?{' '}
+          <Link
+            to="/rsvp/manage"
+            hash="ask-martin"
+            className="font-semibold text-[var(--pink-soft)] underline underline-offset-4"
+          >
+            Ask Martin
+          </Link>
+          {' — table layouts are half his setup conversations anyway.'}
+        </p>
       </div>
     </div>
   )
