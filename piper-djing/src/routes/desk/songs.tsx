@@ -21,7 +21,7 @@ export const Route = createFileRoute('/desk/songs')({
   // Private page: its data loading rides in the same lazy chunk as its
   // screen, so the server calls it imports stay off the public pages.
   codeSplitGroupings: [['loader', 'component']],
-  head: () => deskHead('Songs · DJ Piper P'),
+  head: () => deskHead('Playlist Index · DJ Piper P'),
   loader: () => getSongInsights(),
   component: SongsPage,
 })
@@ -33,7 +33,7 @@ function SongsPage() {
   const picked = data.picks.length
   return (
     <div className="grid gap-5">
-      <DeskTitle kicker="Couples" title="Songs">
+      <DeskTitle kicker="Couples" title="Playlist Index">
         Every song and music choice couples have made in their plans.
       </DeskTitle>
       <section

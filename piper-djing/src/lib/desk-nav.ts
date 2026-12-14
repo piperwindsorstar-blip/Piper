@@ -45,7 +45,7 @@ export const STUDIO_GROUPS: {
   {
     name: 'Guests & music',
     links: [
-      { name: 'Songs', to: '/desk/songs', desc: 'Song picks and requests across couples' },
+      { name: 'Playlist Index', to: '/desk/songs', desc: 'Song picks and requests across couples' },
     ],
   },
   {
