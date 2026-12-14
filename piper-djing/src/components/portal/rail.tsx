@@ -24,7 +24,12 @@ export function QuestionRail({
   const { page, planning } = usePortal()
   const close = useCloseSheet()
   const questions = sectionQuestions(planning, section, page.master).filter(
-    (question) => (ids ? ids.includes(question.id) : true),
+    (question) =>
+      (ids ? ids.includes(question.id) : true) &&
+      // The details and music rails follow the same gates as the cards
+      // (planner, reception place, uplights); the timeline rail is its own.
+      (section === 'timeline' ||
+        isVisible(planning, question, { uplights: page.uplights })),
   )
   const groups: string[] = []
   for (const question of questions) {

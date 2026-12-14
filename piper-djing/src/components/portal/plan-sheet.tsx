@@ -1,7 +1,16 @@
 import type { ReactNode } from 'react'
-import { djArrivalTime, entryName, momentKind, PARTY_OPTIONS } from '../../lib/crm/planning.ts'
+import {
+  djArrivalTime,
+  entryName,
+  momentKind,
+  PARTY_OPTIONS,
+} from '../../lib/crm/planning.ts'
 import type { Planning, TimelineRow } from '../../lib/crm/planning.ts'
-import { linkPlatform, songsOf } from '../../lib/portal/questions.ts'
+import {
+  boothSpaceAnswer,
+  linkPlatform,
+  songsOf,
+} from '../../lib/portal/questions.ts'
 import { pairNames } from '../../lib/crm/names.ts'
 
 export function PlanSheet({
@@ -48,13 +57,16 @@ export function PlanSheet({
               {`${pairNames(partnerOne, partnerTwo, '&')}`}
             </h1>
             <p className="mt-2 text-sm text-[#3a3a40]">
-              {`${planDate(eventDate) ?? ''} · `}{`${venue || '—'} · `}
+              {`${planDate(eventDate) ?? ''} · `}
+              {`${venue || '—'} · `}
               {guests ? `${guests} guests` : '— guests'}
             </p>
           </div>
-          <p className="text-right text-sm text-[#3a3a40]">{`Prepared ${preparedOn(prepared) ?? ''}`}
+          <p className="text-right text-sm text-[#3a3a40]">
+            {`Prepared ${preparedOn(prepared) ?? ''}`}
             <span className="mt-1 block font-bold text-[#C2185B]">
-              {`${percent ?? ''}% complete`}</span>
+              {`${percent ?? ''}% complete`}
+            </span>
           </p>
         </div>
 
@@ -70,7 +82,7 @@ export function PlanSheet({
             />
           </div>
           <p className="mt-4 text-sm">
-            {"Playlists: "}
+            {'Playlists: '}
             <span className="plan-playlist-item">
               <Playlist label="Pre-ceremony" href={planning.preCeremony} />
             </span>
@@ -89,6 +101,12 @@ export function PlanSheet({
           </p>
           {planning.specialPlaylists.trim() ? (
             <p className="mt-2 text-sm">{planning.specialPlaylists}</p>
+          ) : null}
+          {planning.playlistLinks.trim() ? (
+            <p className="mt-2 text-sm">
+              {'Playlist links: '}
+              {planning.playlistLinks}
+            </p>
           ) : null}
         </Section>
 
@@ -109,8 +127,11 @@ export function PlanSheet({
               label="Email · Phone"
               value={joinPair(planning.email, planning.phone)}
             />
-            <Pair label="Planner" value={planning.plannerEmail} />
-            <Pair label="MC" value={planning.mc} />
+            <Pair
+              label="Planner"
+              value={withBy(planning, 'plannerEmail', planning.plannerEmail)}
+            />
+            <Pair label="MC" value={withBy(planning, 'mc', planning.mc)} />
             <Pair
               label="Told to find DJ at cocktail hour"
               value={toldLabel(planning.mcToldFindDj)}
@@ -121,19 +142,24 @@ export function PlanSheet({
             />
             <Pair label="Last name to be taken" value={planning.lastName} />
             <Pair label="Guest count" value={planning.guestCount} />
-            <Pair label="DJ arrival" value={djArrivalTime(planning) || '3 hours before the ceremony'} />
+            <Pair
+              label="DJ arrival"
+              value={djArrivalTime(planning) || '3 hours before the ceremony'}
+            />
             <Pair label="Package" value={packageName} />
           </dl>
         </Section>
 
         <Section title="DJ setup">
           <div className="flex flex-wrap gap-2">
-            <Pill label="6 ft table" value={planning.tableForDj} />
-            <Pill label="10' × 10' space" value={planning.spaceForDj} />
-            <Pill label="Power" value={planning.power} />
+            <Pill label="Booth space" value={boothSpaceAnswer(planning)} />
+            {planning.power.trim() ? (
+              <Pill label="Power" value={planning.power} />
+            ) : null}
             <Pill label="Outdoors" value={planning.outside} />
           </div>
-          <p className="mt-3 text-sm">{`Uplights · ${shown(planning.uplightColours) ?? ''}`}
+          <p className="mt-3 text-sm">
+            {`Uplights · ${shown(planning.uplightColours) ?? ''}`}
           </p>
         </Section>
 
@@ -179,7 +205,8 @@ export function PlanSheet({
             )
           })}
           {hidden.length > 0 ? (
-            <p className="mt-3 text-sm text-[#6b6b73]">{`Not part of our day: ${hidden.join(', ') ?? ''}`}
+            <p className="mt-3 text-sm text-[#6b6b73]">
+              {`Not part of our day: ${hidden.join(', ') ?? ''}`}
             </p>
           ) : null}
         </Section>
@@ -200,7 +227,8 @@ export function PlanSheet({
             )}
           </div>
           <p className="mt-3 text-sm">{`Vibe: ${shown(planning.genres) ?? ''}`}</p>
-          <p className="mt-1 text-sm text-[#C2185B]">{`Requests: ${shown(planning.guestRequests) ?? ''}`}
+          <p className="mt-1 text-sm text-[#C2185B]">
+            {`Requests: ${shown(planning.guestRequests) ?? ''}`}
           </p>
         </Section>
 
@@ -231,6 +259,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** Appends "— Sam" when the couple said who filled that answer in. */
+function withBy(planning: Planning, id: string, value: string): string {
+  const by = planning.answerMeta[id]?.by ?? ''
+  if (!by || !value.trim()) return value
+  return `${value} — ${by}`
+}
+
 function Pair({ label, value }: { label: string; value: string }) {
   return (
     <div className="border-b border-[#f0f0f3] pb-2">
@@ -245,7 +280,8 @@ function Pill({ label, value }: { label: string; value: string }) {
   const text = value.trim() || '—'
   return (
     <span className={`plan-pill plan-pill-${tone}`}>
-      {label}{` · ${text ?? ''}`}
+      {label}
+      {` · ${text ?? ''}`}
     </span>
   )
 }
@@ -360,7 +396,8 @@ function MomentCard({ row }: { row: TimelineRow }) {
   return (
     <article className="plan-card rounded-xl border border-[#ececf0] p-3 text-sm">
       <p>
-        <span className="font-bold text-[#C2185B]">{timeLabel(row.time)}</span>{` ${row.label.trim() || row.activity}`}
+        <span className="font-bold text-[#C2185B]">{timeLabel(row.time)}</span>
+        {` ${row.label.trim() || row.activity}`}
         {row.presetKey === '' ? <Added /> : null}
       </p>
       <p className="mt-1">

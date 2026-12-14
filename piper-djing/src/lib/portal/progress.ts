@@ -60,10 +60,7 @@ export function visibleQuestions(
  * holds a value — the portal confirms it in the "From your inquiry" strip
  * instead of asking it as a question.
  */
-export function isTransferred(
-  planning: Planning,
-  question: Question,
-): boolean {
+export function isTransferred(planning: Planning, question: Question): boolean {
   return (
     INQUIRY_QUESTION_IDS.includes(question.id) &&
     textValue(planning, question.id).trim() !== ''
@@ -143,8 +140,11 @@ export function answeredLabel(
   const answered = questions.filter((question) =>
     questionAnswered(planning, question),
   ).length
-  const extras = extrasProgress(planning, section, master).total
-  return `${answered} of ${questions.length} answered${extras ? ` · ${extras} ${extras === 1 ? 'extra' : 'extras'}` : ''}`
+  const extras = extrasProgress(planning, section, master)
+  const base = `${answered} of ${questions.length} essentials`
+  return extras.total
+    ? `${base} · ${extras.answered} of ${extras.total} nice-to-haves`
+    : base
 }
 
 export function sectionPercent(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { blankPlanning } from '../crm/planning.ts'
+import { blankPlanning, planningFromUnknown } from '../crm/planning.ts'
 import {
   answeredLabel,
   daysToWedding,
@@ -13,7 +13,7 @@ import {
   sectionProgress,
   shiftIso,
 } from './progress.ts'
-import { sectionQuestions } from './questions.ts'
+import { isVisible, sectionQuestions, textValue } from './questions.ts'
 
 const seed = {
   coupleNames: '',
@@ -36,18 +36,16 @@ describe('portal progress', () => {
         'phone',
         'guestCount',
         'venueName',
-        'venuePhone',
         'ceremonyAddress',
+        'receptionSame',
         'receptionAddress',
+        'hasPlanner',
         'plannerEmail',
         'bridesmaids',
         'groomsmen',
         'mc',
-        'mcToldFindDj',
-        'tableForDj',
-        'spaceForDj',
+        'boothSpace',
         'outside',
-        'power',
         'uplightColours',
         'requests',
       ],
@@ -60,11 +58,7 @@ describe('portal progress', () => {
         'dedications',
         'mustPlay',
         'doNotPlay',
-        'preCeremony',
-        'cocktail',
-        'dinner',
-        'dance',
-        'specialPlaylists',
+        'playlistLinks',
       ],
     )
     assert.equal(sectionProgress(planning, 'timeline').total, 15)
@@ -125,16 +119,24 @@ describe('portal progress', () => {
     assert.ok(first)
     const skipped = withSkipped(planning, first.id)
     assert.notEqual(firstUnanswered(skipped)?.id, first.id)
-    assert.equal(firstUnanswered(skipped, {}, { includeSkipped: true })?.id, first.id)
+    assert.equal(
+      firstUnanswered(skipped, {}, { includeSkipped: true })?.id,
+      first.id,
+    )
     assert.equal(withSkipped(skipped, first.id), skipped)
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
-    assert.equal(extras.total, 9)
+    // Nice-to-haves a blank plan can see: requests, dedications and the
+    // playlist box. The planner email waits behind its Yes/No gate and
+    // the uplight colours behind a booking with uplights.
+    assert.equal(extras.total, 3)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
-    // 21 detail questions, minus 3 optional, minus the couple's names and
-    // wedding date, which came over from the inquiry with values.
-    assert.equal(details.total, 21 - 3 - 2)
+    // 19 detail questions, minus the three a blank plan cannot see (the
+    // reception address, the gated planner email, the uplight colours),
+    // minus the optional requests, minus the couple's names and wedding
+    // date, which came over from the inquiry with values.
+    assert.equal(details.total, 19 - 3 - 1 - 2)
   })
   it('leaves inquiry answers out of the count only while they hold a value', () => {
     const filled = blankPlanning({
@@ -155,7 +157,123 @@ describe('portal progress', () => {
     const planning = blankPlanning(seed)
     const label = answeredLabel(planning)
     const total = overallProgress(planning).total
-    const extras = extrasProgress(planning).total
-    assert.equal(label, `0 of ${total} answered · ${extras} extras`)
+    const extras = extrasProgress(planning)
+    assert.equal(
+      label,
+      `0 of ${total} essentials · ${extras.answered} of ${extras.total} nice-to-haves`,
+    )
+  })
+})
+
+describe('portal clean-up', () => {
+  const byId = (planning: ReturnType<typeof blankPlanning>, id: string) =>
+    sectionQuestions(planning, 'details')
+      .concat(sectionQuestions(planning, 'music'))
+      .find((question) => question.id === id)
+
+  it('counts the old table and space answers as the booth question', () => {
+    const base = blankPlanning(seed)
+    const booth = byId(base, 'boothSpace')
+    assert.ok(booth)
+    assert.equal(questionAnswered(base, booth), false)
+
+    const both = { ...base, tableForDj: 'Yes', spaceForDj: 'Yes' }
+    assert.equal(textValue(both, 'boothSpace'), 'Sorted with the venue')
+    assert.equal(questionAnswered(both, booth), true)
+
+    const oneNo = { ...base, tableForDj: 'Yes', spaceForDj: 'Not yet' }
+    assert.equal(textValue(oneNo, 'boothSpace'), 'Not yet')
+    assert.equal(questionAnswered(oneNo, booth), true)
+
+    const fresh = { ...base, boothSpace: 'Not yet', tableForDj: 'Yes' }
+    assert.equal(textValue(fresh, 'boothSpace'), 'Not yet')
+  })
+
+  it('shows the planner email only once a planner is on the day', () => {
+    const base = blankPlanning(seed)
+    const plannerEmail = byId(base, 'plannerEmail')
+    assert.ok(plannerEmail)
+    assert.equal(isVisible(base, plannerEmail), false)
+    assert.equal(isVisible({ ...base, hasPlanner: 'No' }, plannerEmail), false)
+    assert.equal(isVisible({ ...base, hasPlanner: 'Yes' }, plannerEmail), true)
+    // An email already on the plan never disappears behind the gate.
+    assert.equal(
+      isVisible({ ...base, plannerEmail: 'planner@example.com' }, plannerEmail),
+      true,
+    )
+  })
+
+  it('shows the reception address only for a different place', () => {
+    const base = blankPlanning(seed)
+    const receptionAddress = byId(base, 'receptionAddress')
+    assert.ok(receptionAddress)
+    assert.equal(isVisible(base, receptionAddress), false)
+    // An inquiry reception address that differs from the ceremony's
+    // lands on "Different place" on its own.
+    const seeded = {
+      ...base,
+      ceremonyAddress: '1 Chapel Lane',
+      receptionAddress: '9 Barn Road',
+    }
+    assert.equal(textValue(seeded, 'receptionSame'), 'Different place')
+    assert.equal(isVisible(seeded, receptionAddress), true)
+    const sameSeed = { ...seeded, receptionAddress: '1 Chapel Lane' }
+    assert.equal(textValue(sameSeed, 'receptionSame'), 'Same place')
+    assert.equal(isVisible(sameSeed, receptionAddress), false)
+    const chosen = { ...base, receptionChoice: 'Different place' }
+    assert.equal(isVisible(chosen, receptionAddress), true)
+    assert.equal(questionAnswered(chosen, byId(chosen, 'receptionSame')!), true)
+  })
+
+  it('keeps playlist links out of the essentials count', () => {
+    const base = blankPlanning(seed)
+    const links = byId(base, 'playlistLinks')
+    assert.ok(links)
+    const before = overallProgress(base)
+    const filled = { ...base, playlistLinks: 'https://open.spotify.com/x' }
+    assert.equal(questionAnswered(filled, links), true)
+    assert.equal(overallProgress(filled).answered, before.answered)
+    assert.equal(overallProgress(filled).total, before.total)
+    assert.equal(extrasProgress(filled).answered, 1)
+  })
+
+  it('parses the new fields and drops anything off-list', () => {
+    const parsed = planningFromUnknown(
+      {
+        boothSpace: 'Sorted with the venue',
+        hasPlanner: 'Yes',
+        receptionChoice: 'Different place',
+        playlistLinks: 'https://open.spotify.com/x',
+        answerMeta: {
+          mc: { by: 'Sam', at: '2026-12-13T00:00:00.000Z' },
+          bogus: { by: '', at: '' },
+        },
+      },
+      blankPlanning(seed),
+    )
+    assert.equal(parsed.boothSpace, 'Sorted with the venue')
+    assert.equal(parsed.hasPlanner, 'Yes')
+    assert.equal(parsed.receptionChoice, 'Different place')
+    assert.equal(parsed.playlistLinks, 'https://open.spotify.com/x')
+    assert.deepEqual(parsed.answerMeta, {
+      mc: { by: 'Sam', at: '2026-12-13T00:00:00.000Z' },
+    })
+    const offList = planningFromUnknown(
+      { boothSpace: 'Maybe', receptionChoice: 'Dunno' },
+      blankPlanning(seed),
+    )
+    assert.equal(offList.boothSpace, '')
+    assert.equal(offList.receptionChoice, '')
+  })
+
+  it('gates the uplight colours on the booking having uplights', () => {
+    const base = blankPlanning(seed)
+    const colours = byId(base, 'uplightColours')
+    assert.ok(colours)
+    assert.equal(isVisible(base, colours, { uplights: 0 }), false)
+    assert.equal(isVisible(base, colours, { uplights: 8 }), true)
+    // Colours already picked stay visible whatever the booking says.
+    const picked = { ...base, uplightColours: 'Blush and gold' }
+    assert.equal(isVisible(picked, colours, { uplights: 0 }), true)
   })
 })

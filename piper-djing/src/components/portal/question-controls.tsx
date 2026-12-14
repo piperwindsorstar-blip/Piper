@@ -88,31 +88,17 @@ function Lines({
   question: Question
   disabled: boolean
 }) {
-  const { planning, editText, editSameReception } = usePortal()
+  const { planning, editText } = usePortal()
   const value = textValue(planning, question.id)
   return (
     <div>
-      {question.id === 'receptionAddress' ? (
-        <label className="mb-3 flex min-h-11 items-center gap-3 text-sm text-[var(--text-muted)]">
-          <input
-            type="checkbox"
-            checked={planning.receptionSame}
-            disabled={disabled}
-            onChange={(event) => editSameReception(event.target.checked)}
-          />
-          Same as ceremony
-        </label>
-      ) : null}
       <label className="block">
         <span className="sr-only">{question.label}</span>
         <textarea
           className="portal-input min-h-32 py-4"
           rows={4}
           value={value}
-          disabled={
-            disabled ||
-            (question.id === 'receptionAddress' && planning.receptionSame)
-          }
+          disabled={disabled}
           onChange={(event) => editText(question.id, event.target.value)}
         />
       </label>
@@ -200,7 +186,8 @@ function Choice({
         })}
       </div>
       {!known && value.trim() ? (
-        <p className="mt-3 text-sm text-[var(--text-muted)]">{`Saved note: ${value ?? ''}`}
+        <p className="mt-3 text-sm text-[var(--text-muted)]">
+          {`Saved note: ${value ?? ''}`}
         </p>
       ) : null}
     </fieldset>

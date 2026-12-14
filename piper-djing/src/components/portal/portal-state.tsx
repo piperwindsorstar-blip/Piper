@@ -23,6 +23,8 @@ export type PortalPage = {
   locked: boolean
   planning: Planning
   master: MasterMap
+  /** Uplights in the booking; gates the uplight colours question. */
+  uplights: number
   shareToken?: string
   shareOn?: boolean
 }
@@ -49,6 +51,9 @@ type PortalState = {
   markLocked: (planning: Planning) => void
   /** Marks a question as skipped for now. */
   skip: (id: string) => void
+  /** The partner name this browser is filling in as, when one is picked. */
+  fillingInAs: string
+  setFillingInAs: (name: string) => void
 }
 
 const PortalContext = createContext<PortalState | null>(null)
@@ -57,10 +62,13 @@ export function PortalProvider({
   page,
   children,
   saver,
+  attribution,
 }: {
   page: PortalPage
   children: ReactNode
   saver?: PlanSave
+  /** Couple portal only: enables the "Filling in as" name stamping. */
+  attribution?: boolean
 }) {
   const save = useServerFn(savePortal)
   const saverRef = useRef(saver)
@@ -70,6 +78,40 @@ export function PortalProvider({
   const [saveState, setSaveState] = useState<PortalState['saveState']>('idle')
   const [savedLabel, setSavedLabel] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [fillingInAs, setFillingInAsState] = useState('')
+
+  useEffect(() => {
+    if (!attribution) return
+    try {
+      const saved = window.localStorage.getItem(`piper-portal-as-${page.slug}`)
+      if (saved) setFillingInAsState(saved)
+    } catch {
+      // A browser that blocks storage just starts unattributed.
+    }
+  }, [attribution, page.slug])
+
+  function setFillingInAs(name: string) {
+    setFillingInAsState(name)
+    if (!attribution) return
+    try {
+      if (name) {
+        window.localStorage.setItem(`piper-portal-as-${page.slug}`, name)
+      } else {
+        window.localStorage.removeItem(`piper-portal-as-${page.slug}`)
+      }
+    } catch {
+      // The choice still holds for this visit.
+    }
+  }
+
+  /** Stamps the picked name onto the answers an edit just changed. */
+  function stamp(next: Planning, ids: string[]): Planning {
+    if (!attribution || !fillingInAs) return next
+    const answerMeta = { ...next.answerMeta }
+    const at = new Date().toISOString()
+    for (const id of ids) answerMeta[id] = { by: fillingInAs, at }
+    return { ...next, answerMeta }
+  }
   const dirty = useRef(false)
   const echo = useRef(false)
   /** True from an edit until the server has it, so leaving can warn. */
@@ -153,17 +195,49 @@ export function PortalProvider({
     saveState,
     savedLabel,
     saveError,
+    fillingInAs,
+    setFillingInAs,
     editText: (id, text) => {
+      if (id === 'receptionSame') {
+        // The choice lives on its own field and drives the older
+        // same-reception flag and the address that follows from it.
+        const same = text === 'Same place'
+        touch(
+          stamp(
+            {
+              ...planning,
+              receptionChoice: text,
+              receptionSame: same,
+              receptionAddress: same
+                ? planning.ceremonyAddress
+                : planning.receptionAddress,
+              fromInquiry: same
+                ? planning.fromInquiry.filter(
+                    (field) => field !== 'receptionAddress',
+                  )
+                : planning.fromInquiry,
+            },
+            ['receptionSame'],
+          ),
+        )
+        return
+      }
       if (!(id in planning)) return
       const current = planning[id as keyof Planning]
       if (typeof current !== 'string') return
-      touch({
-        ...planning,
-        [id]: text,
-        fromInquiry: planning.fromInquiry.filter((field) => field !== id),
-      })
+      touch(
+        stamp(
+          {
+            ...planning,
+            [id]: text,
+            fromInquiry: planning.fromInquiry.filter((field) => field !== id),
+          },
+          [id],
+        ),
+      )
     },
-    editChips: (chips) => touch({ ...planning, genreChips: chips }),
+    editChips: (chips) =>
+      touch(stamp({ ...planning, genreChips: chips }, ['genres'])),
     editTimeline: (index, patch) => {
       const timeline = planning.timeline.slice()
       if (index < 0 || index > timeline.length) return
@@ -190,7 +264,12 @@ export function PortalProvider({
       } else {
         timeline[index] = { ...timeline[index], ...patch }
       }
-      touch({ ...planning, timeline })
+      const row = timeline[index]
+      touch(
+        stamp({ ...planning, timeline }, [
+          `moment-${row?.presetKey || row?.id || index}`,
+        ]),
+      )
     },
     reorderTimeline: (section, fromId, toId) =>
       touch({
@@ -211,28 +290,32 @@ export function PortalProvider({
       }),
     editSongs: (id, items) =>
       touch(
-        id === 'mustPlay'
-          ? {
-              ...planning,
-              mustPlayItems: items,
-              mustPlay: items
-                .map((item) => item.song)
-                .filter(Boolean)
-                .join(', '),
-            }
-          : {
-              ...planning,
-              doNotPlayItems: items,
-              doNotPlay: items
-                .map((item) => item.song)
-                .filter(Boolean)
-                .join(', '),
-            },
+        stamp(
+          id === 'mustPlay'
+            ? {
+                ...planning,
+                mustPlayItems: items,
+                mustPlay: items
+                  .map((item) => item.song)
+                  .filter(Boolean)
+                  .join(', '),
+              }
+            : {
+                ...planning,
+                doNotPlayItems: items,
+                doNotPlay: items
+                  .map((item) => item.song)
+                  .filter(Boolean)
+                  .join(', '),
+              },
+          [id],
+        ),
       ),
     editSameReception: (same) =>
       touch({
         ...planning,
         receptionSame: same,
+        receptionChoice: same ? 'Same place' : 'Different place',
         receptionAddress: same
           ? planning.ceremonyAddress
           : planning.receptionAddress,

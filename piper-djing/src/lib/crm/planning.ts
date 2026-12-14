@@ -213,6 +213,19 @@ export type Planning = {
   timeline: TimelineRow[]
   mcContact: string
   mcToldFindDj: string
+  /** The merged booth question that replaced tableForDj + spaceForDj. */
+  boothSpace: string
+  /** "Yes" opens the planner email question; blank until asked. */
+  hasPlanner: string
+  /**
+   * The couple's answer to "Reception in the same place?" — blank until
+   * they pick; the older boolean below stays in step with it.
+   */
+  receptionChoice: string
+  /** Every playlist link in one box, replacing the four per-part links. */
+  playlistLinks: string
+  /** Who filled in an answer, when the couple said: question id → name + time. */
+  answerMeta: Record<string, { by: string; at: string }>
   fromInquiry: string[]
   genreChips: string[]
   mustPlayItems: SongItem[]
@@ -283,6 +296,11 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     timeline: MOMENTS.map(blankMoment),
     mcContact: '',
     mcToldFindDj: '',
+    boothSpace: '',
+    hasPlanner: '',
+    receptionChoice: '',
+    playlistLinks: '',
+    answerMeta: {},
     fromInquiry: [...INQUIRY_FIELDS],
     genreChips: [],
     mustPlayItems: [],
@@ -345,6 +363,7 @@ const CHOICE_VALUES = new Set<string>([
   'Play what fits',
   'Our lists only',
   'No requests',
+  'Sorted with the venue',
 ])
 
 function choice(value: unknown): string {
@@ -407,6 +426,11 @@ export function planningFromUnknown(
     timeline: normalizeTimeline(timeline.map((row) => asRecord(row))),
     mcContact: clip(raw.mcContact, SHORT),
     mcToldFindDj: mcTold(raw.mcToldFindDj),
+    boothSpace: choice(raw.boothSpace),
+    hasPlanner: choice(raw.hasPlanner),
+    receptionChoice: receptionChoiceValue(raw.receptionChoice),
+    playlistLinks: clip(raw.playlistLinks, LONG),
+    answerMeta: answerMetaMap(raw.answerMeta),
     fromInquiry: inquiryList(raw.fromInquiry),
     genreChips: stringList(raw.genreChips, 24),
     mustPlayItems: songList(raw.mustPlayItems),
@@ -984,6 +1008,27 @@ export function applyLiveInquiry(
     if (id === 'receptionAddress') next.receptionAddress = clip(value, LONG)
   }
   return next
+}
+
+function receptionChoiceValue(value: unknown): string {
+  const next = clip(value, 40)
+  return next === 'Same place' || next === 'Different place' ? next : ''
+}
+
+/** Who filled in an answer: question id → the name they picked and when. */
+function answerMetaMap(
+  value: unknown,
+): Record<string, { by: string; at: string }> {
+  const raw = asRecord(value)
+  const meta: Record<string, { by: string; at: string }> = {}
+  for (const [id, entry] of Object.entries(raw).slice(0, 80)) {
+    if (!/^[\w-]{1,80}$/.test(id)) continue
+    const row = asRecord(entry)
+    const by = clip(row.by, 40)
+    if (!by) continue
+    meta[id] = { by, at: clip(row.at, 40) }
+  }
+  return meta
 }
 
 function mcTold(value: unknown): string {

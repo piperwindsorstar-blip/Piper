@@ -42,7 +42,8 @@ export function PortalChrome({ children }: { children: ReactNode }) {
         <p className="text-sm text-[var(--text-muted)]">
           {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''} · `}
           <span className="font-bold text-[var(--pink)]">
-            {`${progress.percent ?? ''}%`}</span>
+            {`${progress.percent ?? ''}%`}
+          </span>
           {' planned'}
           <Link to="/portal/plan" className="ml-4 underline">
             Our plan
@@ -59,7 +60,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
       </header>
       <nav
         aria-label="Plan sections"
-        className="hidden border-b border-[var(--border)] px-14 py-5 min-[1024px]:block"
+        className="hidden border-b border-[var(--border)] px-14 py-5 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-between min-[1024px]:gap-6"
       >
         <ol className="flex flex-wrap items-center gap-y-3">
           {STEPS.map((step, index) => {
@@ -101,6 +102,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
             </Link>
           </li>
         </ol>
+        <FillingInAs />
       </nav>
       {children}
     </div>
@@ -118,12 +120,51 @@ function SaveNote({
 }) {
   if (state === 'saving') return <span className="ml-3">Saving…</span>
   if (state === 'error') {
-    return <span className="ml-3">{`Couldn't save, retrying. ${error ?? ''}`}</span>
+    return (
+      <span className="ml-3">{`Couldn't save, retrying. ${error ?? ''}`}</span>
+    )
   }
   if (state === 'saved' && savedLabel) {
-    return <span className="ml-3">{`Saved · ${savedLabel ?? ''}`}</span>
+    return (
+      <span className="ml-3">{`All changes saved · ${savedLabel ?? ''}`}</span>
+    )
   }
   return null
+}
+
+/**
+ * Both partners share one login, so this is self-declared: pick your first
+ * name and the answers you give are stamped with it, so Piper can tell who
+ * filled in what. The choice is remembered per browser.
+ */
+export function FillingInAs() {
+  const { page, fillingInAs, setFillingInAs } = usePortal()
+  const names = [page.partnerOne, page.partnerTwo]
+    .map((name) => name.trim().split(/\s+/)[0] ?? '')
+    .filter(Boolean)
+  if (names.length < 2) return null
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-muted)]">
+      <span className="font-bold tracking-[0.08em] uppercase">
+        Filling in as
+      </span>
+      {names.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={fillingInAs === name}
+          onClick={() => setFillingInAs(fillingInAs === name ? '' : name)}
+          className={`min-h-9 rounded-full border-[1.5px] px-3.5 font-bold ${
+            fillingInAs === name
+              ? 'border-[var(--pink)] bg-[var(--pink-tint)] text-white'
+              : 'border-[var(--border-strong)]'
+          }`}
+        >
+          {name}
+        </button>
+      ))}
+    </p>
+  )
 }
 
 function StepMark({
@@ -295,6 +336,9 @@ function MobileSheet({
         {open ? (
           <div className="h-[calc(85vh-4rem)] overflow-y-auto">
             <SectionJump onNavigate={() => setOpen(false)} />
+            <div className="mb-5">
+              <FillingInAs />
+            </div>
             <div>{children}</div>
           </div>
         ) : null}
@@ -347,7 +391,11 @@ function SectionJump({ onNavigate }: { onNavigate: () => void }) {
           </Link>
         </li>
         <li>
-          <Link to="/portal/plan" onClick={onNavigate} className={chipClass(false)}>
+          <Link
+            to="/portal/plan"
+            onClick={onNavigate}
+            className={chipClass(false)}
+          >
             Our plan
           </Link>
         </li>

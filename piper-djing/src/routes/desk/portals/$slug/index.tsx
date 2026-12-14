@@ -62,6 +62,7 @@ function CouplePortalPage() {
     locked: false,
     planning: page.planning,
     master: page.master,
+    uplights: page.uplights,
   }
   return (
     <div className="grid gap-5">
@@ -70,7 +71,8 @@ function CouplePortalPage() {
         title={`${pairNames(page.partnerOne, page.partnerTwo, '&')}`}
       >
         <p className="mt-2 text-sm text-white/70">
-          {`${longDate(page.eventDate) ?? ''} · Answers save on this wedding only.`}</p>
+          {`${longDate(page.eventDate) ?? ''} · Answers save on this wedding only.`}
+        </p>
       </DeskTitle>
       {page.locked ? (
         <p className="rounded-2xl border border-neon/40 bg-neon/10 px-4 py-3 text-sm">
@@ -237,6 +239,11 @@ function AnswerEditor() {
       <div className="mt-6">
         <QuestionControl question={current} />
       </div>
+      {planning.answerMeta[current.id]?.by ? (
+        <p className="mt-3 text-sm text-[var(--text-muted)]">
+          {`Answered by ${planning.answerMeta[current.id]?.by ?? ''}`}
+        </p>
+      ) : null}
       <div className="mt-8 flex flex-wrap gap-2">
         <button type="button" className={deskGhost} onClick={() => go(-1)}>
           Back

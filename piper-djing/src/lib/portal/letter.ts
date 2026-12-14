@@ -3,6 +3,27 @@ import type { Letter } from '../crm/mail-copy.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { pairNames } from '../crm/names.ts'
 
+export function signInLetter(input: {
+  url: string
+  partnerOne: string
+  partnerTwo: string
+}): Letter {
+  const names = pairNames(input.partnerOne, input.partnerTwo)
+  return {
+    subject: 'Your Piper P plan sign-in link',
+    text: [
+      names ? `Hi ${names},` : 'Hi,',
+      '',
+      'Here is your one-time sign-in link for your wedding plan:',
+      input.url,
+      '',
+      'It works once, on the device you open it on, and it is good for 7 days. If you did not ask for it, you can ignore this email — your plan is unchanged.',
+      '',
+      '— Martin, DJ Piper P',
+    ].join('\n'),
+  }
+}
+
 export function planLetter(input: {
   partnerOne: string
   partnerTwo: string

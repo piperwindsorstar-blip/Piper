@@ -77,6 +77,7 @@ import { Route as VendorLogoIdRouteImport } from './routes/vendor-logo/$id'
 import { Route as ApiBotsV1RouteImport } from './routes/api/bots/v1'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as DeskPortalsIndexRouteImport } from './routes/desk/portals/index'
+import { Route as PortalOpenTokenRouteImport } from './routes/portal_.open.$token'
 import { Route as RsvpSlugIndexRouteImport } from './routes/rsvp/$slug/index'
 import { Route as RsvpSlugFindRouteImport } from './routes/rsvp/$slug/find'
 import { Route as RsvpManageIndexRouteImport } from './routes/rsvp/manage/index'
@@ -436,6 +437,11 @@ const DeskPortalsIndexRoute = DeskPortalsIndexRouteImport.update({
   path: '/portals/',
   getParentRoute: () => DeskRouteRoute,
 } as any)
+const PortalOpenTokenRoute = PortalOpenTokenRouteImport.update({
+  id: '/portal_/open/$token',
+  path: '/portal/open/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RsvpSlugIndexRoute = RsvpSlugIndexRouteImport.update({
   id: '/rsvp/$slug/',
   path: '/rsvp/$slug/',
@@ -595,6 +601,7 @@ export interface FileRoutesByFullPath {
   '/rsvp/': typeof RsvpIndexRoute
   '/api/bots/v1': typeof ApiBotsV1Route
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/portal/open/$token': typeof PortalOpenTokenRoute
   '/rsvp/$slug/find': typeof RsvpSlugFindRoute
   '/rsvp/manage/design': typeof RsvpManageDesignRoute
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
@@ -680,6 +687,7 @@ export interface FileRoutesByTo {
   '/rsvp': typeof RsvpIndexRoute
   '/api/bots/v1': typeof ApiBotsV1Route
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/portal/open/$token': typeof PortalOpenTokenRoute
   '/rsvp/$slug/find': typeof RsvpSlugFindRoute
   '/rsvp/manage/design': typeof RsvpManageDesignRoute
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
@@ -769,6 +777,7 @@ export interface FileRoutesById {
   '/rsvp/': typeof RsvpIndexRoute
   '/api/bots/v1': typeof ApiBotsV1Route
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/portal_/open/$token': typeof PortalOpenTokenRoute
   '/rsvp/$slug/find': typeof RsvpSlugFindRoute
   '/rsvp/manage/design': typeof RsvpManageDesignRoute
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
@@ -859,6 +868,7 @@ export interface FileRouteTypes {
     | '/rsvp/'
     | '/api/bots/v1'
     | '/api/stripe/webhook'
+    | '/portal/open/$token'
     | '/rsvp/$slug/find'
     | '/rsvp/manage/design'
     | '/rsvp/manage/events'
@@ -944,6 +954,7 @@ export interface FileRouteTypes {
     | '/rsvp'
     | '/api/bots/v1'
     | '/api/stripe/webhook'
+    | '/portal/open/$token'
     | '/rsvp/$slug/find'
     | '/rsvp/manage/design'
     | '/rsvp/manage/events'
@@ -1032,6 +1043,7 @@ export interface FileRouteTypes {
     | '/rsvp/'
     | '/api/bots/v1'
     | '/api/stripe/webhook'
+    | '/portal_/open/$token'
     | '/rsvp/$slug/find'
     | '/rsvp/manage/design'
     | '/rsvp/manage/events'
@@ -1091,6 +1103,7 @@ export interface RootRouteChildren {
   RsvpIndexRoute: typeof RsvpIndexRoute
   ApiBotsV1Route: typeof ApiBotsV1Route
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  PortalOpenTokenRoute: typeof PortalOpenTokenRoute
   RsvpSlugFindRoute: typeof RsvpSlugFindRoute
   RsvpOpenTokenRoute: typeof RsvpOpenTokenRoute
   RsvpSlugIndexRoute: typeof RsvpSlugIndexRoute
@@ -1578,6 +1591,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskPortalsIndexRouteImport
       parentRoute: typeof DeskRouteRoute
     }
+    '/portal_/open/$token': {
+      id: '/portal_/open/$token'
+      path: '/portal/open/$token'
+      fullPath: '/portal/open/$token'
+      preLoaderRoute: typeof PortalOpenTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rsvp/$slug/': {
       id: '/rsvp/$slug/'
       path: '/rsvp/$slug'
@@ -1859,6 +1879,7 @@ const rootRouteChildren: RootRouteChildren = {
   RsvpIndexRoute: RsvpIndexRoute,
   ApiBotsV1Route: ApiBotsV1Route,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  PortalOpenTokenRoute: PortalOpenTokenRoute,
   RsvpSlugFindRoute: RsvpSlugFindRoute,
   RsvpOpenTokenRoute: RsvpOpenTokenRoute,
   RsvpSlugIndexRoute: RsvpSlugIndexRoute,

@@ -143,6 +143,7 @@ const DETAIL_QUESTIONS: Question[] = [
     group: 'The basics',
     type: 'number',
     label: 'How many guests are you expecting?',
+    djNote: 'A rough number is fine — it helps me size the sound for the room.',
     rail: 'Guest count',
   },
   {
@@ -155,15 +156,6 @@ const DETAIL_QUESTIONS: Question[] = [
     rail: 'Venue name',
   },
   {
-    id: 'venuePhone',
-    section: 'details',
-    subsection: 'Venue',
-    group: 'Venue',
-    type: 'phone',
-    label: 'What is the venue phone number?',
-    rail: 'Venue phone',
-  },
-  {
     id: 'ceremonyAddress',
     section: 'details',
     subsection: 'Venue',
@@ -173,14 +165,37 @@ const DETAIL_QUESTIONS: Question[] = [
     rail: 'Ceremony address',
   },
   {
+    id: 'receptionSame',
+    section: 'details',
+    subsection: 'Venue',
+    group: 'Venue',
+    type: 'choice',
+    label: 'Reception in the same place?',
+    options: [
+      { value: 'Same place', hint: 'One spot for the whole day' },
+      { value: 'Different place', hint: "They're at different addresses" },
+    ],
+    rail: 'Reception place',
+  },
+  {
     id: 'receptionAddress',
     section: 'details',
     subsection: 'Venue',
     group: 'Venue',
     type: 'textarea',
     label: 'What is the reception address?',
-    helper: 'If it is different from the ceremony.',
     rail: 'Reception address',
+  },
+  {
+    id: 'hasPlanner',
+    section: 'details',
+    subsection: 'Venue',
+    group: 'Venue',
+    type: 'choice',
+    label: 'Do you have a planner or day-of coordinator?',
+    helper: "Most couples don't — that's normal.",
+    options: YES_NO,
+    rail: 'Planner?',
   },
   {
     id: 'plannerEmail',
@@ -217,50 +232,29 @@ const DETAIL_QUESTIONS: Question[] = [
     type: 'text',
     label: 'Who is your MC?',
     djNote:
-      "Every night needs a great voice on the mic. I'll reach out before the wedding to sync on names and announcements.",
+      "Every night needs a great voice on the mic. I'll reach out before the wedding to sync on names and announcements. One thing to tell your MC: come find me at cocktail hour. Two minutes then — names and timing — saves twenty later.",
     rail: 'MC',
   },
   {
-    id: 'mcToldFindDj',
-    section: 'details',
-    subsection: 'Wedding party',
-    group: 'Wedding party',
-    type: 'choice',
-    label: 'Have you told your MC to find the DJ at cocktail hour?',
-    options: YES_NO,
-    djReplies: {
-      Yes: "Perfect. We'll go over names and timing together before dinner.",
-      No: 'No problem. Just let them know to come say hi at cocktail hour.',
-    },
-    rail: 'MC at cocktail hour',
-  },
-  {
-    id: 'tableForDj',
+    id: 'boothSpace',
     section: 'details',
     subsection: 'DJ setup',
     group: 'DJ setup',
     type: 'choice',
-    label: 'Have you reserved a 6 ft table for me?',
-    options: YES_NO,
-    djReplies: {
-      No: "No worries. Ask your venue for one, or I'll check with them.",
-    },
-    rail: '6 ft table',
-  },
-  {
-    id: 'spaceForDj',
-    section: 'details',
-    subsection: 'DJ setup',
-    group: 'DJ setup',
-    type: 'choice',
-    label: "Have you reserved a 10' × 10' space for me?",
+    label:
+      "Room for the booth: a 10' × 10' spot near the dance floor, plus a 6 ft table",
     helper:
-      'I need that much room for the booth and speakers. Check with your venue.',
-    options: YES_NO,
+      'If the venue can set that aside, everything else about setup is on me.',
+    options: [
+      { value: 'Sorted with the venue', hint: '' },
+      { value: 'Not yet', hint: '' },
+    ],
     djReplies: {
-      No: "No worries. I'll reach out to your venue coordinator and sort it out.",
+      'Sorted with the venue': "Perfect — that's one less thing on your plate.",
+      'Not yet':
+        "No rush. Ask your venue when you get a chance — a 10' × 10' spot near the dance floor and a 6 ft table is all I need.",
     },
-    rail: "10' × 10' space",
+    rail: 'Booth space',
   },
   {
     id: 'outside',
@@ -270,20 +264,11 @@ const DETAIL_QUESTIONS: Question[] = [
     type: 'choice',
     label: 'Is any part of the day outside?',
     options: YES_NO,
-    rail: 'Any part outside',
-  },
-  {
-    id: 'power',
-    section: 'details',
-    subsection: 'DJ setup',
-    group: 'DJ setup',
-    type: 'choice',
-    label: 'Does each space have power?',
-    options: YES_NO,
     djReplies: {
-      No: "No worries. I'll check with your venue about power.",
+      Yes: "Noted — I'll plan the setup for the weather and keep the gear covered.",
+      No: 'All indoors, then. Straightforward setup.',
     },
-    rail: 'Power in each space',
+    rail: 'Any part outside',
   },
   {
     id: 'uplightColours',
@@ -331,6 +316,14 @@ const MUSIC_QUESTIONS: Question[] = [
       { value: 'Our lists only', hint: 'Stick to what we send' },
       { value: 'No requests', hint: 'Please decline them' },
     ],
+    djReplies: {
+      'Play what fits':
+        "Good call. If a request fits the night, it plays. If it doesn't, it quietly doesn't.",
+      'Our lists only':
+        "Done — your lists run the night. If a guest asks, I'll point them your way.",
+      'No requests':
+        "Understood. I'll turn requests down politely and keep the floor moving.",
+    },
     rail: 'Guest requests',
   },
   {
@@ -341,6 +334,7 @@ const MUSIC_QUESTIONS: Question[] = [
     type: 'textarea',
     label: 'Any dedications?',
     helper: 'If you want any.',
+    djNote: "Tell me who it's for and I'll introduce it before it plays.",
     rail: 'Dedications',
   },
   {
@@ -350,6 +344,7 @@ const MUSIC_QUESTIONS: Question[] = [
     group: 'Lists',
     type: 'list',
     label: 'What has to play?',
+    djNote: "These are in, no matter what. I'll time them so they land right.",
     rail: 'Must play',
   },
   {
@@ -360,56 +355,20 @@ const MUSIC_QUESTIONS: Question[] = [
     type: 'list',
     label: 'What should I never play?',
     helper: 'Even if a guest asks.',
+    djNote:
+      "These never play — not even if a guest asks. That's the rule all night.",
     rail: 'Do not play',
   },
   {
-    id: 'preCeremony',
-    section: 'music',
-    subsection: 'Playlists',
-    group: 'Playlists',
-    type: 'url',
-    label: 'Pre-ceremony playlist',
-    helper: 'A Spotify, YouTube, Apple Music, or SoundCloud link.',
-    rail: 'Pre-ceremony',
-  },
-  {
-    id: 'cocktail',
-    section: 'music',
-    subsection: 'Playlists',
-    group: 'Playlists',
-    type: 'url',
-    label: 'Cocktail playlist',
-    helper: 'A Spotify, YouTube, Apple Music, or SoundCloud link.',
-    rail: 'Cocktail',
-  },
-  {
-    id: 'dinner',
-    section: 'music',
-    subsection: 'Playlists',
-    group: 'Playlists',
-    type: 'url',
-    label: 'Dinner playlist',
-    helper: 'A Spotify, YouTube, Apple Music, or SoundCloud link.',
-    rail: 'Dinner',
-  },
-  {
-    id: 'dance',
-    section: 'music',
-    subsection: 'Playlists',
-    group: 'Playlists',
-    type: 'url',
-    label: 'Dance playlist',
-    helper: 'A Spotify, YouTube, Apple Music, or SoundCloud link.',
-    rail: 'Dance',
-  },
-  {
-    id: 'specialPlaylists',
+    id: 'playlistLinks',
     section: 'music',
     subsection: 'Playlists',
     group: 'Playlists',
     type: 'textarea',
-    label: 'Any special playlists?',
-    rail: 'Special playlists',
+    label: 'Playlist links',
+    helper:
+      'Made a Spotify, YouTube or Apple Music playlist for part of the day? Paste it here and tell me which part. No playlists? Skip this — most couples do.',
+    rail: 'Playlist links',
   },
 ]
 
@@ -461,6 +420,8 @@ export const OPTIONAL_QUESTIONS = new Set([
   'uplightColours',
   'requests',
   'dedications',
+  'playlistLinks',
+  // Retired playlist boxes: no longer asked, still never counted.
   'preCeremony',
   'cocktail',
   'dinner',
@@ -622,6 +583,14 @@ export function textValue(planning: Planning, id: string): string {
       return planning.tableForDj
     case 'spaceForDj':
       return planning.spaceForDj
+    case 'boothSpace':
+      return boothSpaceAnswer(planning)
+    case 'hasPlanner':
+      return planning.hasPlanner
+    case 'receptionSame':
+      return receptionPlaceAnswer(planning)
+    case 'playlistLinks':
+      return planning.playlistLinks
     case 'outside':
       return planning.outside
     case 'power':
@@ -667,8 +636,66 @@ export function momentLabel(planning: Planning, index: number): string {
   return row.label.trim() || row.activity
 }
 
-export function isVisible(planning: Planning, question: Question): boolean {
+/**
+ * The booth question replaced the old table and space questions. A couple
+ * who answered either of the old ones keeps the credit: both sorted reads
+ * as sorted, any other old answer reads as not yet.
+ */
+export function boothSpaceAnswer(planning: Planning): string {
+  if (planning.boothSpace) return planning.boothSpace
+  const table = yesNoAnswer(planning.tableForDj)
+  const space = yesNoAnswer(planning.spaceForDj)
+  if (table === 'Yes' && space === 'Yes') return 'Sorted with the venue'
+  if (table || space) return 'Not yet'
+  return ''
+}
+
+/**
+ * "Reception in the same place?" — the stored answer wins; otherwise it is
+ * worked out from what is already on the plan, so a reception address that
+ * came over from the inquiry and differs from the ceremony address lands
+ * on "Different place" without the couple touching anything.
+ */
+export function receptionPlaceAnswer(planning: Planning): string {
+  if (planning.receptionChoice) return planning.receptionChoice
+  if (planning.receptionSame) return 'Same place'
+  const reception = planning.receptionAddress.trim()
+  const ceremony = planning.ceremonyAddress.trim()
+  if (reception && ceremony) {
+    return reception === ceremony ? 'Same place' : 'Different place'
+  }
+  return ''
+}
+
+/** Booking facts a question's visibility can depend on. */
+export type VisibilityContext = { uplights?: number }
+
+/** Questions that only appear once another answer calls for them. */
+const CONDITIONAL_VISIBILITY: Record<string, (planning: Planning) => boolean> =
+  {
+    plannerEmail: (planning) =>
+      planning.hasPlanner === 'Yes' ||
+      // A planner email already on the plan never disappears behind the gate.
+      (planning.hasPlanner === '' && planning.plannerEmail.trim() !== ''),
+    receptionAddress: (planning) =>
+      receptionPlaceAnswer(planning) === 'Different place',
+  }
+
+export function isVisible(
+  planning: Planning,
+  question: Question,
+  context?: VisibilityContext,
+): boolean {
   if (question.hiddenByMaster) return false
+  const gate = CONDITIONAL_VISIBILITY[question.id]
+  if (gate && !gate(planning)) return false
+  if (question.id === 'uplightColours') {
+    // Colours already picked stay on the page; a booking without
+    // uplighting never sees the question.
+    if (planning.uplightColours.trim() !== '') return true
+    if (context?.uplights !== undefined) return context.uplights > 0
+    return false
+  }
   if (question.timelineIndex === undefined) return true
   const row = itemAt(planning.timeline, question.timelineIndex)
   return row?.hidden !== true

@@ -50,6 +50,28 @@ export async function forgetCoupleSlug(): Promise<void> {
   deleteCookie(COOKIE, { path: '/' })
 }
 
+const HINT_COOKIE = 'piper_couple_hint'
+
+/**
+ * Remembers which plan a /c/<slug> link pointed at, without opening it.
+ * The passcode screen reads it back to offer "email me a sign-in link" —
+ * the slug alone grants nothing; the link still goes to the booking email.
+ */
+export function noteIntendedSlug(slug: string): void {
+  const secure = new URL(getRequest().url).protocol === 'https:'
+  setCookie(HINT_COOKIE, slug, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  })
+}
+
+export function intendedSlug(): string {
+  return (getCookie(HINT_COOKIE) ?? '').trim()
+}
+
 export async function rememberCoupleSlug(slug: string): Promise<void> {
   const passcode = await passcodeFor(slug)
   if (!passcode) throw new Error('This plan has no passcode yet.')

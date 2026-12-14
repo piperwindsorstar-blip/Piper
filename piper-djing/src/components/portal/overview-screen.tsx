@@ -63,11 +63,17 @@ export function OverviewScreen() {
       </p>
       <div className="mt-6 grid grid-cols-3 gap-2 min-[1024px]:mt-8 min-[1024px]:gap-3">
         {days < 0 ? (
-          <Stat value={String(-days)} label={days === -1 ? 'day ago' : 'days ago'} />
+          <Stat
+            value={String(-days)}
+            label={days === -1 ? 'day ago' : 'days ago'}
+          />
         ) : days === 0 ? (
           <Stat value="Today" label="is the day" />
         ) : (
-          <Stat value={String(days)} label={days === 1 ? 'day to go' : 'days to go'} />
+          <Stat
+            value={String(days)}
+            label={days === 1 ? 'day to go' : 'days to go'}
+          />
         )}
         <Stat value={`${progress.percent}%`} label="planned" pink />
         <Stat
@@ -165,13 +171,18 @@ function Stat({
   title?: string
 }) {
   return (
-    <div className="min-w-0 rounded-[14px] bg-[var(--field)] px-3 py-3 min-[1024px]:rounded-[18px] min-[1024px]:px-4 min-[1024px]:py-5" title={title}>
+    <div
+      className="min-w-0 rounded-[14px] bg-[var(--field)] px-3 py-3 min-[1024px]:rounded-[18px] min-[1024px]:px-4 min-[1024px]:py-5"
+      title={title}
+    >
       <p
         className={`portal-display truncate text-[22px] min-[1024px]:text-3xl ${pink ? 'text-[var(--pink)]' : 'text-white'}`}
       >
         {value}
       </p>
-      <p className="mt-0.5 text-xs text-[var(--text-muted)] min-[1024px]:mt-1 min-[1024px]:text-sm">{label}</p>
+      <p className="mt-0.5 text-xs text-[var(--text-muted)] min-[1024px]:mt-1 min-[1024px]:text-sm">
+        {label}
+      </p>
     </div>
   )
 }
@@ -242,7 +253,7 @@ function PlanSteps() {
                 ? 'All answered'
                 : step.progress.answered === 0
                   ? 'Not started'
-                  : `${step.progress.answered} of ${step.progress.total} answered${
+                  : `${step.progress.answered} of ${step.progress.total} essentials${
                       current && step.firstOpen
                         ? ` · up next: ${step.firstOpen.rail}`
                         : ''
@@ -429,7 +440,8 @@ function PlanRail({
               <span className="block font-bold">
                 {planning.djName.trim() || 'Martin Piper · DJ Piper P'}
               </span>
-              <span className="text-[var(--text-muted)]">{`Arrives ${djArrivalTime(planning) || '3 hours before the ceremony'}`}
+              <span className="text-[var(--text-muted)]">
+                {`Arrives ${djArrivalTime(planning) || '3 hours before the ceremony'}`}
               </span>
             </p>
             <p>

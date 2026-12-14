@@ -16,6 +16,9 @@ import {
 } from '../../lib/portal/questions.ts'
 import type { Question, SectionId } from '../../lib/portal/questions.ts'
 import type { Planning } from '../../lib/crm/planning.ts'
+import { longDate } from '../../lib/crm/dates.ts'
+import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
+import { pairNames } from '../../lib/crm/names.ts'
 import { DjBubble } from './dj-bubble.tsx'
 import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
@@ -43,7 +46,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
     },
   })
   const questions = sectionQuestions(planning, section, master).filter(
-    (question) => isVisible(planning, question),
+    (question) => isVisible(planning, question, { uplights: page.uplights }),
   )
   // Answers that came over from the inquiry get confirmed in a strip at
   // the top of Details, not asked again as cards. One that came over
@@ -81,8 +84,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
   useEffect(() => {
     if (!chosen) return
     const node = cardRefs.current[chosen]
-    if (node)
-      node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    if (node) node.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [chosen])
 
   const groups: string[] = []
@@ -103,7 +105,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
     >
       <MobileQuestionBar
         section={SECTION_LABEL[section]}
-        count={`${progress.answered} of ${progress.total} answered`}
+        count={`${progress.answered} of ${progress.total} essentials`}
         current={section}
       />
       <p className="hidden text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase min-[1024px]:block">
@@ -113,8 +115,9 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
         {HEADINGS[section]}
       </h1>
       <p className="mt-3 max-w-[560px] text-[var(--text-muted)]">
-        Everything is on this one screen. Tap a question to open it, answer
-        what you can, and leave the rest for later — it all saves as you go.
+        Everything is on this one screen. Tap a question to open it, answer what
+        you can, and leave the rest for later — it all saves as you go. The
+        essentials count toward your plan; the rest are nice to have.
       </p>
       {locked ? (
         <p className="mt-4 text-sm text-[var(--text-muted)]">
@@ -266,17 +269,18 @@ function QuestionCard({
   onToggle: () => void
   cardRef: (node: HTMLElement | null) => void
 }) {
-  const { planning, locked } = usePortal()
+  const { page, planning, locked } = usePortal()
   const filled = questionAnswered(planning, question)
   const summary = railSummary(planning, question)
   const line = djLine(planning, question)
+  const answeredBy = planning.answerMeta[question.id]?.by ?? ''
+  const stuckSubject = `Portal question — ${question.label} (${pairNames(page.partnerOne, page.partnerTwo)}, ${longDate(page.eventDate) ?? page.eventDate})`
+  const stuckHref = `mailto:${PUBLIC_EMAIL}?subject=${encodeURIComponent(stuckSubject)}&body=${encodeURIComponent("Hi Martin — I'm stuck on this one: ")}`
   return (
     <article
       ref={cardRef}
       className={`scroll-mt-24 rounded-[18px] border-[1.5px] bg-[var(--surface)] ${
-        expanded
-          ? 'border-[var(--pink)]'
-          : 'border-[var(--border)]'
+        expanded ? 'border-[var(--pink)]' : 'border-[var(--border)]'
       }`}
     >
       <button
@@ -287,9 +291,7 @@ function QuestionCard({
       >
         <span
           className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${
-            filled
-              ? 'bg-[var(--pink)]'
-              : 'border border-[var(--border-strong)]'
+            filled ? 'bg-[var(--pink)]' : 'border border-[var(--border-strong)]'
           }`}
           aria-hidden="true"
         />
@@ -298,12 +300,15 @@ function QuestionCard({
           {!expanded ? (
             <span className="mt-0.5 block truncate text-sm text-[var(--text-muted)]">
               {filled
-                ? summary || 'Answered'
+                ? `${summary || 'Answered'}${answeredBy ? ` — ${answeredBy}` : ''}`
                 : 'Not answered yet — tap to open'}
             </span>
           ) : null}
         </span>
-        <span className="mt-0.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true">
+        <span
+          className="mt-0.5 shrink-0 text-[var(--text-muted)]"
+          aria-hidden="true"
+        >
           {expanded ? '▾' : '▸'}
         </span>
       </button>
@@ -319,13 +324,18 @@ function QuestionCard({
             <DjBubble
               text={line}
               reserve={Boolean(
-                question.djNote || question.djReplies || question.id === 'genres',
+                question.djNote ||
+                question.djReplies ||
+                question.id === 'genres',
               )}
             />
           ) : null}
           {locked ? null : (
             <p className="mt-3 text-[13px] text-[var(--text-muted)]">
-              Saved as you go — tap the question again to close it.
+              Saved as you go — tap the question again to close it.{' '}
+              <a className="underline" href={stuckHref}>
+                Stuck? Ask Martin
+              </a>
             </p>
           )}
         </div>

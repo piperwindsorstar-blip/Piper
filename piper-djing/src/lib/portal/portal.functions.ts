@@ -1,12 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
-import { emailOwner } from '../crm/mail.server.ts'
+import { emailLetter, emailOwner } from '../crm/mail.server.ts'
+import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
   coupleByPasscode,
   coupleBySlug,
   disableCoupleShare,
   enableCoupleShare,
+  issueCoupleSignInToken,
   lockCouplePlan,
+  openCoupleSignInToken,
   planByShareToken,
   readCoupleShare,
   readPortalMaster,
@@ -14,7 +17,7 @@ import {
   suggestionsForCouple,
 } from '../crm/store.server.ts'
 import { isPlanLocked } from '../crm/planning.ts'
-import { changeLetter, planLetter } from './letter.ts'
+import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
 import {
   clearTries,
@@ -25,6 +28,8 @@ import {
 import {
   coupleSlugFromCookie,
   forgetCoupleSlug,
+  intendedSlug,
+  noteIntendedSlug,
   rememberCoupleSlug,
 } from './session.server.ts'
 import { lookupSongs, resolveSongLink } from './song-search.ts'
@@ -56,9 +61,59 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
 export const resolveCoupleLink = createServerFn({ method: 'GET' })
   .validator((data: { slug: string }) => data)
   .handler(async ({ data }) => {
+    noteIntendedSlug(data.slug)
     const current = await coupleSlugFromCookie()
     if (current && current !== data.slug) await forgetCoupleSlug()
     return { ok: true as const }
+  })
+
+/** Which plan this browser's last /c/<slug> link pointed at, if any. */
+export const portalHintSlug = createServerFn({ method: 'GET' }).handler(
+  async () => ({ slug: intendedSlug() }),
+)
+
+/**
+ * "Email me a sign-in link instead." The answer is the same whether or
+ * not the slug is a real booking, so nothing about a plan leaks; when it
+ * is real, a one-time link goes to the booking email and nowhere else.
+ */
+export const requestPortalSignInLink = createServerFn({ method: 'POST' })
+  .validator((data: { slug: string }) => ({
+    slug: typeof data.slug === 'string' ? data.slug.slice(0, 80) : '',
+  }))
+  .handler(async ({ data }) => {
+    if (data.slug && !(await triesLocked('portal-signin'))) {
+      await noteWrongTry('portal-signin')
+      const issued = await issueCoupleSignInToken(data.slug)
+      if (issued) {
+        const page = await coupleBySlug(data.slug)
+        await emailLetter(
+          issued.email,
+          signInLetter({
+            url: publicUrl(`/portal/open/${issued.token}`),
+            partnerOne: page?.partnerOne ?? '',
+            partnerTwo: page?.partnerTwo ?? '',
+          }),
+        )
+      }
+    }
+    return { ok: true as const }
+  })
+
+/** Opens an emailed sign-in link: spends the token, starts the session. */
+export const openPortalSignInLink = createServerFn({ method: 'POST' })
+  .validator((data: { token: string }) => ({
+    token: typeof data.token === 'string' ? data.token.slice(0, 120) : '',
+  }))
+  .handler(async ({ data }) => {
+    const slug = await openCoupleSignInToken(data.token)
+    if (!slug) return { ok: false as const }
+    try {
+      await rememberCoupleSlug(slug)
+      return { ok: true as const }
+    } catch {
+      return { ok: false as const }
+    }
   })
 
 export const openPortalPasscode = createServerFn({ method: 'POST' })

@@ -1,6 +1,6 @@
 import { isReviewDisplay } from './google-reviews.ts'
 import type { ReviewDisplay, ReviewPage } from './google-reviews.ts'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { query, queryBatch, usesEdgeBook } from '../db.server.ts'
 import {
   assertBookableDate,
@@ -3789,6 +3789,7 @@ export async function coupleBySlug(slugValue: string) {
     balanceCents: view.invoice?.balanceCents ?? view.totalCents,
     invoiceStatus: view.invoice?.status ?? null,
     invoiceSlug: view.invoice?.slug ?? null,
+    uplights: view.uplights,
     planning: planning.planning,
     planningSaved: planning.saved,
   }
@@ -3870,6 +3871,8 @@ async function ensurePortalColumnsStep(): Promise<void> {
   await addBookingColumn('portal_passcode', `text NOT NULL DEFAULT ''`)
   await addBookingColumn('portal_share', `text NOT NULL DEFAULT ''`)
   await addBookingColumn('portal_share_on', `integer NOT NULL DEFAULT 0`)
+  await addBookingColumn('portal_signin_token', `text NOT NULL DEFAULT ''`)
+  await addBookingColumn('portal_signin_expires', `text NOT NULL DEFAULT ''`)
 }
 
 async function addBookingColumn(name: string, type: string): Promise<void> {
@@ -3896,6 +3899,71 @@ function unusedPasscode(taken: Set<string>): string {
     if (!taken.has(code)) return code
   }
   throw new Error('Could not make a passcode.')
+}
+
+/** Sign-in links carry a hash of the token, never the token itself. */
+function signInTokenHash(token: string): string {
+  return createHash('sha256')
+    .update(`piper-portal-signin:${token}`)
+    .digest('hex')
+}
+
+const SIGN_IN_LINK_DAYS = 7
+
+/**
+ * Mints a one-time portal sign-in link for a booking. Returns the address
+ * the link goes to and the raw token, or null when there is no booking or
+ * no booking email — the caller answers the same either way, so nothing
+ * about a slug leaks. A fresh request replaces any earlier link.
+ */
+export async function issueCoupleSignInToken(
+  slugValue: string,
+): Promise<{ email: string; token: string } | null> {
+  await ensurePortalColumns()
+  const rows = await query<BookingRow>(
+    'SELECT * FROM bookings WHERE slug = $1',
+    [slugValue],
+  )
+  const row = rows.at(0)
+  const email = (row?.email ?? '').trim()
+  if (!row || !email) return null
+  const token = randomBytes(24).toString('base64url')
+  const expires = new Date(
+    Date.now() + SIGN_IN_LINK_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString()
+  await query(
+    'UPDATE bookings SET portal_signin_token = $1, portal_signin_expires = $2 WHERE id = $3',
+    [signInTokenHash(token), expires, row.id],
+  )
+  return { email, token }
+}
+
+/**
+ * Opens a sign-in link: the slug it belongs to, once. The token is spent
+ * either way, so a link can never be replayed.
+ */
+export async function openCoupleSignInToken(
+  token: string,
+): Promise<string | null> {
+  const clean = token.trim()
+  if (!clean) return null
+  await ensurePortalColumns()
+  const rows = await query<{
+    slug: string
+    portal_signin_expires?: string
+  }>(
+    'SELECT slug, portal_signin_expires FROM bookings WHERE portal_signin_token = $1',
+    [signInTokenHash(clean)],
+  )
+  const row = rows.at(0)
+  if (!row) return null
+  await query(
+    `UPDATE bookings SET portal_signin_token = '', portal_signin_expires = '' WHERE slug = $1`,
+    [row.slug],
+  )
+  const expires = Date.parse(row.portal_signin_expires ?? '')
+  if (!Number.isFinite(expires) || expires < Date.now()) return null
+  return row.slug
 }
 
 export async function readPortalMaster(): Promise<MasterMap> {

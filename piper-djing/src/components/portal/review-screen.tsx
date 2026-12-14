@@ -60,7 +60,11 @@ export function ReviewScreen() {
       <div className="mt-8 grid gap-6">
         {SECTION_ORDER.map((section) => {
           const counts = sectionProgress(planning, section, page.master)
-          const blanks = sectionQuestions(planning, section, page.master).filter(
+          const blanks = sectionQuestions(
+            planning,
+            section,
+            page.master,
+          ).filter(
             (question) =>
               isVisible(planning, question) &&
               !questionAnswered(planning, question),
@@ -101,7 +105,7 @@ export function ReviewScreen() {
               )}
               {extras.length > 0 ? (
                 <p className="mt-2 text-sm text-[var(--text-muted)]">
-                  {"Extras, if you like: "}
+                  {'Nice to have, if you like: '}
                   {extras.map((question, index) => (
                     <span key={question.id}>
                       {index > 0 ? ', ' : ''}
@@ -196,8 +200,8 @@ export function ReviewScreen() {
             </p>
             <p>
               Sending locks your plan so Piper can build your night from it.
-              After that you can still read every answer, and you can ask
-              Piper for a change from this page.
+              After that you can still read every answer, and you can ask Piper
+              for a change from this page.
             </p>
             {blank > 0 ? (
               <p>
