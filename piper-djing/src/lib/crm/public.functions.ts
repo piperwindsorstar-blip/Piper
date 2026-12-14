@@ -16,6 +16,7 @@ import { readGoogleReviews } from './google-reviews.server.ts'
 import { listPublicVendors } from './vendors.server.ts'
 import { listPublicBrands } from './brands.server.ts'
 import {
+  createDjInterest,
   createEventInquiry,
   createInquiry,
   dateOpen,
@@ -208,6 +209,73 @@ export const sendRescueInquiry = createServerFn({ method: 'POST' })
       })
     } catch {
       // The lead is already saved. Mail trouble must not hide the inquiry.
+    }
+    return result
+  })
+
+/**
+ * /for-djs: a DJ registering interest in licensing the planning portal.
+ * The lead lands in the Ladder under its own service label (see
+ * createDjInterest) — no wedding date, no confirmation letter; the page
+ * confirms, and Piper writes back himself when the first group opens.
+ */
+export const sendDjInterest = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      name: string
+      business: string
+      area: string
+      email: string
+      weddingsPerYear: string
+      company?: string
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    // Honeypot: a filled "company" field means a bot. Fake success, save nothing.
+    if (data.company?.trim()) return { ok: true as const }
+    if (!data.name.trim()) {
+      return {
+        ok: false as const,
+        error: 'Add your name, so I know who I’m writing back to.',
+      }
+    }
+    if (!data.area.trim()) {
+      return {
+        ok: false as const,
+        error:
+          'Add the city or area you cover — the portal only goes to DJs outside Brantford & Brant County.',
+      }
+    }
+    if (!/^\S+@\S+\.\S+$/.test(data.email.trim())) {
+      return {
+        ok: false as const,
+        error: 'That email doesn’t look right — check it and try again.',
+      }
+    }
+    const result = await createDjInterest({
+      name: data.name,
+      business: data.business,
+      area: data.area,
+      email: data.email,
+      weddingsPerYear: data.weddingsPerYear,
+    })
+    if (!result.ok) return result
+    // A repeat submit: they're already on the list. No second owner note.
+    if (result.alreadyHaveIt) return result
+    try {
+      await emailOwner({
+        subject: `Portal interest from ${data.name.trim()}`,
+        text: [
+          data.name.trim(),
+          data.email.trim(),
+          'Service: Portal for DJs — interest',
+          `Business: ${data.business.trim() || 'not given'}`,
+          `Area: ${data.area.trim()}`,
+          `Weddings a year: ${data.weddingsPerYear.trim() || 'not given'}`,
+        ].join('\n'),
+      })
+    } catch {
+      // The lead is already saved. Mail trouble must not hide it.
     }
     return result
   })

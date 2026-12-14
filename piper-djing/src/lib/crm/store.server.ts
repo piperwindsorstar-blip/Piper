@@ -1807,6 +1807,58 @@ export async function createEventInquiry(input: {
   }
 }
 
+/** The Ladder label for a /for-djs register-interest lead. */
+export const DJ_INTEREST_SERVICE = 'Portal for DJs — interest'
+
+/**
+ * /for-djs: a DJ registering interest in the planning portal. There is no
+ * wedding date, so the lead's event_date stays null (the Desk shows "No
+ * date yet") and the package_id carries the service label verbatim, the
+ * same trick the Rescue inquiry uses. Business, area and weddings-a-year
+ * ride in the message so nothing the form asked is lost.
+ */
+export async function createDjInterest(input: {
+  name: string
+  business: string
+  area: string
+  email: string
+  weddingsPerYear: string
+}): Promise<
+  { ok: true; alreadyHaveIt?: boolean } | { ok: false; error: string }
+> {
+  try {
+    const email = text(input.email, 120, 'Email')
+    if (!email.includes('@')) throw new Error('Enter an email address.')
+    const name = text(input.name, 80, 'Your name')
+    const area = text(input.area, 120, 'The area you cover')
+    const message = [
+      `Business: ${optional(input.business, 120) || 'not given'}`,
+      `Area: ${area}`,
+      `Weddings a year: ${optional(input.weddingsPerYear, 40) || 'not given'}`,
+    ].join('\n')
+    await ensureLeadColumns()
+    const repeat = await query<{ id: number }>(
+      `SELECT id FROM leads
+       WHERE package_id = $1 AND lower(email) = $2
+         AND lower(partner_one) = $3 AND partner_two = ''`,
+      [DJ_INTEREST_SERVICE, email.toLowerCase(), name.toLowerCase()],
+    )
+    if (repeat.length > 0) return { ok: true, alreadyHaveIt: true }
+    await query(
+      `INSERT INTO leads (partner_one, partner_two, email, phone, event_date, package_id, with_stag, stag_date, message,
+         venue_name, venue_street, referral)
+       VALUES ($1,$2,$3,$4,NULL,$5,0,NULL,$6,$7,$8,$9)`,
+      [name, '', email, '', DJ_INTEREST_SERVICE, message, '', '', ''],
+    )
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'That was not saved.',
+    }
+  }
+}
+
 export async function createInquiry(
   input: InquiryInput,
 ): Promise<
