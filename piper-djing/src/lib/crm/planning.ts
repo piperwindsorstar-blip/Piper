@@ -224,6 +224,12 @@ export type Planning = {
   receptionChoice: string
   /** Every playlist link in one box, replacing the four per-part links. */
   playlistLinks: string
+  /**
+   * "Yes" when the couple wants their playlist emailed back on their
+   * first anniversary; blank until asked, "No" when they decline. The
+   * answer is mirrored onto the booking itself (anniversary_playlist).
+   */
+  anniversaryPlaylist: string
   /** Who filled in an answer, when the couple said: question id → name + time. */
   answerMeta: Record<string, { by: string; at: string }>
   fromInquiry: string[]
@@ -300,6 +306,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     hasPlanner: '',
     receptionChoice: '',
     playlistLinks: '',
+    anniversaryPlaylist: '',
     answerMeta: {},
     fromInquiry: [...INQUIRY_FIELDS],
     genreChips: [],
@@ -430,6 +437,7 @@ export function planningFromUnknown(
     hasPlanner: choice(raw.hasPlanner),
     receptionChoice: receptionChoiceValue(raw.receptionChoice),
     playlistLinks: clip(raw.playlistLinks, LONG),
+    anniversaryPlaylist: choice(raw.anniversaryPlaylist),
     answerMeta: answerMetaMap(raw.answerMeta),
     fromInquiry: inquiryList(raw.fromInquiry),
     genreChips: stringList(raw.genreChips, 24),

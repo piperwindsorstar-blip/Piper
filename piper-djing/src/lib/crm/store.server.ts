@@ -161,6 +161,8 @@ export type BookingView = {
   holdLastDay: string | null
   /** The day the booking was made (YYYY-MM-DD); null when not on file. */
   bookedOn: string | null
+  /** True when the couple opted in to the first-anniversary playlist email. */
+  anniversaryPlaylist: boolean
   stagReleased: boolean
   notes: string
   travel: TravelView
@@ -261,6 +263,8 @@ type BookingRow = {
   hold_started_on: string | null
   /** The day the booking was made (YYYY-MM-DD); null when not on file. */
   booked_on?: string | null
+  /** Anniversary-playlist opt-in: null until answered, 1 yes, 0 no. */
+  anniversary_playlist?: unknown
   stag_released: unknown
   notes: string
   travel_km_tenths?: unknown
@@ -494,6 +498,7 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
       ? holdLastDay(state.holdStartedOn, state.eventDate)
       : null,
     bookedOn: (row.booked_on ?? '').trim() || null,
+    anniversaryPlaylist: flag(row.anniversary_playlist),
     stagReleased: state.stagReleased,
     notes: row.notes,
     travel: travelViewOf(row),
@@ -555,6 +560,10 @@ async function ensureCustomColumnsStep(): Promise<void> {
     // The day the booking was made (YYYY-MM-DD); null until it is known.
     // The mid-way touch reminder is anchored to it.
     ['booked_on', 'text'],
+    // The couple's anniversary-playlist answer, mirrored from their plan:
+    // null until they answer (existing bookings stay untouched), 1 for
+    // yes, 0 for no. The first-anniversary send reads this column.
+    ['anniversary_playlist', 'integer'],
   ] as const) {
     try {
       await query(`SELECT ${name} FROM bookings LIMIT 0`)
@@ -3920,6 +3929,19 @@ export async function saveCouplePlanning(
     JSON.stringify(planning),
     row.id,
   ])
+  // The anniversary-playlist answer also lives on the booking itself, so
+  // the first-anniversary send can find opted-in couples at a glance.
+  // Unanswered (blank) leaves the booking column untouched.
+  if (
+    planning.anniversaryPlaylist === 'Yes' ||
+    planning.anniversaryPlaylist === 'No'
+  ) {
+    await ensureCustomColumns()
+    await query('UPDATE bookings SET anniversary_playlist = $1 WHERE id = $2', [
+      planning.anniversaryPlaylist === 'Yes' ? 1 : 0,
+      row.id,
+    ])
+  }
   // A couple who booked without an email or phone fills it in here; copy it
   // onto the booking so Piper can reach them. Never replaces what he has.
   const fill = contactToFill(
@@ -4210,6 +4232,8 @@ export type PlanContact = {
   eventDate: string
   /** The day the booking was made (YYYY-MM-DD); '' when not on file. */
   bookedOn: string
+  /** True when the couple opted in to the first-anniversary playlist email. */
+  anniversaryOptIn: boolean
   status: string
   sample: boolean
   email: string
@@ -4244,6 +4268,11 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
         partnerTwo: row.partner_two,
         eventDate: row.event_date,
         bookedOn: (row.booked_on ?? '').trim(),
+        // The booking column is the record; the plan answer covers a
+        // couple who answered before the column existed.
+        anniversaryOptIn:
+          flag(row.anniversary_playlist) ||
+          planning.anniversaryPlaylist === 'Yes',
         status: row.status,
         sample: flag(row.sample),
         email: (row.email ?? '').trim(),

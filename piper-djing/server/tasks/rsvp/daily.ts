@@ -3,12 +3,16 @@ import { deliverDueReminders } from '../../../src/lib/rsvp/reminders.server.ts'
 import { listRsvps } from '../../../src/lib/rsvp/store.server.ts'
 import { noteJobRun } from '../../../src/lib/job-runs.server.ts'
 import { runWeeklyBackup } from '../../../src/lib/backup.server.ts'
-import { deliverPlanNudges } from '../../../src/lib/portal/nudges.server.ts'
+import {
+  deliverAnniversaryPlaylists,
+  deliverPlanNudges,
+} from '../../../src/lib/portal/nudges.server.ts'
 import { deliverBalanceNudges } from '../../../src/lib/crm/balance-nudges.server.ts'
 
 /**
  * Every morning: the 7-day guest reminder and the deadline-day summary for
  * each couple, plan reminders to couples with unfinished music plans, so they go out even when nobody opens a dashboard that day.
+ * First-anniversary playlists go to couples who opted in while planning.
  * Each send is guarded, so this never mails anyone twice.
  */
 export default defineTask({
@@ -48,6 +52,14 @@ export default defineTask({
     } catch (error) {
       plan += ' Balance reminders failed.'
       console.error('[balance:nudges]', error)
+    }
+    // First-anniversary playlists to couples who opted in while planning.
+    try {
+      const anniversaries = await deliverAnniversaryPlaylists()
+      plan += ` Anniversary playlists: ${anniversaries.sent} sent${anniversaries.failed ? `, ${anniversaries.failed} failed` : ''}${anniversaries.skipped ? `, ${anniversaries.skipped} skipped (no songs)` : ''}.`
+    } catch (error) {
+      plan += ' Anniversary playlists failed.'
+      console.error('[anniversary]', error)
     }
     // Sundays also email the weekly backup. A failure here must not stop the reminders.
     try {

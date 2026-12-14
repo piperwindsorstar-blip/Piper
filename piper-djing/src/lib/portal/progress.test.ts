@@ -59,6 +59,7 @@ describe('portal progress', () => {
         'mustPlay',
         'doNotPlay',
         'playlistLinks',
+        'anniversaryPlaylist',
       ],
     )
     assert.equal(sectionProgress(planning, 'timeline').total, 15)
@@ -126,10 +127,11 @@ describe('portal progress', () => {
     assert.equal(withSkipped(skipped, first.id), skipped)
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
-    // Nice-to-haves a blank plan can see: requests, dedications and the
-    // playlist box. The planner email waits behind its Yes/No gate and
-    // the uplight colours behind a booking with uplights.
-    assert.equal(extras.total, 3)
+    // Nice-to-haves a blank plan can see: requests, dedications, the
+    // playlist box and the anniversary playlist. The planner email waits
+    // behind its Yes/No gate and the uplight colours behind a booking
+    // with uplights.
+    assert.equal(extras.total, 4)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
     // 19 detail questions, minus the three a blank plan cannot see (the

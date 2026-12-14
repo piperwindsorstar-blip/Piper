@@ -370,6 +370,22 @@ const MUSIC_QUESTIONS: Question[] = [
       'Made a Spotify, YouTube or Apple Music playlist for part of the day? Paste it here and tell me which part. No playlists? Skip this — most couples do.',
     rail: 'Playlist links',
   },
+  {
+    id: 'anniversaryPlaylist',
+    section: 'music',
+    subsection: 'After the wedding',
+    group: 'After the wedding',
+    type: 'choice',
+    label: 'Want your playlist sent back to you on your first anniversary?',
+    helper:
+      "Say yes and, a year after the wedding, I'll email you the songs from your night — your first dance and the ones that filled the floor. Just a keepsake, nothing else.",
+    options: YES_NO,
+    djReplies: {
+      Yes: "Done — it's on the list. A year after the wedding, your songs land in your inbox.",
+      No: 'No problem at all.',
+    },
+    rail: 'Anniversary playlist',
+  },
 ]
 
 export const SONG_HELPER =
@@ -421,6 +437,7 @@ export const OPTIONAL_QUESTIONS = new Set([
   'requests',
   'dedications',
   'playlistLinks',
+  'anniversaryPlaylist',
   // Retired playlist boxes: no longer asked, still never counted.
   'preCeremony',
   'cocktail',
@@ -591,6 +608,8 @@ export function textValue(planning: Planning, id: string): string {
       return receptionPlaceAnswer(planning)
     case 'playlistLinks':
       return planning.playlistLinks
+    case 'anniversaryPlaylist':
+      return planning.anniversaryPlaylist
     case 'outside':
       return planning.outside
     case 'power':

@@ -7,6 +7,10 @@ import type { PlanContact } from '../crm/store.server.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
   NUDGE_LABEL,
+  anniversaryBlock,
+  anniversaryDue,
+  anniversaryLetter,
+  anniversarySongs,
   finishDate,
   midwayBlock,
   midwayDue,
@@ -140,6 +144,73 @@ export async function deliverPlanNudges(
   return { sent, failed, noEmail, off: false }
 }
 
+
+/**
+ * The first-anniversary playlist send: one keepsake email per couple who
+ * opted in while planning, on their first anniversary, with a week to
+ * catch up a missed run. It uses the same claim/record guard as the plan
+ * reminders, so it can never go twice. It is not behind the plan
+ * reminders switch — the couple asked for this email themselves. A
+ * couple whose plan holds no songs is skipped, and the skip is logged:
+ * no half-empty keepsake ever goes out.
+ */
+export async function deliverAnniversaryPlaylists(
+  today = torontoToday(),
+): Promise<{ sent: number; failed: number; skipped: number }> {
+  await ensure()
+  const couples = await listPlanContacts()
+  let sent = 0
+  let failed = 0
+  let skipped = 0
+  for (const couple of couples) {
+    const view = {
+      status: couple.status,
+      sample: couple.sample,
+      email: couple.email,
+      eventDate: couple.eventDate,
+      optedIn: couple.anniversaryOptIn,
+      songs: anniversarySongs(couple.planning),
+    }
+    const due = anniversaryDue(view, today)
+    if (!due) {
+      if (anniversaryBlock(view, today) === 'No songs recorded') {
+        skipped += 1
+        console.log(
+          '[anniversary]',
+          couple.slug,
+          'skipped: the plan holds no songs',
+        )
+      }
+      continue
+    }
+    try {
+      if (!(await claim(couple.bookingId, due, new Date().toISOString())))
+        continue
+      const letter = anniversaryLetter({
+        partnerOne: couple.partnerOne,
+        partnerTwo: couple.partnerTwo,
+        eventDate: couple.eventDate,
+        songs: view.songs,
+      })
+      const to = coupleAddresses(couple)
+      const result = await deliverToEach(to, letter)
+      await record(
+        couple.bookingId,
+        due,
+        to.join(', '),
+        letter.subject,
+        result.delivered,
+        result.detail,
+      )
+      if (result.delivered) sent += 1
+      else failed += 1
+    } catch (error) {
+      failed += 1
+      console.error('[anniversary]', couple.slug, error)
+    }
+  }
+  return { sent, failed, skipped }
+}
 
 /** What the desk shows: each upcoming couple, what is due, what went out. */
 export async function planNudgeOverview(today = torontoToday()): Promise<{

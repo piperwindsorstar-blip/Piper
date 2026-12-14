@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { blankPlanning, planningFromUnknown } from '../crm/planning.ts'
+import type { PlanningSeed } from '../crm/planning.ts'
 import {
+  anniversaryBlock,
+  anniversaryDate,
+  anniversaryDue,
+  anniversaryLetter,
+  anniversarySongs,
   daysBetween,
   finishDate,
+  hasAnniversarySongs,
   midwayBlock,
   midwayDate,
   midwayDue,
@@ -11,7 +19,13 @@ import {
   nudgeDue,
   nudgeLetter,
 } from './nudges.ts'
-import type { MidwayCouple, NudgeCouple, NudgeStep } from './nudges.ts'
+import type {
+  AnniversaryCouple,
+  AnniversarySongs,
+  MidwayCouple,
+  NudgeCouple,
+  NudgeStep,
+} from './nudges.ts'
 
 const couple = (over: Partial<NudgeCouple> = {}): NudgeCouple => ({
   status: 'booked',
@@ -223,6 +237,179 @@ describe('mid-way touch', () => {
     assert.doesNotMatch(letter.text, /%/)
     assert.doesNotMatch(letter.text, /answered/)
     assert.doesNotMatch(letter.text, /questions left/)
+  })
+})
+
+describe('anniversary playlist', () => {
+  const seed: PlanningSeed = {
+    coupleNames: 'Pat and Sam',
+    email: 'pat@example.com',
+    phone: '',
+    weddingDate: '2026-06-05',
+    venueName: '',
+  }
+  const someSongs: AnniversarySongs = {
+    firstDance: { song: 'At Last', artist: 'Etta James' },
+    moments: [],
+    dance: [{ song: 'September', artist: 'Earth, Wind & Fire' }],
+  }
+  const noSongs: AnniversarySongs = { firstDance: null, moments: [], dance: [] }
+  // Married 5 June 2026; the first anniversary is 5 June 2027.
+  const optedIn = (over: Partial<AnniversaryCouple> = {}): AnniversaryCouple => ({
+    status: 'booked',
+    sample: false,
+    email: 'pat@example.com',
+    eventDate: '2026-06-05',
+    optedIn: true,
+    songs: someSongs,
+    ...over,
+  })
+
+  it('the opt-in defaults off and only a plain Yes or No is stored', () => {
+    assert.equal(blankPlanning(seed).anniversaryPlaylist, '')
+    assert.equal(planningFromUnknown({}, seed).anniversaryPlaylist, '')
+    assert.equal(
+      planningFromUnknown({ anniversaryPlaylist: 'Yes' }, seed)
+        .anniversaryPlaylist,
+      'Yes',
+    )
+    assert.equal(
+      planningFromUnknown({ anniversaryPlaylist: 'No' }, seed)
+        .anniversaryPlaylist,
+      'No',
+    )
+    assert.equal(
+      planningFromUnknown({ anniversaryPlaylist: 'Maybe' }, seed)
+        .anniversaryPlaylist,
+      '',
+    )
+    assert.equal(
+      anniversaryBlock(optedIn({ optedIn: false }), '2027-06-05'),
+      'Not opted in',
+    )
+  })
+
+  it('the anniversary is the wedding date one year on; 29 February lands on 28 February', () => {
+    assert.equal(anniversaryDate('2026-06-05'), '2027-06-05')
+    assert.equal(anniversaryDate('2027-12-31'), '2028-12-31')
+    // Leap-day weddings: the anniversary is 28 February, never 1 March.
+    assert.equal(anniversaryDate('2028-02-29'), '2029-02-28')
+    assert.equal(anniversaryDate('2024-02-29'), '2025-02-28')
+    assert.equal(anniversaryDate(''), '')
+    assert.equal(anniversaryDate('June 5, 2026'), '')
+  })
+
+  it('fires on the day and catches up for a week, with a claim key that never moves', () => {
+    const due = (today: string) => anniversaryDue(optedIn(), today)
+    assert.equal(due('2027-06-04'), null) // the day before
+    assert.deepEqual(due('2027-06-05'), {
+      step: 'anniversary',
+      finish: '2027-06-05',
+      days: 0,
+    })
+    // The finish (the claim key) is the anniversary date itself on every
+    // day of the window, so the step can only ever be claimed once.
+    assert.equal(due('2027-06-09')?.finish, '2027-06-05')
+    assert.equal(due('2027-06-12')?.finish, '2027-06-05') // last catch-up day
+    assert.equal(due('2027-06-13'), null) // a week on: too late
+    assert.equal(
+      anniversaryBlock(optedIn(), '2027-06-04'),
+      'Anniversary still to come',
+    )
+    assert.equal(
+      anniversaryBlock(optedIn(), '2027-06-13'),
+      'Anniversary has passed',
+    )
+  })
+
+  it('only booked, real, opted-in couples with an email and songs recorded', () => {
+    const today = '2027-06-05' // the anniversary itself
+    assert.equal(anniversaryDue(optedIn(), today)?.step, 'anniversary')
+    assert.equal(anniversaryBlock(optedIn({ sample: true }), today), 'Test booking')
+    assert.equal(anniversaryBlock(optedIn({ status: 'hold' }), today), 'Not booked yet')
+    assert.equal(anniversaryBlock(optedIn({ email: '' }), today), 'No email on file')
+    assert.equal(
+      anniversaryBlock(optedIn({ songs: noSongs }), today),
+      'No songs recorded',
+    )
+    assert.equal(hasAnniversarySongs(noSongs), false)
+    assert.equal(hasAnniversarySongs(someSongs), true)
+  })
+
+  it('pulls the first dance, the moments and the dance songs from the plan', () => {
+    const planning = blankPlanning(seed)
+    const row = (key: string) =>
+      planning.timeline.find((item) => item.presetKey === key)!
+    row('first-dance').song = 'At Last'
+    row('first-dance').artist = 'Etta James'
+    row('entrance-couple').song = 'Signed, Sealed, Delivered'
+    row('entrance-couple').artist = 'Stevie Wonder'
+    row('open-dance').song = 'September'
+    row('open-dance').artist = 'Earth, Wind & Fire'
+    planning.mustPlayItems = [
+      // The first dance again: it is not listed twice.
+      { song: 'At Last', artist: 'Etta James', link: '' },
+      { song: 'Shout', artist: 'The Isley Brothers', link: '' },
+    ]
+    const songs = anniversarySongs(planning)
+    assert.deepEqual(songs.firstDance, { song: 'At Last', artist: 'Etta James' })
+    assert.deepEqual(songs.moments, [
+      {
+        label: 'Grand entrance: the couple',
+        song: 'Signed, Sealed, Delivered',
+        artist: 'Stevie Wonder',
+      },
+    ])
+    assert.deepEqual(songs.dance, [
+      { song: 'September', artist: 'Earth, Wind & Fire' },
+      { song: 'Shout', artist: 'The Isley Brothers' },
+    ])
+    assert.equal(hasAnniversarySongs(anniversarySongs(blankPlanning(seed))), false)
+  })
+
+  it('the letter is the keepsake: their songs, no prices, no pitch', () => {
+    const letter = anniversaryLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      eventDate: '2026-06-05',
+      songs: someSongs,
+    })
+    assert.equal(
+      letter.subject,
+      'Happy anniversary — your playlist from the night',
+    )
+    assert.match(
+      letter.text,
+      /^Hi Pat and Sam,\n\nThis is a gentle automated reminder\.\n\nHappy anniversary/,
+    )
+    assert.match(letter.text, /Your first dance:\n"At Last" — Etta James/)
+    assert.match(letter.text, /On the dance floor:\n"September" — Earth, Wind & Fire/)
+    assert.doesNotMatch(letter.text, /The moments:/) // an empty section is omitted
+    assert.match(
+      letter.text,
+      /If a friend of yours gets engaged, you know where to find me\./,
+    )
+    assert.match(
+      letter.text,
+      /All the best,\nMartin\nDJ Piper P — Piper P Wedding DJ\nInstagram: @dj_piperp$/,
+    )
+    assert.doesNotMatch(
+      `${letter.subject} ${letter.text}`,
+      /\$|invoice|balance|payment|book now|discount/i,
+    )
+    const momentsOnly = anniversaryLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      eventDate: '2026-06-05',
+      songs: {
+        firstDance: null,
+        moments: [{ label: 'Last dance', song: 'Closing Time', artist: 'Semisonic' }],
+        dance: [],
+      },
+    })
+    assert.doesNotMatch(momentsOnly.text, /Your first dance:/)
+    assert.match(momentsOnly.text, /The moments:\nLast dance: "Closing Time" — Semisonic/)
+    assert.doesNotMatch(momentsOnly.text, /On the dance floor:/)
   })
 })
 
