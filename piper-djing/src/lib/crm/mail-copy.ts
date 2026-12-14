@@ -214,6 +214,35 @@ export function inquiryConfirmationLetter(input: InquiryConfirmation): Letter {
   }
 }
 
+/**
+ * The email that delivers the free RSVP Chase Checklist from
+ * /guest-list-rescue. The mail system carries text attachments only, so
+ * the one-pager goes out as a download link to the PDF on the site.
+ */
+export function checklistLetter(): Letter {
+  const lines = [
+    'Hi there,',
+    '',
+    "Here's the RSVP Chase Checklist — the ten things that actually get replies back, on one page:",
+    '',
+    'https://piperpweddingdj.services/rsvp-chase-checklist.pdf',
+    '',
+    "It's the same steps I work through when a couple hands me their list. The short version: one list, one deadline everywhere, one friendly reminder — then hand the stragglers to a person.",
+    '',
+    "I'll send two more emails over the next few weeks — a helpful one, then one about Guest-List Rescue, where I do the chasing for you. No spam, ever.",
+    '',
+    'Good luck with the replies,',
+    '',
+    'Martin',
+    'DJ Piper P — Piper P Wedding DJ',
+    'Instagram: @dj_piperp',
+  ]
+  return {
+    subject: 'Your RSVP Chase Checklist',
+    text: lines.join('\n'),
+  }
+}
+
 export type LetterPayment = {
   id: number
   cents: number

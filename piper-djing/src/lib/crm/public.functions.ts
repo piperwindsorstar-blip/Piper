@@ -10,12 +10,13 @@ import {
   stagAllowed,
 } from './inquiry-checks.ts'
 import { emailLetter, emailOwner } from './mail.server.ts'
-import { inquiryConfirmationLetter } from './mail-copy.ts'
+import { checklistLetter, inquiryConfirmationLetter } from './mail-copy.ts'
 import { readPublicSite } from './public-site.server.ts'
 import { readGoogleReviews } from './google-reviews.server.ts'
 import { listPublicVendors } from './vendors.server.ts'
 import { listPublicBrands } from './brands.server.ts'
 import {
+  createChecklistRequest,
   createDjInterest,
   createEventInquiry,
   createInquiry,
@@ -274,6 +275,50 @@ export const sendDjInterest = createServerFn({ method: 'POST' })
           `Weddings a year: ${data.weddingsPerYear.trim() || 'not given'}`,
         ].join('\n'),
       })
+    } catch {
+      // The lead is already saved. Mail trouble must not hide it.
+    }
+    return result
+  })
+
+/**
+ * /guest-list-rescue: the free RSVP Chase Checklist. One email field —
+ * the lead lands in the Ladder under its own service label (see
+ * createChecklistRequest), the checklist goes out by email with a
+ * download link (the mail system carries text attachments only), and
+ * Piper gets the usual owner note. No GA generate_lead fires for a
+ * checklist download — same call as the /for-djs interest form.
+ */
+export const sendChecklistRequest = createServerFn({ method: 'POST' })
+  .validator((data: { email: string; company?: string }) => data)
+  .handler(async ({ data }) => {
+    // Honeypot: a filled "company" field means a bot. Fake success, save nothing.
+    if (data.company?.trim()) return { ok: true as const }
+    if (!/^\S+@\S+\.\S+$/.test(data.email.trim())) {
+      return {
+        ok: false as const,
+        error: 'That email doesn’t look right — check it and try again.',
+      }
+    }
+    const result = await createChecklistRequest({ email: data.email })
+    if (!result.ok) return result
+    // A repeat download: they're already on the list. No second owner
+    // note and no second email — the page tells them it's on its way.
+    if (result.alreadyHaveIt) return result
+    try {
+      await emailOwner({
+        subject: 'Checklist download from the Rescue page',
+        text: [
+          data.email.trim(),
+          'Service: RSVP Chase Checklist',
+          'Asked for the free RSVP Chase Checklist on /guest-list-rescue.',
+        ].join('\n'),
+      })
+    } catch {
+      // The lead is already saved. Mail trouble must not hide it.
+    }
+    try {
+      await emailLetter(data.email.trim(), checklistLetter())
     } catch {
       // The lead is already saved. Mail trouble must not hide it.
     }

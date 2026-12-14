@@ -7,7 +7,10 @@ import { Header } from '../components/weddings/header.tsx'
 import { SiteFooter } from '../components/weddings/site-footer.tsx'
 import { trackEvent } from '../lib/analytics.ts'
 import { todayInToronto } from '../lib/crm/date-request.ts'
-import { sendRescueInquiry } from '../lib/crm/public.functions.ts'
+import {
+  sendChecklistRequest,
+  sendRescueInquiry,
+} from '../lib/crm/public.functions.ts'
 import { publicHead } from '../lib/seo.ts'
 
 export const Route = createFileRoute('/guest-list-rescue')({
@@ -63,6 +66,24 @@ function GuestListRescue() {
                 Rescue my list
               </a>
             </p>
+
+            <section aria-labelledby="checklist-heading" className="mt-14">
+              <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                Free one-pager · Guest-List Rescue
+              </p>
+              <h2
+                id="checklist-heading"
+                className="mt-3 font-display text-3xl font-extrabold tracking-tight uppercase"
+              >
+                Chasing RSVPs? Start here.
+              </h2>
+              <p className="mt-4 max-w-2xl leading-relaxed text-[#2e2926]">
+                The RSVP Chase Checklist — the ten things that actually get
+                replies back, on one page. The same steps I work through
+                when a couple hands me their list.
+              </p>
+              <ChecklistForm />
+            </section>
 
             <section aria-labelledby="how-it-works" className="mt-14">
               <h2
@@ -242,6 +263,88 @@ function GuestListRescue() {
         <SiteFooter />
       </div>
     </DateDraftProvider>
+  )
+}
+
+function ChecklistForm() {
+  const send = useServerFn(sendChecklistRequest)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  if (sent) {
+    return (
+      <div
+        className="mt-6 max-w-[560px] rounded-[4px] border border-[#e3ddd4] bg-[#f4f1ec] p-6"
+        role="status"
+      >
+        <p className="leading-relaxed text-[#2e2926]">
+          Got it — the checklist is on its way to your inbox.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <form
+      className="relative mt-6 flex max-w-[640px] flex-wrap items-center gap-3.5 rounded-[4px] border border-[#e3ddd4] bg-[#f4f1ec] p-6 md:p-7"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        setBusy(true)
+        setError('')
+        void send({
+          data: {
+            email: String(form.get('email') ?? ''),
+            company: String(form.get('company') ?? ''),
+          },
+        }).then((result) => {
+          setBusy(false)
+          if (!result.ok) {
+            setError(result.error ?? 'That did not send. Try again.')
+            return
+          }
+          setSent(true)
+        })
+      }}
+    >
+      {/* Honeypot: hidden from people, filled by bots. A filled company
+          field is dropped silently on the server. */}
+      <div
+        aria-hidden="true"
+        className="absolute -left-[9999px] h-px w-px overflow-hidden"
+      >
+        <label>
+          Company
+          <input name="company" type="text" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
+      <label className="min-w-60 flex-1">
+        <span className="sr-only">Your email</span>
+        <input
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="Your email"
+          className="min-h-12 w-full rounded-[4px] border border-[#d8d2c7] bg-white px-3.5 py-2.5 text-ink focus:border-[#ff007f] focus:outline-none"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={busy}
+        className="inline-flex min-h-12 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85 disabled:opacity-60"
+      >
+        {busy ? 'Sending…' : 'Send me the checklist →'}
+      </button>
+      {error ? (
+        <p role="alert" className="w-full text-sm text-[#8d3b34]">
+          {error}
+        </p>
+      ) : null}
+      <p className="w-full text-[13px] text-[#6f6a64]">
+        One email with the PDF, then two more over the next few weeks — a
+        helpful one, then the offer. No spam, ever.
+      </p>
+    </form>
   )
 }
 

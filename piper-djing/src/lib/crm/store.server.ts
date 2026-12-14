@@ -1859,6 +1859,56 @@ export async function createDjInterest(input: {
   }
 }
 
+/** The Ladder label for a /guest-list-rescue checklist download. */
+export const CHECKLIST_SERVICE = 'RSVP Chase Checklist'
+
+/**
+ * The free RSVP Chase Checklist from /guest-list-rescue: the form asks for
+ * an email and nothing else, so the lead carries no name and no wedding
+ * date (the Desk shows "No date yet") and the package_id carries the
+ * service label verbatim, the same trick the DJ-interest lead uses.
+ * Repeat downloads from the same email are one lead.
+ */
+export async function createChecklistRequest(input: {
+  email: string
+}): Promise<
+  { ok: true; alreadyHaveIt?: boolean } | { ok: false; error: string }
+> {
+  try {
+    const email = text(input.email, 120, 'Email')
+    if (!email.includes('@')) throw new Error('Enter an email address.')
+    await ensureLeadColumns()
+    const repeat = await query<{ id: number }>(
+      `SELECT id FROM leads
+       WHERE package_id = $1 AND lower(email) = $2`,
+      [CHECKLIST_SERVICE, email.toLowerCase()],
+    )
+    if (repeat.length > 0) return { ok: true, alreadyHaveIt: true }
+    await query(
+      `INSERT INTO leads (partner_one, partner_two, email, phone, event_date, package_id, with_stag, stag_date, message,
+         venue_name, venue_street, referral)
+       VALUES ($1,$2,$3,$4,NULL,$5,0,NULL,$6,$7,$8,$9)`,
+      [
+        '',
+        '',
+        email,
+        '',
+        CHECKLIST_SERVICE,
+        'Asked for the free RSVP Chase Checklist on /guest-list-rescue.',
+        '',
+        '',
+        '',
+      ],
+    )
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'That was not saved.',
+    }
+  }
+}
+
 export async function createInquiry(
   input: InquiryInput,
 ): Promise<
