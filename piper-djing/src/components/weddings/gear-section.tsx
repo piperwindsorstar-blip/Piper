@@ -12,7 +12,7 @@ export function GearSection() {
         <div className="grid grid-cols-2 gap-3">
           <img
             src={PHOTOS.stack}
-            alt="Speaker stack lit in pink"
+            alt="Two speakers stacked and outlined in pink neon light against a black background"
             width={1024}
             height={1024}
             loading="lazy"
@@ -21,7 +21,7 @@ export function GearSection() {
           />
           <img
             src={PHOTOS.mixer}
-            alt="DJ mixer and headphones"
+            alt="Headphones resting on a DJ mixer, lit in purple"
             width={1280}
             height={720}
             loading="lazy"
@@ -30,7 +30,7 @@ export function GearSection() {
           />
           <img
             src={PHOTOS.beam}
-            alt="Pink light beam on a dance floor"
+            alt="A pink spotlight beam cutting through the dark onto an empty dance floor"
             width={1152}
             height={864}
             loading="lazy"

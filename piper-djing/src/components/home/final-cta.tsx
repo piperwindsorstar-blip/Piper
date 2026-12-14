@@ -1,10 +1,16 @@
 import { Link } from '@tanstack/react-router'
-import { LINKS, SCENES } from './content.ts'
+import { LINKS, SCENE_ALT, SCENES } from './content.ts'
 
 export function FinalCta() {
   return (
     <section className="bp-full bp-cta bp-pad">
-      <img src={SCENES.closing} alt="" className="bp-bg" loading="lazy" sizes="100vw" />
+      <img
+        src={SCENES.closing}
+        alt={SCENE_ALT.closing}
+        className="bp-bg"
+        loading="lazy"
+        sizes="100vw"
+      />
       <h2 className="bp-h1">
         Let’s make your <br />
         night <span className="bp-pink">yours.</span>

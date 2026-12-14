@@ -35,6 +35,9 @@ export type Town = {
   venueLink?: { href: '/rivers-edge-wedding-dj'; label: string }
   /** The photo behind this town's heading. */
   photo: string
+  /** What that photo shows. The same photos serve several towns, so this
+   * describes the photo itself, never the town. */
+  photoAlt: string
   /** The colour of this town's local block, so the pages are not identical. */
   accent: TownAccent
   faq: (readonly [string, string])[]
@@ -64,23 +67,21 @@ function townDescription(name: string): string {
   return `${name} wedding DJ Piper P, based in Brantford. Ceremony, reception and full-day wedding packages with clear pricing. Check if your date is open.`
 }
 
-const WOODSTOCK_TRAVEL =
-  `Woodstock is about 46 km from Piper’s home base in Brantford, so for most Woodstock weddings travel is included. Venues past 50 km are ${NEAR_FEE}, and the booking form works out the exact fee from your venue address.`
+const WOODSTOCK_TRAVEL = `Woodstock is about 46 km from Piper’s home base in Brantford, so for most Woodstock weddings travel is included. Venues past 50 km are ${NEAR_FEE}, and the booking form works out the exact fee from your venue address.`
 
-const BURLINGTON_TRAVEL =
-  `Burlington is about 56 km from Brantford, which puts it in the 50 to 100 km travel band: ${NEAR_FEE}, one flat fee. The booking form confirms it from your venue address.`
+const BURLINGTON_TRAVEL = `Burlington is about 56 km from Brantford, which puts it in the 50 to 100 km travel band: ${NEAR_FEE}, one flat fee. The booking form confirms it from your venue address.`
 
-const GUELPH_TRAVEL =
-  `Guelph is about 54 km from Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). Add your venue address in the booking form for the exact figure.`
+const GUELPH_TRAVEL = `Guelph is about 54 km from Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). Add your venue address in the booking form for the exact figure.`
 
-const OAKVILLE_TRAVEL =
-  `Oakville is about 72 km from Brantford along the 403, inside the 50 to 100 km band, so travel is a flat ${NEAR_FEE}. The booking form checks your exact venue address.`
+const OAKVILLE_TRAVEL = `Oakville is about 72 km from Brantford along the 403, inside the 50 to 100 km band, so travel is a flat ${NEAR_FEE}. The booking form checks your exact venue address.`
 
 export const TOWNS: Record<TownPath, Town> = {
   '/hamilton-wedding-dj': {
     path: '/hamilton-wedding-dj',
     name: 'Hamilton',
     photo: '/photos/wedding-reception-dance-2.jpg',
+    photoAlt:
+      'A bride dances with her arms up between two friends on a full floor, purple uplighting behind them',
     accent: 'pink',
     title: 'Hamilton wedding DJ | DJ Piper P',
     description:
@@ -100,6 +101,8 @@ export const TOWNS: Record<TownPath, Town> = {
     path: '/cambridge-wedding-dj',
     name: 'Cambridge',
     photo: '/photos/spin-2.jpg',
+    photoAlt:
+      "A bride's dress swirls mid-spin beside the groom's feet on a wooden floor, sunlight through a tall window",
     accent: 'violet',
     title: 'Cambridge wedding DJ | DJ Piper P',
     description:
@@ -119,6 +122,8 @@ export const TOWNS: Record<TownPath, Town> = {
     path: '/paris-wedding-dj',
     name: 'Paris',
     photo: '/photos/spotlight-2.jpg',
+    photoAlt:
+      'A couple stands close under a beam of light in a barn while guests watch from the sides',
     accent: 'yellow',
     title: 'Paris, Ontario wedding DJ | DJ Piper P',
     description:
@@ -140,6 +145,7 @@ export const TOWNS: Record<TownPath, Town> = {
     path: '/woodstock-wedding-dj',
     name: 'Woodstock',
     photo: '/photos/uplighting/uplighting-dinner-setup.jpg',
+    photoAlt: 'Blue and purple uplighting at a set dinner reception',
     accent: 'pink',
     title: 'Woodstock wedding DJ | DJ Piper P',
     description: townDescription('Woodstock'),
@@ -149,14 +155,15 @@ export const TOWNS: Record<TownPath, Town> = {
       'Piper is based in Brantford and travels to Woodstock and the rest of Oxford County for weddings of every size. Your night starts with a planning meeting, so the music suits your families and friends, and the timeline is confirmed in writing well before the day.',
     ],
     travel: WOODSTOCK_TRAVEL,
-    nearby:
-      `Woodstock is about 46 km from Brantford, so travel is included for most Woodstock weddings, and venues past 50 km are ${NEAR_FEE}. Celebrations here often have a country feel, with barns, farms and halls spread across Oxford County.`,
+    nearby: `Woodstock is about 46 km from Brantford, so travel is included for most Woodstock weddings, and venues past 50 km are ${NEAR_FEE}. Celebrations here often have a country feel, with barns, farms and halls spread across Oxford County.`,
     faq: townFaq('Woodstock', WOODSTOCK_TRAVEL),
   },
   '/burlington-wedding-dj': {
     path: '/burlington-wedding-dj',
     name: 'Burlington',
     photo: '/photos/dance-2.jpg',
+    photoAlt:
+      'Wedding guests dance together under string lights in an open-sided tent at dusk',
     accent: 'violet',
     title: 'Burlington wedding DJ | DJ Piper P',
     description: townDescription('Burlington'),
@@ -166,14 +173,14 @@ export const TOWNS: Record<TownPath, Town> = {
       'From his home base in Brantford, Piper travels to Burlington for ceremonies, receptions and full-day weddings. He learns your story at a planning meeting, builds the music around your must-play list, and keeps every entrance and speech on cue.',
     ],
     travel: BURLINGTON_TRAVEL,
-    nearby:
-      `Burlington sits about 56 km from Brantford, so travel comes to ${NEAR_FEE}. Couples here tend to choose waterfront and lakeside settings, golf clubs and banquet halls.`,
+    nearby: `Burlington sits about 56 km from Brantford, so travel comes to ${NEAR_FEE}. Couples here tend to choose waterfront and lakeside settings, golf clubs and banquet halls.`,
     faq: townFaq('Burlington', BURLINGTON_TRAVEL),
   },
   '/guelph-wedding-dj': {
     path: '/guelph-wedding-dj',
     name: 'Guelph',
     photo: '/photos/uplighting/uplighting-brick-wall.jpg',
+    photoAlt: 'Blue and pink uplighting on a brick venue wall',
     accent: 'yellow',
     title: 'Guelph wedding DJ | DJ Piper P',
     description: townDescription('Guelph'),
@@ -183,14 +190,14 @@ export const TOWNS: Record<TownPath, Town> = {
       'Piper lives in Brantford and makes the trip up to Guelph for weddings big and small. You get a planning meeting, your own do-not-play list, and a DJ who sets up and sound checks before your first guest arrives.',
     ],
     travel: GUELPH_TRAVEL,
-    nearby:
-      `From Brantford it’s about 54 km to Guelph, so travel is ${NEAR_FEE}. Guelph weddings mix university-town spots, historic stone buildings and rustic barns just outside the city.`,
+    nearby: `From Brantford it’s about 54 km to Guelph, so travel is ${NEAR_FEE}. Guelph weddings mix university-town spots, historic stone buildings and rustic barns just outside the city.`,
     faq: townFaq('Guelph', GUELPH_TRAVEL),
   },
   '/oakville-wedding-dj': {
     path: '/oakville-wedding-dj',
     name: 'Oakville',
     photo: '/photos/uplighting/uplighting-reception-room.jpg',
+    photoAlt: 'Red and blue uplighting in a reception room',
     accent: 'pink',
     title: 'Oakville wedding DJ | DJ Piper P',
     description: townDescription('Oakville'),
@@ -200,8 +207,7 @@ export const TOWNS: Record<TownPath, Town> = {
       'Piper is a Brantford-based wedding DJ who travels to Oakville to play ceremonies and receptions. Every booking includes one planning meeting and a written timeline, and on the day he arrives early so the evening flows.',
     ],
     travel: OAKVILLE_TRAVEL,
-    nearby:
-      `Oakville is about 72 km from Brantford along the 403, so travel is ${NEAR_FEE}. Weddings here lean toward lakeside settings, golf and country clubs, and elegant halls.`,
+    nearby: `Oakville is about 72 km from Brantford along the 403, so travel is ${NEAR_FEE}. Weddings here lean toward lakeside settings, golf and country clubs, and elegant halls.`,
     faq: townFaq('Oakville', OAKVILLE_TRAVEL),
   },
 }

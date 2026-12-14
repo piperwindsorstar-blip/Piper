@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PILLARS, SCENES } from './content.ts'
+import { PILLARS, SCENE_ALT, SCENES } from './content.ts'
 
 export function PromiseTabs() {
   const [active, setActive] = useState(0)
@@ -14,7 +14,13 @@ export function PromiseTabs() {
 
   return (
     <section id="promise" className="bp-full bp-full--dim bp-pad scroll-mt-24">
-      <img src={SCENES.promise} alt="" className="bp-bg" loading="lazy" sizes="100vw" />
+      <img
+        src={SCENES.promise}
+        alt={SCENE_ALT.promise}
+        className="bp-bg"
+        loading="lazy"
+        sizes="100vw"
+      />
       <p className="bp-k bp-pink">The Piper P Promise</p>
       <h2 className="mt-3 max-w-2xl text-xl font-bold text-balance">
         Five things you get with every event, big or small.
@@ -24,26 +30,26 @@ export function PromiseTabs() {
           role="tablist"
           aria-label="The Piper P Promise"
           className="bp-words"
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-                event.preventDefault()
-                move(active + 1)
-              }
-              if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-                event.preventDefault()
-                move(active - 1)
-              }
-              if (event.key === 'Home') {
-                event.preventDefault()
-                move(0)
-              }
-              if (event.key === 'End') {
-                event.preventDefault()
-                move(PILLARS.length - 1)
-              }
-            }}
-          >
-            {PILLARS.map((item, index) => {
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+              event.preventDefault()
+              move(active + 1)
+            }
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              move(active - 1)
+            }
+            if (event.key === 'Home') {
+              event.preventDefault()
+              move(0)
+            }
+            if (event.key === 'End') {
+              event.preventDefault()
+              move(PILLARS.length - 1)
+            }
+          }}
+        >
+          {PILLARS.map((item, index) => {
             const selected = active === index
             return (
               <button

@@ -15,7 +15,7 @@ export function EventCards() {
           <article key={world.t} className="bp-quad">
             <img
               src={world.img}
-              alt=""
+              alt={world.alt}
               loading="lazy"
               sizes="(min-width: 768px) 50vw, 100vw"
             />

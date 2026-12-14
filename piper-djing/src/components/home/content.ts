@@ -16,11 +16,23 @@ export const SCENES = {
   closing: '/photos/dance-2.jpg',
 }
 
+/** What each scene photo shows, for screen readers and search. */
+export const SCENE_ALT = {
+  hero: 'A bride and groom share their first dance in a barn strung with lights, guests seated around them',
+  promise:
+    'A bride dances with her arms up between two friends on a full floor, purple uplighting behind them',
+  reviews:
+    'A couple stands close under a beam of light in a barn while guests watch from the sides',
+  closing:
+    'Wedding guests dance together under string lights in an open-sided tent at dusk',
+}
+
 /** Set this to a portrait path to replace the labeled placeholder. */
 export const LOGO_SRC = '/brand/dj-piper-p.png'
 export const LOGO_ALT = 'DJ Piper P'
 export const PORTRAIT_SRC = '/photos/dj-piper-at-the-booth.jpg'
-export const PORTRAIT_ALT = 'DJ Piper P at the booth.'
+export const PORTRAIT_ALT =
+  'DJ Piper P at the booth, headphones on, behind his laptop with the DJ Piper P logo'
 
 /** Sample review and Instagram notes stay hidden until real content replaces them. */
 export const SHOW_PLACEHOLDER_NOTES = false as boolean
@@ -120,11 +132,13 @@ export const WORLDS = [
     to: LINKS.weddings,
     big: true,
     img: SCENES.promise,
+    alt: SCENE_ALT.promise,
   },
   {
     t: 'Private Events',
     d: 'Milestone birthdays, anniversaries, retirement parties and backyard bashes. I build the set around your people and scale the sound and lighting to fit the space.',
     img: SCENES.closing,
+    alt: SCENE_ALT.closing,
   },
   {
     t: 'Community & Charity',
@@ -134,11 +148,13 @@ export const WORLDS = [
       h: LINKS.bulls,
     },
     img: PHOTOS.community,
+    alt: 'A DJ plays under a tent at an outdoor charity run, runners in blue Charity Run shirts gathered around',
   },
   {
     t: 'Club & Corporate',
     d: 'Club-level energy for nightlife, a polished touch for company parties and holiday celebrations. Packed dance floor or easy background music — I match the mood of the room.',
     img: PHOTOS.beam,
+    alt: 'A pink spotlight beam cutting through the dark onto an empty dance floor',
   },
 ] as const
 
@@ -172,15 +188,51 @@ export const STEPS = [
 // TODO: replace with real Instagram posts or a feed embed.
 /** Posts from @DJ_PIPERP. Tall story posts keep their caption at the bottom in view. */
 export const INSTAGRAM_POSTS = [
-  { src: '/photos/insta/ring-record-card.webp', position: '50% 50%' },
-  { src: '/photos/insta/setup-matters.webp', position: '50% 50%' },
-  { src: '/photos/insta/this-is-the-job.webp', position: '50% 100%' },
-  { src: '/photos/insta/ceremonies-covered.webp', position: '50% 100%' },
-  { src: '/photos/insta/golden-hour.webp', position: '50% 50%' },
-  { src: '/photos/insta/the-twirl.webp', position: '50% 100%' },
-  { src: '/photos/insta/behind-the-music.webp', position: '50% 50%' },
-  { src: '/photos/insta/garden-ceremonies.webp', position: '50% 50%' },
-  { src: '/photos/insta/peak-party.webp', position: '50% 100%' },
+  {
+    src: '/photos/insta/ring-record-card.webp',
+    position: '50% 50%',
+    alt: 'Piper P Wedding DJ logo on a card: a gold ring overlapping a black vinyl record with a pink label',
+  },
+  {
+    src: '/photos/insta/setup-matters.webp',
+    position: '50% 50%',
+    alt: "The DJ booth set up in a barn before guests arrive, captioned 'Before the party — the setup matters'",
+  },
+  {
+    src: '/photos/insta/this-is-the-job.webp',
+    position: '50% 100%',
+    alt: "A full dance floor seen from behind the DJ booth, captioned 'This is the job'",
+  },
+  {
+    src: '/photos/insta/ceremonies-covered.webp',
+    position: '50% 100%',
+    alt: "Guests seated on a lawn facing an outdoor ceremony arch under a blue sky, captioned 'Ceremonies, covered'",
+  },
+  {
+    src: '/photos/insta/golden-hour.webp',
+    position: '50% 50%',
+    alt: "A couple at their head table in front of tall windows at golden hour, captioned 'Golden hour, inside'",
+  },
+  {
+    src: '/photos/insta/the-twirl.webp',
+    position: '50% 100%',
+    alt: "A groom twirls the bride during their first dance in a glass-walled venue, captioned 'The twirl'",
+  },
+  {
+    src: '/photos/insta/behind-the-music.webp',
+    position: '50% 50%',
+    alt: "Black-and-white portrait of DJ Piper P wearing headphones at a bar, captioned 'Behind the music'",
+  },
+  {
+    src: '/photos/insta/garden-ceremonies.webp',
+    position: '50% 50%',
+    alt: "An outdoor garden ceremony seen from behind the DJ's speaker and mixer, captioned 'Garden ceremonies'",
+  },
+  {
+    src: '/photos/insta/peak-party.webp',
+    position: '50% 100%',
+    alt: "A guest rides on friends' shoulders above a packed dance floor, captioned 'Peak party — it always goes here'",
+  },
 ]
 
 /** Venues Piper has played. Real ones only: no addresses, no links. */

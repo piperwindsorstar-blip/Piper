@@ -31,7 +31,7 @@ function VendorsPage() {
           <section className="bp-full bp-pad bp-banner">
             <img
               src="/photos/uplighting/uplighting-reception-room.jpg"
-              alt=""
+              alt="Red and blue uplighting in a reception room"
               className="bp-bg"
               fetchPriority="high"
               sizes="100vw"
@@ -41,25 +41,25 @@ function VendorsPage() {
               Vendors I love working with
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed font-medium">
-              These are the Brantford-area wedding pros I’ve worked alongside and
-              trust. Click a logo to visit their site.
+              These are the Brantford-area wedding pros I’ve worked alongside
+              and trust. Click a logo to visit their site.
             </p>
           </section>
           <div className="mx-auto w-full max-w-6xl px-5 pt-2 pb-16">
-          {groups.map((group) => (
-            <section key={group.id} className="mt-12">
-              <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-                {group.name}
-              </h2>
-              <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {group.vendors.map((vendor) => (
-                  <li key={vendor.id}>
-                    <VendorCard vendor={vendor} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+            {groups.map((group) => (
+              <section key={group.id} className="mt-12">
+                <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
+                  {group.name}
+                </h2>
+                <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  {group.vendors.map((vendor) => (
+                    <li key={vendor.id}>
+                      <VendorCard vendor={vendor} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         </main>
         <SiteFooter />

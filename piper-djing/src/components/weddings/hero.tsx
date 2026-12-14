@@ -20,8 +20,8 @@ export function Hero() {
           {' Lock in your Brantford wedding DJ.'}
         </h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-soft">
-          Exciting dance floors, seamless track selection, and zero stress
-          for Brantford and area couples. Check your date in 30 seconds and hear
+          Exciting dance floors, seamless track selection, and zero stress for
+          Brantford and area couples. Check your date in 30 seconds and hear
           back within one business day.
         </p>
         <ul className="wed-checks mt-6 grid gap-2.5 sm:grid-cols-2">
@@ -38,7 +38,7 @@ export function Hero() {
         <div className="wed-arch">
           <img
             src="/photos/wedding-first-dance-2.jpg"
-            alt="A couple sharing their first dance"
+            alt="A bride and groom share their first dance in a barn strung with lights, guests seated around them"
             width={1024}
             height={1024}
             fetchPriority="high"

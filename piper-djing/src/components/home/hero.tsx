@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { DateChecker } from './date-checker.tsx'
-import { LINKS, SCENES } from './content.ts'
+import { LINKS, SCENE_ALT, SCENES } from './content.ts'
 
 export function Hero() {
   return (
     <section className="bp-full bp-pad">
       <img
         src={SCENES.hero}
-        alt="A couple sharing their first dance while their guests look on"
+        alt={SCENE_ALT.hero}
         className="bp-bg"
         style={{ objectPosition: '50% 30%' }}
         fetchPriority="high"

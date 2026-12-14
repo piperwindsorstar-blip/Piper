@@ -78,7 +78,7 @@ export function Landing({
           <figure className="pt-8">
             <img
               src="/photos/dj-piper-at-the-booth.jpg"
-              alt="DJ Piper at the booth, headphones on, with the DJ Piper P laptop."
+              alt="DJ Piper P at the booth, headphones on, behind his laptop with the DJ Piper P logo"
               width={923}
               height={1232}
               className="mx-auto h-auto w-full max-w-md rounded-card"
@@ -102,7 +102,7 @@ export function Landing({
           <figure className="md:col-span-8">
             <img
               src="/photos/wedding-reception-dance-2.jpg"
-              alt="A bride dancing with guests under blue light at a wedding reception."
+              alt="A bride dances with her arms up between two friends on a full floor, purple uplighting behind them"
               width={1024}
               height={1024}
               loading="lazy"
@@ -124,7 +124,7 @@ export function Landing({
           <figure className="md:col-span-6 md:col-start-7">
             <img
               src="/photos/wedding-first-dance-2.jpg"
-              alt="A bride and groom sharing their first dance, with wedding guests standing around them."
+              alt="A bride and groom share their first dance in a barn strung with lights, guests seated around them"
               width={1024}
               height={1024}
               loading="lazy"

@@ -8,7 +8,7 @@ import type {
 } from '../../lib/crm/google-reviews.ts'
 import { GoogleReviewsSection } from '../google-reviews.tsx'
 import { About } from './about.tsx'
-import { HIDDEN_HOME_REVIEWS, SCENES } from './content.ts'
+import { HIDDEN_HOME_REVIEWS, SCENE_ALT, SCENES } from './content.ts'
 import { Packages } from './packages.tsx'
 import { Process } from './process.tsx'
 import { Reviews } from './reviews.tsx'
@@ -150,7 +150,7 @@ export function HomeTabs({
         <div className="bp-full bp-full--dim block">
           <img
             src={SCENES.reviews}
-            alt=""
+            alt={SCENE_ALT.reviews}
             className="bp-bg"
             loading="lazy"
             sizes="100vw"

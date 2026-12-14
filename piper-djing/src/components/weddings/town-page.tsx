@@ -64,7 +64,7 @@ export function TownPage({
           <section className="bp-full bp-pad">
             <img
               src={town.photo}
-              alt=""
+              alt={town.photoAlt}
               className="bp-bg"
               fetchPriority="high"
               sizes="100vw"
@@ -125,11 +125,16 @@ export function TownPage({
               Planned with you, run on time.
             </h2>
             {town.body.map((paragraph) => (
-              <p key={paragraph} className="mt-5 text-lg leading-relaxed text-soft">
+              <p
+                key={paragraph}
+                className="mt-5 text-lg leading-relaxed text-soft"
+              >
                 {paragraph}
               </p>
             ))}
-            <p className="mt-5 text-lg leading-relaxed text-soft">{town.travel}</p>
+            <p className="mt-5 text-lg leading-relaxed text-soft">
+              {town.travel}
+            </p>
           </section>
           <Packages packages={packages} />
           <Process />

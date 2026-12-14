@@ -35,7 +35,7 @@ export function InstagramStrip() {
         </div>
       </div>
       <div className="bp-insta">
-        {SHOWN.map(({ src, position }) => (
+        {SHOWN.map(({ src, position, alt }) => (
           <a
             key={src}
             href={LINKS.insta}
@@ -45,7 +45,7 @@ export function InstagramStrip() {
           >
             <img
               src={src}
-              alt=""
+              alt={alt}
               width={720}
               height={720}
               style={{ objectPosition: position }}
