@@ -1,6 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useState } from 'react'
+import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
 import {
   getRsvpCalendar,
@@ -49,6 +50,8 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
   const [guests, setGuests] = useState(data.party.guests)
   const [email, setEmail] = useState(data.party.email)
   const [note, setNote] = useState(data.party.note)
+  const [seatingNote, setSeatingNote] = useState(data.party.seatingNote)
+  const [gettingHome, setGettingHome] = useState(data.party.gettingHome)
   const [error, setError] = useState('')
 
   const hosts = guests.filter((guest) => !guest.isPlusOne)
@@ -99,6 +102,8 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         token: data.party.token,
         email,
         note,
+        seatingNote,
+        gettingHome,
         final,
         guests: hosts.map((guest) => ({
           id: guest.id,
@@ -395,6 +400,42 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
           />
         </Field>
       </div>
+      {tally.attending > 0 ? (
+        <div className="mt-6 grid gap-4">
+          <div>
+            <Field id="seating-note" label="Anything about seating? (optional)">
+              <textarea
+                id="seating-note"
+                className={`${rsvpField} min-h-20 py-3`}
+                placeholder="Away from the speakers, near an exit, step-free access — anything that helps."
+                value={seatingNote}
+                onChange={(event) => setSeatingNote(event.target.value)}
+              />
+            </Field>
+          </div>
+          <fieldset>
+            <legend className="text-sm text-[var(--text-muted)]">
+              How are you getting home? (optional)
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {GETTING_HOME_OPTIONS.map((option) => {
+                const on = gettingHome === option
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={on}
+                    className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                    onClick={() => setGettingHome(on ? '' : option)}
+                  >
+                    {option}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        </div>
+      ) : null}
       {error ? (
         <p className="mt-4 text-sm text-[var(--pink-soft)]" role="alert">
           {error}

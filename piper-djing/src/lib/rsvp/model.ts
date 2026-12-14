@@ -39,11 +39,31 @@ export type RsvpGuest = {
   songArtist: string
 }
 
+/** The fixed answers to "How are you getting home?" — anything else is no answer. */
+export const GETTING_HOME_OPTIONS = [
+  'Driving',
+  'Taxi or rideshare',
+  'Shuttle',
+  'Staying nearby',
+  'Not sure yet',
+] as const
+
+export function parseGettingHome(value: unknown): string {
+  return typeof value === 'string' &&
+    (GETTING_HOME_OPTIONS as readonly string[]).includes(value)
+    ? value
+    : ''
+}
+
 export type RsvpParty = {
   id: string
   name: string
   email: string
   note: string
+  /** Optional free text from "Anything about seating?" — '' when unanswered. */
+  seatingNote: string
+  /** One of GETTING_HOME_OPTIONS, or '' when unanswered. */
+  gettingHome: string
   token: string
   lastRepliedAt: string
   phoneReply: boolean
@@ -485,6 +505,9 @@ export type PlusOneDraft = {
 export type HouseholdPatch = {
   email: string
   note: string
+  /** Left undefined by older clients: the saved answers are kept. */
+  seatingNote?: string
+  gettingHome?: string
   final: boolean
   today: string
   now: string
@@ -663,6 +686,12 @@ export function applyHousehold(
   }
   party.email = patch.email.trim().slice(0, 120)
   party.note = patch.note.trim().slice(0, 400)
+  if (patch.seatingNote !== undefined) {
+    party.seatingNote = patch.seatingNote.trim().slice(0, 400)
+  }
+  if (patch.gettingHome !== undefined) {
+    party.gettingHome = parseGettingHome(patch.gettingHome)
+  }
   return { ok: true, wedding: next, party }
 }
 
@@ -777,6 +806,8 @@ export function applyPartyDraft(
       name,
       email: draft.email.trim().slice(0, 120),
       note: '',
+      seatingNote: '',
+      gettingHome: '',
       token,
       lastRepliedAt: '',
       phoneReply: false,
@@ -870,6 +901,8 @@ export type OverviewStats = {
   repliedGuests: number
   byEvent: { id: string; name: string; attending: number }[]
   meals: { label: string; count: number }[]
+  /** Parties that replied, counted by their "getting home" answer. */
+  gettingHome: { label: string; count: number }[]
   latest: {
     partyId: string
     name: string
@@ -926,6 +959,17 @@ export function overviewStats(
   const meals = [...mealCounts.entries()]
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  const homeCounts = new Map<string, number>()
+  for (const party of wedding.parties) {
+    if (!party.lastRepliedAt || !party.gettingHome) continue
+    homeCounts.set(
+      party.gettingHome,
+      (homeCounts.get(party.gettingHome) ?? 0) + 1,
+    )
+  }
+  const gettingHome = [...homeCounts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
   const latest = wedding.parties
     .filter((party) => party.lastRepliedAt)
     .slice()
@@ -951,6 +995,7 @@ export function overviewStats(
     repliedGuests,
     byEvent,
     meals,
+    gettingHome,
     latest,
   }
 }
@@ -1472,6 +1517,8 @@ function parseParties(value: unknown): RsvpParty[] {
         name,
         email: asText(record.email, 120),
         note: asText(record.note, 400),
+        seatingNote: asText(record.seatingNote, 400),
+        gettingHome: parseGettingHome(record.gettingHome),
         token,
         lastRepliedAt: asText(record.lastRepliedAt, 40),
         phoneReply: asFlag(record.phoneReply),

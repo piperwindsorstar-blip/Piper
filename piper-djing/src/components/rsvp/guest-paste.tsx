@@ -551,6 +551,26 @@ export function GuestPaste({
                       </button>
                     )}
                   </div>
+                  {saved && (saved.gettingHome || saved.seatingNote) ? (
+                    <div className="mt-3 grid gap-1 text-sm">
+                      {saved.gettingHome ? (
+                        <p>
+                          <span className="text-[var(--text-muted)]">
+                            Getting home:{' '}
+                          </span>
+                          {saved.gettingHome}
+                        </p>
+                      ) : null}
+                      {saved.seatingNote ? (
+                        <p>
+                          <span className="text-[var(--text-muted)]">
+                            Seating:{' '}
+                          </span>
+                          {saved.seatingNote}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {saved ? (
                     <>
                       <MarkReply party={saved} events={events} meals={meals} />

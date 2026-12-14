@@ -522,6 +522,8 @@ function householdPayload(
       name: party.name,
       email: party.email,
       note: party.note,
+      seatingNote: party.seatingNote,
+      gettingHome: party.gettingHome,
       token: party.token,
       plusOneAllowed: party.plusOneAllowed,
       eventIds: party.eventIds,
@@ -623,6 +625,14 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
     const result = applyHousehold(wedding, token, {
       email: text(data.email, 120),
       note: text(data.note, 400),
+      seatingNote:
+        typeof data.seatingNote === 'string'
+          ? text(data.seatingNote, 400)
+          : undefined,
+      gettingHome:
+        typeof data.gettingHome === 'string'
+          ? text(data.gettingHome, 40)
+          : undefined,
       final: data.final === true,
       today: torontoToday(),
       now: new Date().toISOString(),

@@ -95,6 +95,8 @@ const SAMPLE: RsvpWedding = {
       token: 'miller',
       lastRepliedAt: '2026-10-11T22:00:00.000Z',
       phoneReply: false,
+      seatingNote: '',
+      gettingHome: '',
       plusOneAllowed: true,
       eventIds: ['ceremony', 'brunch'],
       guests: [
@@ -172,6 +174,8 @@ const SAMPLE: RsvpWedding = {
       token: 'okafor',
       lastRepliedAt: '2026-10-11T20:00:00.000Z',
       phoneReply: false,
+      seatingNote: '',
+      gettingHome: '',
       plusOneAllowed: false,
       eventIds: ['ceremony'],
       guests: [
@@ -217,6 +221,8 @@ const SAMPLE: RsvpWedding = {
       token: 'thompson',
       lastRepliedAt: '',
       phoneReply: false,
+      seatingNote: '',
+      gettingHome: '',
       plusOneAllowed: true,
       eventIds: ['ceremony'],
       guests: [
@@ -246,6 +252,8 @@ const SAMPLE: RsvpWedding = {
       token: 'rose',
       lastRepliedAt: '2026-10-10T15:00:00.000Z',
       phoneReply: true,
+      seatingNote: '',
+      gettingHome: '',
       plusOneAllowed: false,
       eventIds: ['ceremony'],
       guests: [

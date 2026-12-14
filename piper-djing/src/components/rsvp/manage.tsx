@@ -610,6 +610,17 @@ export function Overview({ data }: { data: ReadyManage }) {
                       .map((meal) => `${meal.label} ${meal.count}`)
                       .join(' · ')}
               </p>
+              <h2 className="mt-5 font-semibold">Getting home</h2>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
+                {stats.gettingHome.length === 0
+                  ? 'No answers yet.'
+                  : stats.gettingHome
+                      .map(
+                        (home) =>
+                          `${home.label} ${home.count} ${home.count === 1 ? 'party' : 'parties'}`,
+                      )
+                      .join(' · ')}
+              </p>
             </section>
           </div>
           <div className="mt-8">{setup}</div>

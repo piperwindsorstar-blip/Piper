@@ -374,6 +374,73 @@ describe('rsvp household', () => {
       ) + 1,
     )
   })
+
+  it('saves seating and getting-home answers, and only the listed choices', () => {
+    const wedding = sampleWedding()
+    const saved = applyHousehold(wedding, 'thompson', {
+      email: 'william@example.com',
+      note: '',
+      seatingNote: '  Away from the speakers, please. ',
+      gettingHome: 'Shuttle',
+      final: true,
+      today: '2026-10-11',
+      now: '2026-10-11T23:00:00.000Z',
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal: 'Prime rib',
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+      removePlusOneIds: [],
+      addPlusOne: null,
+    })
+    if (!saved.ok) throw new Error(saved.error)
+    assert.equal(saved.party.seatingNote, 'Away from the speakers, please.')
+    assert.equal(saved.party.gettingHome, 'Shuttle')
+    const stats = overviewStats(
+      saved.wedding,
+      Date.parse('2026-10-11T23:00:00.000Z'),
+    )
+    assert.deepEqual(stats.gettingHome, [{ label: 'Shuttle', count: 1 }])
+    // The answers survive a save/load round trip.
+    const parsed = parseWedding(
+      JSON.parse(JSON.stringify(saved.wedding)),
+      saved.wedding.slug,
+    )
+    const party = parsed?.parties.find((item) => item.id === 'thompson')
+    assert.equal(party?.seatingNote, 'Away from the speakers, please.')
+    assert.equal(party?.gettingHome, 'Shuttle')
+    // An answer outside the list is stored as no answer, and a patch that
+    // leaves the fields out keeps what was saved before.
+    const odd = applyHousehold(saved.wedding, 'thompson', {
+      email: 'william@example.com',
+      note: '',
+      gettingHome: 'Helicopter',
+      final: false,
+      today: '2026-10-11',
+      now: '2026-10-11T23:05:00.000Z',
+      guests: [],
+      removePlusOneIds: [],
+      addPlusOne: null,
+    })
+    if (!odd.ok) throw new Error(odd.error)
+    assert.equal(odd.party.gettingHome, '')
+    assert.equal(odd.party.seatingNote, 'Away from the speakers, please.')
+    // Weddings saved before these questions existed read back with blanks.
+    const legacy = JSON.parse(JSON.stringify(sampleWedding()))
+    for (const old of legacy.parties) {
+      delete old.seatingNote
+      delete old.gettingHome
+    }
+    const oldParsed = parseWedding(legacy, legacy.slug)
+    assert.equal(oldParsed?.parties[0]?.seatingNote, '')
+    assert.equal(oldParsed?.parties[0]?.gettingHome, '')
+  })
 })
 
 describe('rsvp songs, mail, and csv', () => {

@@ -262,6 +262,8 @@ export function confirmGuestList(
           ? edit.email.trim().slice(0, 120)
           : (previous?.email ?? ''),
       note: previous?.note ?? '',
+      seatingNote: previous?.seatingNote ?? '',
+      gettingHome: previous?.gettingHome ?? '',
       token: previous?.token || fresh(),
       lastRepliedAt: previous?.lastRepliedAt ?? '',
       phoneReply: Boolean(previous?.phoneReply),
@@ -318,6 +320,8 @@ export function addGuestNames(
       name: name.slice(0, 80),
       email: '',
       note: '',
+      seatingNote: '',
+      gettingHome: '',
       token: fresh(),
       lastRepliedAt: '',
       phoneReply: false,
