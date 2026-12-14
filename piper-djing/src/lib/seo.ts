@@ -161,6 +161,57 @@ export function professionalServiceJsonLd(
   })
 }
 
+/** Every town with its own page, plus the home town and county. */
+const SERVICE_AREA_TOWNS = [
+  'Brantford',
+  'Paris',
+  'Hamilton',
+  'Cambridge',
+  'Woodstock',
+  'Burlington',
+  'Guelph',
+  'Oakville',
+]
+
+/**
+ * The one site-wide business entity, emitted once from the root head.
+ * Deliberately carries no prices, offers or rating: prices live on the
+ * pages where they are kept current, and the Google reviews feed shows
+ * the live rating on-page, so a hard-coded copy here would only drift.
+ * ProfessionalService is the type the weddings page already uses — a
+ * LocalBusiness subtype, and the more specific fit for a DJ service.
+ */
+export function businessJsonLd(): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@id': `${site.url}/#business`,
+    '@type': 'ProfessionalService',
+    name: 'Piper P Wedding DJ',
+    alternateName: ['DJ Piper P', ...ALTERNATE_NAMES],
+    url: lockedUrl('/'),
+    image: WEDDING_OG_IMAGE,
+    description: site.description,
+    email: PUBLIC_EMAIL,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Brantford',
+      addressRegion: 'ON',
+      addressCountry: 'CA',
+    },
+    areaServed: [
+      ...SERVICE_AREA_TOWNS.map((name) => ({
+        '@type': 'City',
+        name,
+        containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
+      })),
+      { '@type': 'AdministrativeArea', name: 'Brant County' },
+    ],
+    serviceType: 'Wedding DJ',
+    sameAs: SAME_AS,
+    memberOf: CPDJA,
+  })
+}
+
 export function weddingLocalBusinessJsonLd(): string {
   return JSON.stringify({
     '@context': 'https://schema.org',

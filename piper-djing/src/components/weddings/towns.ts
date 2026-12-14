@@ -62,10 +62,15 @@ const PARIS_TRAVEL =
 /** The 50 to 100 km fee, from the terms. */
 const NEAR_FEE = `$${TRAVEL_NEAR_CENTS / 100}`
 
-/** The same description shape for the newer town pages. */
-function townDescription(name: string): string {
-  return `${name} wedding DJ Piper P, based in Brantford. Ceremony, reception and full-day wedding packages with clear pricing. Check if your date is open.`
-}
+/** Each newer town page's own description, from facts on its own page. */
+const WOODSTOCK_DESCRIPTION =
+  'Wedding DJ for Woodstock and Oxford County couples. Barns, farms and halls, one planning meeting, and travel included for most venues — DJ Piper P.'
+const BURLINGTON_DESCRIPTION =
+  'Wedding DJ for Burlington couples — waterfront venues, golf clubs and banquet halls, planned with you by DJ Piper P, just down the highway in Brantford.'
+const GUELPH_DESCRIPTION =
+  'Wedding DJ for Guelph couples. Stone buildings, university-town venues and barns just outside the city, with your own planning meeting — DJ Piper P.'
+const OAKVILLE_DESCRIPTION =
+  'Wedding DJ for Oakville couples. Lakeside settings, golf and country clubs and elegant halls, clear pricing and a planning meeting from DJ Piper P.'
 
 const WOODSTOCK_TRAVEL = `Woodstock is about 46 km from Piper’s home base in Brantford, so for most Woodstock weddings travel is included. Venues past 50 km are ${NEAR_FEE}, and the booking form works out the exact fee from your venue address.`
 
@@ -139,6 +144,10 @@ export const TOWNS: Record<TownPath, Town> = {
       'Paris is only about 15 km from Brantford, so there’s no travel charge at all. Weddings here have a small-town feel, often along the Grand River, with family and friends who all seem to know each other.',
     venueLine:
       'I’ve DJ’d weddings at River’s Edge at the Arlington, right on the Grand River in Paris, so I know the room, the load-in and how the night flows there.',
+    venueLink: {
+      href: '/rivers-edge-wedding-dj',
+      label: 'A night at River’s Edge, from the booth',
+    },
     faq: townFaq('Paris', PARIS_TRAVEL),
   },
   '/woodstock-wedding-dj': {
@@ -148,7 +157,7 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt: 'Blue and purple uplighting at a set dinner reception',
     accent: 'pink',
     title: 'Woodstock wedding DJ | DJ Piper P',
-    description: townDescription('Woodstock'),
+    description: WOODSTOCK_DESCRIPTION,
     intro:
       'Relaxed, well-planned wedding music for Woodstock couples, from a DJ just down the 403. Check your date in 30 seconds.',
     body: [
@@ -166,7 +175,7 @@ export const TOWNS: Record<TownPath, Town> = {
       'Wedding guests dance together under string lights in an open-sided tent at dusk',
     accent: 'violet',
     title: 'Burlington wedding DJ | DJ Piper P',
-    description: townDescription('Burlington'),
+    description: BURLINGTON_DESCRIPTION,
     intro:
       'A full dance floor and a night that stays on schedule, for Burlington couples planning their wedding. Check your date in 30 seconds.',
     body: [
@@ -183,7 +192,7 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt: 'Blue and pink uplighting on a brick venue wall',
     accent: 'yellow',
     title: 'Guelph wedding DJ | DJ Piper P',
-    description: townDescription('Guelph'),
+    description: GUELPH_DESCRIPTION,
     intro:
       'Warm, friendly DJing with a real plan behind it, for Guelph couples who want everyone dancing. Check your date in 30 seconds.',
     body: [
@@ -200,7 +209,7 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt: 'Red and blue uplighting in a reception room',
     accent: 'pink',
     title: 'Oakville wedding DJ | DJ Piper P',
-    description: townDescription('Oakville'),
+    description: OAKVILLE_DESCRIPTION,
     intro:
       'Polished, personal wedding entertainment for Oakville couples, with clear pricing from the start. Check your date in 30 seconds.',
     body: [

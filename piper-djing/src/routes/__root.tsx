@@ -4,6 +4,7 @@ import appCss from '../styles.css?url'
 import { SITE_FONTS } from '../lib/site-fonts.ts'
 import { manifestHref } from '../lib/desk-head.ts'
 import { GA_MEASUREMENT_ID } from '../lib/analytics.ts'
+import { businessJsonLd } from '../lib/seo.ts'
 
 /**
  * Older phones and tablets (Safari before 15.4, Chrome before 93, older
@@ -61,6 +62,7 @@ export const Route = createRootRoute({
       { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
     ],
     scripts: [
+      { type: 'application/ld+json', children: businessJsonLd() },
       { children: OLD_BROWSER_FILLS },
       {
         src: `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`,
