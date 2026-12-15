@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import {
+  confirmStart,
+  confirmStep,
+  type ConfirmState,
+} from './action-confirm.ts'
 
 /**
  * The one button that answers back. Every button on the site that sends, saves
@@ -41,8 +46,17 @@ export type ActionButtonProps = {
   surface?: 'dark' | 'light'
   /** Quiet line under the button, e.g. "Sent today 8:15 AM". */
   lastUsed?: string
-  /** Asked before the work starts, on the couple's own click. */
+  /**
+   * Asked before the work starts, on the couple's own click — in the page,
+   * never the browser's native dialog: the button swaps for the question
+   * with a confirm and a Cancel, and a Cancel leaves a visible note, so
+   * backing out never looks like a broken button.
+   */
   confirmMessage?: string
+  /** The confirm action's label while the question is up. */
+  confirmLabel?: string
+  /** The brief note shown when the question is cancelled. */
+  confirmNote?: string
   disabled?: boolean
   /** Why the button is off, shown quietly beside it. */
   disabledHint?: string
@@ -134,15 +148,56 @@ export function ActionButton({
   surface = 'dark',
   lastUsed = '',
   confirmMessage,
+  confirmLabel = 'Confirm',
+  confirmNote = 'Not sent.',
   disabled = false,
   disabledHint = '',
   wrapperClassName = 'inline-flex flex-col items-start gap-1',
   checkForm = false,
 }: ActionButtonProps) {
   const { phase, message, start } = useAction(onRun)
+  const [flow, setFlow] = useState<ConfirmState>(confirmStart)
+  const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const noteTimer = useRef<number | null>(null)
+
+  // The question takes the focus when it opens, so a keyboard or switch
+  // user lands on the choice instead of losing their place.
+  useEffect(() => {
+    if (flow.stage === 'asking') confirmRef.current?.focus()
+  }, [flow.stage])
+
+  useEffect(() => {
+    return () => {
+      if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+    }
+  }, [])
+
   const good = surface === 'light' ? 'text-emerald-600' : 'text-emerald-400'
   const bad = surface === 'light' ? 'text-rose-600' : 'text-rose-400'
   const hint = surface === 'light' ? 'text-plum-muted' : 'text-[#a9a9b2]'
+
+  const begin = (form: HTMLFormElement | null) => {
+    start(form ? new FormData(form) : new FormData(), form)
+  }
+
+  const cancelAsk = () => {
+    const step = confirmStep(flow, 'cancel', {
+      needsConfirm: !!confirmMessage,
+      busy: phase === 'busy',
+    })
+    setFlow(step.state)
+    if (step.state.note) {
+      if (noteTimer.current !== null) window.clearTimeout(noteTimer.current)
+      noteTimer.current = window.setTimeout(() => {
+        setFlow((current) =>
+          confirmStep(current, 'noteDone', {
+            needsConfirm: !!confirmMessage,
+            busy: false,
+          }).state,
+        )
+      }, 3000)
+    }
+  }
 
   const label =
     phase === 'busy' ? (
@@ -158,22 +213,69 @@ export function ActionButton({
 
   return (
     <span className={wrapperClassName}>
-      <button
-        type="button"
-        className={className}
-        disabled={disabled || phase === 'busy'}
-        aria-busy={phase === 'busy'}
-        onClick={(event) => {
-          if (phase === 'busy') return
-          const form = event.currentTarget.closest('form')
-          // Keeps the browser's own "please fill this in" for required fields.
-          if (checkForm && form && !form.reportValidity()) return
-          if (confirmMessage && !window.confirm(confirmMessage)) return
-          start(form ? new FormData(form) : new FormData(), form)
-        }}
-      >
-        {label}
-      </button>
+      {flow.stage === 'asking' && confirmMessage ? (
+        <span
+          className="inline-flex flex-col items-start gap-2"
+          role="group"
+          aria-label={confirmMessage}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              cancelAsk()
+            }
+          }}
+        >
+          <span className="text-sm font-semibold">{confirmMessage}</span>
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <button
+              ref={confirmRef}
+              type="button"
+              className={className}
+              disabled={disabled}
+              onClick={(event) => {
+                const form = event.currentTarget.closest('form')
+                const step = confirmStep(flow, 'confirm', {
+                  needsConfirm: !!confirmMessage,
+                  busy: phase === 'busy',
+                })
+                setFlow(step.state)
+                if (step.run) begin(form)
+              }}
+            >
+              {confirmLabel}
+            </button>
+            <button
+              type="button"
+              className={`min-h-11 px-2 text-sm font-semibold underline ${hint}`}
+              onClick={cancelAsk}
+            >
+              Cancel
+            </button>
+          </span>
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={className}
+          disabled={disabled || phase === 'busy'}
+          aria-busy={phase === 'busy'}
+          onClick={(event) => {
+            const wasBusy = phase === 'busy'
+            if (phase === 'busy') return
+            const form = event.currentTarget.closest('form')
+            // Keeps the browser's own "please fill this in" for required fields.
+            if (checkForm && form && !form.reportValidity()) return
+            const step = confirmStep(flow, 'press', {
+              needsConfirm: !!confirmMessage,
+              busy: wasBusy,
+            })
+            setFlow(step.state)
+            if (step.run) begin(form)
+          }}
+        >
+          {label}
+        </button>
+      )}
       {message ? (
         <span
           role={phase === 'error' ? 'alert' : 'status'}
@@ -182,10 +284,15 @@ export function ActionButton({
           {phase === 'error' ? `${message} Try again.` : message}
         </span>
       ) : null}
-      {!message && phase === 'idle' && lastUsed ? (
+      {!message && flow.note ? (
+        <span role="status" className={`text-sm ${hint}`}>
+          {confirmNote}
+        </span>
+      ) : null}
+      {!message && !flow.note && phase === 'idle' && lastUsed ? (
         <span className={`text-xs ${hint}`}>{lastUsed}</span>
       ) : null}
-      {!message && disabled && disabledHint ? (
+      {!message && !flow.note && disabled && disabledHint ? (
         <span className={`text-xs ${hint}`}>{disabledHint}</span>
       ) : null}
     </span>

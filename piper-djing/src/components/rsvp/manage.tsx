@@ -580,6 +580,8 @@ function FinalActions({ data }: { data: ReadyManage }) {
             done="Locked"
             surface={surface}
             confirmMessage="Lock the final count? Anyone still waiting counts as not coming. Moving the deadline unlocks it again."
+            confirmLabel="Lock the count"
+            confirmNote="Not locked."
             onRun={async (): Promise<RunResult> => {
               const result = await lock()
               if (result.ok) await router.invalidate()
@@ -1101,6 +1103,7 @@ function EmailAllButton({ data }: { data: ReadyManage }) {
       disabledHint="Add an email to a party first."
       lastUsed={data.invitedAt ? `Sent ${shortWhen(data.invitedAt)}` : ''}
       confirmMessage={`Email the invitation to ${label}?`}
+      confirmLabel="Send invitations"
       onRun={async (): Promise<RunResult> => {
         try {
           const result = await send({ data: { all: true } })
