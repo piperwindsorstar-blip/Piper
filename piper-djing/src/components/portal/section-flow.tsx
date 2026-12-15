@@ -52,7 +52,7 @@ export function SectionFlow({ section }: { section: SectionId }) {
 
   function go(direction: 1 | -1) {
     // Moving on without an answer counts as a skip, so Continue passes it.
-    if (direction === 1 && !locked && !questionAnswered(planning, question)) {
+    if (direction === 1 && !locked && !questionAnswered(planning, question, ceremonyOnly)) {
       skip(question.id)
     }
     const next = stepFrom(planning, question, direction, master, ceremonyOnly)

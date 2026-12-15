@@ -123,6 +123,51 @@ describe('Outside The Aisle (Desk reference for ceremony bookings)', () => {
     assert.ok(entrance.lines[0]?.includes('Entrance Song — Entrance Artist'))
   })
 
+  it('lists the playlist presets The Aisle hides, under their chapters', () => {
+    // The Playlists question shows an Aisle couple Pre-ceremony +
+    // Ceremony + Special; links they saved in Cocktail, Dinner or
+    // Dance (before a downgrade) surface here like any other
+    // hidden-but-filled answer, in day order after the moments.
+    const plan = blankPlanning(SEED)
+    plan.cocktail = 'https://open.spotify.com/playlist/cocktail'
+    plan.dinner = 'https://open.spotify.com/playlist/dinner'
+    plan.dance = 'https://open.spotify.com/playlist/dance'
+    // The shown groups never appear here.
+    plan.preCeremony = 'https://open.spotify.com/playlist/before'
+    plan.ceremony = 'https://open.spotify.com/playlist/ceremony'
+    const answers = outsideAisleAnswers(plan)
+    assert.deepEqual(
+      answers.map((answer) => [answer.label, answer.chapter, answer.lines]),
+      [
+        [
+          'Cocktail playlist',
+          'Cocktail hour',
+          ['https://open.spotify.com/playlist/cocktail'],
+        ],
+        [
+          'Dinner playlist',
+          'Reception',
+          ['https://open.spotify.com/playlist/dinner'],
+        ],
+        [
+          'Dance playlist',
+          'Dancing',
+          ['https://open.spotify.com/playlist/dance'],
+        ],
+      ],
+    )
+  })
+
+  it('a folded legacy line shows in Outside The Aisle as the link it folded to', () => {
+    const plan = blankPlanning(SEED)
+    plan.playlistLinks = 'Dinner - Spotify.com/1234'
+    const answers = outsideAisleAnswers(plan)
+    assert.deepEqual(
+      answers.map((answer) => [answer.label, answer.lines]),
+      [['Dinner playlist', ['Spotify.com/1234']]],
+    )
+  })
+
   it('renders only in the Desk plan view — never the couple portal or share link', () => {
     const desk = routeSource('../../routes/desk/portals/$slug/plan.tsx')
     assert.ok(desk.includes('Outside The Aisle'))

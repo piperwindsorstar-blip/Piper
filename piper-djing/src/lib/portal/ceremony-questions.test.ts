@@ -6,6 +6,7 @@ import {
   planningFromUnknown,
 } from '../crm/planning.ts'
 import type { PlanningSeed } from '../crm/planning.ts'
+import { playlistPresetsFor } from './playlists.ts'
 import { extrasProgress, overallProgress, sectionProgress } from './progress.ts'
 import {
   CEREMONY_HIDDEN_QUESTIONS,
@@ -45,8 +46,8 @@ const CEREMONY_KEPT_QUESTIONS = [
   'outside',
   'requests',
   // Music: the vibe, the all-day lists, the one Playlists question
-  // (kept for The Aisle — its pre-ceremony preset is ceremony music),
-  // the anniversary keepsake.
+  // (kept for The Aisle — its Pre-ceremony and Ceremony presets are
+  // ceremony music), the anniversary keepsake.
   'genres',
   'mustPlay',
   'doNotPlay',
@@ -128,6 +129,22 @@ describe('ceremony-only Details and Music filtering', () => {
       sectionProgress(plan, 'music').total -
         sectionProgress(plan, 'music', {}, true).total,
       1,
+    )
+  })
+
+  it("the Playlists question's preset rows are per package", () => {
+    // One question, two preset sets (Martin's ruling, Dec 15, 2026):
+    // The Aisle sees Pre-ceremony + Ceremony + Special; a full day
+    // sees Pre-ceremony, Cocktail, Dinner and Dance, and no Ceremony
+    // row. The question itself stays classified kept for The Aisle
+    // (it is in CEREMONY_KEPT_QUESTIONS above) — only its rows vary.
+    assert.deepEqual(
+      playlistPresetsFor(true).map(({ label }) => label),
+      ['Pre-ceremony', 'Ceremony'],
+    )
+    assert.deepEqual(
+      playlistPresetsFor(false).map(({ label }) => label),
+      ['Pre-ceremony', 'Cocktail', 'Dinner', 'Dance'],
     )
   })
 

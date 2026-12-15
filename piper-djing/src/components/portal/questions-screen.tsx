@@ -60,7 +60,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
   )
   const progress = sectionProgress(planning, section, master, ceremonyOnly)
   const firstUnanswered = cardQuestions.find(
-    (question) => !questionAnswered(planning, question),
+    (question) => !questionAnswered(planning, question, ceremonyOnly),
   )?.id
   // undefined = untouched (fall back to the first unanswered question),
   // '' = the couple closed every card themselves.
@@ -270,9 +270,9 @@ function QuestionCard({
   onToggle: () => void
   cardRef: (node: HTMLElement | null) => void
 }) {
-  const { page, planning, locked } = usePortal()
-  const filled = questionAnswered(planning, question)
-  const summary = railSummary(planning, question)
+  const { page, planning, locked, ceremonyOnly } = usePortal()
+  const filled = questionAnswered(planning, question, ceremonyOnly)
+  const summary = railSummary(planning, question, ceremonyOnly)
   const line = djLine(planning, question)
   const answeredBy = planning.answerMeta[question.id]?.by ?? ''
   const stuckSubject = `Portal question — ${question.label} (${pairNames(page.partnerOne, page.partnerTwo)}, ${longDate(page.eventDate) ?? page.eventDate})`

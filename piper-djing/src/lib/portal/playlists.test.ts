@@ -7,6 +7,7 @@ import {
   playlistFields,
   playlistLabels,
   playlistModel,
+  playlistPresetsFor,
   playlistsText,
   presetFieldForLabel,
 } from './playlists.ts'
@@ -109,7 +110,10 @@ describe('the combined Playlists model folds the legacy box losslessly', () => {
     // Near misses still fall to Special, the safe side: a first
     // dance is a moment, not the dance-floor preset.
     assert.equal(presetFieldForLabel('First dance'), null)
-    assert.equal(presetFieldForLabel('Ceremony'), null)
+    // 'Ceremony' named no preset in this pass; it names one since
+    // Martin added the Ceremony preset for The Aisle (Dec 15, 2026,
+    // later the same day) — pinned in the Ceremony describe below.
+    assert.equal(presetFieldForLabel('Ceremony'), 'ceremony')
   })
 
   it("a folded line never overrides the preset's own field — it becomes a Special row", () => {
@@ -179,6 +183,7 @@ describe('the combined Playlists model folds the legacy box losslessly', () => {
     assert.equal(playlistsText(plan({})), '')
     assert.deepEqual(playlistFields(model), {
       preCeremony: '',
+      ceremony: '',
       cocktail: '',
       dinner: '',
       dance: '',
@@ -199,6 +204,116 @@ describe('the combined Playlists model folds the legacy box losslessly', () => {
       'Persian list',
     ])
     assert.deepEqual(playlistLabels(CJ_LAURA), ['Pre-ceremony'])
+  })
+})
+
+describe('the Ceremony preset (The Aisle only)', () => {
+  it('the shown preset sets are per package, in display order', () => {
+    assert.deepEqual(
+      playlistPresetsFor(false).map(({ field }) => field),
+      ['preCeremony', 'cocktail', 'dinner', 'dance'],
+    )
+    assert.deepEqual(
+      playlistPresetsFor(true).map(({ field }) => field),
+      ['preCeremony', 'ceremony'],
+    )
+  })
+
+  it('the ceremony field rides the model and a save, like any preset', () => {
+    const model = playlistModel(
+      plan({ ceremony: 'https://open.spotify.com/playlist/ceremony' }),
+      true,
+    )
+    assert.equal(
+      model.presets.ceremony,
+      'https://open.spotify.com/playlist/ceremony',
+    )
+    const fields = playlistFields(model)
+    assert.equal(fields.ceremony, 'https://open.spotify.com/playlist/ceremony')
+    // Folding then saving then folding again changes nothing.
+    const saved = plan(fields)
+    assert.deepEqual(playlistModel(saved, true), model)
+  })
+
+  it("a legacy 'Ceremony' line folds into the preset for an Aisle couple whose preset is empty", () => {
+    const model = playlistModel(
+      plan({ playlistLinks: 'Ceremony - Spotify.com/7777' }),
+      true,
+    )
+    assert.equal(model.presets.ceremony, 'Spotify.com/7777')
+    assert.deepEqual(model.special, [])
+  })
+
+  it("a legacy 'Ceremony' line goes Special once the Aisle couple's preset is filled", () => {
+    const model = playlistModel(
+      plan({
+        ceremony: 'https://open.spotify.com/playlist/ours',
+        playlistLinks: 'Ceremony - Spotify.com/7777',
+      }),
+      true,
+    )
+    assert.equal(
+      model.presets.ceremony,
+      'https://open.spotify.com/playlist/ours',
+    )
+    assert.deepEqual(
+      model.special.map((row) =>
+        row.kind === 'link' ? `${row.label}${row.sep}${row.link}` : row.text,
+      ),
+      ['Ceremony - Spotify.com/7777'],
+    )
+  })
+
+  it("a legacy 'Ceremony' line goes Special for a full-day couple, preset untouched", () => {
+    const model = playlistModel(
+      plan({ playlistLinks: 'Ceremony - Spotify.com/7777' }),
+    )
+    assert.equal(model.presets.ceremony, '')
+    assert.deepEqual(
+      model.special.map((row) =>
+        row.kind === 'link' ? `${row.label}${row.sep}${row.link}` : row.text,
+      ),
+      ['Ceremony - Spotify.com/7777'],
+    )
+  })
+
+  it('the combined text counts only the groups the couple is shown', () => {
+    // A downgraded couple: their dinner link is stored but hidden,
+    // so it must not read as an answer for The Aisle — and their
+    // ceremony link must, while a full-day reading keeps the dinner.
+    const downgraded = plan({
+      dinner: 'https://open.spotify.com/playlist/dinner',
+      ceremony: 'https://open.spotify.com/playlist/ceremony',
+    })
+    assert.equal(
+      playlistsText(downgraded, true),
+      'Ceremony - https://open.spotify.com/playlist/ceremony',
+    )
+    assert.equal(
+      playlistsText(downgraded, false),
+      'Dinner - https://open.spotify.com/playlist/dinner',
+    )
+    assert.deepEqual(playlistLabels(downgraded, true), ['Ceremony'])
+    const hiddenOnly = plan({
+      dinner: 'https://open.spotify.com/playlist/dinner',
+    })
+    assert.equal(playlistsText(hiddenOnly, true), '')
+    assert.equal(
+      playlistsText(hiddenOnly, false),
+      'Dinner - https://open.spotify.com/playlist/dinner',
+    )
+  })
+
+  it('a paste naming Ceremony sets the Ceremony preset, like any preset', () => {
+    const next = pasteIntoPreset(
+      playlistModel(plan({}), true),
+      'ceremony',
+      'Ceremony - https://example.com/a\nhttps://example.com/b',
+    )
+    assert.equal(next.presets.ceremony, 'https://example.com/a')
+    assert.deepEqual(next.special, [
+      { kind: 'text', text: 'https://example.com/b' },
+    ])
   })
 })
 

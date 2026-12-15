@@ -51,8 +51,8 @@ export function QuestionRail({
                 .filter((question) => (ids ? ids.includes(question.id) : true))
                 .map((question) => {
                   const current = question.id === currentId
-                  const summary = railSummary(planning, question)
-                  const filled = questionAnswered(planning, question)
+                  const summary = railSummary(planning, question, ceremonyOnly)
+                  const filled = questionAnswered(planning, question, ceremonyOnly)
                   return (
                     <li key={question.id}>
                       <div

@@ -7,6 +7,8 @@ import {
   PARTY_OPTIONS,
 } from '../crm/planning.ts'
 import type { DayChapter, Planning, TimelineRow } from '../crm/planning.ts'
+import { playlistModel } from './playlists.ts'
+import type { PlaylistPresetField } from './playlists.ts'
 import { linkPlatform } from './questions.ts'
 
 export type SheetLine = {
@@ -69,10 +71,12 @@ export function sheetChapters(
   const chapters = dayChapters(visible)
   return DAY_CHAPTERS.filter(
     (chapter) => !ceremonyOnly || chapter === 'Ceremony',
-  ).map((chapter) => ({
-    chapter,
-    rows: visible.filter((_, index) => chapters[index] === chapter),
-  })).filter((group) => group.rows.length > 0)
+  )
+    .map((chapter) => ({
+      chapter,
+      rows: visible.filter((_, index) => chapters[index] === chapter),
+    }))
+    .filter((group) => group.rows.length > 0)
 }
 
 export type OutsideAisleAnswer = {
@@ -90,8 +94,10 @@ export type OutsideAisleAnswer = {
  * visible to Martin even though the couple's own portal and sheet
  * show the ceremony alone. Read-only reference: filled moments only,
  * in day order; a moment the couple later hid still counts, because
- * they did answer it. Empty when they never answered anything outside
- * the ceremony, and the Desk renders no section at all then.
+ * they did answer it. The playlist presets The Aisle hides ride
+ * along at the end, in their own day order. Empty when they never
+ * answered anything outside the ceremony, and the Desk renders no
+ * section at all then.
  */
 export function outsideAisleAnswers(planning: Planning): OutsideAisleAnswer[] {
   const chapters = dayChapters(planning.timeline)
@@ -111,6 +117,37 @@ export function outsideAisleAnswers(planning: Planning): OutsideAisleAnswer[] {
       notes: row.notes.trim(),
     })
   })
+  answers.push(...outsideAislePlaylists(planning))
+  return answers
+}
+
+/**
+ * The playlist presets The Aisle hides, in the same reference: a
+ * ceremony-only couple sees Pre-ceremony and Ceremony in their
+ * Playlists question, so a Cocktail, Dinner or Dance link they saved
+ * (before a downgrade, or folded in from the legacy box) belongs
+ * here too, under the chapter of the day it belongs to. Read from
+ * the combined model, so a folded legacy line shows the link it
+ * folded to, exactly as the sheet would have printed it.
+ */
+const OUTSIDE_AISLE_PRESETS: Array<{
+  field: PlaylistPresetField
+  label: string
+  chapter: DayChapter
+}> = [
+  { field: 'cocktail', label: 'Cocktail playlist', chapter: 'Cocktail hour' },
+  { field: 'dinner', label: 'Dinner playlist', chapter: 'Reception' },
+  { field: 'dance', label: 'Dance playlist', chapter: 'Dancing' },
+]
+
+function outsideAislePlaylists(planning: Planning): OutsideAisleAnswer[] {
+  const model = playlistModel(planning, true)
+  const answers: OutsideAisleAnswer[] = []
+  for (const { field, label, chapter } of OUTSIDE_AISLE_PRESETS) {
+    const link = model.presets[field].trim()
+    if (!link) continue
+    answers.push({ label, chapter, time: '', lines: [link], notes: '' })
+  }
   return answers
 }
 

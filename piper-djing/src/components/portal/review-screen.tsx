@@ -68,7 +68,7 @@ export function ReviewScreen() {
           ).filter(
             (question) =>
               isVisible(planning, question) &&
-              !questionAnswered(planning, question),
+              !questionAnswered(planning, question, ceremonyOnly),
           )
           const open = blanks.filter((question) => !isOptional(question))
           const extras = blanks.filter(isOptional)

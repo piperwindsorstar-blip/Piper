@@ -7,7 +7,10 @@ import {
   songsOf,
 } from '../../lib/portal/questions.ts'
 import { pairNames } from '../../lib/crm/names.ts'
-import { PLAYLIST_PRESETS, playlistModel } from '../../lib/portal/playlists.ts'
+import {
+  playlistModel,
+  playlistPresetsFor,
+} from '../../lib/portal/playlists.ts'
 import { playlistRowText } from '../../lib/portal/playlist-rows.ts'
 import {
   momentLines,
@@ -49,8 +52,11 @@ export function PlanSheet({
   // The sheet reads the same combined model the portal's Playlists
   // question edits, so the two can never disagree: presets in their
   // slots, the folded legacy lines and the special entries together
-  // under Special, each playlist exactly once.
-  const playlistGroups = playlistModel(planning)
+  // under Special, each playlist exactly once. The groups render
+  // inside the Songs section, at its end, and the preset slots are
+  // the package's own — The Aisle's sheet shows Pre-ceremony and
+  // Ceremony, a full day shows the rest of the day instead.
+  const playlistGroups = playlistModel(planning, ceremonyOnly)
   const rowChapters = dayChapters(planning.timeline)
   const hidden = planning.timeline
     .filter(
@@ -225,7 +231,7 @@ export function PlanSheet({
           <div className="mt-4 text-sm">
             <p>Playlists:</p>
             <ul className="mt-1 grid gap-1">
-              {PLAYLIST_PRESETS.map(({ field, label }) => (
+              {playlistPresetsFor(ceremonyOnly).map(({ field, label }) => (
                 <li key={field} className="plan-playlist-item">
                   <Playlist
                     label={label}

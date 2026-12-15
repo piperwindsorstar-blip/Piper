@@ -9,9 +9,13 @@ import type { PlaylistRow } from './playlist-rows.ts'
 /**
  * The one Playlists question (Martin's simplification, Dec 15, 2026):
  * the two playlist boxes and the retired per-part fields became a
- * single question — four preset rows with fixed labels (Pre-ceremony,
- * Cocktail, Dinner, Dance), each holding one link, plus a Special
- * group of label + link rows a couple can add to freely.
+ * single question — preset rows with fixed labels, each holding one
+ * link, plus a Special group of label + link rows a couple can add
+ * to freely. Which presets a couple sees follows their package
+ * (Martin's ruling, later the same day): a full day shows
+ * Pre-ceremony, Cocktail, Dinner and Dance; The Aisle — ceremony
+ * only — shows Pre-ceremony and Ceremony instead, the rest of the
+ * day's presets hidden at view level only, their stored links kept.
  *
  * This module is the combined model the editor and the plan sheet
  * BOTH read, so the two can never disagree about what a couple's
@@ -24,12 +28,31 @@ import type { PlaylistRow } from './playlist-rows.ts'
 
 export const PLAYLIST_PRESETS = [
   { field: 'preCeremony', label: 'Pre-ceremony' },
+  { field: 'ceremony', label: 'Ceremony' },
   { field: 'cocktail', label: 'Cocktail' },
   { field: 'dinner', label: 'Dinner' },
   { field: 'dance', label: 'Dance' },
 ] as const
 
 export type PlaylistPresetField = (typeof PLAYLIST_PRESETS)[number]['field']
+
+/**
+ * The preset rows a couple is shown, in display order: the full day
+ * gets every part of it except the Ceremony preset, which belongs to
+ * The Aisle alone; a ceremony-only couple gets Pre-ceremony and
+ * Ceremony, and never sees Cocktail, Dinner or Dance. Filtering is
+ * view-level — the model always carries every field, so a hidden
+ * preset's stored link survives untouched.
+ */
+export function playlistPresetsFor(
+  ceremonyOnly: boolean,
+): readonly (typeof PLAYLIST_PRESETS)[number][] {
+  return PLAYLIST_PRESETS.filter(({ field }) =>
+    ceremonyOnly
+      ? field === 'preCeremony' || field === 'ceremony'
+      : field !== 'ceremony',
+  )
+}
 
 export type PlaylistModel = {
   presets: Record<PlaylistPresetField, string>
@@ -59,6 +82,7 @@ export type PlaylistFields = Record<PlaylistPresetField, string> & {
  */
 const PRESET_ALIASES: Record<PlaylistPresetField, string[]> = {
   preCeremony: ['pre ceremony', 'preceremony'],
+  ceremony: ['ceremony'],
   cocktail: ['cocktail', 'cocktails', 'cocktail hour'],
   dinner: ['dinner'],
   dance: ['dance', 'dancing', 'dance floor', 'dancefloor'],
@@ -84,17 +108,27 @@ export function presetFieldForLabel(label: string): PlaylistPresetField | null {
 }
 
 /**
- * A stored plan → the combined model. The named-four fields fill
- * their preset rows. Each legacy playlistLinks line is parsed with
- * the playlist-rows parser: a line whose label names a preset fills
- * that preset row when the preset's own field is still empty (and no
+ * A stored plan → the combined model. The preset fields fill their
+ * preset rows. Each legacy playlistLinks line is parsed with the
+ * playlist-rows parser: a line whose label names a preset fills that
+ * preset row when the preset's own field is still empty (and no
  * earlier folded line took it); every other line becomes a Special
  * row, keeping its label. specialPlaylists lines are Special rows as
  * they always were, after the folded-in leftovers.
+ *
+ * One fold is package-aware: a line naming Ceremony folds into the
+ * Ceremony preset only for a ceremony-only couple whose preset is
+ * still empty — for a full-day couple (who is never shown that
+ * preset), or once the preset is filled, the line becomes a Special
+ * row keeping its label, like any other collision.
  */
-export function playlistModel(planning: Planning): PlaylistModel {
+export function playlistModel(
+  planning: Planning,
+  ceremonyOnly = false,
+): PlaylistModel {
   const presets: Record<PlaylistPresetField, string> = {
     preCeremony: planning.preCeremony,
+    ceremony: planning.ceremony,
     cocktail: planning.cocktail,
     dinner: planning.dinner,
     dance: planning.dance,
@@ -104,7 +138,12 @@ export function playlistModel(planning: Planning): PlaylistModel {
   for (const row of parsePlaylistRows(planning.playlistLinks)) {
     if (row.kind === 'link') {
       const field = presetFieldForLabel(row.label)
-      if (field && !presets[field].trim() && !folded.has(field)) {
+      if (
+        field &&
+        (field !== 'ceremony' || ceremonyOnly) &&
+        !presets[field].trim() &&
+        !folded.has(field)
+      ) {
         presets[field] = row.link
         folded.add(field)
         continue
@@ -126,6 +165,7 @@ export function playlistModel(planning: Planning): PlaylistModel {
 export function playlistFields(model: PlaylistModel): PlaylistFields {
   return {
     preCeremony: model.presets.preCeremony,
+    ceremony: model.presets.ceremony,
     cocktail: model.presets.cocktail,
     dinner: model.presets.dinner,
     dance: model.presets.dance,
@@ -134,10 +174,11 @@ export function playlistFields(model: PlaylistModel): PlaylistFields {
   }
 }
 
-/** The six stored values the combined question is built from. */
+/** The seven stored values the combined question is built from. */
 export function playlistSource(planning: Planning): PlaylistFields {
   return {
     preCeremony: planning.preCeremony,
+    ceremony: planning.ceremony,
     cocktail: planning.cocktail,
     dinner: planning.dinner,
     dance: planning.dance,
@@ -183,14 +224,20 @@ export function pasteIntoPreset(
 }
 
 /**
- * The model's printable lines, in sheet order: each filled preset as
- * "Label - link", then each Special row as written. This is the
- * combined question's text value — what marks it answered.
+ * The model's printable lines, in sheet order: each filled preset
+ * the couple is shown as "Label - link", then each Special row as
+ * written. This is the combined question's text value — what marks
+ * it answered — so a ceremony-only couple's progress counts only the
+ * groups they can see: a link sitting in a hidden preset (filled
+ * before a downgrade, say) does not mark their question answered.
  */
-export function playlistsText(planning: Planning): string {
-  const model = playlistModel(planning)
+export function playlistsText(
+  planning: Planning,
+  ceremonyOnly = false,
+): string {
+  const model = playlistModel(planning, ceremonyOnly)
   const lines: string[] = []
-  for (const { field, label } of PLAYLIST_PRESETS) {
+  for (const { field, label } of playlistPresetsFor(ceremonyOnly)) {
     const link = model.presets[field].trim()
     if (link) lines.push(`${label} - ${link}`)
   }
@@ -199,10 +246,13 @@ export function playlistsText(planning: Planning): string {
 }
 
 /** The names of what a couple has added, for the rail summary. */
-export function playlistLabels(planning: Planning): string[] {
-  const model = playlistModel(planning)
+export function playlistLabels(
+  planning: Planning,
+  ceremonyOnly = false,
+): string[] {
+  const model = playlistModel(planning, ceremonyOnly)
   const labels: string[] = []
-  for (const { field, label } of PLAYLIST_PRESETS) {
+  for (const { field, label } of playlistPresetsFor(ceremonyOnly)) {
     if (model.presets[field].trim()) labels.push(label)
   }
   for (const row of model.special) {

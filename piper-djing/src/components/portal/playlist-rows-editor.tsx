@@ -9,10 +9,10 @@ import type {
   PlaylistRow,
 } from '../../lib/portal/playlist-rows.ts'
 import {
-  PLAYLIST_PRESETS,
   pasteIntoPreset,
   playlistFields,
   playlistModel,
+  playlistPresetsFor,
   playlistSource,
 } from '../../lib/portal/playlists.ts'
 import type {
@@ -23,9 +23,13 @@ import { usePortal } from './portal-state.tsx'
 
 /**
  * The one Playlists question (Martin's simplification, Dec 15, 2026):
- * four preset rows with fixed labels — Pre-ceremony, Cocktail,
- * Dinner, Dance — each holding one link, plus a Special group of
- * label + link rows a couple can add to freely. It reads and writes
+ * preset rows with fixed labels, each holding one link, plus a
+ * Special group of label + link rows a couple can add to freely.
+ * The presets are the package's own (Martin's ruling, later the
+ * same day): a full day shows Pre-ceremony, Cocktail, Dinner and
+ * Dance; The Aisle shows Pre-ceremony and Ceremony, the rest hidden
+ * at view level only — the model still carries their stored links,
+ * and a save writes them back untouched. It reads and writes
  * through the combined playlistModel, the same fold the plan sheet
  * renders, and a save writes the canonical fields in one touch: the
  * presets to their fields, the Special rows to specialPlaylists,
@@ -33,10 +37,10 @@ import { usePortal } from './portal-state.tsx'
  * dropped, never counted twice.
  */
 export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
-  const { planning, editTexts } = usePortal()
+  const { planning, editTexts, ceremonyOnly } = usePortal()
   const signature = JSON.stringify(playlistSource(planning))
   const [model, setModel] = useState<PlaylistModel>(() =>
-    playlistModel(planning),
+    playlistModel(planning, ceremonyOnly),
   )
   // The stored values this editor last wrote. A different signature
   // means someone else (the other partner, the Desk) changed them:
@@ -45,8 +49,8 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
   useEffect(() => {
     if (signature === written.current) return
     written.current = signature
-    setModel(playlistModel(planning))
-  }, [signature, planning])
+    setModel(playlistModel(planning, ceremonyOnly))
+  }, [signature, planning, ceremonyOnly])
 
   function commit(next: PlaylistModel) {
     setModel(next)
@@ -99,7 +103,7 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      {PLAYLIST_PRESETS.map(({ field, label }) => (
+      {playlistPresetsFor(ceremonyOnly).map(({ field, label }) => (
         <article key={field} className="rounded-[18px] bg-[var(--field)] p-4">
           <p className="font-bold">{label}</p>
           <input

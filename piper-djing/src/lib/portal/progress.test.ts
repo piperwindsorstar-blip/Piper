@@ -256,6 +256,34 @@ describe('portal clean-up', () => {
     assert.equal(extrasProgress(allFilled).answered, 1)
   })
 
+  it('for The Aisle, the Playlists question counts only the groups shown', () => {
+    // Martin's ruling (Dec 15, 2026): a ceremony-only couple sees
+    // Pre-ceremony + Ceremony + Special. A link stored in a hidden
+    // preset (filled before a downgrade) must not mark the question
+    // answered for them; a shown group must.
+    const base = blankPlanning(seed)
+    const playlists = byId(base, 'playlists')
+    assert.ok(playlists)
+    const hiddenOnly = { ...base, dinner: 'https://open.spotify.com/x' }
+    assert.equal(questionAnswered(hiddenOnly, playlists, true), false)
+    assert.equal(extrasProgress(hiddenOnly, 'music', {}, true).answered, 0)
+    // The same stored plan still counts for a full-day couple.
+    assert.equal(questionAnswered(hiddenOnly, playlists, false), true)
+    const viaCeremony = { ...base, ceremony: 'https://open.spotify.com/x' }
+    assert.equal(questionAnswered(viaCeremony, playlists, true), true)
+    assert.equal(extrasProgress(viaCeremony, 'music', {}, true).answered, 1)
+    const viaPreCeremony = {
+      ...base,
+      preCeremony: 'https://open.spotify.com/x',
+    }
+    assert.equal(questionAnswered(viaPreCeremony, playlists, true), true)
+    const viaSpecial = {
+      ...base,
+      specialPlaylists: 'Persian list: https://music.youtube.com/x',
+    }
+    assert.equal(questionAnswered(viaSpecial, playlists, true), true)
+  })
+
   it('parses the new fields and drops anything off-list', () => {
     const parsed = planningFromUnknown(
       {

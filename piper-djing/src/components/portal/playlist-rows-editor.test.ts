@@ -4,8 +4,10 @@ import { describe, it } from 'node:test'
 
 /**
  * Martin's simplification (Dec 15, 2026): ONE Playlists question —
- * preset rows for Pre-ceremony, Cocktail, Dinner and Dance, plus a
- * Special group couples can add to. These pins hold the wiring: the
+ * preset rows plus a Special group couples can add to. The preset
+ * rows are per package (his ruling, later the same day): a full day
+ * shows Pre-ceremony, Cocktail, Dinner and Dance; The Aisle shows
+ * Pre-ceremony and Ceremony. These pins hold the wiring: the
  * question routes to the combined editor, the editor works through
  * the shared playlistModel (the same fold the plan sheet renders),
  * a save writes the canonical fields in one editTexts touch, and
@@ -33,14 +35,15 @@ describe('the one Playlists question renders the combined editor', () => {
   })
 
   it('the editor reads the combined model and writes the canonical fields in one touch', () => {
-    assert.ok(editor.includes('playlistModel(planning)'))
+    assert.ok(editor.includes('playlistModel(planning, ceremonyOnly)'))
     assert.ok(editor.includes('playlistFields(next)'))
     assert.ok(editor.includes('editTexts(fields)'))
   })
 
-  it('the presets render from the shared preset list, with fixed labels', () => {
-    assert.ok(editor.includes('PLAYLIST_PRESETS.map'))
+  it("the presets render from the package's preset list, with fixed labels", () => {
+    assert.ok(editor.includes('playlistPresetsFor(ceremonyOnly).map'))
     assert.ok(editor.includes('model.presets[field]'))
+    assert.ok(editor.includes('ceremonyOnly'))
   })
 
   it('the Special group is headed and its rows can be added and removed', () => {

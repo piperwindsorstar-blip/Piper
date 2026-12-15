@@ -226,6 +226,13 @@ export type Planning = {
   mustPlay: string
   doNotPlay: string
   preCeremony: string
+  /**
+   * The Ceremony playlist link — a preset only ceremony-only (The
+   * Aisle) couples are shown, alongside Pre-ceremony (Martin's
+   * ruling, Dec 15, 2026). Full-day plans keep the field too; it is
+   * simply never rendered for them.
+   */
+  ceremony: string
   cocktail: string
   dinner: string
   dance: string
@@ -334,6 +341,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     mustPlay: '',
     doNotPlay: '',
     preCeremony: '',
+    ceremony: '',
     cocktail: '',
     dinner: '',
     dance: '',
@@ -524,6 +532,7 @@ export function planningFromUnknown(
     mustPlay: clip(raw.mustPlay, LONG),
     doNotPlay: clip(raw.doNotPlay, LONG),
     preCeremony: clip(raw.preCeremony, LONG),
+    ceremony: clip(raw.ceremony, LONG),
     cocktail: clip(raw.cocktail, LONG),
     dinner: clip(raw.dinner, LONG),
     dance: clip(raw.dance, LONG),

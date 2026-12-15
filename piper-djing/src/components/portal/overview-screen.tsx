@@ -219,7 +219,8 @@ function PlanSteps() {
     const questions = sectionQuestions(planning, section, master, ceremonyOnly)
     const open = questions.filter(
       (question) =>
-        isVisible(planning, question) && !questionAnswered(planning, question),
+        isVisible(planning, question) &&
+        !questionAnswered(planning, question, ceremonyOnly),
     )
     const firstOpen = itemAt(open, 0)
     const target =
@@ -378,7 +379,7 @@ function PlanRail({
           const open = sectionQuestions(planning, section, master, ceremonyOnly).filter(
             (question) =>
               isVisible(planning, question) &&
-              !questionAnswered(planning, question),
+              !questionAnswered(planning, question, ceremonyOnly),
           )
           const firstOpen = itemAt(open, 0)
           const target =

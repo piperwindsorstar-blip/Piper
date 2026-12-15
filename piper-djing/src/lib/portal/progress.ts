@@ -1,6 +1,6 @@
 import { entryHasSong, momentFilled, momentKind } from '../crm/planning.ts'
 import type { Planning, TimelineRow } from '../crm/planning.ts'
-import { playlistLabels } from './playlists.ts'
+import { playlistLabels, playlistsText } from './playlists.ts'
 import {
   INQUIRY_QUESTION_IDS,
   SECTION_ORDER,
@@ -26,8 +26,15 @@ export type SectionProgress = {
 export function questionAnswered(
   planning: Planning,
   question: Question,
+  ceremonyOnly = false,
 ): boolean {
   if (!isVisible(planning, question)) return false
+  if (question.id === 'playlists') {
+    // The one Playlists question counts the groups the couple is
+    // shown: for The Aisle, a link in a hidden preset (Cocktail,
+    // Dinner, Dance) is not an answer they can see or change.
+    return playlistsText(planning, ceremonyOnly).trim() !== ''
+  }
   if (question.type === 'song' && question.timelineIndex !== undefined) {
     const row = itemAt(planning.timeline, question.timelineIndex)
     if (!row || row.hidden) return false
@@ -98,8 +105,9 @@ export function extrasProgress(
     ceremonyOnly,
   ).filter(isOptional)
   return {
-    answered: extras.filter((question) => questionAnswered(planning, question))
-      .length,
+    answered: extras.filter((question) =>
+      questionAnswered(planning, question, ceremonyOnly),
+    ).length,
     total: extras.length,
   }
 }
@@ -114,7 +122,7 @@ export function sectionProgress(
   return {
     id: section,
     answered: questions.filter((question) =>
-      questionAnswered(planning, question),
+      questionAnswered(planning, question, ceremonyOnly),
     ).length,
     total: questions.length,
   }
@@ -131,7 +139,7 @@ export function overallProgress(
 } {
   const questions = countedQuestions(planning, undefined, master, ceremonyOnly)
   const answered = questions.filter((question) =>
-    questionAnswered(planning, question),
+    questionAnswered(planning, question, ceremonyOnly),
   ).length
   const total = questions.length
   return {
@@ -150,7 +158,7 @@ export function answeredLabel(
 ): string {
   const questions = countedQuestions(planning, section, master, ceremonyOnly)
   const answered = questions.filter((question) =>
-    questionAnswered(planning, question),
+    questionAnswered(planning, question, ceremonyOnly),
   ).length
   const extras = extrasProgress(planning, section, master, ceremonyOnly)
   const base = `${answered} of ${questions.length} essentials`
@@ -186,7 +194,7 @@ export function firstUnanswered(
   for (const section of SECTION_ORDER) {
     const next = countedQuestions(planning, section, master, ceremonyOnly).find(
       (question) =>
-        !questionAnswered(planning, question) &&
+        !questionAnswered(planning, question, ceremonyOnly) &&
         (includeSkipped || !skipped.has(question.id)),
     )
     if (next) return next
@@ -240,12 +248,16 @@ export function momentSummary(row: TimelineRow): string {
   return title || artist || 'Song picked'
 }
 
-export function railSummary(planning: Planning, question: Question): string {
+export function railSummary(
+  planning: Planning,
+  question: Question,
+  ceremonyOnly = false,
+): string {
   if (question.type === 'song' && question.timelineIndex !== undefined) {
     const row = itemAt(planning.timeline, question.timelineIndex)
     return row ? momentSummary(row) : ''
   }
-  if (!questionAnswered(planning, question)) return ''
+  if (!questionAnswered(planning, question, ceremonyOnly)) return ''
   if (question.type === 'chips') {
     const chips = planning.genreChips
     if (chips.length) return chips.slice(0, 3).join(', ')
@@ -268,7 +280,7 @@ export function railSummary(planning: Planning, question: Question): string {
       .join(', ')
   }
   if (question.id === 'playlists') {
-    return playlistLabels(planning).slice(0, 2).join(', ')
+    return playlistLabels(planning, ceremonyOnly).slice(0, 2).join(', ')
   }
   if (question.timelineIndex !== undefined)
     return momentLabel(planning, question.timelineIndex)

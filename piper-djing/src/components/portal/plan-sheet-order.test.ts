@@ -52,4 +52,28 @@ describe('plan sheet section order', () => {
     assert.ok(must >= 0 && never >= 0, 'both song columns render')
     assert.ok(must < never, 'Must play comes before Do not play')
   })
+
+  it('keeps the Playlists groups inside Songs, at its end', () => {
+    // Martin's ruling (Dec 15, 2026): the playlists live INSIDE the
+    // Songs section — after Must play / Do not play, before the
+    // sheet footer — never as a block of their own after it. (In the
+    // shared component they never actually left the section; this
+    // pin holds the placement the ruling confirmed.)
+    const songsAt = at('<Section title="Songs">')
+    const footerAt = at('<footer')
+    const playlistsAt = at('<p>Playlists:</p>')
+    const specialAt = at('<p>Special:</p>')
+    assert.ok(songsAt < playlistsAt, 'Playlists renders inside Songs')
+    assert.ok(
+      at('title="Do not play"') < playlistsAt,
+      'Playlists comes after the song columns, at the end of Songs',
+    )
+    assert.ok(playlistsAt < specialAt, 'Special follows the presets')
+    assert.ok(specialAt < footerAt, 'the playlist groups end the sheet')
+    assert.equal(
+      source.split('<p>Playlists:</p>').length - 1,
+      1,
+      'exactly one Playlists block, the one inside Songs',
+    )
+  })
 })
