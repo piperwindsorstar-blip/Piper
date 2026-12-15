@@ -59,6 +59,7 @@ describe('portal progress', () => {
         'mustPlay',
         'doNotPlay',
         'playlistLinks',
+        'specialPlaylists',
         'anniversaryPlaylist',
       ],
     )
@@ -128,10 +129,10 @@ describe('portal progress', () => {
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
     // Nice-to-haves a blank plan can see: requests, dedications, the
-    // playlist box and the anniversary playlist. The planner email waits
-    // behind its Yes/No gate and the uplight colours behind a booking
-    // with uplights.
-    assert.equal(extras.total, 4)
+    // two playlist boxes and the anniversary playlist. The planner email
+    // waits behind its Yes/No gate and the uplight colours behind a
+    // booking with uplights.
+    assert.equal(extras.total, 5)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
     // 19 detail questions, minus the three a blank plan cannot see (the
@@ -234,6 +235,22 @@ describe('portal clean-up', () => {
     const before = overallProgress(base)
     const filled = { ...base, playlistLinks: 'https://open.spotify.com/x' }
     assert.equal(questionAnswered(filled, links), true)
+    assert.equal(overallProgress(filled).answered, before.answered)
+    assert.equal(overallProgress(filled).total, before.total)
+    assert.equal(extrasProgress(filled).answered, 1)
+  })
+
+  it('keeps special playlists out of the essentials count too', () => {
+    const base = blankPlanning(seed)
+    const special = byId(base, 'specialPlaylists')
+    assert.ok(special)
+    const before = overallProgress(base)
+    const filled = {
+      ...base,
+      specialPlaylists:
+        'Persian list: https://music.youtube.com/playlist?list=x',
+    }
+    assert.equal(questionAnswered(filled, special), true)
     assert.equal(overallProgress(filled).answered, before.answered)
     assert.equal(overallProgress(filled).total, before.total)
     assert.equal(extrasProgress(filled).answered, 1)

@@ -49,6 +49,7 @@ const CEREMONY_KEPT_QUESTIONS = [
   'mustPlay',
   'doNotPlay',
   'playlistLinks',
+  'specialPlaylists',
   'anniversaryPlaylist',
 ]
 

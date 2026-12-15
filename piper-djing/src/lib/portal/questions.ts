@@ -372,8 +372,19 @@ const MUSIC_QUESTIONS: Question[] = [
     type: 'textarea',
     label: 'Playlist links',
     helper:
-      'Made a Spotify, YouTube or Apple Music playlist for part of the day? Paste it here and tell me which part. No playlists? Skip this — most couples do.',
+      'Made a Spotify, YouTube or Apple Music playlist for part of the day? Add it here and tell me which part. No playlists? Skip this — most couples do.',
     rail: 'Playlist links',
+  },
+  {
+    id: 'specialPlaylists',
+    section: 'music',
+    subsection: 'Playlists',
+    group: 'Playlists',
+    type: 'textarea',
+    label: 'Any special playlists?',
+    helper:
+      'A playlist made for a specific moment, or one somebody put together for you? Add each one on its own row.',
+    rail: 'Special playlists',
   },
   {
     id: 'anniversaryPlaylist',
@@ -462,7 +473,8 @@ export function isOptional(question: Pick<Question, 'id'>): boolean {
  * would introduce at the reception, and uplight colours. Everything
  * else stays — the basics, the venue and ceremony address, the
  * wedding party, setup logistics, the all-day lists (must play /
- * never play), playlist links and the anniversary keepsake all cover
+ * never play), playlist links, special playlists and the anniversary
+ * keepsake all cover
  * the ceremony or the whole day. The MC question stays too: it is the
  * closest call (the ceremony package itself has no MC — the officiant
  * conducts), but an MC can still make ceremony announcements, and
