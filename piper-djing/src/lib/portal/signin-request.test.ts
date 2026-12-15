@@ -6,7 +6,11 @@ import {
   openCoupleSignInToken,
   peekCoupleSignInToken,
 } from '../crm/store.server.ts'
-import { issuePortalSignInForRequest } from './signin-request.server.ts'
+import {
+  issuePortalSignInForRequest,
+  pickSignInBooking,
+  requestPortalSignInByEmail,
+} from './signin-request.server.ts'
 
 /**
  * The portal sign-in request's second cap (Dec 15, 2026), against
@@ -89,6 +93,10 @@ after(() => {
 })
 
 function insertBooking(slug: string): void {
+  insertBookingFor(slug, 'cap@example.com', '2028-06-10')
+}
+
+function insertBookingFor(slug: string, email: string, eventDate: string): void {
   db.prepare(
     `INSERT INTO bookings (
       slug, partner_one, partner_two, email, phone, event_date, package_id,
@@ -98,9 +106,9 @@ function insertBooking(slug: string): void {
     slug,
     'Cap',
     'Test',
-    'cap@example.com',
+    email,
     '555-0100',
-    '2028-06-10',
+    eventDate,
     'full',
     'The Hall',
     'open',
@@ -108,6 +116,13 @@ function insertBooking(slug: string): void {
     40000,
     '',
   )
+}
+
+function storedToken(slug: string): string {
+  const row = db
+    .prepare('SELECT portal_signin_token FROM bookings WHERE slug = ?')
+    .get(slug) as { portal_signin_token: string } | undefined
+  return row?.portal_signin_token ?? ''
 }
 
 describe('portal sign-in requests: the booking cap', () => {
@@ -145,7 +160,7 @@ describe('portal sign-in requests: the booking cap', () => {
     assert.equal(await issuePortalSignInForRequest(''), null)
   })
 
-  it('the gate handler issues through the capped path', () => {
+  it('the gate handler hands the typed email to the request core', () => {
     const source = readFileSync(
       new URL('./portal.functions.ts', import.meta.url),
       'utf8',
@@ -154,11 +169,21 @@ describe('portal sign-in requests: the booking cap', () => {
       source.indexOf('export const requestPortalSignInLink'),
       source.indexOf('export const checkPortalSignInLink'),
     )
-    assert.ok(handler.includes('issuePortalSignInForRequest(data.slug)'))
+    assert.ok(
+      handler.includes('requestPortalSignInByEmail(data.email, clientKey())'),
+    )
     assert.ok(
       !handler.includes('issueCoupleSignInToken('),
-      'the handler must not issue around the booking cap',
+      'the handler must not issue around the request core',
     )
+  })
+
+  it('the request core issues through the booking cap', () => {
+    const source = readFileSync(
+      new URL('./signin-request.server.ts', import.meta.url),
+      'utf8',
+    )
+    assert.ok(source.includes('issuePortalSignInForRequest(pick.slug)'))
   })
 })
 
@@ -179,5 +204,154 @@ describe('the portal dead-link page offers the way back in', () => {
     const block = page.slice(errorAt, page.indexOf(') : null}', errorAt))
     assert.ok(block.includes('DEAD_LINK_MESSAGE') || block.includes('{error}'))
     assert.ok(block.includes('Open my plan'))
+  })
+})
+
+describe('picking the booking for an email with more than one', () => {
+  const match = (slug: string, eventDate: string) => ({
+    slug,
+    email: 'shared@example.com',
+    eventDate,
+  })
+
+  it('no bookings, no pick', () => {
+    assert.equal(pickSignInBooking([], '2026-12-15'), null)
+  })
+
+  it('the nearest wedding still to come wins, over later and past ones', () => {
+    const pick = pickSignInBooking(
+      [
+        match('later', '2099-06-01'),
+        match('past', '2001-01-01'),
+        match('nearest', '2099-03-01'),
+      ],
+      '2026-12-15',
+    )
+    assert.equal(pick?.slug, 'nearest')
+  })
+
+  it("the wedding day itself counts as still to come", () => {
+    const pick = pickSignInBooking(
+      [match('yesterday', '2026-12-14'), match('today', '2026-12-15')],
+      '2026-12-15',
+    )
+    assert.equal(pick?.slug, 'today')
+  })
+
+  it('when all are past, the most recent one wins', () => {
+    const pick = pickSignInBooking(
+      [match('older', '2001-05-01'), match('recent', '2002-06-01')],
+      '2026-12-15',
+    )
+    assert.equal(pick?.slug, 'recent')
+  })
+
+  it('a tie on the day goes to the lower slug, in either input order', () => {
+    const rows = [match('b-slug', '2099-03-01'), match('a-slug', '2099-03-01')]
+    assert.equal(pickSignInBooking(rows, '2026-12-15')?.slug, 'a-slug')
+    assert.equal(
+      pickSignInBooking(rows.slice().reverse(), '2026-12-15')?.slug,
+      'a-slug',
+    )
+  })
+})
+
+describe('portal sign-in requests by email', () => {
+  it('a matching email issues a link for its booking, whatever case it was typed in', async () => {
+    insertBookingFor('email-match-a', 'match-a@example.com', '2099-06-10')
+    const request = await requestPortalSignInByEmail(
+      ' Match-A@Example.com ',
+      '192.0.2.1',
+    )
+    assert.equal(request.answer, 'issued')
+    if (request.answer !== 'issued') return
+    assert.equal(request.slug, 'email-match-a')
+    assert.equal(request.email, 'match-a@example.com')
+    assert.equal(await peekCoupleSignInToken(request.token), 'email-match-a')
+  })
+
+  it('an email with no booking is a miss, and nothing is written', async () => {
+    insertBookingFor('email-miss-a', 'someone@example.com', '2099-06-10')
+    const request = await requestPortalSignInByEmail(
+      'nobody@example.com',
+      '192.0.2.2',
+    )
+    assert.deepEqual(request, { answer: 'miss' })
+    assert.equal(storedToken('email-miss-a'), '')
+  })
+
+  it('a non-email is invalid before anything is counted or written', async () => {
+    assert.deepEqual(
+      await requestPortalSignInByEmail('not-an-email', '192.0.2.3'),
+      { answer: 'invalid' },
+    )
+  })
+
+  it('a shared email resolves by the multi-match rule', async () => {
+    insertBookingFor('email-multi-past', 'multi@example.com', '2001-01-01')
+    insertBookingFor('email-multi-later', 'multi@example.com', '2099-06-01')
+    insertBookingFor('email-multi-near', 'multi@example.com', '2099-03-01')
+    const request = await requestPortalSignInByEmail(
+      'multi@example.com',
+      '192.0.2.4',
+    )
+    assert.equal(request.answer, 'issued')
+    if (request.answer !== 'issued') return
+    assert.equal(request.slug, 'email-multi-near')
+  })
+
+  it('a shared email with only past weddings resolves to the most recent', async () => {
+    insertBookingFor('email-past-older', 'gone@example.com', '2001-05-01')
+    insertBookingFor('email-past-recent', 'gone@example.com', '2002-06-01')
+    const request = await requestPortalSignInByEmail(
+      'gone@example.com',
+      '192.0.2.5',
+    )
+    assert.equal(request.answer, 'issued')
+    if (request.answer !== 'issued') return
+    assert.equal(request.slug, 'email-past-recent')
+  })
+
+  it('the email cap stops a flood from rotating addresses — and writes nothing', async () => {
+    insertBookingFor('email-flood-a', 'flood@example.com', '2099-06-10')
+    let lastToken = ''
+    for (let index = 0; index < 5; index += 1) {
+      const request = await requestPortalSignInByEmail(
+        'flood@example.com',
+        `198.51.100.${index + 1}`,
+      )
+      assert.equal(request.answer, 'issued', `request ${index + 1} should issue`)
+      if (request.answer === 'issued') lastToken = request.token
+    }
+    const capped = await requestPortalSignInByEmail(
+      'flood@example.com',
+      '198.51.100.99',
+    )
+    assert.deepEqual(capped, { answer: 'capped' })
+    // The capped request issued nothing over the live link: the
+    // token live when the cap tripped still opens.
+    assert.equal(await peekCoupleSignInToken(lastToken), 'email-flood-a')
+  })
+
+  it('the address cap stops a flood across different emails — and writes nothing', async () => {
+    for (const letter of ['a', 'b', 'c', 'd', 'e']) {
+      insertBookingFor(
+        `email-ip-${letter}`,
+        `ip-${letter}@example.com`,
+        '2099-06-10',
+      )
+      const request = await requestPortalSignInByEmail(
+        `ip-${letter}@example.com`,
+        '203.0.113.9',
+      )
+      assert.equal(request.answer, 'issued', `request ${letter} should issue`)
+    }
+    insertBookingFor('email-ip-f', 'ip-f@example.com', '2099-06-10')
+    const capped = await requestPortalSignInByEmail(
+      'ip-f@example.com',
+      '203.0.113.9',
+    )
+    assert.deepEqual(capped, { answer: 'capped' })
+    assert.equal(storedToken('email-ip-f'), '')
   })
 })

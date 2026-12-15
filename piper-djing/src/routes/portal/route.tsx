@@ -1,5 +1,5 @@
 import { Outlet, createFileRoute, useRouter } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { PortalChrome } from '../../components/portal/portal-chrome.tsx'
 import { PortalProvider } from '../../components/portal/portal-state.tsx'
@@ -7,7 +7,6 @@ import type { PortalPage } from '../../components/portal/portal-state.tsx'
 import {
   getPortal,
   openPortalPasscode,
-  portalHintSlug,
   requestPortalSignInLink,
 } from '../../lib/portal/portal.functions.ts'
 import {
@@ -67,26 +66,17 @@ function toPage(
 
 function PasscodeGate() {
   const open = useServerFn(openPortalPasscode)
-  const hint = useServerFn(portalHintSlug)
   const requestLink = useServerFn(requestPortalSignInLink)
   const router = useRouter()
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [hintSlug, setHintSlug] = useState('')
+  const [email, setEmail] = useState('')
+  const [linkError, setLinkError] = useState('')
   const [linkState, setLinkState] = useState<'idle' | 'sending' | 'sent'>(
     'idle',
   )
 
-  useEffect(() => {
-    let live = true
-    void hint().then((result) => {
-      if (live) setHintSlug(result.slug)
-    })
-    return () => {
-      live = false
-    }
-  }, [hint])
   return (
     <main className="portal px-6 py-24">
       <h1 className="portal-display text-[32px] leading-[1.02] min-[1024px]:text-5xl">
@@ -131,40 +121,56 @@ function PasscodeGate() {
       </form>
       <div className="mt-10 max-w-md border-t border-[var(--line)] pt-6">
         <p className="text-sm font-bold">No passcode handy?</p>
-        {hintSlug ? (
-          <>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {PORTAL_SIGN_IN_LINK_OFFER}
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          {PORTAL_SIGN_IN_LINK_OFFER}
+        </p>
+        <form
+          className="mt-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setLinkState('sending')
+            setLinkError('')
+            void requestLink({ data: { email } }).then((result) => {
+              if (!result.ok) {
+                setLinkError(result.error)
+                setLinkState('idle')
+                return
+              }
+              setLinkState('sent')
+            })
+          }}
+        >
+          <label className="grid gap-2 text-sm text-[var(--text-muted)]">
+            The email on your booking
+            <input
+              className="portal-input"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="mt-3 min-h-[48px] w-full rounded-full border border-[var(--line)] text-sm font-bold disabled:opacity-60"
+            disabled={linkState !== 'idle' || email.trim() === ''}
+          >
+            {linkState === 'sent'
+              ? PORTAL_SIGN_IN_LINK_SENT_LABEL
+              : linkState === 'sending'
+                ? 'Sending…'
+                : 'Email me a sign-in link'}
+          </button>
+          {linkError ? (
+            <p className="mt-3 text-sm text-[var(--pink-soft)]">{linkError}</p>
+          ) : null}
+          {linkState === 'sent' ? (
+            <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">
+              {PORTAL_SIGN_IN_LINK_NOTE}
             </p>
-            <button
-              type="button"
-              className="mt-3 min-h-[48px] w-full rounded-full border border-[var(--line)] text-sm font-bold disabled:opacity-60"
-              disabled={linkState !== 'idle'}
-              onClick={() => {
-                setLinkState('sending')
-                void requestLink({ data: { slug: hintSlug } }).then(() =>
-                  setLinkState('sent'),
-                )
-              }}
-            >
-              {linkState === 'sent'
-                ? PORTAL_SIGN_IN_LINK_SENT_LABEL
-                : linkState === 'sending'
-                  ? 'Sending…'
-                  : 'Email me a sign-in link instead'}
-            </button>
-            {linkState === 'sent' ? (
-              <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">
-                {PORTAL_SIGN_IN_LINK_NOTE}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Open the plan link from your email on this device first — then this
-            page can email you a sign-in link instead.
-          </p>
-        )}
+          ) : null}
+        </form>
       </div>
     </main>
   )

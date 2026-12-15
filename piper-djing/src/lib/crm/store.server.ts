@@ -4170,6 +4170,38 @@ function signInTokenHash(token: string): string {
 
 const SIGN_IN_LINK_DAYS = 7
 
+export type BookingEmailMatch = {
+  slug: string
+  email: string
+  eventDate: string
+}
+
+/**
+ * Every booking filed under an email address, for the portal
+ * gate's "email me a sign-in link" form: the couple types the
+ * address on their booking and the request core picks which
+ * booking (if any) the link belongs to. Matching is
+ * case-insensitive; the stored address is what a link is sent to.
+ */
+export async function bookingsByEmail(
+  email: string,
+): Promise<BookingEmailMatch[]> {
+  await ensurePortalColumns()
+  const rows = await query<{
+    slug: string
+    email: string
+    event_date: string
+  }>(
+    'SELECT slug, email, event_date FROM bookings WHERE lower(email) = lower($1)',
+    [email.trim()],
+  )
+  return rows.map((row) => ({
+    slug: row.slug,
+    email: row.email,
+    eventDate: row.event_date,
+  }))
+}
+
 /**
  * Mints a one-time portal sign-in link for a booking. Returns the address
  * the link goes to and the raw token, or null when there is no booking or

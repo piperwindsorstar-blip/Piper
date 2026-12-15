@@ -25,6 +25,7 @@ import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
 import {
   clearTries,
+  clientKey,
   isDesk,
   noteWrongTry,
   triesLocked,
@@ -36,7 +37,7 @@ import {
   noteIntendedSlug,
   rememberCoupleSlug,
 } from './session.server.ts'
-import { issuePortalSignInForRequest } from './signin-request.server.ts'
+import { requestPortalSignInByEmail } from './signin-request.server.ts'
 import { lookupSongs, resolveSongLink } from './song-search.ts'
 
 export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
@@ -78,42 +79,39 @@ export const portalHintSlug = createServerFn({ method: 'GET' }).handler(
 )
 
 /**
- * "Email me a sign-in link instead." The answer is the same whether or
- * not the slug is a real booking, so nothing about a plan leaks; when it
- * is real, a one-time link goes to the booking email and nowhere else.
- * The send itself goes out AFTER the answer (afterResponse): awaiting
- * it here would make a real booking's request answer a full mail round
- * trip slower than a stale hint's, and that timing difference alone
- * would leak that a plan exists.
- *
- * Two caps guard the issuing: this caller's address (below), and the
- * booking itself (issuePortalSignInForRequest) — an address can be
- * rotated, so the booking counts its own requests too. A request
- * stopped by either cap sends nothing and issues nothing, and the
- * answer above it never changes.
+ * "Email me a sign-in link" from the gate's email form. The
+ * decision — match, cap, issue — lives in the request core
+ * (signin-request.server.ts); this handler only turns its answer
+ * into a send and a reply. The reply is the same whether or not
+ * the email matched, so nothing about a plan leaks; when it did
+ * match, a one-time link goes to the booking email and nowhere
+ * else. The send itself goes out AFTER the answer (afterResponse):
+ * awaiting it here would make a matching request answer a full
+ * mail round trip slower than a miss, and that timing difference
+ * alone would leak that a plan exists.
  */
 export const requestPortalSignInLink = createServerFn({ method: 'POST' })
-  .validator((data: { slug: string }) => ({
-    slug: typeof data.slug === 'string' ? data.slug.slice(0, 80) : '',
+  .validator((data: { email: string }) => ({
+    email: typeof data.email === 'string' ? data.email.slice(0, 120) : '',
   }))
   .handler(async ({ data }) => {
-    if (data.slug && !(await triesLocked('portal-signin'))) {
-      await noteWrongTry('portal-signin')
-      const issued = await issuePortalSignInForRequest(data.slug)
-      if (issued) {
-        const page = await coupleBySlug(data.slug)
-        afterResponse(
-          emailLetter(
-            issued.email,
-            signInLetter({
-              url: publicUrl(`/portal/open/${issued.token}`),
-              partnerOne: page?.partnerOne ?? '',
-              partnerTwo: page?.partnerTwo ?? '',
-            }),
-          ),
-          'portal sign-in link email',
-        )
-      }
+    const request = await requestPortalSignInByEmail(data.email, clientKey())
+    if (request.answer === 'invalid') {
+      return { ok: false as const, error: 'Enter the email on your booking.' }
+    }
+    if (request.answer === 'issued') {
+      const page = await coupleBySlug(request.slug)
+      afterResponse(
+        emailLetter(
+          request.email,
+          signInLetter({
+            url: publicUrl(`/portal/open/${request.token}`),
+            partnerOne: page?.partnerOne ?? '',
+            partnerTwo: page?.partnerTwo ?? '',
+          }),
+        ),
+        'portal sign-in link email',
+      )
     }
     return { ok: true as const }
   })
