@@ -34,7 +34,7 @@ export function songText(
 /** What the DJ reads in the song column, whatever kind of moment it is. */
 export function momentLines(row: TimelineRow): SheetLine[] {
   const kind = momentKind(row.presetKey)
-  // Anchors (Photos, Dinner) are time placeholders, not song moments: the
+  // Anchors (Photos, Dinner playlist) are time placeholders, not songs: the
   // row still prints on the sheet, but there is no song line to read.
   if (kind === 'time' || kind === 'time-notes' || kind === 'anchor') return []
   if (kind === 'speakers') {

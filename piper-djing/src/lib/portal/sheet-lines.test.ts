@@ -33,9 +33,13 @@ describe('plan sheet song lines for anchor moments', () => {
     assert.deepEqual(lines, [])
   })
 
-  it('gives the Dinner anchor no song line, not "DJ\'s choice"', () => {
+  it('gives the dinner-playlist anchor no song line, not "DJ\'s choice"', () => {
     const lines = momentLines(
-      row({ presetKey: 'dinner-anchor', activity: 'Dinner', time: '6:30 pm' }),
+      row({
+        presetKey: 'dinner-anchor',
+        activity: 'Dinner playlist',
+        time: '6:30 pm',
+      }),
     )
     assert.deepEqual(lines, [])
   })

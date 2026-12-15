@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  DAY_CHAPTERS,
   blankPlanning,
   dayChapters,
+  momentChipTime,
   timeChipLabel,
 } from './planning.ts'
 import type { Planning, TimelineRow } from './planning.ts'
@@ -18,7 +20,10 @@ const seed = {
 function chaptersOf(planning: Planning): Map<string, string> {
   const chapters = dayChapters(planning.timeline)
   return new Map(
-    planning.timeline.map((row, index) => [row.presetKey || row.id, chapters[index] ?? '']),
+    planning.timeline.map((row, index) => [
+      row.presetKey || row.id,
+      chapters[index] ?? '',
+    ]),
   )
 }
 
@@ -49,79 +54,90 @@ describe('time chips', () => {
 })
 
 describe('day chapters', () => {
-  it('groups a blank plan into the five chapters, in day order', () => {
+  it('groups a blank plan into the four chapters, in day order', () => {
     const chapters = chaptersOf(blankPlanning(seed))
     assert.equal(chapters.get('guest-arrival'), 'Ceremony')
     assert.equal(chapters.get('recessional'), 'Ceremony')
+    assert.equal(chapters.get('photos-anchor'), 'Cocktail hour')
     assert.equal(chapters.get('cocktail-hour'), 'Cocktail hour')
-    assert.equal(chapters.get('entrance-party'), 'The entrance')
-    assert.equal(chapters.get('first-dance'), 'The entrance')
-    assert.equal(chapters.get('speeches'), 'Dinner & speeches')
-    assert.equal(chapters.get('mother-son'), 'Dancing')
+    // The whole reception — entrances, first dance, parent dances and
+    // speeches — happens while dinner is on.
+    assert.equal(chapters.get('entrance-party'), 'Reception')
+    assert.equal(chapters.get('entrance-couple'), 'Reception')
+    assert.equal(chapters.get('first-dance'), 'Reception')
+    assert.equal(chapters.get('dinner-anchor'), 'Reception')
+    assert.equal(chapters.get('speeches'), 'Reception')
+    assert.equal(chapters.get('mother-son'), 'Reception')
+    assert.equal(chapters.get('father-daughter'), 'Reception')
+    // Dancing is only what comes after dinner.
+    assert.equal(chapters.get('bouquet'), 'Dancing')
+    assert.equal(chapters.get('open-dance'), 'Dancing')
     assert.equal(chapters.get('last-dance'), 'Dancing')
   })
 
-  it('moves the first dance to Dancing when the entrance is picked but not straight-through', () => {
+  it('speeches stored after the dancing moments still display under Reception', () => {
     const base = blankPlanning(seed)
-    const planning: Planning = {
-      ...base,
-      timeline: base.timeline.map((row) =>
-        row.presetKey === 'entrance-couple'
-          ? { ...row, song: 'Marry You', artist: 'Bruno Mars', direct: false }
-          : row,
-      ),
-    }
-    const chapters = chaptersOf(planning)
-    assert.equal(chapters.get('entrance-couple'), 'The entrance')
-    assert.equal(chapters.get('first-dance'), 'Dancing')
-    // The speeches after it keep their own chapter only if it has not
-    // been passed; here Dancing came first, so no header ever repeats.
-    const sequence = dayChapters(planning.timeline)
-    const headers = sequence.filter(
-      (chapter, index) => index === 0 || chapter !== sequence[index - 1],
+    const speeches = base.timeline.find(
+      (row) => row.presetKey === 'speeches',
+    ) as TimelineRow
+    const rest = base.timeline.filter((row) => row.presetKey !== 'speeches')
+    // Stored dead last, after the last dance — the stored order is the
+    // couple's business, but the chapter comes from the kind.
+    const timeline = [...rest, speeches]
+    const chapters = chaptersOf({ ...base, timeline })
+    assert.equal(chapters.get('speeches'), 'Reception')
+    assert.equal(chapters.get('last-dance'), 'Dancing')
+    // Grouped for display, the chapters still come out in day order.
+    const grouped = DAY_CHAPTERS.filter((chapter) =>
+      dayChapters(timeline).includes(chapter),
     )
-    assert.equal(new Set(headers).size, headers.length)
+    assert.deepEqual(grouped, [
+      'Ceremony',
+      'Cocktail hour',
+      'Reception',
+      'Dancing',
+    ])
   })
 
-  it('keeps the first dance in The entrance when straight-through is on', () => {
+  it('a preset dragged out of its part of the day keeps its chapter', () => {
     const base = blankPlanning(seed)
-    const planning: Planning = {
-      ...base,
-      timeline: base.timeline.map((row) =>
-        row.presetKey === 'entrance-couple'
-          ? { ...row, song: 'Marry You', direct: true }
-          : row,
-      ),
-    }
-    assert.equal(chaptersOf(planning).get('first-dance'), 'The entrance')
-  })
-
-  it('a moment dragged back joins the chapter above it — headers never duplicate', () => {
-    const base = blankPlanning(seed)
-    const bouquet = base.timeline.find((row) => row.presetKey === 'bouquet') as TimelineRow
+    const bouquet = base.timeline.find(
+      (row) => row.presetKey === 'bouquet',
+    ) as TimelineRow
     const rest = base.timeline.filter((row) => row.presetKey !== 'bouquet')
     const at = rest.findIndex((row) => row.presetKey === 'registry')
     const timeline = [...rest.slice(0, at), bouquet, ...rest.slice(at)]
-    const chapters = dayChapters(timeline)
-    // Bouquet sits among the ceremony rows now: it reads as Ceremony,
-    // and Dancing still gets exactly one header, down at the dancing rows.
-    assert.equal(chapters[at], 'Ceremony')
-    const headers = chapters.filter(
-      (chapter, index) => index === 0 || chapter !== chapters[index - 1],
-    )
-    assert.deepEqual(headers, [
-      'Ceremony',
-      'Cocktail hour',
-      'The entrance',
-      'Dinner & speeches',
-      'Dancing',
-    ])
+    // Bouquet sits among the ceremony rows in storage now — it still
+    // displays under Dancing, because the kind decides, not the slot.
+    assert.equal(dayChapters(timeline)[at], 'Dancing')
+  })
+
+  it('the "straight into our first dance" flag no longer moves the first dance', () => {
+    const base = blankPlanning(seed)
+    for (const direct of [true, false]) {
+      const planning: Planning = {
+        ...base,
+        timeline: base.timeline.map((row) =>
+          row.presetKey === 'entrance-couple'
+            ? { ...row, song: 'Marry You', artist: 'Bruno Mars', direct }
+            : row,
+        ),
+      }
+      const chapters = chaptersOf(planning)
+      assert.equal(chapters.get('entrance-couple'), 'Reception')
+      assert.equal(chapters.get('first-dance'), 'Reception')
+      // The flag itself is untouched — only its chapter side effect went.
+      const entrance = planning.timeline.find(
+        (row) => row.presetKey === 'entrance-couple',
+      )
+      assert.equal(entrance?.direct, direct)
+    }
   })
 
   it("a couple's own moment joins the chapter of the moment above it", () => {
     const base = blankPlanning(seed)
     const custom: TimelineRow = {
-      ...base.timeline[0] as TimelineRow,
+      ...(base.timeline[0] as TimelineRow),
       id: 'custom-1',
       presetKey: '',
       activity: 'Unity candle',
@@ -135,5 +151,33 @@ describe('day chapters', () => {
       ...base.timeline.slice(at),
     ]
     assert.equal(dayChapters(timeline)[at], 'Ceremony')
+    // And one added after the bouquet toss lands in Dancing.
+    const afterBouquet = base.timeline.findIndex(
+      (row) => row.presetKey === 'bouquet',
+    )
+    const timeline2 = [
+      ...base.timeline.slice(0, afterBouquet + 1),
+      { ...custom, id: 'custom-2' },
+      ...base.timeline.slice(afterBouquet + 1),
+    ]
+    assert.equal(dayChapters(timeline2)[afterBouquet + 1], 'Dancing')
+  })
+})
+
+describe('moment chip time', () => {
+  it("shows the processional's own time in its chip, exactly as the editor holds it", () => {
+    const base = blankPlanning(seed)
+    const row = base.timeline.find(
+      (item) => item.presetKey === 'bride-processional',
+    ) as TimelineRow
+    // The shape from the live finding: the editor holds 6:10 pm.
+    assert.equal(momentChipTime({ ...row, time: '6:10 pm' }), '6:10 pm')
+    assert.equal(momentChipTime({ ...row, time: '' }), 'add time')
+    // A bare time is never tidied into a guess — it shows as typed.
+    assert.equal(momentChipTime({ ...row, time: '6:10' }), '6:10')
+    assert.equal(
+      momentChipTime({ ...row, time: 'after the photos' }),
+      'after the photos',
+    )
   })
 })

@@ -9,7 +9,9 @@ import { CSS } from '@dnd-kit/utilities'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  DAY_CHAPTERS,
   dayChapters,
+  momentChipTime,
   momentFilled,
   momentKind,
   timeChipLabel,
@@ -27,7 +29,6 @@ import { MomentEditor } from './moment-editors.tsx'
 import { useListSensors } from './ordered-moments.tsx'
 import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
-import { QuestionRail } from './rail.tsx'
 
 type Item = { row: TimelineRow; index: number; question: Question }
 
@@ -38,16 +39,17 @@ type Entry =
 const CHAPTER_SUBS: Record<DayChapter, string> = {
   Ceremony: 'where it all starts',
   'Cocktail hour': 'guests mingle, you two get photos',
-  'The entrance': 'into the room, and your first dance',
-  'Dinner & speeches': 'eat, then hear from your people',
+  Reception: 'the grand entrance, first dance and speeches',
   Dancing: 'the party itself',
 }
 
 /**
  * The timeline as one day, top to bottom: the whole day on a single
  * line, grouped into the chapters couples think in (Ceremony, Cocktail
- * hour, The entrance, Dinner & speeches, Dancing — display only, the
- * stored parts of the day do not change). Every moment sits on the line
+ * hour, Reception, Dancing — display only, the stored parts of the day
+ * do not change). A moment's chapter comes from what the moment is, not
+ * where it sits in the stored order: speeches stored after the bouquet
+ * toss still show under Reception. Every moment sits on the line
  * with its time in one aligned chip column; tapping a card opens its
  * editor inside the card. Order changes by drag handle or the Move
  * buttons, moments the couple is not having fold away with an undo,
@@ -69,9 +71,7 @@ export function TimelineScreen() {
   const items = useMemo<Item[]>(
     () =>
       planning.timeline.flatMap((row, index) => {
-        const question = questions.find(
-          (item) => item.timelineIndex === index,
-        )
+        const question = questions.find((item) => item.timelineIndex === index)
         return question ? [{ row, index, question }] : []
       }),
     [planning.timeline, questions],
@@ -96,58 +96,60 @@ export function TimelineScreen() {
   const total = shown.length
   const percent = total ? Math.round((setCount / total) * 100) : 0
 
-  // Chapters by position over the visible day (anchors included — the
-  // Dinner marker opens Dinner & speeches), and the stored-section
-  // blocks the drag-and-drop still works within.
-  const { blocks, headerBefore } = useMemo(() => {
+  // Chapters by kind over the visible day (anchors included), and the
+  // stored-section blocks the drag-and-drop still works within. Inside
+  // a block, entries group under their chapter in day order — the
+  // Reception block holds both the Reception chapter (entrances, first
+  // dance, speeches, parent dances) and the Dancing chapter, and kind
+  // decides which, never the stored slot.
+  const blocks = useMemo(() => {
     const visibleRows = planning.timeline.filter((row) => !row.hidden)
     const chapters = dayChapters(visibleRows)
     const chapterOf = new Map<string, DayChapter>()
     visibleRows.forEach((row, index) => {
       chapterOf.set(row.id, chapters[index] ?? 'Ceremony')
     })
-    const headers = new Set<string>()
-    let last: DayChapter | null = null
-    for (const row of visibleRows) {
-      const chapter = chapterOf.get(row.id) ?? 'Ceremony'
-      if (chapter !== last) {
-        headers.add(row.id)
-        last = chapter
-      }
-    }
     const itemById = new Map(items.map((item) => [item.row.id, item]))
     const order: string[] = []
     for (const row of planning.timeline) {
       if (!order.includes(row.section)) order.push(row.section)
     }
-    return {
-      blocks: order.map((section) => {
-        const entries: Entry[] = []
-        planning.timeline.forEach((row, index) => {
-          if (row.section !== section) return
-          if (momentKind(row.presetKey) === 'anchor') {
-            entries.push({ kind: 'anchor', row, index })
-          } else {
-            const item = itemById.get(row.id)
-            if (item) entries.push({ kind: 'moment', item })
-          }
-        })
-        return {
-          section,
-          chapterOf,
-          entries,
-          items: items.filter((item) => item.row.section === section),
+    return order.map((section) => {
+      const entries: Entry[] = []
+      planning.timeline.forEach((row, index) => {
+        if (row.section !== section) return
+        if (momentKind(row.presetKey) === 'anchor') {
+          entries.push({ kind: 'anchor', row, index })
+        } else {
+          const item = itemById.get(row.id)
+          if (item && !item.row.hidden) entries.push({ kind: 'moment', item })
         }
-      }),
-      headerBefore: headers,
-    }
+      })
+      const chapterOfEntry = (entry: Entry): DayChapter =>
+        chapterOf.get(
+          entry.kind === 'anchor' ? entry.row.id : entry.item.row.id,
+        ) ?? 'Ceremony'
+      const groups = DAY_CHAPTERS.map((chapter) => ({
+        chapter,
+        entries: entries.filter((entry) => chapterOfEntry(entry) === chapter),
+      })).filter((group) => group.entries.length > 0)
+      return {
+        section,
+        groups,
+        items: items.filter((item) => item.row.section === section),
+      }
+    })
   }, [items, planning.timeline])
 
   return (
+    // No rail on this page: the day line already is the whole list, and
+    // the old section-grouped question rail beside it read as a second,
+    // legacy timeline (Ceremony / Cocktail time / Reception). One
+    // timeline on the page. The rail component itself stays — the
+    // Details and Music screens still use it.
     <PortalColumns
       railTitle="Timeline"
       railSubtitle={answeredLabel(planning, master, 'timeline')}
-      rail={<QuestionRail section="timeline" currentId={openId ?? ''} />}
     >
       <MobileQuestionBar
         section="Timeline"
@@ -162,10 +164,10 @@ export function TimelineScreen() {
         Your day, in order.
       </h1>
       <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
-        One screen, top to bottom — that&rsquo;s your whole day. Fill in
-        the times you know and skip what you don&rsquo;t. It saves as you
-        go: tap a moment to open it, drag the handle — or use Move up and
-        Move down — to change the order.
+        One screen, top to bottom — that&rsquo;s your whole day. Fill in the
+        times you know and skip what you don&rsquo;t. It saves as you go: tap a
+        moment to open it, drag the handle — or use Move up and Move down — to
+        change the order.
       </p>
       <div className="mt-6 flex items-center gap-4">
         <div
@@ -197,9 +199,7 @@ export function TimelineScreen() {
             key={block.section}
             section={block.section}
             items={block.items}
-            entries={block.entries}
-            chapterOf={block.chapterOf}
-            headerBefore={headerBefore}
+            groups={block.groups}
             openId={openId}
             setOpenId={setOpenId}
           />
@@ -241,42 +241,26 @@ function ChapterHeader({ chapter }: { chapter: DayChapter }) {
   )
 }
 
+type ChapterGroupData = {
+  chapter: DayChapter
+  entries: Entry[]
+}
+
 function MomentGroup({
   section,
   items,
-  entries,
-  chapterOf,
-  headerBefore,
+  groups,
   openId,
   setOpenId,
 }: {
   section: string
   items: Item[]
-  entries: Entry[]
-  chapterOf: Map<string, DayChapter>
-  headerBefore: Set<string>
+  groups: ChapterGroupData[]
   openId: string | null
   setOpenId: (id: string | null) => void
 }) {
-  const { reorderTimeline, editTimeline, locked } = usePortal()
-  const sensors = useListSensors()
-  const shown = items.filter((item) => !item.row.hidden)
+  const { editTimeline, locked } = usePortal()
   const hidden = items.filter((item) => item.row.hidden)
-
-  function onDragEnd(event: DragEndEvent) {
-    const overId = event.over ? String(event.over.id) : ''
-    const activeId = String(event.active.id)
-    if (!overId || activeId === overId) return
-    reorderTimeline(section, activeId, overId)
-  }
-
-  function move(id: string, direction: -1 | 1) {
-    const ids = shown.map((item) => item.row.id)
-    const index = ids.indexOf(id)
-    const target = ids[index + direction]
-    if (!target) return
-    reorderTimeline(section, id, target)
-  }
 
   return (
     <section aria-label={section} className="relative">
@@ -285,66 +269,19 @@ function MomentGroup({
         className="absolute top-0 bottom-0 left-[78px] w-[2px] bg-[var(--line)]"
         aria-hidden="true"
       />
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={onDragEnd}
-      >
-        <SortableContext
-          items={shown.map((item) => item.row.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <div className="relative grid grid-cols-[minmax(0,1fr)] gap-2">
-            {entries.map((entry) => {
-              if (entry.kind === 'anchor') {
-                return (
-                  <div key={entry.row.id}>
-                    {headerBefore.has(entry.row.id) ? (
-                      <ChapterHeader
-                        chapter={chapterOf.get(entry.row.id) ?? 'Ceremony'}
-                      />
-                    ) : null}
-                    <AnchorRow row={entry.row} index={entry.index} />
-                  </div>
-                )
-              }
-              const item = entry.item
-              if (item.row.hidden) return null
-              const index = shown.findIndex(
-                (candidate) => candidate.row.id === item.row.id,
-              )
-              return (
-                <div key={item.row.id}>
-                  {headerBefore.has(item.row.id) ? (
-                    <ChapterHeader
-                      chapter={chapterOf.get(item.row.id) ?? 'Ceremony'}
-                    />
-                  ) : null}
-                  <MomentCard
-                    item={item}
-                    open={openId === item.question.id}
-                    onToggle={() =>
-                      setOpenId(
-                        openId === item.question.id ? null : item.question.id,
-                      )
-                    }
-                    first={index === 0}
-                    last={index === shown.length - 1}
-                    onMove={move}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        </SortableContext>
-      </DndContext>
+      {groups.map((group) => (
+        <ChapterGroup
+          key={group.chapter}
+          section={section}
+          group={group}
+          openId={openId}
+          setOpenId={setOpenId}
+        />
+      ))}
       {hidden.map((item) => {
         const name = item.row.label.trim() || item.row.activity
         return (
-          <div
-            key={item.row.id}
-            className="relative mt-2 flex gap-[10px]"
-          >
+          <div key={item.row.id} className="relative mt-2 flex gap-[10px]">
             <div className="w-[62px] shrink-0" />
             <div className="relative w-[14px] shrink-0">
               <span
@@ -374,6 +311,94 @@ function MomentGroup({
 }
 
 /**
+ * One chapter of the day inside its stored-section block: its header,
+ * then its moments in stored order. Drag and Move work inside the
+ * chapter — reordering changes the stored order, and the chapter a
+ * preset belongs to never changes with it, because kind decides that.
+ */
+function ChapterGroup({
+  section,
+  group,
+  openId,
+  setOpenId,
+}: {
+  section: string
+  group: ChapterGroupData
+  openId: string | null
+  setOpenId: (id: string | null) => void
+}) {
+  const { reorderTimeline } = usePortal()
+  const sensors = useListSensors()
+  const shown = group.entries.flatMap((entry) =>
+    entry.kind === 'moment' ? [entry.item] : [],
+  )
+
+  function onDragEnd(event: DragEndEvent) {
+    const overId = event.over ? String(event.over.id) : ''
+    const activeId = String(event.active.id)
+    if (!overId || activeId === overId) return
+    reorderTimeline(section, activeId, overId)
+  }
+
+  function move(id: string, direction: -1 | 1) {
+    const ids = shown.map((item) => item.row.id)
+    const index = ids.indexOf(id)
+    const target = ids[index + direction]
+    if (!target) return
+    reorderTimeline(section, id, target)
+  }
+
+  return (
+    <div className="relative">
+      <ChapterHeader chapter={group.chapter} />
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+      >
+        <SortableContext
+          items={shown.map((item) => item.row.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="relative grid grid-cols-[minmax(0,1fr)] gap-2">
+            {group.entries.map((entry) => {
+              if (entry.kind === 'anchor') {
+                return (
+                  <AnchorRow
+                    key={entry.row.id}
+                    row={entry.row}
+                    index={entry.index}
+                  />
+                )
+              }
+              const item = entry.item
+              const index = shown.findIndex(
+                (candidate) => candidate.row.id === item.row.id,
+              )
+              return (
+                <MomentCard
+                  key={item.row.id}
+                  item={item}
+                  open={openId === item.question.id}
+                  onToggle={() =>
+                    setOpenId(
+                      openId === item.question.id ? null : item.question.id,
+                    )
+                  }
+                  first={index === 0}
+                  last={index === shown.length - 1}
+                  onMove={move}
+                />
+              )
+            })}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </div>
+  )
+}
+
+/**
  * The one add button for the whole day, at the end of the line. It asks
  * where the new moment goes — "After: [a moment]" — instead of dropping
  * it at the end and leaving a phone-length drag. The bouquet toss is
@@ -384,9 +409,7 @@ function DayAdd({ items }: { items: Item[] }) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [afterId, setAfterId] = useState('')
-  const customs = planning.timeline.filter(
-    (row) => row.presetKey === '',
-  ).length
+  const customs = planning.timeline.filter((row) => row.presetKey === '').length
   if (locked || customs >= 12) return null
   const options = items.filter((item) => !item.row.hidden)
   const fallback =
@@ -479,7 +502,7 @@ function TimeChip({ row }: { row: TimelineRow }) {
         className="w-[62px] shrink-0 pt-[13px] text-right text-[13px] text-[var(--text-faint)]"
         aria-hidden="true"
       >
-        add time
+        {momentChipTime(row)}
       </div>
     )
   }
@@ -490,14 +513,14 @@ function TimeChip({ row }: { row: TimelineRow }) {
       }`}
       title={tidy && tidy !== raw ? raw : undefined}
     >
-      {tidy ?? raw}
+      {momentChipTime(row)}
     </div>
   )
 }
 
 const ANCHOR_HINTS: Record<string, string> = {
   'photos-anchor': 'while your guests are at cocktail hour',
-  'dinner-anchor': 'courses out, music low',
+  'dinner-anchor': 'the music while you eat',
 }
 
 /**
@@ -521,7 +544,7 @@ function AnchorRow({ row, index }: { row: TimelineRow; index: number }) {
         }`}
         aria-hidden="true"
       >
-        {raw ? (tidy ?? raw) : 'add time'}
+        {momentChipTime(row)}
       </div>
       <div className="relative w-[14px] shrink-0">
         <span
@@ -686,7 +709,7 @@ function MomentCard({
                 <input
                   className="portal-input"
                   value={row.time}
-                  placeholder="Time: 6:10 pm"
+                  placeholder="Add a time"
                   disabled={locked}
                   aria-label="Time"
                   onChange={(event) =>

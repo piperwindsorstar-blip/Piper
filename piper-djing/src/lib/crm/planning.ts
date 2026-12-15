@@ -143,10 +143,11 @@ export type EntranceMode = 'pairs' | 'split' | 'whole'
 
 /**
  * Time-only markers on the day line — Photos while the guests are at
- * cocktail hour, Dinner itself. They are NOT the retired 'cake' and
- * 'dinner' moments: brand-new keys, no questions, no editor, and they
- * never count toward a couple's progress. A couple can set their time
- * and nothing else.
+ * cocktail hour, and the dinner playlist (the music while everyone
+ * eats — a playlist label, not a meal moment). They are NOT the retired
+ * 'cake' and 'dinner' moments: brand-new keys, no questions, no editor,
+ * and they never count toward a couple's progress. A couple can set
+ * their time and nothing else.
  */
 export const ANCHOR_MOMENTS: ReadonlyArray<{
   key: string
@@ -154,7 +155,7 @@ export const ANCHOR_MOMENTS: ReadonlyArray<{
   activity: string
 }> = [
   { key: 'photos-anchor', section: 'Cocktail time', activity: 'Photos' },
-  { key: 'dinner-anchor', section: 'Reception', activity: 'Dinner' },
+  { key: 'dinner-anchor', section: 'Reception', activity: 'Dinner playlist' },
 ]
 
 export type MomentKind =
@@ -361,7 +362,7 @@ function blankAnchor(anchor: (typeof ANCHOR_MOMENTS)[number]): TimelineRow {
 
 /**
  * The two time markers, in their places on the day: Photos right before
- * cocktail hour, Dinner right before the speeches. Existing markers
+ * cocktail hour, the dinner playlist right before the speeches. Existing markers
  * keep the time the couple set; missing ones arrive blank. Pure: it
  * only shapes the list a load produces — nothing here saves anything.
  */
@@ -646,17 +647,37 @@ export function timeChipLabel(raw: string): string | null {
   return minutesLabel(minutes).toLowerCase()
 }
 
+/**
+ * What a moment's time chip on the day line says. The chip and the
+ * editor read the one same source — the row's own `time` — so the two
+ * can never disagree: an unset time reads "add time", a set time reads
+ * tidied when tidying is safe (timeChipLabel), and anything else reads
+ * exactly as the couple typed it.
+ */
+export function momentChipTime(row: TimelineRow): string {
+  const raw = row.time.trim()
+  if (!raw) return 'add time'
+  return timeChipLabel(raw) ?? raw
+}
+
 /** The chapters the timeline day line groups moments into, in day order. */
 export const DAY_CHAPTERS = [
   'Ceremony',
   'Cocktail hour',
-  'The entrance',
-  'Dinner & speeches',
+  'Reception',
   'Dancing',
 ] as const
 
 export type DayChapter = (typeof DAY_CHAPTERS)[number]
 
+/**
+ * The chapter each preset moment belongs to, by what the moment IS —
+ * never by where it sits in the couple's stored order. The reception is
+ * the whole middle of the night: the grand entrances, the first dance,
+ * the parent dances and the speeches all happen while dinner is on,
+ * and dancing only starts once dinner is done (Martin's structure,
+ * Dec 14, 2026).
+ */
 const CHAPTER_OF: Record<string, DayChapter> = {
   'guest-arrival': 'Ceremony',
   'bridal-party': 'Ceremony',
@@ -665,77 +686,36 @@ const CHAPTER_OF: Record<string, DayChapter> = {
   recessional: 'Ceremony',
   'photos-anchor': 'Cocktail hour',
   'cocktail-hour': 'Cocktail hour',
-  'entrance-party': 'The entrance',
-  'entrance-couple': 'The entrance',
-  'dinner-anchor': 'Dinner & speeches',
-  speeches: 'Dinner & speeches',
-  'mother-son': 'Dancing',
-  'father-daughter': 'Dancing',
+  'entrance-party': 'Reception',
+  'entrance-couple': 'Reception',
+  'first-dance': 'Reception',
+  'dinner-anchor': 'Reception',
+  speeches: 'Reception',
+  'mother-son': 'Reception',
+  'father-daughter': 'Reception',
   bouquet: 'Dancing',
   'open-dance': 'Dancing',
   'last-dance': 'Dancing',
 }
 
-/** The moments that can open their chapter; the rest join the chapter above. */
-const CHAPTER_STARTERS = new Set([
-  'guest-arrival',
-  'photos-anchor',
-  'cocktail-hour',
-  'entrance-party',
-  'entrance-couple',
-  'dinner-anchor',
-  'speeches',
-  'mother-son',
-  'father-daughter',
-])
-
 /**
- * The chapter each row displays under on the day line, worked out from
- * position: a chapter opens at its first starter moment in the couple's
- * stored order, a moment dragged back into an earlier part of the day
- * joins the chapter of the moment above it, and a couple's own moment
- * joins the chapter above it too — so headers never duplicate and never
- * run backwards. The first dance sits in The entrance, unless the
- * couple picked their entrance song and left "straight into our first
- * dance" off — then it is a dancing moment, and can open Dancing.
+ * The chapter each row displays under on the day line. A preset moment's
+ * chapter comes from its kind (CHAPTER_OF), full stop: dragging a moment
+ * earlier or later in the stored order changes the order moments show
+ * in inside their chapter, never which chapter they belong to — speeches
+ * stored after the bouquet toss still display under Reception. A
+ * couple's own moment has no kind, so it joins the chapter of the
+ * moment above it in stored order. Chapters render in DAY_CHAPTERS
+ * order; the screen groups by this map rather than reading chapters off
+ * the stored sequence.
  */
 export function dayChapters(timeline: TimelineRow[]): DayChapter[] {
-  const entrance = timeline.find((row) => row.presetKey === 'entrance-couple')
-  const firstDanceLate = Boolean(
-    entrance && !entrance.direct && entryHasSong(entrance),
-  )
-  const order = new Map<DayChapter, number>(
-    DAY_CHAPTERS.map((chapter, index) => [chapter, index]),
-  )
-  const seen = new Set<DayChapter>()
-  let current: DayChapter | null = null
+  let above: DayChapter = 'Ceremony'
   return timeline.map((row) => {
-    let natural: DayChapter | null
-    if (row.presetKey === 'first-dance') {
-      natural = firstDanceLate ? 'Dancing' : 'The entrance'
-    } else if (row.presetKey === '') {
-      natural = null
-    } else {
-      natural = CHAPTER_OF[row.presetKey] ?? null
-    }
-    const starter =
-      CHAPTER_STARTERS.has(row.presetKey) ||
-      (row.presetKey === 'first-dance' && firstDanceLate)
-    if (natural) {
-      if (current === null) {
-        current = natural
-        seen.add(natural)
-      } else if (
-        starter &&
-        natural !== current &&
-        !seen.has(natural) &&
-        (order.get(natural) ?? 0) > (order.get(current) ?? 0)
-      ) {
-        current = natural
-        seen.add(natural)
-      }
-    }
-    return current ?? 'Ceremony'
+    const natural =
+      row.presetKey === '' ? null : (CHAPTER_OF[row.presetKey] ?? null)
+    if (natural) above = natural
+    return natural ?? above
   })
 }
 

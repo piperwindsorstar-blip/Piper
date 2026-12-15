@@ -227,31 +227,42 @@ export function PortalColumns({
   children: ReactNode
   railTitle: string
   railSubtitle: string
-  rail: ReactNode
+  /** Optional: a screen whose main content already is the whole list
+   * (the timeline day line) passes no rail — a second, section-grouped
+   * list beside it only duplicated the day. */
+  rail?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   return (
     <SheetClose.Provider value={() => setOpen(false)}>
-      <div className="grid gap-14 px-5 py-8 min-[1024px]:grid-cols-[minmax(0,1fr)_380px] min-[1024px]:px-14 min-[1024px]:py-11">
+      <div
+        className={`grid gap-14 px-5 py-8 min-[1024px]:px-14 min-[1024px]:py-11 ${
+          rail ? 'min-[1024px]:grid-cols-[minmax(0,1fr)_380px]' : ''
+        }`}
+      >
         <div className="min-w-0 max-w-[760px] pb-28 min-[1024px]:pb-0">
           {children}
         </div>
-        <aside className="sticky top-6 hidden max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-[26px] min-[1024px]:block">
-          <h2 className="portal-display text-2xl">{railTitle}</h2>
-          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            {railSubtitle}
-          </p>
-          <div className="mt-6">{rail}</div>
-        </aside>
+        {rail ? (
+          <aside className="sticky top-6 hidden max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-[26px] min-[1024px]:block">
+            <h2 className="portal-display text-2xl">{railTitle}</h2>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+              {railSubtitle}
+            </p>
+            <div className="mt-6">{rail}</div>
+          </aside>
+        ) : null}
       </div>
-      <MobileSheet
-        title={railTitle}
-        subtitle={railSubtitle}
-        open={open}
-        setOpen={setOpen}
-      >
-        {rail}
-      </MobileSheet>
+      {rail ? (
+        <MobileSheet
+          title={railTitle}
+          subtitle={railSubtitle}
+          open={open}
+          setOpen={setOpen}
+        >
+          {rail}
+        </MobileSheet>
+      ) : null}
     </SheetClose.Provider>
   )
 }

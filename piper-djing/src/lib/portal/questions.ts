@@ -505,8 +505,8 @@ export function timelineQuestions(
   master: MasterMap = {},
 ): Question[] {
   return planning.timeline.flatMap((row, index) => {
-    // The Photos and Dinner markers are not questions: no editor, and
-    // they never count toward progress.
+    // The Photos and dinner-playlist markers are not questions: no
+    // editor, and they never count toward progress.
     if (momentKind(row.presetKey) === 'anchor') return []
     const renamed = row.label.trim()
     const base = applyMaster(

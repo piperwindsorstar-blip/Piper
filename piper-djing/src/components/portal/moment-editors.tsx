@@ -79,19 +79,19 @@ export function MomentEditor({
           hideTime={bare}
         />
       ) : (
-        <SingleSong row={row} patch={patch} disabled={disabled} hideTime={bare} />
+        <SingleSong
+          row={row}
+          patch={patch}
+          disabled={disabled}
+          hideTime={bare}
+        />
       )}
       {bare ? null : (
         <>
           {row.presetKey === 'bouquet' ? (
             <AddYourOwn disabled={disabled} />
           ) : null}
-          <MomentFooter
-            row={row}
-            patch={patch}
-            disabled={disabled}
-            renamable
-          />
+          <MomentFooter row={row} patch={patch} disabled={disabled} renamable />
         </>
       )}
     </div>
@@ -183,7 +183,7 @@ function TimeAndNotes({
         <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
           <Field
             label="Time"
-            placeholder="Time: 6:10 pm"
+            placeholder="Add a time"
             value={row.time}
             disabled={disabled}
             onChange={(time) => patch({ time })}
@@ -217,7 +217,7 @@ function TimeOnly({
         <div className="grid gap-3 min-[1024px]:grid-cols-2">
           <Field
             label="Time"
-            placeholder="Time: 3:30 pm"
+            placeholder="Add a time"
             value={row.time}
             disabled={disabled}
             onChange={(time) => patch({ time })}
@@ -292,14 +292,14 @@ function Speakers({
                 <span className="sr-only">{`When (speech ${index + 1})`}</span>
                 <input
                   className={`portal-input text-center ${
-                    entry.time.trim()
-                      ? 'font-bold text-[var(--pink-soft)]'
-                      : ''
+                    entry.time.trim() ? 'font-bold text-[var(--pink-soft)]' : ''
                   }`}
-                  placeholder="7:15 pm"
+                  placeholder="Add a time"
                   value={entry.time}
                   disabled={disabled}
-                  onChange={(event) => edit(entry, { time: event.target.value })}
+                  onChange={(event) =>
+                    edit(entry, { time: event.target.value })
+                  }
                 />
               </label>
             </div>
@@ -381,7 +381,12 @@ function BridalParty({
         renameStandard
         addLabel="+ Add someone else"
       />
-      <TimeAndNotes row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
+      <TimeAndNotes
+        row={row}
+        patch={patch}
+        disabled={disabled}
+        hideTime={hideTime}
+      />
     </div>
   )
 }
@@ -480,7 +485,12 @@ function WholePartyEntrance({
           addLabel="+ Add your own"
         />
       ) : null}
-      <TimeAndNotes row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
+      <TimeAndNotes
+        row={row}
+        patch={patch}
+        disabled={disabled}
+        hideTime={hideTime}
+      />
     </div>
   )
 }
@@ -498,7 +508,12 @@ function CoupleEntrance({
 }) {
   return (
     <div>
-      <SingleSong row={row} patch={patch} disabled={disabled} hideTime={hideTime} />
+      <SingleSong
+        row={row}
+        patch={patch}
+        disabled={disabled}
+        hideTime={hideTime}
+      />
       <label className="mt-4 flex min-h-11 items-center gap-3">
         <input
           type="checkbox"
@@ -688,10 +703,7 @@ function SongBox({
     artist.trim() ||
     (platform ? `${platform} link` : 'Your pick')
   const sub =
-    [
-      song.trim() && artist.trim() ? artist.trim() : '',
-      platform,
-    ]
+    [song.trim() && artist.trim() ? artist.trim() : '', platform]
       .filter(Boolean)
       .join(' · ') || 'Selected'
   return (
@@ -707,8 +719,7 @@ function SongBox({
         }}
       />
       <p className="mt-2 text-sm text-[var(--text-muted)]">
-        Search, or paste a YouTube, Spotify, Apple Music or SoundCloud
-        link.
+        Search, or paste a YouTube, Spotify, Apple Music or SoundCloud link.
       </p>
       {link.trim() ? <Platform value={link} /> : null}
       {picked ? (
@@ -822,7 +833,7 @@ function SingleSong({
         <div className="mt-4">
           <Field
             label="Time"
-            placeholder="Time: 6:10 pm"
+            placeholder="Add a time"
             value={row.time}
             disabled={disabled}
             onChange={(time) => patch({ time })}
