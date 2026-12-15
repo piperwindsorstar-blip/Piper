@@ -356,6 +356,35 @@ describe('playlist rows: applyPaste — a real paste, read off the clipboard', (
     assert.equal(serializePlaylistRows(rows), 'Dinner - https://a\nhttps://b')
   })
 
+  it("Claude's close-out: the two-line paste into an empty Special row yields BOTH rows — the second line is never dropped", () => {
+    // The confirmation pass (Dec 15, 2026), Check 3. Martin's live
+    // paste left the https://example.com/b line unaccounted for;
+    // this runs the exact paste through applyPaste exactly as the
+    // merged editor's onPaste handler invokes it for a Special row —
+    // the row "Add a playlist" creates (sep ': ', the Special
+    // separator) and the link field he pasted into.
+    const rows = applyPaste(
+      { kind: 'link', label: '', link: '', sep: ': ' },
+      'link',
+      'Dinner - https://example.com/a\nhttps://example.com/b',
+    )
+    assert.equal(rows.length, 2)
+    assert.deepEqual(rows[0], {
+      kind: 'link',
+      label: 'Dinner',
+      link: 'https://example.com/a',
+      sep: ' - ',
+    })
+    assert.deepEqual(rows[1], { kind: 'text', text: 'https://example.com/b' })
+    assert.equal(
+      serializePlaylistRows(rows),
+      'Dinner - https://example.com/a\nhttps://example.com/b',
+    )
+    // And a reload shows exactly those two rows — nothing appears,
+    // nothing vanishes.
+    assert.deepEqual(parsePlaylistRows(serializePlaylistRows(rows)), rows)
+  })
+
   it('a multi-line paste into a text row splits into parsed rows', () => {
     const rows = applyPaste(
       { kind: 'text', text: '' },

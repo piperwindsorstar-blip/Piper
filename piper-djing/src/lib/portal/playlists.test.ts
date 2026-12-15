@@ -94,6 +94,24 @@ describe('the combined Playlists model folds the legacy box losslessly', () => {
     assert.equal(presetFieldForLabel(''), null)
   })
 
+  it("Claude's variants match their presets regardless of case or punctuation", () => {
+    // The confirmation pass (Dec 15, 2026): plurals and the longer
+    // dance name a couple would plausibly write must find their
+    // preset, and punctuation must not matter.
+    assert.equal(presetFieldForLabel('Cocktails'), 'cocktail')
+    assert.equal(presetFieldForLabel('COCKTAILS'), 'cocktail')
+    assert.equal(presetFieldForLabel('Dance floor'), 'dance')
+    assert.equal(presetFieldForLabel('DANCE FLOOR'), 'dance')
+    assert.equal(presetFieldForLabel('dancefloor'), 'dance')
+    assert.equal(presetFieldForLabel('Pre-ceremony'), 'preCeremony')
+    assert.equal(presetFieldForLabel('Dinner!'), 'dinner')
+    assert.equal(presetFieldForLabel('Cocktail  hour'), 'cocktail')
+    // Near misses still fall to Special, the safe side: a first
+    // dance is a moment, not the dance-floor preset.
+    assert.equal(presetFieldForLabel('First dance'), null)
+    assert.equal(presetFieldForLabel('Ceremony'), null)
+  })
+
   it("a folded line never overrides the preset's own field — it becomes a Special row", () => {
     const model = playlistModel(
       plan({
@@ -108,6 +126,24 @@ describe('the combined Playlists model folds the legacy box losslessly', () => {
       ),
       ['Dinner - Spotify.com/1234'],
     )
+  })
+
+  it('the collision case survives a save: preset untouched, line kept as a labelled Special row', () => {
+    // Claude's confirmation pass (Dec 15, 2026), Check 1: the dinner
+    // field is already filled and a legacy line names Dinner too.
+    // The line must land in Special with its label — never dropped,
+    // never overwriting the preset — and a save must keep both.
+    const fields = playlistFields(
+      playlistModel(
+        plan({
+          dinner: 'https://open.spotify.com/playlist/ours',
+          playlistLinks: 'Dinner - https://example.com/other',
+        }),
+      ),
+    )
+    assert.equal(fields.dinner, 'https://open.spotify.com/playlist/ours')
+    assert.equal(fields.specialPlaylists, 'Dinner - https://example.com/other')
+    assert.equal(fields.playlistLinks, '')
   })
 
   it('two folded lines naming the same preset: the first fills it, the second goes Special', () => {
@@ -188,6 +224,11 @@ describe('pasting into a preset link field', () => {
     )
     assert.equal(next.presets.dinner, 'https://example.com/a')
     assert.equal(next.special.length, 1)
+    // The spilled second line is the b line itself, as its own row.
+    assert.deepEqual(next.special[0], {
+      kind: 'text',
+      text: 'https://example.com/b',
+    })
   })
 
   it('a line naming a different part of the day goes to Special, preset untouched', () => {

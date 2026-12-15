@@ -45,19 +45,32 @@ export type PlaylistFields = Record<PlaylistPresetField, string> & {
 /**
  * The spellings of a preset's name that count as that preset when a
  * legacy playlist-links line is folded in: the label itself, its
- * unhyphenated and run-together forms, and a longer house name where
+ * unhyphenated and run-together forms, a longer house name where
  * one exists ("Cocktail hour" is the chapter's name for the cocktail
- * preset). Matching is case-insensitive with whitespace collapsed.
+ * preset), and close kin a couple would plausibly write ("Cocktails",
+ * "Dance floor"). Matching is case-insensitive and indifferent to
+ * punctuation: the label is normalised (case-folded, every run of
+ * non-alphanumerics treated as one space, whitespace collapsed)
+ * before it is compared against this table, whose entries are
+ * written in that same normalised form. Anything that matches
+ * nothing falls to Special — the safe side, where the line keeps
+ * its label and loses nothing (Claude's confirmation pass, Dec 15,
+ * 2026).
  */
 const PRESET_ALIASES: Record<PlaylistPresetField, string[]> = {
-  preCeremony: ['pre-ceremony', 'pre ceremony', 'preceremony'],
-  cocktail: ['cocktail', 'cocktail hour'],
+  preCeremony: ['pre ceremony', 'preceremony'],
+  cocktail: ['cocktail', 'cocktails', 'cocktail hour'],
   dinner: ['dinner'],
-  dance: ['dance', 'dancing'],
+  dance: ['dance', 'dancing', 'dance floor', 'dancefloor'],
 }
 
 function normalizeLabel(label: string): string {
-  return label.trim().toLowerCase().replace(/\s+/g, ' ')
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /** The preset a folded line's label names, or null when it names none. */
