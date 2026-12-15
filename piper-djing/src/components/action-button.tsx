@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  CONFIRM_GUARD_MS,
   confirmStart,
   confirmStep,
+  type ConfirmFocus,
   type ConfirmState,
 } from './action-confirm.ts'
 
@@ -55,6 +57,15 @@ export type ActionButtonProps = {
   confirmMessage?: string
   /** The confirm action's label while the question is up. */
   confirmLabel?: string
+  /**
+   * Where the focus lands while the question is up. The default,
+   * 'cancel', is the safe one: the focus parks on Cancel and a confirm
+   * inside the guard window is ignored, so one held-down Enter can
+   * never walk from the press straight into an irreversible send.
+   * Opt into 'confirm' only where a mistaken send is cheap and gated
+   * (the RSVP reminder: one tap more, at most once a day).
+   */
+  confirmFocus?: ConfirmFocus
   /** The brief note shown when the question is cancelled. */
   confirmNote?: string
   disabled?: boolean
@@ -149,6 +160,7 @@ export function ActionButton({
   lastUsed = '',
   confirmMessage,
   confirmLabel = 'Confirm',
+  confirmFocus = 'cancel',
   confirmNote = 'Not sent.',
   disabled = false,
   disabledHint = '',
@@ -157,14 +169,31 @@ export function ActionButton({
 }: ActionButtonProps) {
   const { phase, message, start } = useAction(onRun)
   const [flow, setFlow] = useState<ConfirmState>(confirmStart)
+  const mainRef = useRef<HTMLButtonElement | null>(null)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const cancelRef = useRef<HTMLButtonElement | null>(null)
   const noteTimer = useRef<number | null>(null)
 
-  // The question takes the focus when it opens, so a keyboard or switch
-  // user lands on the choice instead of losing their place.
+  // The question takes the focus when it opens — on the action its
+  // policy names, so a keyboard or switch user lands on the choice
+  // instead of losing their place — and when the question closes, the
+  // focus goes back to the button that asked.
   useEffect(() => {
-    if (flow.stage === 'asking') confirmRef.current?.focus()
-  }, [flow.stage])
+    if (flow.stage === 'asking') {
+      if (flow.focus === 'confirm') confirmRef.current?.focus()
+      else cancelRef.current?.focus()
+      return
+    }
+    if (flow.returnFocus) {
+      mainRef.current?.focus()
+      setFlow((current) =>
+        confirmStep(current, 'focusRestored', {
+          needsConfirm: !!confirmMessage,
+          busy: false,
+        }).state,
+      )
+    }
+  }, [flow, confirmMessage])
 
   useEffect(() => {
     return () => {
@@ -215,7 +244,7 @@ export function ActionButton({
     <span className={wrapperClassName}>
       {flow.stage === 'asking' && confirmMessage ? (
         <span
-          className="inline-flex flex-col items-start gap-2"
+          className="inline-flex max-w-full flex-col items-start gap-2"
           role="group"
           aria-label={confirmMessage}
           onKeyDown={(event) => {
@@ -225,8 +254,10 @@ export function ActionButton({
             }
           }}
         >
-          <span className="text-sm font-semibold">{confirmMessage}</span>
-          <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="min-w-0 text-sm font-semibold break-words">
+            {confirmMessage}
+          </span>
+          <span className="inline-flex max-w-full flex-wrap items-center gap-2">
             <button
               ref={confirmRef}
               type="button"
@@ -237,6 +268,8 @@ export function ActionButton({
                 const step = confirmStep(flow, 'confirm', {
                   needsConfirm: !!confirmMessage,
                   busy: phase === 'busy',
+                  guardMs: CONFIRM_GUARD_MS,
+                  now: Date.now(),
                 })
                 setFlow(step.state)
                 if (step.run) begin(form)
@@ -245,6 +278,7 @@ export function ActionButton({
               {confirmLabel}
             </button>
             <button
+              ref={cancelRef}
               type="button"
               className={`min-h-11 px-2 text-sm font-semibold underline ${hint}`}
               onClick={cancelAsk}
@@ -255,6 +289,7 @@ export function ActionButton({
         </span>
       ) : (
         <button
+          ref={mainRef}
           type="button"
           className={className}
           disabled={disabled || phase === 'busy'}
@@ -268,6 +303,8 @@ export function ActionButton({
             const step = confirmStep(flow, 'press', {
               needsConfirm: !!confirmMessage,
               busy: wasBusy,
+              focus: confirmFocus,
+              now: Date.now(),
             })
             setFlow(step.state)
             if (step.run) begin(form)

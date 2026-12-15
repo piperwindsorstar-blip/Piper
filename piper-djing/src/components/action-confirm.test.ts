@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
+  CONFIRM_GUARD_MS,
   confirmStart,
   confirmStep,
   type ConfirmEvent,
+  type ConfirmOptions,
   type ConfirmState,
 } from './action-confirm.ts'
 
@@ -18,12 +20,12 @@ import {
  * work exactly once.
  */
 
-const ASK = { needsConfirm: true, busy: false }
-const NO_ASK = { needsConfirm: false, busy: false }
+const ASK: ConfirmOptions = { needsConfirm: true, busy: false }
+const NO_ASK: ConfirmOptions = { needsConfirm: false, busy: false }
 
 function play(
   events: Array<ConfirmEvent>,
-  opts: { needsConfirm: boolean; busy: boolean },
+  opts: ConfirmOptions,
 ): { state: ConfirmState; runs: number } {
   let state = confirmStart
   let runs = 0
@@ -73,7 +75,7 @@ describe('the in-page confirm behind ActionButton', () => {
     const busyConfirm = play(['press', 'confirm'], ASK)
     assert.equal(busyConfirm.runs, 1)
     const midBusy = confirmStep(
-      { stage: 'asking', note: false },
+      { ...confirmStart, stage: 'asking' },
       'confirm',
       { needsConfirm: true, busy: true },
     )
@@ -86,6 +88,67 @@ describe('the in-page confirm behind ActionButton', () => {
     assert.equal(runs, 0)
     assert.equal(state.stage, 'idle')
     assert.equal(state.note, false)
+  })
+
+  it('a question opens with the safe focus policy unless a site opts out', () => {
+    const safe = play(['press'], { ...ASK, now: 1000 })
+    assert.equal(safe.state.focus, 'cancel')
+    assert.equal(safe.state.openedAt, 1000)
+    const eager = play(['press'], { ...ASK, focus: 'confirm', now: 1000 })
+    assert.equal(eager.state.focus, 'confirm')
+    assert.equal(eager.state.openedAt, 1000)
+  })
+
+  it('a safe-policy question ignores a confirm inside the guard window', () => {
+    // The press and an instant chained confirm (a held Enter key) share
+    // nearly the same timestamp: the confirm must not run, and the
+    // question must still be open for a deliberate second act.
+    let state = confirmStep(confirmStart, 'press', {
+      ...ASK,
+      guardMs: CONFIRM_GUARD_MS,
+      now: 1000,
+    }).state
+    const chained = confirmStep(state, 'confirm', {
+      ...ASK,
+      guardMs: CONFIRM_GUARD_MS,
+      now: 1000 + CONFIRM_GUARD_MS - 1,
+    })
+    assert.equal(chained.run, false)
+    assert.equal(chained.state.stage, 'asking')
+    state = chained.state
+    const deliberate = confirmStep(state, 'confirm', {
+      ...ASK,
+      guardMs: CONFIRM_GUARD_MS,
+      now: 1000 + CONFIRM_GUARD_MS,
+    })
+    assert.equal(deliberate.run, true)
+    assert.equal(deliberate.state.stage, 'idle')
+  })
+
+  it('a confirm-policy question takes its confirm at once, guard or not', () => {
+    const opened = confirmStep(confirmStart, 'press', {
+      ...ASK,
+      focus: 'confirm',
+      guardMs: CONFIRM_GUARD_MS,
+      now: 1000,
+    }).state
+    const confirmed = confirmStep(opened, 'confirm', {
+      ...ASK,
+      focus: 'confirm',
+      guardMs: CONFIRM_GUARD_MS,
+      now: 1001,
+    })
+    assert.equal(confirmed.run, true)
+  })
+
+  it('closing a question hands the focus back to the button that asked', () => {
+    const cancelled = play(['press', 'cancel'], ASK)
+    assert.equal(cancelled.state.returnFocus, true)
+    const restored = confirmStep(cancelled.state, 'focusRestored', ASK)
+    assert.equal(restored.state.returnFocus, false)
+    assert.equal(restored.run, false)
+    const confirmed = play(['press', 'confirm'], ASK)
+    assert.equal(confirmed.state.returnFocus, true)
   })
 })
 
@@ -122,5 +185,33 @@ describe('the wiring in the components', () => {
     assert.match(manage, /confirmLabel="Lock the count"/)
     assert.match(manage, /confirmMessage={`Email the invitation to \$\{label\}\?`}/)
     assert.match(manage, /confirmLabel="Send invitations"/)
+  })
+
+  it('the safe focus policy is the component default, the reminder opts out', () => {
+    // The default in the props is 'cancel' (safe); only the reminder —
+    // cheap and once-a-day gated — asks for confirm-focus by name.
+    assert.match(actionButton, /confirmFocus = 'cancel'/)
+    assert.match(actionButton, /CONFIRM_GUARD_MS/)
+    assert.match(guestPaste, /confirmFocus="confirm"/)
+    assert.doesNotMatch(manage, /confirmFocus/)
+  })
+
+  it('focus follows the policy while asking and returns on close', () => {
+    assert.match(actionButton, /flow\.focus === 'confirm'/)
+    assert.match(actionButton, /cancelRef\.current\?\.focus\(\)/)
+    assert.match(actionButton, /mainRef\.current\?\.focus\(\)/)
+    assert.match(actionButton, /'focusRestored'/)
+  })
+
+  it('the cancel note is announced, not just shown', () => {
+    // role="status" is an aria-live="polite" region: a screen reader
+    // speaks "Not sent." even though it fades in three seconds.
+    assert.match(actionButton, /<span role="status"[^>]*>\s*\{confirmNote\}/)
+  })
+
+  it('the question can wrap inside a phone-width card', () => {
+    assert.match(actionButton, /max-w-full flex-col items-start gap-2/)
+    assert.match(actionButton, /break-words/)
+    assert.match(actionButton, /max-w-full flex-wrap items-center gap-2/)
   })
 })

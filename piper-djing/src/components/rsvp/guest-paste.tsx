@@ -1031,6 +1031,7 @@ function ReminderButton({
         lastUsed={lastAt ? `Sent ${shortWhen(lastAt)}` : ''}
         confirmMessage={`Email the reminder to ${waitingCount} ${waitingCount === 1 ? 'party' : 'parties'} still waiting?`}
         confirmLabel="Send reminder"
+        confirmFocus="confirm"
         onRun={async (): Promise<RunResult> => {
           const result = await remind({ data: { now: true } })
           await router.invalidate()

@@ -384,6 +384,25 @@ export function replyFor(guest: RsvpGuest, eventId: string): RsvpStatus {
   return 'pending'
 }
 
+/**
+ * How many guest replies an event holds — what removing the event would
+ * take with it. Only parties invited to the event count, and only
+ * guests who actually answered it (attending or declined, not pending).
+ */
+export function eventReplyCount(
+  parties: Array<RsvpParty>,
+  eventId: string,
+): number {
+  let count = 0
+  for (const party of parties) {
+    if (!party.eventIds.includes(eventId)) continue
+    for (const guest of party.guests) {
+      if (replyFor(guest, eventId) !== 'pending') count += 1
+    }
+  }
+  return count
+}
+
 export function invitedEvents(
   wedding: RsvpWedding,
   party: RsvpParty,

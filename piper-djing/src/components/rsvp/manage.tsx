@@ -5,10 +5,17 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   countsAreFinal,
+  eventReplyCount,
   overviewNote,
   priceLabel,
   rsvpPhase,
 } from '../../lib/rsvp/model.ts'
+import {
+  CONFIRM_GUARD_MS,
+  confirmStart,
+  confirmStep,
+  type ConfirmState,
+} from '../action-confirm.ts'
 import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
   askRsvpQuestion,
@@ -1212,6 +1219,99 @@ export function Events({ data }: { data: ReadyManage }) {
   const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
   const [editing, setEditing] = useState('')
   const original = new Set(data.wedding.events.map((item) => item.id))
+  /**
+   * Removing a saved event asks first, in the page (the shared
+   * ActionButton state machine, safe focus policy): guest replies are
+   * tied to events, so the question states how many would go with it.
+   */
+  const [removeAsk, setRemoveAsk] = useState<{
+    id: string
+    flow: ConfirmState
+  } | null>(null)
+  /** The event whose removal was just cancelled, for its "Not removed." note. */
+  const [removeNote, setRemoveNote] = useState('')
+  const removeCancelRef = useRef<HTMLButtonElement | null>(null)
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
+  const removeNoteTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (removeAsk) removeCancelRef.current?.focus()
+  }, [removeAsk])
+
+  useEffect(() => {
+    return () => {
+      if (removeNoteTimer.current !== null) {
+        window.clearTimeout(removeNoteTimer.current)
+      }
+    }
+  }, [])
+
+  function doRemoveEvent(id: string) {
+    setEditing('')
+    setEvents((current) => current.filter((event) => event.id !== id))
+  }
+
+  function openRemoveEvent(item: (typeof events)[number]) {
+    // An event that was never saved has no replies to lose: no ask.
+    if (!original.has(item.id)) {
+      doRemoveEvent(item.id)
+      return
+    }
+    const step = confirmStep(confirmStart, 'press', {
+      needsConfirm: true,
+      busy: false,
+      focus: 'cancel',
+      now: Date.now(),
+    })
+    setRemoveAsk({ id: item.id, flow: step.state })
+  }
+
+  function confirmRemoveEvent() {
+    if (!removeAsk) return
+    const step = confirmStep(removeAsk.flow, 'confirm', {
+      needsConfirm: true,
+      busy: false,
+      guardMs: CONFIRM_GUARD_MS,
+      now: Date.now(),
+    })
+    if (!step.run) {
+      setRemoveAsk({ id: removeAsk.id, flow: step.state })
+      return
+    }
+    const id = removeAsk.id
+    setRemoveAsk(null)
+    doRemoveEvent(id)
+  }
+
+  function cancelRemoveEvent() {
+    if (!removeAsk) return
+    const step = confirmStep(removeAsk.flow, 'cancel', {
+      needsConfirm: true,
+      busy: false,
+    })
+    const id = removeAsk.id
+    setRemoveAsk(null)
+    if (step.state.note) {
+      setRemoveNote(id)
+      if (removeNoteTimer.current !== null) {
+        window.clearTimeout(removeNoteTimer.current)
+      }
+      removeNoteTimer.current = window.setTimeout(
+        () => setRemoveNote(''),
+        3000,
+      )
+    }
+    window.setTimeout(() => removeButtons.current.get(id)?.focus(), 0)
+  }
+
+  /** The removal question, with the real cost counted from the replies on file. */
+  function removeQuestion(item: (typeof events)[number]): string {
+    const replies = eventReplyCount(data.wedding.parties, item.id)
+    if (replies === 0) return `Remove ${item.name || 'this event'}?`
+    return `Remove ${item.name || 'this event'}? It has ${replies} ${
+      replies === 1 ? 'reply' : 'replies'
+    } — those are removed too.`
+  }
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save({ data: payload })
     if (!result.ok) {
@@ -1358,31 +1458,72 @@ export function Events({ data }: { data: ReadyManage }) {
                       <button
                         type="button"
                         className={`${rsvpGhostFit}`}
-                        onClick={() => setEditing('')}
+                        onClick={() => {
+                          setRemoveAsk(null)
+                          setEditing('')
+                        }}
                       >
                         Done
                       </button>
-                      {item.id === 'ceremony' || events.length <= 1 ? null : (
-                        <button
-                          type="button"
-                          className="min-h-11 text-sm text-[var(--text-muted)] underline"
-                          onClick={() => {
-                            if (
-                              original.has(item.id) &&
-                              !window.confirm(
-                                `Remove ${item.name || 'this event'}? Any replies guests gave for it are removed too.`,
-                              )
-                            ) {
-                              return
+                      {item.id === 'ceremony' || events.length <= 1 ? null : removeAsk?.id ===
+                        item.id ? (
+                        <span
+                          className="inline-flex max-w-full flex-col items-start gap-2"
+                          role="group"
+                          aria-label={removeQuestion(item)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.preventDefault()
+                              cancelRemoveEvent()
                             }
-                            setEditing('')
-                            setEvents((current) =>
-                              current.filter((event) => event.id !== item.id),
-                            )
                           }}
                         >
-                          Remove this event
-                        </button>
+                          <span className="min-w-0 text-sm font-semibold break-words">
+                            {removeQuestion(item)}
+                          </span>
+                          <span className="inline-flex max-w-full flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              className={`${rsvpGhostFit}`}
+                              onClick={confirmRemoveEvent}
+                            >
+                              Remove event
+                            </button>
+                            <button
+                              ref={removeCancelRef}
+                              type="button"
+                              className="min-h-11 px-2 text-sm font-semibold underline"
+                              onClick={cancelRemoveEvent}
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            ref={(element) => {
+                              if (element) {
+                                removeButtons.current.set(item.id, element)
+                              } else {
+                                removeButtons.current.delete(item.id)
+                              }
+                            }}
+                            className="min-h-11 text-sm text-[var(--text-muted)] underline"
+                            onClick={() => openRemoveEvent(item)}
+                          >
+                            Remove this event
+                          </button>
+                          {removeNote === item.id ? (
+                            <span
+                              role="status"
+                              className="text-sm text-[var(--text-muted)]"
+                            >
+                              Not removed.
+                            </span>
+                          ) : null}
+                        </span>
                       )}
                     </span>
                   </div>

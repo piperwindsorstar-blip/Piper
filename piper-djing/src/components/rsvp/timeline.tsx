@@ -16,6 +16,12 @@ import type { GuestMoment, Moment, Timeline } from '../../lib/rsvp/timeline.ts'
 import { saveRsvpTimeline } from '../../lib/rsvp/rsvp.functions.ts'
 import type { getRsvpTimeline } from '../../lib/rsvp/rsvp.functions.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
+import {
+  REMOVAL_UNDO_MS,
+  restoreMoment,
+  takeMoment,
+  type PendingRemoval,
+} from './timeline-undo.ts'
 import { PrintTimeline, usePrintSheet } from './print.tsx'
 import {
   rsvpButtonFit,
@@ -58,6 +64,15 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
   const [focusId, setFocusId] = useState('')
   /** The one moment open for editing; finished moments show as one line. */
   const [openId, setOpenId] = useState('')
+  /** The moment just removed, offered back by the Removed · Undo strip. */
+  const [removed, setRemoved] = useState<PendingRemoval | null>(null)
+  const undoTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
+    }
+  }, [])
   const { sheet, print } = usePrintSheet()
   const current = useRef(timeline)
   current.current = timeline
@@ -154,6 +169,46 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
     commit({ moments: list, manualOrder: true })
   }
 
+  /** Shows the Removed · Undo strip for one removal, or clears it. */
+  function armUndo(next: PendingRemoval | null) {
+    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
+    undoTimer.current = null
+    setRemoved(next)
+    if (next) {
+      undoTimer.current = window.setTimeout(
+        () => setRemoved(null),
+        REMOVAL_UNDO_MS,
+      )
+    }
+  }
+
+  /**
+   * No confirmation: a moment goes at once and the strip offers it back.
+   * The removal saves like any other change; an undo puts the same
+   * moment back at its old place and saves again, so what comes back is
+   * exactly what left — even after the removal itself has saved.
+   */
+  function removeMoment(id: string) {
+    const taken = takeMoment(current.current.moments, id)
+    if (!taken.removed) return
+    const next = { ...current.current, moments: taken.moments }
+    current.current = next
+    setTimeline(next)
+    setOpenId('')
+    armUndo(taken.removed)
+    if (!draft && ready(taken.moments)) autosave.flush(next)
+  }
+
+  function undoRemoval() {
+    if (!removed) return
+    const moments = restoreMoment(current.current.moments, removed)
+    const next = { ...current.current, moments }
+    current.current = next
+    setTimeline(next)
+    armUndo(null)
+    if (!draft && ready(moments)) autosave.flush(next)
+  }
+
   const visible = timeline.moments.filter((moment) => moment.guests).length
 
   return (
@@ -223,6 +278,7 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
                   current.current = empty
                   setTimeline(empty)
                   setDraft(false)
+                  armUndo(null)
                 }}
               >
                 Discard sample
@@ -256,12 +312,35 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
                 current.current = sample
                 setTimeline(sample)
                 setDraft(true)
+                armUndo(null)
               }}
             >
               Start from a sample day
             </button>
           ) : null}
         </div>
+
+        {removed ? (
+          <p
+            role="status"
+            className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm"
+          >
+            <span>
+              Removed{' '}
+              {removed.moment.title.trim()
+                ? `"${removed.moment.title.trim()}"`
+                : 'that moment'}
+              .
+            </span>
+            <button
+              type="button"
+              className="min-h-11 font-semibold text-[var(--pink-soft)] underline"
+              onClick={undoRemoval}
+            >
+              Undo
+            </button>
+          </p>
+        ) : null}
 
         <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
           {timeline.moments.map((moment, index) => {
@@ -442,19 +521,7 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
                     type="button"
                     className={iconButton}
                     aria-label={`Remove ${moment.title || 'this moment'}`}
-                    onClick={() => {
-                      const name = moment.title.trim()
-                        ? `"${moment.title.trim()}"${time ? ` at ${timeLabel(time)}` : ''}`
-                        : 'this moment'
-                      if (!window.confirm(`Remove ${name}?`)) return
-                      const moments = current.current.moments.filter(
-                        (item) => item.id !== moment.id,
-                      )
-                      const next = { ...current.current, moments }
-                      current.current = next
-                      setTimeline(next)
-                      if (!draft && ready(moments)) autosave.flush(next)
-                    }}
+                    onClick={() => removeMoment(moment.id)}
                   >
                     ×
                   </button>
