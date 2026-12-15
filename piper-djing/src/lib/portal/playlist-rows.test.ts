@@ -5,6 +5,7 @@ import type { PlanningSeed } from '../crm/planning.ts'
 import { playlistLines } from './sheet-lines.ts'
 import { textValue } from './questions.ts'
 import {
+  applyPaste,
   defaultSeparator,
   expandRowLines,
   parsePlaylistRow,
@@ -313,6 +314,165 @@ describe('playlist rows: pasted line breaks split into rows at once', () => {
     }
     const single = { kind: 'text', text: 'one line only' } as const
     assert.deepEqual(expandRowLines(single), [single])
+  })
+})
+
+describe('playlist rows: applyPaste — a real paste, read off the clipboard', () => {
+  const emptyLinkRow = {
+    kind: 'link',
+    label: '',
+    link: '',
+    sep: ' - ',
+  } as const
+
+  it('two links pasted into an empty row’s link field become two rows', () => {
+    const rows = applyPaste(
+      emptyLinkRow,
+      'link',
+      'https://example.com/one\nhttps://example.com/two',
+    )
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'https://example.com/one\nhttps://example.com/two',
+    )
+    // What reload shows is exactly those rows — no silent change.
+    assert.deepEqual(parsePlaylistRows(serializePlaylistRows(rows)), rows)
+  })
+
+  it('a "Label - link" first line pasted into an empty link field parses into label + link — it does not sit whole in the link box', () => {
+    const rows = applyPaste(
+      emptyLinkRow,
+      'link',
+      'Dinner - https://a\nhttps://b',
+    )
+    assert.equal(rows.length, 2)
+    assert.deepEqual(rows[0], {
+      kind: 'link',
+      label: 'Dinner',
+      link: 'https://a',
+      sep: ' - ',
+    })
+    assert.equal(serializePlaylistRows(rows), 'Dinner - https://a\nhttps://b')
+  })
+
+  it('a multi-line paste into a text row splits into parsed rows', () => {
+    const rows = applyPaste(
+      { kind: 'text', text: '' },
+      'text',
+      'Dinner - Spotify.com/1234\nMust play - Spotify.com/3456',
+    )
+    assert.deepEqual(rows, [
+      { kind: 'link', label: 'Dinner', link: 'Spotify.com/1234', sep: ' - ' },
+      {
+        kind: 'link',
+        label: 'Must play',
+        link: 'Spotify.com/3456',
+        sep: ' - ',
+      },
+    ])
+  })
+
+  it('a multi-line paste into an empty row’s label field splits the same way', () => {
+    const rows = applyPaste(
+      { kind: 'link', label: '', link: '', sep: ': ' },
+      'label',
+      'Reception dance list: https://x.example/1\nPersian list: https://x.example/2',
+    )
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'Reception dance list: https://x.example/1\nPersian list: https://x.example/2',
+    )
+  })
+
+  it('a paste into a non-empty link field preserves what was there and splits the rest', () => {
+    const rows = applyPaste(
+      {
+        kind: 'link',
+        label: 'Dinner',
+        link: 'https://a.example/1',
+        sep: ' - ',
+      },
+      'link',
+      '\nhttps://b.example/2',
+    )
+    assert.equal(
+      serializePlaylistRows(rows),
+      'Dinner - https://a.example/1\nhttps://b.example/2',
+    )
+    assert.deepEqual(parsePlaylistRows(serializePlaylistRows(rows)), rows)
+  })
+
+  it('a paste into a non-empty label field keeps the first line as the label', () => {
+    const rows = applyPaste(
+      { kind: 'link', label: 'First', link: '', sep: ': ' },
+      'label',
+      '\nSecond: https://c.example/3',
+    )
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'First\nSecond: https://c.example/3',
+    )
+  })
+
+  it('CRLF pastes split the same way, and blank pasted lines vanish', () => {
+    const rows = applyPaste(
+      emptyLinkRow,
+      'link',
+      'https://example.com/one\r\n\r\nhttps://example.com/two',
+    )
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'https://example.com/one\nhttps://example.com/two',
+    )
+  })
+
+  it('a paste with no line breaks just joins the field — one row in, one row out', () => {
+    assert.deepEqual(
+      applyPaste(
+        { kind: 'link', label: 'Din', link: '', sep: ' - ' },
+        'label',
+        'ner',
+      ),
+      [{ kind: 'link', label: 'Dinner', link: '', sep: ' - ' }],
+    )
+  })
+})
+
+describe('playlist rows: spotify URIs and scheme-less links', () => {
+  it('a spotify: URI counts as a link, so its line splits into label + link and round-trips', () => {
+    const line = 'Dinner: spotify:playlist:abc123'
+    assert.deepEqual(parsePlaylistRow(line), {
+      kind: 'link',
+      label: 'Dinner',
+      link: 'spotify:playlist:abc123',
+      sep: ': ',
+    })
+    assert.equal(serializePlaylistRows(parsePlaylistRows(line)), line)
+  })
+
+  it('a scheme-less open.spotify.com link parses as a link', () => {
+    const line = 'Dinner - open.spotify.com/playlist/xyz'
+    assert.deepEqual(parsePlaylistRow(line), {
+      kind: 'link',
+      label: 'Dinner',
+      link: 'open.spotify.com/playlist/xyz',
+      sep: ' - ',
+    })
+    assert.equal(serializePlaylistRows(parsePlaylistRows(line)), line)
+  })
+
+  it('a bare spotify: URI line stays one freeform row, like a bare web link', () => {
+    const line = 'spotify:playlist:abc123'
+    assert.deepEqual(parsePlaylistRow(line), { kind: 'text', text: line })
+  })
+
+  it('prose that merely mentions spotify stays a freeform row', () => {
+    const line = 'Note: spotify is where our playlists live'
+    assert.deepEqual(parsePlaylistRow(line), { kind: 'text', text: line })
   })
 })
 

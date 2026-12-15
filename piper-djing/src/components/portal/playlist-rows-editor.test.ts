@@ -43,6 +43,24 @@ describe('playlist questions render as structured rows', () => {
     assert.ok(editor.includes('expandRowLines(row)'))
   })
 
+  it('a multi-line paste is intercepted at the clipboard on all three fields', () => {
+    // The fields are single-line inputs, which strip line breaks out
+    // of pasted text before the page sees it — so the paste has to be
+    // read off the clipboard itself, on the label, link and text
+    // inputs alike, and run through applyPaste.
+    assert.equal(editor.match(/onPaste=/g)?.length, 3)
+    assert.ok(editor.includes("event.clipboardData.getData('text')"))
+    assert.ok(editor.includes('event.preventDefault()'))
+    assert.ok(editor.includes('applyPaste(row, field, text)'))
+    const flat = editor.replace(/\s+/g, '')
+    for (const field of ['label', 'link', 'text']) {
+      assert.ok(
+        flat.includes(`pasteText(index,'${field}',`),
+        `the paste handler is wired for the ${field} field`,
+      )
+    }
+  })
+
   it('rows can be added and removed', () => {
     assert.ok(editor.includes('Add a playlist'))
     assert.ok(editor.includes('Remove'))

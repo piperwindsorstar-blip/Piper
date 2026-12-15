@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { textValue } from '../../lib/portal/questions.ts'
 import type { Question } from '../../lib/portal/questions.ts'
 import {
+  applyPaste,
   defaultSeparator,
   expandRowLines,
   parsePlaylistRows,
   serializePlaylistRows,
 } from '../../lib/portal/playlist-rows.ts'
-import type { PlaylistRow } from '../../lib/portal/playlist-rows.ts'
+import type {
+  PlaylistField,
+  PlaylistRow,
+} from '../../lib/portal/playlist-rows.ts'
 import { usePortal } from './portal-state.tsx'
 
 /**
@@ -55,6 +59,25 @@ export function PlaylistRows({
     ])
   }
 
+  // These fields are single-line inputs, and a single-line input
+  // strips the line breaks out of pasted text before the page sees
+  // the value — a real multi-line paste would arrive glued and the
+  // split in update() would never run. So a paste is read from the
+  // clipboard directly: one carrying line breaks is intercepted and
+  // split into rows here; one without falls through to the ordinary
+  // paste, exactly as before. Returns whether it intercepted.
+  function pasteText(index: number, field: PlaylistField, text: string) {
+    if (!/[\r\n]/.test(text)) return false
+    const row = rows[index]
+    if (!row) return false
+    commit([
+      ...rows.slice(0, index),
+      ...applyPaste(row, field, text),
+      ...rows.slice(index + 1),
+    ])
+    return true
+  }
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {rows.length === 0 ? (
@@ -78,6 +101,16 @@ export function PlaylistRows({
                     onChange={(event) =>
                       update(index, { ...row, label: event.target.value })
                     }
+                    onPaste={(event) => {
+                      if (
+                        pasteText(
+                          index,
+                          'label',
+                          event.clipboardData.getData('text'),
+                        )
+                      )
+                        event.preventDefault()
+                    }}
                   />
                   <input
                     className="mt-1 w-full bg-transparent text-sm text-[var(--text-muted)] outline-none"
@@ -88,6 +121,16 @@ export function PlaylistRows({
                     onChange={(event) =>
                       update(index, { ...row, link: event.target.value })
                     }
+                    onPaste={(event) => {
+                      if (
+                        pasteText(
+                          index,
+                          'link',
+                          event.clipboardData.getData('text'),
+                        )
+                      )
+                        event.preventDefault()
+                    }}
                   />
                 </>
               ) : (
@@ -100,6 +143,16 @@ export function PlaylistRows({
                   onChange={(event) =>
                     update(index, { ...row, text: event.target.value })
                   }
+                  onPaste={(event) => {
+                    if (
+                      pasteText(
+                        index,
+                        'text',
+                        event.clipboardData.getData('text'),
+                      )
+                    )
+                      event.preventDefault()
+                  }}
                 />
               )}
             </div>
