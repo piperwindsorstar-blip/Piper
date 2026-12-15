@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { afterResponse } from '../background.server.ts'
 import { emailLetter, emailOwner } from '../crm/mail.server.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
@@ -80,6 +81,10 @@ export const portalHintSlug = createServerFn({ method: 'GET' }).handler(
  * "Email me a sign-in link instead." The answer is the same whether or
  * not the slug is a real booking, so nothing about a plan leaks; when it
  * is real, a one-time link goes to the booking email and nowhere else.
+ * The send itself goes out AFTER the answer (afterResponse): awaiting
+ * it here would make a real booking's request answer a full mail round
+ * trip slower than a stale hint's, and that timing difference alone
+ * would leak that a plan exists.
  */
 export const requestPortalSignInLink = createServerFn({ method: 'POST' })
   .validator((data: { slug: string }) => ({
@@ -91,13 +96,16 @@ export const requestPortalSignInLink = createServerFn({ method: 'POST' })
       const issued = await issueCoupleSignInToken(data.slug)
       if (issued) {
         const page = await coupleBySlug(data.slug)
-        await emailLetter(
-          issued.email,
-          signInLetter({
-            url: publicUrl(`/portal/open/${issued.token}`),
-            partnerOne: page?.partnerOne ?? '',
-            partnerTwo: page?.partnerTwo ?? '',
-          }),
+        afterResponse(
+          emailLetter(
+            issued.email,
+            signInLetter({
+              url: publicUrl(`/portal/open/${issued.token}`),
+              partnerOne: page?.partnerOne ?? '',
+              partnerTwo: page?.partnerTwo ?? '',
+            }),
+          ),
+          'portal sign-in link email',
         )
       }
     }
@@ -108,38 +116,72 @@ export const requestPortalSignInLink = createServerFn({ method: 'POST' })
  * Looks at an emailed sign-in link WITHOUT spending it. The link
  * lands on a page with a Sign in button; mail scanners fetch links
  * on their own, so the fetch that loads that page must not use the
- * token up — only the button's POST (below) does.
+ * token up — only the button's POST (below) does. The look also
+ * reports whether this browser is already signed in to a DIFFERENT
+ * plan, so the landing page can say so instead of silently landing
+ * the couple in whichever plan the session holds.
  */
 export const checkPortalSignInLink = createServerFn({ method: 'GET' })
   .validator((data: { token: string }) => ({
     token: typeof data.token === 'string' ? data.token.slice(0, 120) : '',
   }))
-  .handler(async ({ data }) => ({
-    ok: (await peekCoupleSignInToken(data.token)) !== null,
-  }))
+  .handler(async ({ data }) => {
+    const slug = await peekCoupleSignInToken(data.token)
+    if (!slug) return { ok: false as const, mismatch: false as const }
+    const current = await coupleSlugFromCookie()
+    return {
+      ok: true as const,
+      mismatch: current !== '' && current !== slug,
+    }
+  })
 
-/** Opens an emailed sign-in link: spends the token, starts the session. */
+/**
+ * Opens an emailed sign-in link: spends the token, starts the session.
+ *
+ * The order is the whole lesson of Dec 15, 2026: peek first (a dead
+ * token is a dead link and nothing else runs for it), mint the
+ * passcode BEFORE the spend (the session seal is made from it, and
+ * no step after the spend may fail for want of one), then spend,
+ * then seal. The two failure answers are kept apart just as
+ * carefully: 'dead' is only ever returned for a token that is truly
+ * spent, expired, or unknown — anything else that goes wrong is
+ * 'error', is logged with its real cause, and is told to the couple
+ * as our failure, not as a dead link. Mislabelling an internal error
+ * as "used or expired" is what hid the missing-passcode bug: the
+ * spend landed, the seal threw, and the couple was told their fresh
+ * link had expired.
+ */
 export const openPortalSignInLink = createServerFn({ method: 'POST' })
   .validator((data: { token: string }) => ({
     token: typeof data.token === 'string' ? data.token.slice(0, 120) : '',
   }))
   .handler(async ({ data }) => {
-    const slug = await openCoupleSignInToken(data.token)
-    if (!slug) return { ok: false as const }
     try {
-      // The session seal is made from the plan's passcode, and a plan
-      // whose couple arrives by emailed link may not have one yet —
-      // passcodes are otherwise minted lazily (the Desk portals list,
-      // letters that carry one). Without this, rememberCoupleSlug
-      // throws AFTER the token is spent, and the couple is told their
-      // fresh link "has been used or has expired" (live, Dec 15, 2026).
+      const slug = await peekCoupleSignInToken(data.token)
+      if (!slug) return { ok: false as const, reason: 'dead' as const }
       await ensureCouplePasscode(slug)
+      const opened = await openCoupleSignInToken(data.token)
+      if (opened !== slug) {
+        // The token died between the peek and the spend — a twin
+        // click spent it first. It IS a dead link now, and is
+        // reported as one.
+        return { ok: false as const, reason: 'dead' as const }
+      }
       await rememberCoupleSlug(slug)
       return { ok: true as const }
-    } catch {
-      return { ok: false as const }
+    } catch (error) {
+      console.error('openPortalSignInLink failed', error)
+      return { ok: false as const, reason: 'error' as const }
     }
   })
+
+/** Signs this browser out of the couple's plan, back to the gate. */
+export const signOutPortal = createServerFn({ method: 'POST' }).handler(
+  async () => {
+    await forgetCoupleSlug()
+    return { ok: true as const }
+  },
+)
 
 export const openPortalPasscode = createServerFn({ method: 'POST' })
   .validator((data: { passcode: string }) => data)

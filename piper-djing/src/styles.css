@@ -622,6 +622,21 @@ html:has(.desk) {
     break-after: avoid;
   }
 
+  /* Headings stay with what they head. A section title must not
+     strand at a page bottom away from its first lines — Songs most
+     of all, now that it closes the sheet — and neither may the
+     Must play / Do not play column heads inside it. Paragraphs
+     keep a few lines together rather than splitting one-and-one. */
+  .plan-sheet section > h2,
+  .plan-sheet h3 {
+    break-after: avoid;
+  }
+
+  .plan-sheet p {
+    orphans: 3;
+    widows: 3;
+  }
+
   .plan-print-footer {
     display: block;
     position: fixed;

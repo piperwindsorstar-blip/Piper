@@ -1,4 +1,9 @@
-import { getCookie, getRequest, setCookie } from '@tanstack/react-start/server'
+import {
+  deleteCookie,
+  getCookie,
+  getRequest,
+  setCookie,
+} from '@tanstack/react-start/server'
 
 const MANAGE = 'piper_rsvp'
 const GATE = 'piper_rsvp_gate'
@@ -22,6 +27,10 @@ export function rememberRsvpSlug(slug: string): void {
     ...secureCookie(),
     maxAge: 60 * 60 * 24 * 30,
   })
+}
+
+export function forgetRsvpSlug(): void {
+  deleteCookie(MANAGE, { path: '/' })
 }
 
 export function gateOpen(slug: string): boolean {

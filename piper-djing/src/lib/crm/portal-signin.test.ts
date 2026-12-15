@@ -242,6 +242,33 @@ describe('portal sign-in link: the button sequence on a fresh booking', () => {
     )
   })
 
+  it('two ensures racing on one booking mint ONE passcode, shared by both callers', async () => {
+    insertBooking('link-mint-race')
+    // The stub's query yields between calls, so the two ensures
+    // interleave exactly as two Book RPCs would: both read the empty
+    // column before either writes. A read-then-write mint would hand
+    // the callers two different codes and store the second; the
+    // insert-if-missing mint must land one code and return it to both.
+    const [first, second] = await Promise.all([
+      ensureCouplePasscode('link-mint-race'),
+      ensureCouplePasscode('link-mint-race'),
+    ])
+    assert.ok(first)
+    assert.equal(second, first)
+    assert.equal(await coupleByPasscode(first), 'link-mint-race')
+    // And a later ensure is a read, not a rotation.
+    assert.equal(await ensureCouplePasscode('link-mint-race'), first)
+  })
+
+  it('an ensure never rotates a passcode the booking already has', async () => {
+    insertBooking('link-mint-keep')
+    db.prepare('UPDATE bookings SET portal_passcode = ? WHERE slug = ?').run(
+      'KEPT42',
+      'link-mint-keep',
+    )
+    assert.equal(await ensureCouplePasscode('link-mint-keep'), 'KEPT42')
+  })
+
   it('the handler is wired to ensure the passcode before remembering the slug', () => {
     const source = readFileSync(
       new URL('../portal/portal.functions.ts', import.meta.url),
@@ -249,7 +276,7 @@ describe('portal sign-in link: the button sequence on a fresh booking', () => {
     )
     const handler = source.slice(
       source.indexOf('export const openPortalSignInLink'),
-      source.indexOf('export const openPortalPasscode'),
+      source.indexOf('export const signOutPortal'),
     )
     const ensureAt = handler.indexOf('await ensureCouplePasscode(slug)')
     const rememberAt = handler.indexOf('await rememberCoupleSlug(slug)')
@@ -258,6 +285,80 @@ describe('portal sign-in link: the button sequence on a fresh booking', () => {
     assert.ok(
       ensureAt < rememberAt,
       'the passcode must exist before the session seal is made from it',
+    )
+  })
+
+  it('the handler runs peek, mint, spend, seal — in that order', () => {
+    const source = readFileSync(
+      new URL('../portal/portal.functions.ts', import.meta.url),
+      'utf8',
+    )
+    const handler = source.slice(
+      source.indexOf('export const openPortalSignInLink'),
+      source.indexOf('export const signOutPortal'),
+    )
+    const peekAt = handler.indexOf('await peekCoupleSignInToken(data.token)')
+    const mintAt = handler.indexOf('await ensureCouplePasscode(slug)')
+    const spendAt = handler.indexOf('await openCoupleSignInToken(data.token)')
+    const sealAt = handler.indexOf('await rememberCoupleSlug(slug)')
+    assert.ok(peekAt !== -1, 'the open never peeks first')
+    assert.ok(mintAt !== -1, 'the open never mints the passcode')
+    assert.ok(spendAt !== -1, 'the open never spends the token')
+    assert.ok(sealAt !== -1, 'the open never seals the session')
+    assert.ok(
+      peekAt < mintAt && mintAt < spendAt && spendAt < sealAt,
+      'no step after the spend may fail for a missing passcode, so the mint must precede the spend',
+    )
+  })
+
+  it('only a truly dead token is reported dead; anything else is an error, logged', () => {
+    const source = readFileSync(
+      new URL('../portal/portal.functions.ts', import.meta.url),
+      'utf8',
+    )
+    const handler = source.slice(
+      source.indexOf('export const openPortalSignInLink'),
+      source.indexOf('export const signOutPortal'),
+    )
+    assert.ok(
+      handler.includes("reason: 'dead' as const"),
+      'the dead-link answer exists for spent/expired/unknown tokens',
+    )
+    assert.ok(
+      handler.includes("reason: 'error' as const"),
+      'internal failures get their own answer',
+    )
+    const catchAt = handler.indexOf('} catch (error) {')
+    assert.ok(catchAt !== -1, 'the handler catches its failures')
+    const caught = handler.slice(catchAt)
+    assert.ok(
+      caught.includes('console.error'),
+      'the real cause is logged server-side',
+    )
+    assert.ok(
+      caught.includes("reason: 'error' as const"),
+      'a caught failure is reported as an error',
+    )
+    assert.ok(
+      !caught.includes("reason: 'dead'"),
+      'a caught failure must never be mislabelled a dead link — that mislabel hid the passcode bug',
+    )
+  })
+
+  it('the link check reports a different-plan session as a mismatch', () => {
+    const source = readFileSync(
+      new URL('../portal/portal.functions.ts', import.meta.url),
+      'utf8',
+    )
+    const check = source.slice(
+      source.indexOf('export const checkPortalSignInLink'),
+      source.indexOf('export const openPortalSignInLink'),
+    )
+    assert.ok(check.includes('coupleSlugFromCookie'), 'the check reads the session')
+    assert.ok(check.includes('mismatch'), 'the check reports the mismatch')
+    assert.ok(
+      check.includes('current !== slug'),
+      'same-plan sessions are not a mismatch',
     )
   })
 })

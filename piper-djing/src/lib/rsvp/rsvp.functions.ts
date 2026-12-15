@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { isDesk } from '../auth/session.server.ts'
+import { afterResponse } from '../background.server.ts'
 import { PUBLIC_EMAIL } from '../crm/defaults.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
@@ -122,6 +123,7 @@ import {
   writeRsvp,
 } from './store.server.ts'
 import {
+  forgetRsvpSlug,
   gateOpen,
   rememberGate,
   rememberRsvpSlug,
@@ -773,18 +775,34 @@ export const requestRsvpSignIn = createServerFn({ method: 'POST' })
         Date.now() + 7 * 86_400_000,
       ).toISOString()
       await writeRsvp(wedding)
-      const mailed = await sendRsvpEmail({
+      const letter = {
         slug: wedding.slug,
-        kind: 'sign-in',
+        kind: 'sign-in' as const,
         to: email,
         email: signInEmail(publicUrl(`/rsvp/open/${token}`)),
-      })
-      if (!mailed.delivered) {
-        return {
-          ok: false as const,
-          error:
-            "We couldn't send the sign-in email. Text or email DJ Piper P and he'll send you a link.",
+      }
+      if (rsvpSlugFromCookie() === wedding.slug) {
+        // The caller is already signed in to THIS wedding — Manage's
+        // "email yourself a fresh sign-in link" button — and is told
+        // the send's real result. There is nothing to leak to
+        // themselves, and an honest failure beats a false "sent".
+        const mailed = await sendRsvpEmail(letter)
+        if (!mailed.delivered) {
+          return {
+            ok: false as const,
+            error:
+              "We couldn't send the sign-in email. Text or email DJ Piper P and he'll send you a link.",
+          }
         }
+      } else {
+        // Everyone else gets the same answer whether or not the
+        // email matched, and the send goes out after it
+        // (afterResponse): an awaited send would make a matching
+        // email answer a full mail round trip slower than a miss —
+        // and this mail-failure error would name the match outright.
+        // A failed deferred send still lands in the Desk email log,
+        // which is where the mailer records every attempt.
+        afterResponse(sendRsvpEmail(letter), 'rsvp sign-in link email')
       }
     }
     return { ok: true as const }
@@ -811,6 +829,14 @@ export const openRsvpSignIn = createServerFn({ method: 'POST' })
     rememberRsvpSlug(slug)
     return { ok: true as const, slug }
   })
+
+/** Signs this browser out of the couple's RSVP, back to the sign-in page. */
+export const signOutRsvp = createServerFn({ method: 'POST' }).handler(
+  async () => {
+    forgetRsvpSlug()
+    return { ok: true as const }
+  },
+)
 
 /**
  * The photo as the guest pages and the dashboard show it: the whole picture,

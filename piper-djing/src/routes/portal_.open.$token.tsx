@@ -22,13 +22,19 @@ export const Route = createFileRoute('/portal_/open/$token')({
       data: { token: params.token },
     })
     if (!check.ok) throw redirect({ to: '/portal' })
-    return { token: params.token }
+    return { token: params.token, mismatch: check.mismatch }
   },
   component: SignInLanding,
 })
 
+const DEAD_LINK_MESSAGE =
+  'That link has been used or has expired. Open your plan and ask for a fresh one.'
+
+const WENT_WRONG_MESSAGE =
+  'Something went wrong on our side — ask for a fresh link and try again.'
+
 function SignInLanding() {
-  const { token } = Route.useLoaderData()
+  const { token, mismatch } = Route.useLoaderData()
   const open = useServerFn(openPortalSignInLink)
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -43,6 +49,13 @@ function SignInLanding() {
         so it stays good until you are ready, even if your email app
         peeked at it first.
       </p>
+      {mismatch ? (
+        <p className="mt-4 max-w-md text-sm text-[var(--pink-soft)]" role="status">
+          You&rsquo;re signed in to a different plan on this device.
+          This link opens another plan — tapping the button switches
+          this device to it.
+        </p>
+      ) : null}
       <div className="mt-8 max-w-md">
         <button
           type="button"
@@ -51,19 +64,33 @@ function SignInLanding() {
           onClick={() => {
             setBusy(true)
             setError('')
-            void open({ data: { token } }).then(async (result) => {
-              if (!result.ok) {
-                setError(
-                  'That link has been used or has expired. Open your plan and ask for a fresh one.',
-                )
+            void open({ data: { token } })
+              .then(async (result) => {
+                if (!result.ok) {
+                  // A dead link and our own failure are different
+                  // stories, and the page tells the one that
+                  // actually happened.
+                  setError(
+                    result.reason === 'dead'
+                      ? DEAD_LINK_MESSAGE
+                      : WENT_WRONG_MESSAGE,
+                  )
+                  setBusy(false)
+                  return
+                }
+                await router.navigate({ to: '/portal' })
+              })
+              .catch(() => {
+                setError(WENT_WRONG_MESSAGE)
                 setBusy(false)
-                return
-              }
-              await router.navigate({ to: '/portal' })
-            })
+              })
           }}
         >
-          {busy ? 'Opening…' : 'Sign in to your plan'}
+          {busy
+            ? 'Opening…'
+            : mismatch
+              ? 'Switch to this plan'
+              : 'Sign in to your plan'}
         </button>
         {error ? (
           <p className="mt-3 text-sm text-[var(--pink-soft)]">{error}</p>

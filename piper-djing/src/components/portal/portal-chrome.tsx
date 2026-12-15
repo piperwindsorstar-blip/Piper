@@ -1,6 +1,8 @@
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useServerFn } from '@tanstack/react-start'
+import { signOutPortal } from '../../lib/portal/portal.functions.ts'
 import { longDate } from '../../lib/crm/dates.ts'
 import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
 import {
@@ -61,6 +63,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
           <Link to="/portal/tutorial" className="ml-4 underline">
             Tutorial
           </Link>
+          <SignOutButton className="ml-4 underline" />
           <SaveNote
             state={saveState}
             savedLabel={savedLabel}
@@ -482,8 +485,46 @@ function SectionJump({ onNavigate }: { onNavigate: () => void }) {
             Say hello
           </a>
         </li>
+        <li>
+          <SignOutButton className={chipClass(false)} onDone={onNavigate} />
+        </li>
       </ul>
     </nav>
+  )
+}
+
+/**
+ * Signs this browser out of the plan, back to the passcode gate.
+ * Couples open their plan on parents' and venue computers too —
+ * leaving it signed in there was the only option before this.
+ */
+function SignOutButton({
+  className,
+  onDone,
+}: {
+  className?: string
+  onDone?: () => void
+}) {
+  const signOut = useServerFn(signOutPortal)
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void signOut()
+          .then(async () => {
+            onDone?.()
+            await router.navigate({ to: '/portal' })
+          })
+          .catch(() => setBusy(false))
+      }}
+    >
+      Sign out
+    </button>
   )
 }
 

@@ -4705,7 +4705,21 @@ export async function planByShareToken(token: string) {
   }
 }
 
-/** The couple's passcode, made now if the booking has none yet. */
+/**
+ * The couple's passcode, made now if the booking has none yet.
+ *
+ * The mint is insert-if-missing, landed as ONE Book call: the write
+ * only lands while this booking's column is still empty AND no other
+ * booking already holds the candidate, and the read-back in the same
+ * batch returns whatever passcode won. Two ensures racing on one
+ * booking — a double-tapped sign-in button, a prefetched link — read
+ * and write on separate calls, so a plain read-then-write could mint
+ * twice and hand the two callers different codes (the second write
+ * silently replacing the first, and with it the session seal the
+ * first caller is about to use). Batched, the loser's write matches
+ * nothing and its read-back returns the winner's code: both callers
+ * come back with the SAME passcode, and an existing one never moves.
+ */
 export async function ensureCouplePasscode(slugValue: string): Promise<string> {
   await ensurePortalColumns()
   const rows = await query<{ portal_passcode?: string }>(
@@ -4722,12 +4736,28 @@ export async function ensureCouplePasscode(slugValue: string): Promise<string> {
       )
     ).map((row) => (row.portal_passcode ?? '').trim().toUpperCase()),
   )
-  const passcode = unusedPasscode(taken)
-  await query('UPDATE bookings SET portal_passcode = $1 WHERE slug = $2', [
-    passcode,
-    slugValue,
-  ])
-  return passcode
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const passcode = unusedPasscode(taken)
+    taken.add(passcode)
+    const [, after] = await queryBatch<{ portal_passcode?: string }>([
+      {
+        sql: `UPDATE bookings SET portal_passcode = $1 WHERE slug = $2
+          AND COALESCE(portal_passcode, '') = ''
+          AND NOT EXISTS (SELECT 1 FROM bookings WHERE portal_passcode = $1)`,
+        params: [passcode, slugValue],
+      },
+      {
+        sql: 'SELECT portal_passcode FROM bookings WHERE slug = $1',
+        params: [slugValue],
+      },
+    ])
+    const landed = (after?.at(0)?.portal_passcode ?? '').trim().toUpperCase()
+    if (landed) return landed
+    // Nothing landed and the column is still empty: the candidate
+    // was taken by another booking between the snapshot and the
+    // write. Try a fresh candidate.
+  }
+  throw new Error('Could not make a passcode.')
 }
 
 export async function couplePortalForDesk(slugValue: string) {

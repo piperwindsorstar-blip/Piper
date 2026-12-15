@@ -25,6 +25,7 @@ import {
   lockRsvpFinalCount,
   requestRsvpSignIn,
   saveRsvpReplyEmail,
+  signOutRsvp,
   saveRsvpSetup,
   saveSongStatus,
   sendTestRsvpEmail,
@@ -143,6 +144,28 @@ function SignInLinkButton({ email }: { email: string }) {
   )
 }
 
+/** Signs this browser out of the RSVP, back to the sign-in page. */
+function SignOutButton() {
+  const signOut = useServerFn(signOutRsvp)
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="underline underline-offset-2 hover:text-[var(--pink-soft)]"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void signOut()
+          .then(() => router.navigate({ to: '/rsvp/sign-in' }))
+          .catch(() => setBusy(false))
+      }}
+    >
+      Sign out
+    </button>
+  )
+}
+
 export function ManageShell({
   data,
   children,
@@ -232,7 +255,8 @@ export function ManageShell({
                 Email yourself a fresh sign-in link
               </Link>
             )}
-            {' — no password, ever.'}
+            {' — no password, ever. '}
+            <SignOutButton />
           </footer>
         </div>
         <nav

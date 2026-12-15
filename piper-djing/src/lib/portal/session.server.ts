@@ -13,6 +13,15 @@ const COOKIE = 'piper_couple'
  * The couple cookie holds the plan's slug and a seal made from its passcode,
  * so it only opens after the passcode was typed, and a changed passcode ends
  * every open session.
+ *
+ * That coupling is DELIBERATE (recorded Dec 15, 2026): sessions are
+ * sealed with the portal passcode itself, so re-minting or rotating a
+ * passcode invalidates that couple's existing sessions. That is the
+ * point — if a passcode ever leaks, rotating it must kill every
+ * session it sealed, with no separate session store to sweep. The
+ * cost is the mirror image: nobody may rotate a passcode casually,
+ * because the couple's open browsers all land back on the gate.
+ * Revisit only if passcodes ever gain a life apart from sessions.
  */
 function seal(slug: string, passcode: string): string {
   return createHash('sha256')
