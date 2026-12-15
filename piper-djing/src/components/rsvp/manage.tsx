@@ -31,6 +31,14 @@ import {
   setRsvpTheme,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import { GuestPaste } from './guest-paste.tsx'
+import {
+  SIGN_IN_LINK_FAILED,
+  SIGN_IN_LINK_SENT,
+  SIGN_IN_LINK_START,
+  signInLinkOutcome,
+  signInLinkStep,
+  type SignInLinkStage,
+} from './sign-in-link.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
 import {
   CatererPrintDialog,
@@ -92,21 +100,46 @@ const SIDEBAR_MORE = LINKS.filter(
   (link) => !SIDEBAR_MAIN.some((main) => main.to === link.to),
 )
 
-/** Emails the signed-in couple a fresh sign-in link to their own address. */
+/**
+ * Emails the signed-in couple a fresh sign-in link to their own
+ * address. The state follows the call's RESULT (sign-in-link.ts):
+ * the old button flipped to "Link sent" on any answer at all,
+ * including the one that says the mail never went out.
+ */
 function SignInLinkButton({ email }: { email: string }) {
   const send = useServerFn(requestRsvpSignIn)
-  const [sent, setSent] = useState(false)
-  if (sent) return <span>Link sent — check your inbox.</span>
+  const [stage, setStage] = useState<SignInLinkStage>(SIGN_IN_LINK_START)
+  if (stage === 'sent') return <span>{SIGN_IN_LINK_SENT}</span>
   return (
-    <button
-      type="button"
-      className="underline underline-offset-2 hover:text-[var(--pink-soft)]"
-      onClick={() => {
-        void send({ data: { email } }).then(() => setSent(true))
-      }}
-    >
-      Email yourself a fresh sign-in link
-    </button>
+    <>
+      <button
+        type="button"
+        className="underline underline-offset-2 hover:text-[var(--pink-soft)]"
+        disabled={stage === 'sending'}
+        onClick={() => {
+          if (stage !== 'idle' && stage !== 'failed') return
+          setStage((current) => signInLinkStep(current, 'click'))
+          void send({ data: { email } })
+            .then((result) =>
+              setStage((current) =>
+                signInLinkStep(current, signInLinkOutcome(result)),
+              ),
+            )
+            .catch(() =>
+              setStage((current) =>
+                signInLinkStep(current, signInLinkOutcome(null)),
+              ),
+            )
+        }}
+      >
+        {stage === 'sending'
+          ? 'Sending…'
+          : 'Email yourself a fresh sign-in link'}
+      </button>
+      {stage === 'failed' ? (
+        <span role="status"> {SIGN_IN_LINK_FAILED}</span>
+      ) : null}
+    </>
   )
 }
 
