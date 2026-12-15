@@ -146,6 +146,46 @@ export async function listRsvps(): Promise<RsvpWedding[]> {
   })
 }
 
+/** The wedding a sign-in token belongs to, while it is still live. */
+async function rsvpSignInWedding(token: string): Promise<RsvpWedding | null> {
+  const clean = token.trim()
+  if (!clean) return null
+  const wedding = (await listRsvps()).find((item) => item.signInToken === clean)
+  if (!wedding) return null
+  if (Date.parse(wedding.signInExpires) < Date.now()) return null
+  return wedding
+}
+
+/**
+ * Looks at a sign-in link WITHOUT spending it: the slug when the link
+ * is live, null when it is spent, expired, or unknown. Opening the
+ * emailed link lands on a page first — mail scanners and link
+ * checkers fetch links on their own, and a fetch must never use up
+ * the couple's one-time sign-in. The real open (below) happens only
+ * when a person taps the button on the page the link lands on.
+ */
+export async function peekRsvpSignInToken(
+  token: string,
+): Promise<string | null> {
+  const wedding = await rsvpSignInWedding(token)
+  return wedding?.slug ?? null
+}
+
+/**
+ * Opens a sign-in link: the slug it belongs to, once. The token is
+ * cleared as it is spent, so a link can never be replayed.
+ */
+export async function openRsvpSignInToken(
+  token: string,
+): Promise<string | null> {
+  const wedding = await rsvpSignInWedding(token)
+  if (!wedding) return null
+  wedding.signInToken = ''
+  wedding.signInExpires = ''
+  await writeRsvp(wedding)
+  return wedding.slug
+}
+
 export async function deleteRsvp(slug: string): Promise<void> {
   await ensureRsvpDesk()
   await removeRsvpPhoto(slug)

@@ -10,6 +10,11 @@ import {
   portalHintSlug,
   requestPortalSignInLink,
 } from '../../lib/portal/portal.functions.ts'
+import {
+  PORTAL_SIGN_IN_LINK_NOTE,
+  PORTAL_SIGN_IN_LINK_OFFER,
+  PORTAL_SIGN_IN_LINK_SENT_LABEL,
+} from '../../lib/portal/signin-copy.ts'
 import { privateHead } from '../../lib/seo.ts'
 
 export const Route = createFileRoute('/portal')({
@@ -129,8 +134,7 @@ function PasscodeGate() {
         {hintSlug ? (
           <>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
-              I can email a one-time sign-in link to the address on your booking
-              instead. It works for 7 days.
+              {PORTAL_SIGN_IN_LINK_OFFER}
             </p>
             <button
               type="button"
@@ -144,11 +148,16 @@ function PasscodeGate() {
               }}
             >
               {linkState === 'sent'
-                ? 'Link sent — check your email'
+                ? PORTAL_SIGN_IN_LINK_SENT_LABEL
                 : linkState === 'sending'
                   ? 'Sending…'
                   : 'Email me a sign-in link instead'}
             </button>
+            {linkState === 'sent' ? (
+              <p className="mt-3 text-sm text-[var(--text-muted)]" role="status">
+                {PORTAL_SIGN_IN_LINK_NOTE}
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="mt-1 text-sm text-[var(--text-muted)]">

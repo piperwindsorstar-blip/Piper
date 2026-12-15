@@ -113,6 +113,8 @@ import {
   listCoupleQuestions,
   listRsvps,
   newToken,
+  openRsvpSignInToken,
+  peekRsvpSignInToken,
   quoteRsvpPrice,
   readRsvp,
   removeRsvpPhoto as dropRsvpPhoto,
@@ -788,21 +790,26 @@ export const requestRsvpSignIn = createServerFn({ method: 'POST' })
     return { ok: true as const }
   })
 
+/**
+ * Looks at an emailed sign-in link WITHOUT spending it. The link
+ * lands on a page with a Sign in button; mail scanners fetch links
+ * on their own, so the fetch that loads that page must not use the
+ * token up — only the button's POST (below) does.
+ */
+export const checkRsvpSignIn = createServerFn({ method: 'GET' })
+  .validator((data: { token?: string }) => ({ token: text(data.token, 80) }))
+  .handler(async ({ data }) => ({
+    ok: (await peekRsvpSignInToken(data.token)) !== null,
+  }))
+
+/** Opens an emailed sign-in link: spends the token, starts the session. */
 export const openRsvpSignIn = createServerFn({ method: 'POST' })
   .validator((data: { token?: string }) => ({ token: text(data.token, 80) }))
   .handler(async ({ data }) => {
-    if (!data.token) return { ok: false as const }
-    const wedding = (await listRsvps()).find(
-      (item) => item.signInToken === data.token,
-    )
-    if (!wedding) return { ok: false as const }
-    if (Date.parse(wedding.signInExpires) < Date.now())
-      return { ok: false as const }
-    wedding.signInToken = ''
-    wedding.signInExpires = ''
-    await writeRsvp(wedding)
-    rememberRsvpSlug(wedding.slug)
-    return { ok: true as const, slug: wedding.slug }
+    const slug = await openRsvpSignInToken(data.token)
+    if (!slug) return { ok: false as const }
+    rememberRsvpSlug(slug)
+    return { ok: true as const, slug }
   })
 
 /**

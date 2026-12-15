@@ -141,4 +141,27 @@ describe('portal sign-in link: peek does not spend, open spends once', () => {
     assert.equal(await peekCoupleSignInToken(''), null)
     assert.equal(await openCoupleSignInToken(''), null)
   })
+
+  it('issuing answers null for a stale hint, and a link for a live booking', async () => {
+    // A hint pointing at a booking that is gone (or never was): the
+    // request flow gets null, sends nothing, and the gate's wording
+    // stays conditional — it never promised an email.
+    assert.equal(await issueCoupleSignInToken('no-such-booking'), null)
+
+    // A booking with no email on it cannot be sent a link either.
+    insertBooking('link-no-email')
+    db.prepare('UPDATE bookings SET email = ? WHERE slug = ?').run(
+      '',
+      'link-no-email',
+    )
+    assert.equal(await issueCoupleSignInToken('link-no-email'), null)
+
+    // A live booking with an email: the link is issued to that
+    // address and nowhere else, and it peeks live.
+    insertBooking('link-live')
+    const issued = await issueCoupleSignInToken('link-live')
+    assert.ok(issued)
+    assert.equal(issued.email, 'link@example.com')
+    assert.equal(await peekCoupleSignInToken(issued.token), 'link-live')
+  })
 })
