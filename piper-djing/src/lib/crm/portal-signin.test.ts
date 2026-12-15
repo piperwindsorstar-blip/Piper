@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { after, describe, it } from 'node:test'
 import {
+  coupleByPasscode,
+  ensureCouplePasscode,
   issueCoupleSignInToken,
   openCoupleSignInToken,
   peekCoupleSignInToken,
 } from './store.server.ts'
+import { rememberCoupleSlug } from '../portal/session.server.ts'
 
 /**
  * The emailed portal sign-in link, against the live dialect (the
@@ -163,5 +167,97 @@ describe('portal sign-in link: peek does not spend, open spends once', () => {
     assert.ok(issued)
     assert.equal(issued.email, 'link@example.com')
     assert.equal(await peekCoupleSignInToken(issued.token), 'link-live')
+  })
+})
+
+/**
+ * The button's full call sequence, not just the token pair (live
+ * failure, Dec 15, 2026): the store tests above passed while the
+ * shipped flow rejected every fresh link. The spend succeeded; the
+ * session step after it — rememberCoupleSlug — threw, because its
+ * seal is made from the plan's passcode and a fresh booking has
+ * none: passcodes are minted lazily (the Desk portals list, letters
+ * that carry one), and a couple arriving by emailed link may never
+ * have triggered either. The handler read the throw as "link used
+ * or expired" — after the token was already spent, so the couple
+ * could not even retry.
+ *
+ * rememberCoupleSlug's cookie half (getRequest/setCookie) cannot
+ * run in this DOM-less suite — there is no request context — so the
+ * sequence below pins everything up to that wall: the passcode
+ * precondition the real session module checks first, exercised
+ * against the real store and the real session module.
+ */
+describe('portal sign-in link: the button sequence on a fresh booking', () => {
+  it('the incident: spend lands, then the session step throws on the missing passcode', async () => {
+    insertBooking('link-fresh-broken')
+    const issued = await issueCoupleSignInToken('link-fresh-broken')
+    assert.ok(issued)
+    assert.equal(
+      await peekCoupleSignInToken(issued.token),
+      'link-fresh-broken',
+    )
+    const slug = await openCoupleSignInToken(issued.token)
+    assert.equal(slug, 'link-fresh-broken')
+    // The handler's next step, verbatim — this is the throw the
+    // couple saw as "that link has been used or has expired".
+    await assert.rejects(
+      () => rememberCoupleSlug(slug as string),
+      /no passcode yet/,
+    )
+    // And the spent token gives them no way back in.
+    assert.equal(await peekCoupleSignInToken(issued.token), null)
+  })
+
+  it('the fixed sequence: ensure a passcode between the spend and the session', async () => {
+    insertBooking('link-fresh-fixed')
+    const issued = await issueCoupleSignInToken('link-fresh-fixed')
+    assert.ok(issued)
+    assert.equal(await peekCoupleSignInToken(issued.token), 'link-fresh-fixed')
+    assert.equal(await peekCoupleSignInToken(issued.token), 'link-fresh-fixed')
+    const slug = await openCoupleSignInToken(issued.token)
+    assert.equal(slug, 'link-fresh-fixed')
+
+    // The fix, in the handler's order: mint the passcode now.
+    const passcode = await ensureCouplePasscode(slug as string)
+    assert.ok(passcode.length > 0)
+    // Minted once: a second ensure hands back the same passcode,
+    // and it is a real one — the passcode gate accepts it.
+    assert.equal(await ensureCouplePasscode(slug as string), passcode)
+    assert.equal(await coupleByPasscode(passcode), 'link-fresh-fixed')
+
+    // The session step's own first check — the passcode — now
+    // passes. Anything it throws past this point in this suite is
+    // the missing request context (its cookie half), never the
+    // passcode error the couple hit live.
+    let thrown: unknown = null
+    try {
+      await rememberCoupleSlug(slug as string)
+    } catch (error) {
+      thrown = error
+    }
+    assert.ok(
+      !(thrown instanceof Error) || !/no passcode yet/.test(thrown.message),
+      `rememberCoupleSlug still failed on the passcode: ${String(thrown)}`,
+    )
+  })
+
+  it('the handler is wired to ensure the passcode before remembering the slug', () => {
+    const source = readFileSync(
+      new URL('../portal/portal.functions.ts', import.meta.url),
+      'utf8',
+    )
+    const handler = source.slice(
+      source.indexOf('export const openPortalSignInLink'),
+      source.indexOf('export const openPortalPasscode'),
+    )
+    const ensureAt = handler.indexOf('await ensureCouplePasscode(slug)')
+    const rememberAt = handler.indexOf('await rememberCoupleSlug(slug)')
+    assert.ok(ensureAt !== -1, 'openPortalSignInLink never ensures a passcode')
+    assert.ok(rememberAt !== -1, 'openPortalSignInLink never starts the session')
+    assert.ok(
+      ensureAt < rememberAt,
+      'the passcode must exist before the session seal is made from it',
+    )
   })
 })

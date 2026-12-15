@@ -9,6 +9,7 @@ import {
   coupleBySlug,
   disableCoupleShare,
   enableCoupleShare,
+  ensureCouplePasscode,
   issueCoupleSignInToken,
   lockCouplePlan,
   openCoupleSignInToken,
@@ -126,6 +127,13 @@ export const openPortalSignInLink = createServerFn({ method: 'POST' })
     const slug = await openCoupleSignInToken(data.token)
     if (!slug) return { ok: false as const }
     try {
+      // The session seal is made from the plan's passcode, and a plan
+      // whose couple arrives by emailed link may not have one yet —
+      // passcodes are otherwise minted lazily (the Desk portals list,
+      // letters that carry one). Without this, rememberCoupleSlug
+      // throws AFTER the token is spent, and the couple is told their
+      // fresh link "has been used or has expired" (live, Dec 15, 2026).
+      await ensureCouplePasscode(slug)
       await rememberCoupleSlug(slug)
       return { ok: true as const }
     } catch {
