@@ -1,5 +1,6 @@
 import { entryHasSong, momentFilled, momentKind } from '../crm/planning.ts'
 import type { Planning, TimelineRow } from '../crm/planning.ts'
+import { playlistLabels } from './playlists.ts'
 import {
   INQUIRY_QUESTION_IDS,
   SECTION_ORDER,
@@ -90,7 +91,12 @@ export function extrasProgress(
   master: MasterMap = {},
   ceremonyOnly = false,
 ): { answered: number; total: number } {
-  const extras = visibleQuestions(planning, section, master, ceremonyOnly).filter(isOptional)
+  const extras = visibleQuestions(
+    planning,
+    section,
+    master,
+    ceremonyOnly,
+  ).filter(isOptional)
   return {
     answered: extras.filter((question) => questionAnswered(planning, question))
       .length,
@@ -260,6 +266,9 @@ export function railSummary(planning: Planning, question: Question): string {
       .filter(Boolean)
       .slice(0, 2)
       .join(', ')
+  }
+  if (question.id === 'playlists') {
+    return playlistLabels(planning).slice(0, 2).join(', ')
   }
   if (question.timelineIndex !== undefined)
     return momentLabel(planning, question.timelineIndex)

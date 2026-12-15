@@ -1,10 +1,6 @@
-import {
-  MOMENTS,
-  TIMELINE,
-  dayChapters,
-  momentKind,
-} from '../crm/planning.ts'
+import { MOMENTS, TIMELINE, dayChapters, momentKind } from '../crm/planning.ts'
 import type { Planning, SongItem } from '../crm/planning.ts'
+import { playlistsText } from './playlists.ts'
 
 export type SectionId = 'details' | 'music' | 'timeline'
 
@@ -365,26 +361,14 @@ const MUSIC_QUESTIONS: Question[] = [
     rail: 'Do not play',
   },
   {
-    id: 'playlistLinks',
+    id: 'playlists',
     section: 'music',
     subsection: 'Playlists',
     group: 'Playlists',
     type: 'textarea',
-    label: 'Playlist links',
-    helper:
-      "Playlists you've made for parts of the day — dinner, dancing, the whole night.",
-    rail: 'Playlist links',
-  },
-  {
-    id: 'specialPlaylists',
-    section: 'music',
-    subsection: 'Playlists',
-    group: 'Playlists',
-    type: 'textarea',
-    label: 'Any special playlists?',
-    helper:
-      'Playlists for one moment or one crowd — a cultural set, a family favourites list.',
-    rail: 'Special playlists',
+    label: 'Playlists',
+    helper: 'One link for each part of the day — plus room for special ones.',
+    rail: 'Playlists',
   },
   {
     id: 'anniversaryPlaylist',
@@ -452,13 +436,15 @@ export const OPTIONAL_QUESTIONS = new Set([
   'uplightColours',
   'requests',
   'dedications',
-  'playlistLinks',
+  'playlists',
   'anniversaryPlaylist',
   // Retired playlist boxes: no longer asked, still never counted.
+  // Their fields live on as the combined Playlists question's storage.
   'preCeremony',
   'cocktail',
   'dinner',
   'dance',
+  'playlistLinks',
   'specialPlaylists',
 ])
 
@@ -473,8 +459,9 @@ export function isOptional(question: Pick<Question, 'id'>): boolean {
  * would introduce at the reception, and uplight colours. Everything
  * else stays — the basics, the venue and ceremony address, the
  * wedding party, setup logistics, the all-day lists (must play /
- * never play), playlist links, special playlists and the anniversary
- * keepsake all cover
+ * never play), the one Playlists question (its pre-ceremony preset
+ * is ceremony music; the rest covers the whole day) and the
+ * anniversary keepsake all cover
  * the ceremony or the whole day. The MC question stays too: it is the
  * closest call (the ceremony package itself has no MC — the officiant
  * conducts), but an MC can still make ceremony announcements, and
@@ -666,6 +653,11 @@ export function textValue(planning: Planning, id: string): string {
       return planning.hasPlanner
     case 'receptionSame':
       return receptionPlaceAnswer(planning)
+    case 'playlists':
+      // The combined question's value is the folded model: presets
+      // and Special rows together, so a link in any of the stored
+      // fields marks the one question answered.
+      return playlistsText(planning)
     case 'playlistLinks':
       return planning.playlistLinks
     case 'anniversaryPlaylist':

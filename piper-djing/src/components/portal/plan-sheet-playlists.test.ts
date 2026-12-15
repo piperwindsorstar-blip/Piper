@@ -3,15 +3,16 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 /**
- * Martin's ruling (Dec 15, 2026): on the plan sheet, every playlist
- * gets its own line. The four named playlists used to share one line
- * joined by " · " (they only stacked on paper, via a print rule),
- * and the special-playlists and playlist-links boxes printed as one
- * run-on paragraph even when the couple had typed one playlist per
- * line. PlanSheet is shared by the couple page, the planner share
- * view and the Desk plan sheet, so these pins hold all of them.
+ * Martin's rulings (Dec 15, 2026): on the plan sheet, every playlist
+ * gets its own line — and the sheet renders the five groups of the
+ * one Playlists question (Pre-ceremony, Cocktail, Dinner, Dance,
+ * Special) from the same combined playlistModel the portal editor
+ * folds, so the sheet and the question can never disagree and no
+ * playlist ever prints twice. PlanSheet is shared by the couple
+ * page, the planner share view and the Desk plan sheet, so these
+ * pins hold all of them.
  */
-describe('plan sheet playlists, one per line', () => {
+describe('plan sheet playlists: the combined model, one per line', () => {
   const source = readFileSync(
     new URL('./plan-sheet.tsx', import.meta.url),
     'utf8',
@@ -29,37 +30,30 @@ describe('plan sheet playlists, one per line', () => {
     )
   })
 
-  it('renders each named playlist as its own list item, in order', () => {
-    const items = songs.match(/<li className="plan-playlist-item">/g) ?? []
-    assert.equal(items.length, 4)
-    const labels = ['Pre-ceremony', 'Cocktail', 'Dinner', 'Dance']
-    const positions = labels.map((label) => songs.indexOf(`label="${label}"`))
-    assert.ok(
-      positions.every((position) => position >= 0),
-      'all four named playlists render',
-    )
-    assert.deepEqual(
-      [...positions].sort((a, b) => a - b),
-      positions,
-      'named playlists keep their order',
+  it('renders the presets from the shared model, in order', () => {
+    assert.ok(source.includes('playlistModel(planning)'))
+    assert.ok(songs.includes('PLAYLIST_PRESETS.map'))
+    assert.ok(songs.includes('playlistGroups.presets[field]'))
+    assert.equal(
+      songs.match(/<li key={field} className="plan-playlist-item">/g)?.length,
+      1,
+      'one list item per preset, mapped from the shared preset list',
     )
   })
 
-  it('renders the special playlists and playlist links line by line', () => {
-    assert.ok(source.includes('playlistLines(planning.specialPlaylists)'))
-    assert.ok(source.includes('playlistLines(planning.playlistLinks)'))
-    assert.ok(
-      songs.includes('specialPlaylistLines.map'),
-      'special playlists map line entries to their own elements',
-    )
-    assert.ok(
-      songs.includes('playlistLinkLines.map'),
-      'playlist links map line entries to their own elements',
-    )
+  it('renders the Special group line by line, under its own lead-in', () => {
+    assert.ok(songs.includes('<p>Special:</p>'))
+    assert.ok(songs.includes('playlistGroups.special.map'))
+    assert.ok(songs.includes('playlistRowText(row)'))
   })
 
-  it('keeps the same lead-in labels as before', () => {
+  it('the folded legacy box no longer renders as its own block', () => {
+    assert.ok(!songs.includes('<p>Playlist links:</p>'))
+    assert.ok(!songs.includes('playlistLines(planning.playlistLinks)'))
+    assert.ok(!songs.includes('playlistLines(planning.specialPlaylists)'))
+  })
+
+  it('keeps the Playlists lead-in label', () => {
     assert.ok(songs.includes('<p>Playlists:</p>'))
-    assert.ok(songs.includes('<p>Playlist links:</p>'))
   })
 })

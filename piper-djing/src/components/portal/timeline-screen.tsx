@@ -615,7 +615,7 @@ function AnchorRow({ row, index }: { row: TimelineRow; index: number }) {
             // stays a plain input: the chip on a marker is for typing.)
             <Link
               to="/portal/music"
-              search={{ q: 'playlistLinks' }}
+              search={{ q: 'playlists' }}
               className="font-bold text-[var(--gold)] underline"
             >
               {row.activity}

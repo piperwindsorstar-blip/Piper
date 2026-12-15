@@ -65,6 +65,14 @@ type PortalState = {
   /** Reload past the conflict, standing down the leave-warning first. */
   reloadForLatest: () => void
   editText: (id: string, value: string) => void
+  /**
+   * Several text fields in one touch, for an editor whose answer
+   * lives in more than one stored field (the Playlists question:
+   * four preset fields, the special rows, and the legacy box it
+   * clears). One touch means one save carries the whole change —
+   * the fields can never be seen half-moved.
+   */
+  editTexts: (patch: Record<string, string>) => void
   editChips: (chips: string[]) => void
   editTimeline: (index: number, patch: Partial<TimelineRow>) => void
   reorderTimeline: (section: string, fromId: string, toId: string) => void
@@ -327,6 +335,29 @@ export function PortalProvider({
             fromInquiry: planning.fromInquiry.filter((field) => field !== id),
           },
           [id],
+        ),
+      )
+    },
+    editTexts: (patch) => {
+      const next: Planning = { ...planning }
+      const ids: string[] = []
+      const writable = next as Record<string, unknown>
+      for (const [id, text] of Object.entries(patch)) {
+        if (!(id in planning)) continue
+        if (typeof planning[id as keyof Planning] !== 'string') continue
+        writable[id] = text
+        ids.push(id)
+      }
+      if (ids.length === 0) return
+      touch(
+        stamp(
+          {
+            ...next,
+            fromInquiry: planning.fromInquiry.filter(
+              (field) => !ids.includes(field),
+            ),
+          },
+          ids,
         ),
       )
     },

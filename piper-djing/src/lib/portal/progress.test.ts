@@ -58,8 +58,7 @@ describe('portal progress', () => {
         'dedications',
         'mustPlay',
         'doNotPlay',
-        'playlistLinks',
-        'specialPlaylists',
+        'playlists',
         'anniversaryPlaylist',
       ],
     )
@@ -129,10 +128,13 @@ describe('portal progress', () => {
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
     // Nice-to-haves a blank plan can see: requests, dedications, the
-    // two playlist boxes and the anniversary playlist. The planner email
-    // waits behind its Yes/No gate and the uplight colours behind a
-    // booking with uplights.
-    assert.equal(extras.total, 5)
+    // one Playlists question and the anniversary playlist. The planner
+    // email waits behind its Yes/No gate and the uplight colours
+    // behind a booking with uplights. (Was 5 until Dec 15, 2026, when
+    // the two playlist boxes merged into the one Playlists question —
+    // the denominator drops by one because there is one question now,
+    // not two.)
+    assert.equal(extras.total, 4)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
     // 19 detail questions, minus the three a blank plan cannot see (the
@@ -228,32 +230,30 @@ describe('portal clean-up', () => {
     assert.equal(questionAnswered(chosen, byId(chosen, 'receptionSame')!), true)
   })
 
-  it('keeps playlist links out of the essentials count', () => {
+  it('keeps the one Playlists question out of the essentials count', () => {
+    // The two playlist boxes merged into one question (Dec 15, 2026),
+    // inheriting playlistLinks' optional classification: an answer in
+    // any of its stored fields marks the ONE question answered, and
+    // it counts once among the nice-to-haves however much is filled.
     const base = blankPlanning(seed)
-    const links = byId(base, 'playlistLinks')
-    assert.ok(links)
+    const playlists = byId(base, 'playlists')
+    assert.ok(playlists)
     const before = overallProgress(base)
-    const filled = { ...base, playlistLinks: 'https://open.spotify.com/x' }
-    assert.equal(questionAnswered(filled, links), true)
-    assert.equal(overallProgress(filled).answered, before.answered)
-    assert.equal(overallProgress(filled).total, before.total)
-    assert.equal(extrasProgress(filled).answered, 1)
-  })
-
-  it('keeps special playlists out of the essentials count too', () => {
-    const base = blankPlanning(seed)
-    const special = byId(base, 'specialPlaylists')
-    assert.ok(special)
-    const before = overallProgress(base)
-    const filled = {
+    const viaLinks = { ...base, playlistLinks: 'https://open.spotify.com/x' }
+    assert.equal(questionAnswered(viaLinks, playlists), true)
+    assert.equal(overallProgress(viaLinks).answered, before.answered)
+    assert.equal(overallProgress(viaLinks).total, before.total)
+    assert.equal(extrasProgress(viaLinks).answered, 1)
+    const viaSpecial = {
       ...base,
       specialPlaylists:
         'Persian list: https://music.youtube.com/playlist?list=x',
     }
-    assert.equal(questionAnswered(filled, special), true)
-    assert.equal(overallProgress(filled).answered, before.answered)
-    assert.equal(overallProgress(filled).total, before.total)
-    assert.equal(extrasProgress(filled).answered, 1)
+    assert.equal(questionAnswered(viaSpecial, playlists), true)
+    const viaPreset = { ...base, dinner: 'https://open.spotify.com/x' }
+    assert.equal(questionAnswered(viaPreset, playlists), true)
+    const allFilled = { ...viaLinks, ...viaSpecial, ...viaPreset }
+    assert.equal(extrasProgress(allFilled).answered, 1)
   })
 
   it('parses the new fields and drops anything off-list', () => {

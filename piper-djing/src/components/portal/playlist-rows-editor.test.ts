@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 /**
- * Martin's ruling (Dec 15, 2026): the playlist questions collect one
- * row per playlist — the separations are built into the question,
- * not left to a couple pressing Enter in a free-text box. These pins
- * hold the wiring: both playlist questions render the row editor,
- * and the editor saves through the same editText line-based storage
- * the textarea used.
+ * Martin's simplification (Dec 15, 2026): ONE Playlists question —
+ * preset rows for Pre-ceremony, Cocktail, Dinner and Dance, plus a
+ * Special group couples can add to. These pins hold the wiring: the
+ * question routes to the combined editor, the editor works through
+ * the shared playlistModel (the same fold the plan sheet renders),
+ * a save writes the canonical fields in one editTexts touch, and
+ * every text input keeps the clipboard paste wiring.
  */
-describe('playlist questions render as structured rows', () => {
+describe('the one Playlists question renders the combined editor', () => {
   const controls = readFileSync(
     new URL('./question-controls.tsx', import.meta.url),
     'utf8',
@@ -24,58 +25,55 @@ describe('playlist questions render as structured rows', () => {
     'utf8',
   )
 
-  it('both playlist questions route to the row editor', () => {
-    assert.ok(
-      controls.includes(
-        "question.id === 'playlistLinks' || question.id === 'specialPlaylists'",
-      ),
-    )
-    assert.ok(controls.includes('<PlaylistRows'))
+  it('the Playlists question routes to the combined editor', () => {
+    assert.ok(controls.includes("question.id === 'playlists'"))
+    assert.ok(controls.includes('<PlaylistsEditor'))
+    assert.ok(!controls.includes("question.id === 'playlistLinks'"))
+    assert.ok(!controls.includes("question.id === 'specialPlaylists'"))
   })
 
-  it('the editor reads and writes the stored line-based text', () => {
-    assert.ok(editor.includes('parsePlaylistRows(stored)'))
-    assert.ok(editor.includes('serializePlaylistRows(next)'))
-    assert.ok(editor.includes('editText(question.id, text)'))
+  it('the editor reads the combined model and writes the canonical fields in one touch', () => {
+    assert.ok(editor.includes('playlistModel(planning)'))
+    assert.ok(editor.includes('playlistFields(next)'))
+    assert.ok(editor.includes('editTexts(fields)'))
   })
 
-  it('a paste carrying line breaks is split into rows at edit time', () => {
-    assert.ok(editor.includes('expandRowLines(row)'))
+  it('the presets render from the shared preset list, with fixed labels', () => {
+    assert.ok(editor.includes('PLAYLIST_PRESETS.map'))
+    assert.ok(editor.includes('model.presets[field]'))
   })
 
-  it('a multi-line paste is intercepted at the clipboard on all three fields', () => {
+  it('the Special group is headed and its rows can be added and removed', () => {
+    assert.ok(editor.includes('>Special</p>'))
+    assert.ok(editor.includes('Add a playlist'))
+    assert.ok(editor.includes('Remove'))
+    assert.ok(editor.includes("defaultSeparator('specialPlaylists')"))
+  })
+
+  it('a multi-line paste is intercepted at the clipboard on the preset and Special fields alike', () => {
     // The fields are single-line inputs, which strip line breaks out
-    // of pasted text before the page sees it — so the paste has to be
-    // read off the clipboard itself, on the label, link and text
-    // inputs alike, and run through applyPaste.
-    assert.equal(editor.match(/onPaste=/g)?.length, 3)
+    // of pasted text before the page sees it — so the paste is read
+    // off the clipboard itself: into Special rows through applyPaste,
+    // into a preset through pasteIntoPreset.
     assert.ok(editor.includes("event.clipboardData.getData('text')"))
     assert.ok(editor.includes('event.preventDefault()'))
     assert.ok(editor.includes('applyPaste(row, field, text)'))
-    const flat = editor.replace(/\s+/g, '')
-    for (const field of ['label', 'link', 'text']) {
-      assert.ok(
-        flat.includes(`pasteText(index,'${field}',`),
-        `the paste handler is wired for the ${field} field`,
-      )
-    }
+    assert.ok(editor.includes('pasteIntoPreset(model, field, text)'))
+    assert.ok(editor.includes('expandRowLines(row)'))
   })
 
-  it('rows can be added and removed', () => {
-    assert.ok(editor.includes('Add a playlist'))
-    assert.ok(editor.includes('Remove'))
-    assert.ok(editor.includes('defaultSeparator(question.id)'))
-  })
-
-  it('the special playlists question is asked in the Playlists group', () => {
-    const at = questions.indexOf("id: 'specialPlaylists'")
-    assert.ok(at >= 0, 'the question exists')
+  it('the two retired boxes exist as storage only, never as questions', () => {
+    assert.ok(!questions.includes("id: 'playlistLinks'"))
+    assert.ok(!questions.includes("id: 'specialPlaylists'"))
+    const at = questions.indexOf("id: 'playlists'")
+    assert.ok(at >= 0, 'the combined question exists')
     const block = questions.slice(at, at + 400)
     assert.ok(block.includes("group: 'Playlists'"))
-    assert.ok(block.includes("label: 'Any special playlists?'"))
+    assert.ok(block.includes("label: 'Playlists'"))
     assert.ok(
-      questions.indexOf("id: 'playlistLinks'") < at,
-      'special playlists follow playlist links, as they did before',
+      block.includes(
+        'One link for each part of the day — plus room for special ones.',
+      ),
     )
   })
 })

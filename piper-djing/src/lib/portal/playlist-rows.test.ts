@@ -476,21 +476,27 @@ describe('playlist rows: spotify URIs and scheme-less links', () => {
   })
 })
 
-describe('playlist questions: the helper lines draw the distinction', () => {
+describe('the one Playlists question: a single helper line', () => {
   const helper = (id: string) =>
     QUESTIONS.find((question) => question.id === id)?.helper ?? ''
 
-  it('playlist links are for parts of the day', () => {
+  it('the merged question carries one helper covering presets and specials', () => {
+    // The two boxes merged (Martin's simplification, Dec 15, 2026),
+    // so the two helper lines became one.
     assert.equal(
-      helper('playlistLinks'),
-      "Playlists you've made for parts of the day — dinner, dancing, the whole night.",
+      helper('playlists'),
+      'One link for each part of the day — plus room for special ones.',
     )
   })
 
-  it('special playlists are for one moment or one crowd', () => {
+  it('the retired boxes are no longer questions', () => {
     assert.equal(
-      helper('specialPlaylists'),
-      'Playlists for one moment or one crowd — a cultural set, a family favourites list.',
+      QUESTIONS.some((question) => question.id === 'playlistLinks'),
+      false,
+    )
+    assert.equal(
+      QUESTIONS.some((question) => question.id === 'specialPlaylists'),
+      false,
     )
   })
 })

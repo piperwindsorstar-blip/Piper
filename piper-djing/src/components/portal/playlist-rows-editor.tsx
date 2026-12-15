@@ -1,89 +1,128 @@
 import { useEffect, useRef, useState } from 'react'
-import { textValue } from '../../lib/portal/questions.ts'
-import type { Question } from '../../lib/portal/questions.ts'
 import {
   applyPaste,
   defaultSeparator,
   expandRowLines,
-  parsePlaylistRows,
-  serializePlaylistRows,
 } from '../../lib/portal/playlist-rows.ts'
 import type {
   PlaylistField,
   PlaylistRow,
 } from '../../lib/portal/playlist-rows.ts'
+import {
+  PLAYLIST_PRESETS,
+  pasteIntoPreset,
+  playlistFields,
+  playlistModel,
+  playlistSource,
+} from '../../lib/portal/playlists.ts'
+import type {
+  PlaylistModel,
+  PlaylistPresetField,
+} from '../../lib/portal/playlists.ts'
 import { usePortal } from './portal-state.tsx'
 
 /**
- * The playlist questions as one row per playlist instead of a
- * free-text box (Martin's ruling, Dec 15, 2026). A row is a label and
- * a link, or a single line for the playlists that were written that
- * way. Rows save back to the same line-based text the plan sheet
- * splits on — storage never changes shape.
+ * The one Playlists question (Martin's simplification, Dec 15, 2026):
+ * four preset rows with fixed labels — Pre-ceremony, Cocktail,
+ * Dinner, Dance — each holding one link, plus a Special group of
+ * label + link rows a couple can add to freely. It reads and writes
+ * through the combined playlistModel, the same fold the plan sheet
+ * renders, and a save writes the canonical fields in one touch: the
+ * presets to their fields, the Special rows to specialPlaylists,
+ * and the legacy playlistLinks box cleared — absorbed, never
+ * dropped, never counted twice.
  */
-export function PlaylistRows({
-  question,
-  disabled,
-}: {
-  question: Question
-  disabled: boolean
-}) {
-  const { planning, editText } = usePortal()
-  const stored = textValue(planning, question.id)
-  const [rows, setRows] = useState<PlaylistRow[]>(() =>
-    parsePlaylistRows(stored),
+export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
+  const { planning, editTexts } = usePortal()
+  const signature = JSON.stringify(playlistSource(planning))
+  const [model, setModel] = useState<PlaylistModel>(() =>
+    playlistModel(planning),
   )
-  // The text this editor last wrote. A different stored value means
-  // someone else (the other partner, the Desk) changed it: re-read.
-  const written = useRef(stored)
+  // The stored values this editor last wrote. A different signature
+  // means someone else (the other partner, the Desk) changed them:
+  // re-read the model from the plan.
+  const written = useRef(signature)
   useEffect(() => {
-    if (stored === written.current) return
-    written.current = stored
-    setRows(parsePlaylistRows(stored))
-  }, [stored])
+    if (signature === written.current) return
+    written.current = signature
+    setModel(playlistModel(planning))
+  }, [signature, planning])
 
-  function commit(next: PlaylistRow[]) {
-    setRows(next)
-    const text = serializePlaylistRows(next)
-    written.current = text
-    editText(question.id, text)
+  function commit(next: PlaylistModel) {
+    setModel(next)
+    const fields = playlistFields(next)
+    written.current = JSON.stringify(fields)
+    editTexts(fields)
   }
 
-  function update(index: number, row: PlaylistRow) {
-    // A paste carrying line breaks becomes one row per line, right
-    // here — never a field that secretly holds two playlists.
-    commit([
-      ...rows.slice(0, index),
-      ...expandRowLines(row),
-      ...rows.slice(index + 1),
-    ])
+  function setPreset(field: PlaylistPresetField, value: string) {
+    commit({ ...model, presets: { ...model.presets, [field]: value } })
   }
 
   // These fields are single-line inputs, and a single-line input
   // strips the line breaks out of pasted text before the page sees
-  // the value — a real multi-line paste would arrive glued and the
-  // split in update() would never run. So a paste is read from the
-  // clipboard directly: one carrying line breaks is intercepted and
-  // split into rows here; one without falls through to the ordinary
-  // paste, exactly as before. Returns whether it intercepted.
-  function pasteText(index: number, field: PlaylistField, text: string) {
+  // the value — so a paste carrying line breaks is read from the
+  // clipboard itself and split here; one without falls through to
+  // the ordinary paste, exactly as before. Returns whether it
+  // intercepted.
+  function pastePreset(field: PlaylistPresetField, text: string) {
     if (!/[\r\n]/.test(text)) return false
-    const row = rows[index]
+    commit(pasteIntoPreset(model, field, text))
+    return true
+  }
+
+  function commitSpecial(next: PlaylistRow[]) {
+    commit({ ...model, special: next })
+  }
+
+  function updateSpecial(index: number, row: PlaylistRow) {
+    // A paste carrying line breaks becomes one row per line, right
+    // here — never a field that secretly holds two playlists.
+    commitSpecial([
+      ...model.special.slice(0, index),
+      ...expandRowLines(row),
+      ...model.special.slice(index + 1),
+    ])
+  }
+
+  function pasteSpecial(index: number, field: PlaylistField, text: string) {
+    if (!/[\r\n]/.test(text)) return false
+    const row = model.special[index]
     if (!row) return false
-    commit([
-      ...rows.slice(0, index),
+    commitSpecial([
+      ...model.special.slice(0, index),
       ...applyPaste(row, field, text),
-      ...rows.slice(index + 1),
+      ...model.special.slice(index + 1),
     ])
     return true
   }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      {rows.length === 0 ? (
-        <p className="text-sm text-[var(--text-muted)]">No playlists yet.</p>
+      {PLAYLIST_PRESETS.map(({ field, label }) => (
+        <article key={field} className="rounded-[18px] bg-[var(--field)] p-4">
+          <p className="font-bold">{label}</p>
+          <input
+            className="mt-1 w-full bg-transparent text-sm text-[var(--text-muted)] outline-none"
+            aria-label={`${label} playlist link`}
+            value={model.presets[field]}
+            disabled={disabled}
+            placeholder="Link"
+            onChange={(event) => setPreset(field, event.target.value)}
+            onPaste={(event) => {
+              if (pastePreset(field, event.clipboardData.getData('text')))
+                event.preventDefault()
+            }}
+          />
+        </article>
+      ))}
+      <p className="mt-2 font-bold">Special</p>
+      {model.special.length === 0 ? (
+        <p className="text-sm text-[var(--text-muted)]">
+          No special playlists yet.
+        </p>
       ) : null}
-      {rows.map((row, index) => (
+      {model.special.map((row, index) => (
         <article key={index} className="rounded-[18px] bg-[var(--field)] p-4">
           <div className="flex items-start gap-3">
             <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-[var(--pink)] text-sm font-bold text-[#0d0d0d]">
@@ -94,16 +133,19 @@ export function PlaylistRows({
                 <>
                   <input
                     className="w-full bg-transparent font-bold outline-none"
-                    aria-label={`Playlist ${index + 1} label`}
+                    aria-label={`Special playlist ${index + 1} label`}
                     value={row.label}
                     disabled={disabled}
                     placeholder="Label"
                     onChange={(event) =>
-                      update(index, { ...row, label: event.target.value })
+                      updateSpecial(index, {
+                        ...row,
+                        label: event.target.value,
+                      })
                     }
                     onPaste={(event) => {
                       if (
-                        pasteText(
+                        pasteSpecial(
                           index,
                           'label',
                           event.clipboardData.getData('text'),
@@ -114,16 +156,19 @@ export function PlaylistRows({
                   />
                   <input
                     className="mt-1 w-full bg-transparent text-sm text-[var(--text-muted)] outline-none"
-                    aria-label={`Playlist ${index + 1} link`}
+                    aria-label={`Special playlist ${index + 1} link`}
                     value={row.link}
                     disabled={disabled}
                     placeholder="Link"
                     onChange={(event) =>
-                      update(index, { ...row, link: event.target.value })
+                      updateSpecial(index, {
+                        ...row,
+                        link: event.target.value,
+                      })
                     }
                     onPaste={(event) => {
                       if (
-                        pasteText(
+                        pasteSpecial(
                           index,
                           'link',
                           event.clipboardData.getData('text'),
@@ -136,16 +181,19 @@ export function PlaylistRows({
               ) : (
                 <input
                   className="w-full bg-transparent font-bold outline-none"
-                  aria-label={`Playlist ${index + 1}`}
+                  aria-label={`Special playlist ${index + 1}`}
                   value={row.text}
                   disabled={disabled}
                   placeholder="Playlist"
                   onChange={(event) =>
-                    update(index, { ...row, text: event.target.value })
+                    updateSpecial(index, {
+                      ...row,
+                      text: event.target.value,
+                    })
                   }
                   onPaste={(event) => {
                     if (
-                      pasteText(
+                      pasteSpecial(
                         index,
                         'text',
                         event.clipboardData.getData('text'),
@@ -162,9 +210,11 @@ export function PlaylistRows({
               <button
                 type="button"
                 className="min-h-11 text-sm text-[var(--text-muted)] underline"
-                aria-label={`Remove playlist ${index + 1}`}
+                aria-label={`Remove special playlist ${index + 1}`}
                 onClick={() =>
-                  commit(rows.filter((_, rowIndex) => rowIndex !== index))
+                  commitSpecial(
+                    model.special.filter((_, rowIndex) => rowIndex !== index),
+                  )
                 }
               >
                 Remove
@@ -178,13 +228,13 @@ export function PlaylistRows({
           type="button"
           className="min-h-11 text-left text-sm text-[var(--text-muted)] underline"
           onClick={() =>
-            commit([
-              ...rows,
+            commitSpecial([
+              ...model.special,
               {
                 kind: 'link',
                 label: '',
                 link: '',
-                sep: defaultSeparator(question.id),
+                sep: defaultSeparator('specialPlaylists'),
               },
             ])
           }

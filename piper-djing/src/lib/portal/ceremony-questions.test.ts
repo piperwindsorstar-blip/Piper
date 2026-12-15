@@ -44,19 +44,21 @@ const CEREMONY_KEPT_QUESTIONS = [
   'boothSpace',
   'outside',
   'requests',
-  // Music: the vibe, the all-day lists, links, the anniversary keepsake.
+  // Music: the vibe, the all-day lists, the one Playlists question
+  // (kept for The Aisle — its pre-ceremony preset is ceremony music),
+  // the anniversary keepsake.
   'genres',
   'mustPlay',
   'doNotPlay',
-  'playlistLinks',
-  'specialPlaylists',
+  'playlists',
   'anniversaryPlaylist',
 ]
 
 describe('ceremony-only Details and Music filtering', () => {
   it('classifies every Details and Music question exactly once', () => {
     const ids = QUESTIONS.filter(
-      (question) => question.section === 'details' || question.section === 'music',
+      (question) =>
+        question.section === 'details' || question.section === 'music',
     ).map((question) => question.id)
     assert.ok(ids.length > 0)
     for (const id of ids) {
@@ -67,10 +69,13 @@ describe('ceremony-only Details and Music filtering', () => {
         `${id} must be classified exactly once (hidden or kept)`,
       )
     }
-    assert.deepEqual(
-      [...CEREMONY_HIDDEN_QUESTIONS].sort(),
-      ['dedications', 'guestRequests', 'receptionAddress', 'receptionSame', 'uplightColours'],
-    )
+    assert.deepEqual([...CEREMONY_HIDDEN_QUESTIONS].sort(), [
+      'dedications',
+      'guestRequests',
+      'receptionAddress',
+      'receptionSame',
+      'uplightColours',
+    ])
   })
 
   it('a ceremony couple is never built the hidden questions', () => {

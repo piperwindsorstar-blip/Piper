@@ -3,7 +3,7 @@ import type { SongItem } from '../../lib/crm/planning.ts'
 import { isYesNo, textValue, yesNoAnswer } from '../../lib/portal/questions.ts'
 import type { Question } from '../../lib/portal/questions.ts'
 import { MomentEditor } from './moment-editors.tsx'
-import { PlaylistRows } from './playlist-rows-editor.tsx'
+import { PlaylistsEditor } from './playlist-rows-editor.tsx'
 import { usePortal } from './portal-state.tsx'
 import { Platform, SongSearch } from './song-pick.tsx'
 
@@ -24,11 +24,11 @@ export function QuestionControl({ question }: { question: Question }) {
       />
     )
   }
-  if (question.id === 'playlistLinks' || question.id === 'specialPlaylists') {
-    // Playlists are one row per playlist, not a free-text box
-    // (Martin's ruling, Dec 15, 2026); the rows save back to the
-    // same line-based text the textarea used to hold.
-    return <PlaylistRows question={question} disabled={disabled} />
+  if (question.id === 'playlists') {
+    // The one Playlists question (Martin's simplification, Dec 15,
+    // 2026): preset rows for the parts of the day plus a Special
+    // group — never a free-text box.
+    return <PlaylistsEditor disabled={disabled} />
   }
   if (question.type === 'textarea' || question.id === 'receptionAddress') {
     return <Lines question={question} disabled={disabled} />

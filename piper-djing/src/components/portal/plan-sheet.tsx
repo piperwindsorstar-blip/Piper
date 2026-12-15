@@ -7,9 +7,10 @@ import {
   songsOf,
 } from '../../lib/portal/questions.ts'
 import { pairNames } from '../../lib/crm/names.ts'
+import { PLAYLIST_PRESETS, playlistModel } from '../../lib/portal/playlists.ts'
+import { playlistRowText } from '../../lib/portal/playlist-rows.ts'
 import {
   momentLines,
-  playlistLines,
   safeHref,
   sheetChapters,
   songText,
@@ -45,8 +46,11 @@ export function PlanSheet({
   // "Not part of our day" lists only moments inside the chapters this
   // sheet shows — a ceremony-only sheet never mentions the rest of a
   // day the couple did not book.
-  const specialPlaylistLines = playlistLines(planning.specialPlaylists)
-  const playlistLinkLines = playlistLines(planning.playlistLinks)
+  // The sheet reads the same combined model the portal's Playlists
+  // question edits, so the two can never disagree: presets in their
+  // slots, the folded legacy lines and the special entries together
+  // under Special, each playlist exactly once.
+  const playlistGroups = playlistModel(planning)
   const rowChapters = dayChapters(planning.timeline)
   const hidden = planning.timeline
     .filter(
@@ -221,33 +225,22 @@ export function PlanSheet({
           <div className="mt-4 text-sm">
             <p>Playlists:</p>
             <ul className="mt-1 grid gap-1">
-              <li className="plan-playlist-item">
-                <Playlist label="Pre-ceremony" href={planning.preCeremony} />
-              </li>
-              <li className="plan-playlist-item">
-                <Playlist label="Cocktail" href={planning.cocktail} />
-              </li>
-              <li className="plan-playlist-item">
-                <Playlist label="Dinner" href={planning.dinner} />
-              </li>
-              <li className="plan-playlist-item">
-                <Playlist label="Dance" href={planning.dance} />
-              </li>
+              {PLAYLIST_PRESETS.map(({ field, label }) => (
+                <li key={field} className="plan-playlist-item">
+                  <Playlist
+                    label={label}
+                    href={playlistGroups.presets[field]}
+                  />
+                </li>
+              ))}
             </ul>
           </div>
-          {specialPlaylistLines.length > 0 ? (
-            <div className="mt-2 grid gap-1 text-sm">
-              {specialPlaylistLines.map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
-            </div>
-          ) : null}
-          {playlistLinkLines.length > 0 ? (
+          {playlistGroups.special.length > 0 ? (
             <div className="mt-2 text-sm">
-              <p>Playlist links:</p>
+              <p>Special:</p>
               <div className="mt-1 grid gap-1">
-                {playlistLinkLines.map((line, index) => (
-                  <p key={index}>{line}</p>
+                {playlistGroups.special.map((row, index) => (
+                  <p key={index}>{playlistRowText(row)}</p>
                 ))}
               </div>
             </div>
