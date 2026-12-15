@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
-import { isDesk } from '../auth/session.server.ts'
+import { clientKey, isDesk } from '../auth/session.server.ts'
 import { afterResponse } from '../background.server.ts'
 import { PUBLIC_EMAIL } from '../crm/defaults.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
@@ -69,6 +69,7 @@ import {
 } from './emails.ts'
 import type { RsvpEmail } from './emails.ts'
 import { listRsvpEmails, sendKey, sendRsvpEmail } from './mailer.server.ts'
+import { requestRsvpSignInLink } from './signin-request.server.ts'
 import { parsePhotoUpload } from './photo.ts'
 import { photoPath, parseTemplateId, parseTint } from './templates.ts'
 import { inviteView } from './invite.ts'
@@ -759,51 +760,64 @@ export const getRsvpCalendar = createServerFn({ method: 'GET' })
 export const requestRsvpSignIn = createServerFn({ method: 'POST' })
   .validator((data: { email?: string }) => ({ email: text(data.email, 120) }))
   .handler(async ({ data }) => {
-    const email = data.email.toLowerCase()
-    if (!email.includes('@')) {
+    // The decision — match, cap, issue — lives in the request core
+    // (signin-request.server.ts); this handler only turns its
+    // answer into a send and a reply.
+    const request = await requestRsvpSignInLink(
+      data.email,
+      clientKey(),
+      rsvpSlugFromCookie(),
+    )
+    if (request.answer === 'invalid') {
       return { ok: false as const, error: 'Enter the email on the RSVP.' }
     }
-    const weddings = (await listRsvps()).filter(
-      (item) => item.email.toLowerCase() === email,
-    )
-    const paid = weddings.find((item) => item.paid)
-    const wedding = paid ?? (weddings.length > 0 ? weddings[0] : null)
-    if (wedding) {
-      const token = newToken()
-      wedding.signInToken = token
-      wedding.signInExpires = new Date(
-        Date.now() + 7 * 86_400_000,
-      ).toISOString()
-      await writeRsvp(wedding)
-      const letter = {
-        slug: wedding.slug,
-        kind: 'sign-in' as const,
-        to: email,
-        email: signInEmail(publicUrl(`/rsvp/open/${token}`)),
-      }
-      if (rsvpSlugFromCookie() === wedding.slug) {
-        // The caller is already signed in to THIS wedding — Manage's
-        // "email yourself a fresh sign-in link" button — and is told
-        // the send's real result. There is nothing to leak to
-        // themselves, and an honest failure beats a false "sent".
-        const mailed = await sendRsvpEmail(letter)
-        if (!mailed.delivered) {
-          return {
-            ok: false as const,
-            error:
-              "We couldn't send the sign-in email. Text or email DJ Piper P and he'll send you a link.",
-          }
+    if (request.answer === 'capped') {
+      // A capped request sent nothing and changed nothing. The
+      // signed-in own-address caller is told the truth — there is
+      // nothing to leak to themselves. Everyone else gets the same
+      // answer as always: capped or not, matched or not, this reply
+      // must not become a way to probe for a plan, or to learn that
+      // a cap even exists.
+      if (request.own) {
+        return {
+          ok: false as const,
+          capped: true as const,
+          error:
+            'Too many link requests just now — wait a few minutes and try again.',
         }
-      } else {
-        // Everyone else gets the same answer whether or not the
-        // email matched, and the send goes out after it
-        // (afterResponse): an awaited send would make a matching
-        // email answer a full mail round trip slower than a miss —
-        // and this mail-failure error would name the match outright.
-        // A failed deferred send still lands in the Desk email log,
-        // which is where the mailer records every attempt.
-        afterResponse(sendRsvpEmail(letter), 'rsvp sign-in link email')
       }
+      return { ok: true as const }
+    }
+    if (request.answer === 'miss') return { ok: true as const }
+
+    const letter = {
+      slug: request.wedding.slug,
+      kind: 'sign-in' as const,
+      to: data.email.toLowerCase(),
+      email: signInEmail(publicUrl(`/rsvp/open/${request.token}`)),
+    }
+    if (request.own) {
+      // The caller is already signed in to THIS wedding — Manage's
+      // "email yourself a fresh sign-in link" button — and is told
+      // the send's real result. There is nothing to leak to
+      // themselves, and an honest failure beats a false "sent".
+      const mailed = await sendRsvpEmail(letter)
+      if (!mailed.delivered) {
+        return {
+          ok: false as const,
+          error:
+            "We couldn't send the sign-in email. Text or email DJ Piper P and he'll send you a link.",
+        }
+      }
+    } else {
+      // Everyone else gets the same answer whether or not the
+      // email matched, and the send goes out after it
+      // (afterResponse): an awaited send would make a matching
+      // email answer a full mail round trip slower than a miss —
+      // and this mail-failure error would name the match outright.
+      // A failed deferred send still lands in the Desk email log,
+      // which is where the mailer records every attempt.
+      afterResponse(sendRsvpEmail(letter), 'rsvp sign-in link email')
     }
     return { ok: true as const }
   })

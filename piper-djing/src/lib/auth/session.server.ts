@@ -201,3 +201,22 @@ export async function noteWrongTry(scope: string): Promise<void> {
 export async function clearTries(scope: string): Promise<void> {
   await clearMisses(`${scope}:${clientKey()}`)
 }
+
+/**
+ * The same five-in-fifteen limit keyed by something other than the
+ * caller's address — an email address being asked for, a booking
+ * being linked to — for public request flows where the address is
+ * only half of what needs counting: an address can be rotated, and
+ * so can the name being asked about, but needing both at once is
+ * what holds. Counting here carries no slowDown: these flows answer
+ * uniformly and instantly whether the count is low or the cap is
+ * hit, and a delay would hand back a timing difference the deferred
+ * sends elsewhere work to keep closed.
+ */
+export async function triesLockedKey(key: string): Promise<boolean> {
+  return lockedOut(key, Date.now())
+}
+
+export async function noteTryKey(key: string): Promise<void> {
+  await noteMiss(key, Date.now())
+}

@@ -29,6 +29,26 @@ export const SIGN_IN_LINK_SENT = 'Link sent — check your inbox.'
 export const SIGN_IN_LINK_FAILED =
   "That didn't send — give it another try in a moment."
 
+/**
+ * What the couple sees when the request cap stopped the send: the
+ * truth, in the same plain register. The server's capped answer
+ * carries these same words (requestRsvpSignIn), and a test keeps
+ * the two from drifting apart.
+ */
+export const SIGN_IN_LINK_CAPPED =
+  'Too many link requests just now — wait a few minutes and try again.'
+
+/**
+ * The note a failed send shows. A capped request is its own story —
+ * nothing was broken, the couple just asked too often — so it gets
+ * its own words; every other failure gets the plain one.
+ */
+export function signInLinkFailureNote(
+  result: { ok: boolean; capped?: boolean } | null | undefined,
+): string {
+  return result?.capped ? SIGN_IN_LINK_CAPPED : SIGN_IN_LINK_FAILED
+}
+
 export function signInLinkStep(
   stage: SignInLinkStage,
   event: SignInLinkEvent,

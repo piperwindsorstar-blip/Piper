@@ -1,4 +1,9 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useRouter,
+} from '@tanstack/react-router'
 import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import {
@@ -93,7 +98,25 @@ function SignInLanding() {
               : 'Sign in to your plan'}
         </button>
         {error ? (
-          <p className="mt-3 text-sm text-[var(--pink-soft)]">{error}</p>
+          <>
+            <p className="mt-3 text-sm text-[var(--pink-soft)]">{error}</p>
+            {/*
+              The way out of the dead end, whichever story the error
+              tells: a double-tap can land here right after the first
+              tap signed this device in, and "used or expired" reads
+              like failure to a couple who actually got in. /portal
+              routes by session — signed in, it opens the plan;
+              signed out, it shows the passcode gate.
+            */}
+            <p className="mt-3 text-sm">
+              <Link
+                to="/portal"
+                className="text-[var(--pink-soft)] underline"
+              >
+                Open my plan
+              </Link>
+            </p>
+          </>
         ) : null}
       </div>
     </main>

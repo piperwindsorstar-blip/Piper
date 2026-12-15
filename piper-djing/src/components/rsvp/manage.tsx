@@ -36,6 +36,7 @@ import {
   SIGN_IN_LINK_FAILED,
   SIGN_IN_LINK_SENT,
   SIGN_IN_LINK_START,
+  signInLinkFailureNote,
   signInLinkOutcome,
   signInLinkStep,
   type SignInLinkStage,
@@ -110,6 +111,7 @@ const SIDEBAR_MORE = LINKS.filter(
 function SignInLinkButton({ email }: { email: string }) {
   const send = useServerFn(requestRsvpSignIn)
   const [stage, setStage] = useState<SignInLinkStage>(SIGN_IN_LINK_START)
+  const [note, setNote] = useState(SIGN_IN_LINK_FAILED)
   if (stage === 'sent') return <span>{SIGN_IN_LINK_SENT}</span>
   return (
     <>
@@ -121,25 +123,25 @@ function SignInLinkButton({ email }: { email: string }) {
           if (stage !== 'idle' && stage !== 'failed') return
           setStage((current) => signInLinkStep(current, 'click'))
           void send({ data: { email } })
-            .then((result) =>
+            .then((result) => {
+              setNote(signInLinkFailureNote(result))
               setStage((current) =>
                 signInLinkStep(current, signInLinkOutcome(result)),
-              ),
-            )
-            .catch(() =>
+              )
+            })
+            .catch(() => {
+              setNote(SIGN_IN_LINK_FAILED)
               setStage((current) =>
                 signInLinkStep(current, signInLinkOutcome(null)),
-              ),
-            )
+              )
+            })
         }}
       >
         {stage === 'sending'
           ? 'Sending…'
           : 'Email yourself a fresh sign-in link'}
       </button>
-      {stage === 'failed' ? (
-        <span role="status"> {SIGN_IN_LINK_FAILED}</span>
-      ) : null}
+      {stage === 'failed' ? <span role="status"> {note}</span> : null}
     </>
   )
 }

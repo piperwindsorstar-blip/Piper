@@ -11,7 +11,6 @@ import {
   disableCoupleShare,
   enableCoupleShare,
   ensureCouplePasscode,
-  issueCoupleSignInToken,
   lockCouplePlan,
   openCoupleSignInToken,
   peekCoupleSignInToken,
@@ -37,6 +36,7 @@ import {
   noteIntendedSlug,
   rememberCoupleSlug,
 } from './session.server.ts'
+import { issuePortalSignInForRequest } from './signin-request.server.ts'
 import { lookupSongs, resolveSongLink } from './song-search.ts'
 
 export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
@@ -85,6 +85,12 @@ export const portalHintSlug = createServerFn({ method: 'GET' }).handler(
  * it here would make a real booking's request answer a full mail round
  * trip slower than a stale hint's, and that timing difference alone
  * would leak that a plan exists.
+ *
+ * Two caps guard the issuing: this caller's address (below), and the
+ * booking itself (issuePortalSignInForRequest) — an address can be
+ * rotated, so the booking counts its own requests too. A request
+ * stopped by either cap sends nothing and issues nothing, and the
+ * answer above it never changes.
  */
 export const requestPortalSignInLink = createServerFn({ method: 'POST' })
   .validator((data: { slug: string }) => ({
@@ -93,7 +99,7 @@ export const requestPortalSignInLink = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     if (data.slug && !(await triesLocked('portal-signin'))) {
       await noteWrongTry('portal-signin')
-      const issued = await issueCoupleSignInToken(data.slug)
+      const issued = await issuePortalSignInForRequest(data.slug)
       if (issued) {
         const page = await coupleBySlug(data.slug)
         afterResponse(

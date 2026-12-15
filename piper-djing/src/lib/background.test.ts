@@ -57,10 +57,16 @@ describe('rsvp sign-in link request timing', () => {
   })
 
   it('only a caller signed in to that same wedding gets the awaited, honest result', () => {
-    assert.ok(handler.includes('rsvpSlugFromCookie() === wedding.slug'))
-    const honest = handler.slice(
-      handler.indexOf('rsvpSlugFromCookie() === wedding.slug'),
-    )
+    // The comparison itself moved into the request core with the
+    // cap (Dec 15, 2026): the handler hands the core the session
+    // slug, the core flags the own-address caller, and only that
+    // flag opens the awaited path below. The behaviour the pin
+    // protects is unchanged — and the core's own flag is covered
+    // behaviourally in rsvp/signin-request.test.ts.
+    assert.ok(handler.includes('rsvpSlugFromCookie()'))
+    const core = read('./rsvp/signin-request.server.ts')
+    assert.ok(core.includes('ownSlug === wedding.slug'))
+    const honest = handler.slice(handler.indexOf('if (request.own)'))
     assert.ok(honest.includes('await sendRsvpEmail(letter)'))
     assert.ok(honest.includes('mailed.delivered'))
   })

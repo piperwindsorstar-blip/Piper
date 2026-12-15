@@ -1,4 +1,9 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useRouter,
+} from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useState } from 'react'
 import {
@@ -70,9 +75,27 @@ function SignInLanding() {
           {busy ? 'Opening…' : 'Sign in to my RSVP'}
         </button>
         {error ? (
-          <p className="mt-3 text-sm text-[var(--pink-soft)]" role="alert">
-            {error}
-          </p>
+          <>
+            <p className="mt-3 text-sm text-[var(--pink-soft)]" role="alert">
+              {error}
+            </p>
+            {/*
+              The way out of the dead end: a double-tap can land here
+              right after the first tap signed this device in, and
+              "used or expired" reads like failure to a couple who
+              actually got in. /rsvp/manage routes by session —
+              signed in, it opens the dashboard; signed out, it
+              shows the sign-in gate.
+            */}
+            <p className="mt-3 text-sm">
+              <Link
+                to="/rsvp/manage"
+                className="text-[var(--pink-soft)] underline"
+              >
+                Open my RSVP
+              </Link>
+            </p>
+          </>
         ) : null}
       </div>
     </RsvpFrame>

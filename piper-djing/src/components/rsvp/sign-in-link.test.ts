@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
+  SIGN_IN_LINK_CAPPED,
   SIGN_IN_LINK_FAILED,
   SIGN_IN_LINK_SENT,
   SIGN_IN_LINK_START,
+  signInLinkFailureNote,
   signInLinkOutcome,
   signInLinkStep,
   type SignInLinkEvent,
@@ -100,6 +102,41 @@ describe('the wording', () => {
   })
 })
 
+describe('the capped failure gets its own truthful note', () => {
+  it('a capped result shows the capped words', () => {
+    assert.equal(
+      signInLinkFailureNote({ ok: false, capped: true }),
+      SIGN_IN_LINK_CAPPED,
+    )
+    assert.equal(
+      SIGN_IN_LINK_CAPPED,
+      'Too many link requests just now — wait a few minutes and try again.',
+    )
+  })
+
+  it('every other failure — and no result at all — shows the plain note', () => {
+    assert.equal(signInLinkFailureNote({ ok: false }), SIGN_IN_LINK_FAILED)
+    assert.equal(signInLinkFailureNote(null), SIGN_IN_LINK_FAILED)
+    assert.equal(signInLinkFailureNote(undefined), SIGN_IN_LINK_FAILED)
+  })
+
+  it('the capped words never claim a send either', () => {
+    assert.ok(!/sent|inbox/i.test(SIGN_IN_LINK_CAPPED))
+  })
+
+  it("the server's capped answer carries these same words", () => {
+    const functions = readFileSync(
+      new URL('../../lib/rsvp/rsvp.functions.ts', import.meta.url),
+      'utf8',
+    )
+    const handler = functions.slice(
+      functions.indexOf('export const requestRsvpSignIn'),
+      functions.indexOf('export const checkRsvpSignIn'),
+    )
+    assert.ok(handler.includes(SIGN_IN_LINK_CAPPED))
+  })
+})
+
 describe('the Manage button is wired to the result (source pin)', () => {
   const source = readFileSync(new URL('./manage.tsx', import.meta.url), 'utf8')
   const button = source.slice(
@@ -115,6 +152,10 @@ describe('the Manage button is wired to the result (source pin)', () => {
   it('its state derives from the call result through the outcome map', () => {
     assert.ok(button.includes('signInLinkOutcome('))
     assert.ok(button.includes('signInLinkStep('))
+  })
+
+  it('its failure note derives from the result too — capped is its own story', () => {
+    assert.ok(button.includes('signInLinkFailureNote('))
   })
 
   it('the old unconditional flip is gone', () => {
