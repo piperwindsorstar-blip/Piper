@@ -1133,21 +1133,37 @@ function entryId(value: unknown, index: number): string {
 
 function readEntries(value: unknown): MomentEntry[] {
   if (!Array.isArray(value)) return []
-  const seen = new Set<string>()
+  const seen = new Map<string, MomentEntry>()
   const entries: MomentEntry[] = []
   for (const [index, raw] of value.slice(0, ENTRY_MAX).entries()) {
     const item = asRecord(raw)
     const id = entryId(item.id, index)
-    if (seen.has(id)) continue
-    seen.add(id)
-    entries.push({
+    const entry: MomentEntry = {
       id,
       name: renamedEntry(clip(item.name, SHORT)),
       time: clip(item.time, 40),
       song: clip(item.song, SHORT),
       artist: clip(item.artist, SHORT),
       link: clip(item.link, LONG),
-    })
+    }
+    const kept = seen.get(id)
+    if (kept) {
+      // Two entries carrying the same id (an editor collision, or two
+      // phones adding a speaker at once): never drop the later one
+      // outright — a filled entry shadowed by a blank twin would
+      // silently un-fill the moment on the next save, and nothing
+      // would ever bring it back. Fill the kept entry's blanks from
+      // the later one instead, so everything either entry carried
+      // survives.
+      kept.name = kept.name || entry.name
+      kept.time = kept.time || entry.time
+      kept.song = kept.song || entry.song
+      kept.artist = kept.artist || entry.artist
+      kept.link = kept.link || entry.link
+      continue
+    }
+    seen.set(id, entry)
+    entries.push(entry)
   }
   return entries
 }
