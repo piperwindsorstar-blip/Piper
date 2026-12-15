@@ -34,6 +34,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
     saveState,
     savedLabel,
     saveError,
+    saveStuck,
     ceremonyOnly,
     saveConflict,
     reloadForLatest,
@@ -65,6 +66,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
             savedLabel={savedLabel}
             error={saveError}
             conflict={saveConflict}
+            stuck={saveStuck}
           />
         </p>
       </header>
@@ -145,16 +147,23 @@ function SaveNote({
   savedLabel,
   error,
   conflict = false,
+  stuck = false,
 }: {
   state: 'idle' | 'saving' | 'saved' | 'error'
   savedLabel: string
   error: string
   conflict?: boolean
+  stuck?: boolean
 }) {
   if (state === 'saving') return <span className="ml-3">Saving…</span>
   if (state === 'error') {
     if (conflict) {
       return <span className="ml-3">Changed on another phone</span>
+    }
+    if (stuck) {
+      // The saver has given up for now: the edits are NOT saved, and
+      // the note must not pretend a retry is already on its way.
+      return <span className="ml-3">{`Not saved. ${error ?? ''}`}</span>
     }
     return (
       <span className="ml-3">{`Couldn't save, retrying. ${error ?? ''}`}</span>
@@ -499,8 +508,15 @@ export function MobileQuestionBar({
   count: string
   current: StepId
 }) {
-  const { page, planning, saveState, savedLabel, ceremonyOnly, saveConflict } =
-    usePortal()
+  const {
+    page,
+    planning,
+    saveState,
+    savedLabel,
+    ceremonyOnly,
+    saveConflict,
+    saveStuck,
+  } = usePortal()
   const progress = overallProgress(planning, page.master, ceremonyOnly)
   return (
     <div className="mb-6 min-[1024px]:hidden">
@@ -515,7 +531,9 @@ export function MobileQuestionBar({
             : saveState === 'error'
               ? saveConflict
                 ? 'Changed on another phone'
-                : "Couldn't save, retrying"
+                : saveStuck
+                  ? 'Not saved'
+                  : "Couldn't save, retrying"
               : saveState === 'saved' && savedLabel
                 ? `Saved ${savedLabel}`
                 : count}

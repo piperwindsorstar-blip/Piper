@@ -4,6 +4,7 @@ import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
   PlanConflictError,
+  PlanLockedError,
   coupleByPasscode,
   coupleBySlug,
   disableCoupleShare,
@@ -11,10 +12,11 @@ import {
   issueCoupleSignInToken,
   lockCouplePlan,
   openCoupleSignInToken,
+  peekCoupleSignInToken,
   planByShareToken,
   readCoupleShare,
   readPortalMaster,
-  saveCouplePlanning,
+  saveCouplePlanningResult,
   suggestionsForCouple,
 } from '../crm/store.server.ts'
 import { isCeremonyPackage, isPlanLocked } from '../crm/planning.ts'
@@ -101,6 +103,20 @@ export const requestPortalSignInLink = createServerFn({ method: 'POST' })
     return { ok: true as const }
   })
 
+/**
+ * Looks at an emailed sign-in link WITHOUT spending it. The link
+ * lands on a page with a Sign in button; mail scanners fetch links
+ * on their own, so the fetch that loads that page must not use the
+ * token up — only the button's POST (below) does.
+ */
+export const checkPortalSignInLink = createServerFn({ method: 'GET' })
+  .validator((data: { token: string }) => ({
+    token: typeof data.token === 'string' ? data.token.slice(0, 120) : '',
+  }))
+  .handler(async ({ data }) => ({
+    ok: (await peekCoupleSignInToken(data.token)) !== null,
+  }))
+
 /** Opens an emailed sign-in link: spends the token, starts the session. */
 export const openPortalSignInLink = createServerFn({ method: 'POST' })
   .validator((data: { token: string }) => ({
@@ -144,23 +160,39 @@ export const savePortal = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const slug = await coupleSlugFromCookie()
     if (!slug)
-      return { ok: false as const, error: 'Open the link Piper sent you.' }
+      return {
+        ok: false as const,
+        auth: true as const,
+        error: 'Open the link Piper sent you.',
+      }
     try {
       // The couple's snapshot carries the plan version it was loaded
       // from; that is the base the overwrite guard checks against.
+      // It also carries the autosaver's save id, so a save that
+      // landed but whose response was lost can be adopted on retry
+      // instead of refused as a conflict.
       const raw =
         data.planning && typeof data.planning === 'object'
-          ? (data.planning as { planVersion?: unknown })
+          ? (data.planning as { planVersion?: unknown; lastSaveId?: unknown })
           : {}
       const baseVersion =
         typeof raw.planVersion === 'number' ? raw.planVersion : undefined
-      const planning = await saveCouplePlanning(slug, data.planning, {
-        baseVersion,
-      })
-      return { ok: true as const, planning, locked: false }
+      const saveId =
+        typeof raw.lastSaveId === 'string' && /^[\w-]{1,80}$/.test(raw.lastSaveId)
+          ? raw.lastSaveId
+          : undefined
+      const { planning, adopted } = await saveCouplePlanningResult(
+        slug,
+        data.planning,
+        { baseVersion, saveId },
+      )
+      return { ok: true as const, planning, locked: false, adopted }
     } catch (error) {
       if (error instanceof PlanConflictError) {
         return { ok: false as const, conflict: true as const, error: error.message }
+      }
+      if (error instanceof PlanLockedError) {
+        return { ok: false as const, locked: true as const, error: error.message }
       }
       const message = error instanceof Error ? error.message : 'Could not save.'
       return { ok: false as const, error: message }

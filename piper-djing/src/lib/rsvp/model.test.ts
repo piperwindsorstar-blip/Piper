@@ -7,6 +7,7 @@ import {
   PIPER_RSVP_CENTS,
   STANDALONE_RSVP_CENTS,
   applyHousehold,
+  autoRemindToggle,
   applyPartyDraft,
   catererCsv,
   codesMatch,
@@ -584,5 +585,51 @@ describe('rsvp guest photos', () => {
     assert.equal(photoAlbumHref(wedding), '')
     wedding.photoAlbumUrl = 'javascript:alert(1)'
     assert.equal(photoAlbumHref(wedding), '')
+  })
+})
+
+describe('rsvp auto-reminder switch', () => {
+  // The sample wedding: event 2027-06-12, reply deadline 2027-05-08.
+  it('before the deadline the switch is the stored setting, live', () => {
+    const wedding = sampleWedding()
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: true }, '2027-05-01'),
+      { checked: true, disabled: false },
+    )
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: false }, '2027-05-01'),
+      { checked: false, disabled: false },
+    )
+    // The deadline day itself is still open (replies close after it).
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: true }, '2027-05-08'),
+      { checked: true, disabled: false },
+    )
+  })
+
+  it('once the deadline has passed the switch shows unticked and disabled, whatever is stored', () => {
+    const wedding = sampleWedding()
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: true }, '2027-05-09'),
+      { checked: false, disabled: true },
+    )
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: false }, '2027-05-09'),
+      { checked: false, disabled: true },
+    )
+    // After the wedding day itself, the same.
+    assert.deepEqual(
+      autoRemindToggle({ ...wedding, autoRemind: true }, '2027-06-13'),
+      { checked: false, disabled: true },
+    )
+  })
+
+  it('moving the deadline back into the future revives the stored setting', () => {
+    const wedding = sampleWedding()
+    const moved = { ...wedding, autoRemind: true, deadline: '2027-06-01' }
+    assert.deepEqual(autoRemindToggle(moved, '2027-05-20'), {
+      checked: true,
+      disabled: false,
+    })
   })
 })

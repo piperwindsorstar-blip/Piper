@@ -260,6 +260,17 @@ export type Planning = {
    * before the counter existed read as 0.
    */
   planVersion: number
+  /**
+   * The id of the last client save the server applied, stamped by the
+   * autosaver that sent it and owned by the server once it lands. A
+   * save whose response never reached the couple retries with the
+   * same id; when the stored id matches, the server knows that save
+   * already landed and adopts it instead of refusing the retry as a
+   * conflict. Any other writer clears it, so an id can only ever
+   * match the save that wrote it. Plans stored before the field
+   * existed read as ''.
+   */
+  lastSaveId: string
   fromInquiry: string[]
   genreChips: string[]
   mustPlayItems: SongItem[]
@@ -337,6 +348,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     anniversaryPlaylist: '',
     answerMeta: {},
     planVersion: 0,
+    lastSaveId: '',
     fromInquiry: [...INQUIRY_FIELDS],
     genreChips: [],
     mustPlayItems: [],
@@ -526,6 +538,7 @@ export function planningFromUnknown(
     anniversaryPlaylist: choice(raw.anniversaryPlaylist),
     answerMeta: answerMetaMap(raw.answerMeta),
     planVersion: planVersionOf(raw.planVersion),
+    lastSaveId: saveIdOf(raw.lastSaveId),
     fromInquiry: inquiryList(raw.fromInquiry),
     genreChips: stringList(raw.genreChips, 24),
     mustPlayItems: songList(raw.mustPlayItems),
@@ -591,6 +604,12 @@ function planVersionOf(value: unknown): number {
   return Math.max(0, Math.floor(value))
 }
 
+/** A client save id: word characters and dashes, else no id at all. */
+function saveIdOf(value: unknown): string {
+  const next = clip(value, 80)
+  return /^[\w-]{1,80}$/.test(next) ? next : ''
+}
+
 /** The couple cannot change the DJ's fields or unlock a sent plan. */
 export function mergeCoupleSave(
   existing: Planning,
@@ -605,6 +624,9 @@ export function mergeCoupleSave(
     // The version is the server's counter, never the client's echo:
     // the store compares the echo before merging, then bumps this.
     planVersion: existing.planVersion,
+    // The save id is likewise the server's record of the last save it
+    // applied; the store stamps the incoming save's id when it lands.
+    lastSaveId: existing.lastSaveId,
   }
 }
 
@@ -684,6 +706,11 @@ export function momentChipTime(row: TimelineRow): string {
  * and nothing after it. The booking's packageId is the only reliable
  * signal — packageName is display copy the desk can edit, so nothing
  * keys off it.
+ *
+ * Intentionally keyed to The Aisle alone: a ceremony-only package of
+ * any other shape was dropped as a product decision (Dec 8, 2026), so
+ * no other packageId needs to trigger the ceremony-only filtering.
+ * Revisit this key if that decision ever changes.
  */
 export function isCeremonyPackage(
   packageId: string | null | undefined,
@@ -1455,6 +1482,92 @@ export function parsePlanning(
   } catch {
     return { planning: blankPlanning(seed), saved: false }
   }
+}
+
+export type PlanAnomaly = {
+  kind: 'filled-count-drift'
+  /** Moments that read as filled in the plan exactly as stored. */
+  storedFilled: number
+  /** Moments still filled after the stored plan is normalized. */
+  normalizedFilled: number
+}
+
+/**
+ * One stored moment read leniently: the filled test applied to the row
+ * exactly as stored, its entries counted one by one — no dedupe, no
+ * merge, no row dropped. This is the "before" side of the drift check:
+ * what the couple's saved data says, before the reader tidies it.
+ */
+function storedRowFilled(row: Record<string, unknown>): boolean {
+  if (row.hidden === true) return false
+  const activity = clip(row.activity, SHORT)
+  const presetKey =
+    clip(row.presetKey, 80) || LEGACY_MOMENT[activity.toLowerCase()] || ''
+  const rawEntries = Array.isArray(row.entries) ? row.entries : []
+  const entries = rawEntries.map((raw) => {
+    const item = asRecord(raw)
+    return {
+      id: '',
+      name: clip(item.name, SHORT),
+      time: clip(item.time, 40),
+      song: clip(item.song, SHORT),
+      artist: clip(item.artist, SHORT),
+      link: clip(item.link, LONG),
+    }
+  })
+  const songBits = timelineSong(row)
+  const lenient = {
+    presetKey,
+    time: clip(row.time, 40),
+    song: clip(row.song, SHORT),
+    artist: clip(row.artist, SHORT),
+    link: songBits.link,
+    entries,
+  } as TimelineRow
+  if (momentFilled(lenient)) return true
+  // Plans saved before the party moments held several songs kept the
+  // song on the row itself; the reader carries it into an entry, so
+  // the lenient side counts it too rather than flagging a false drift.
+  const kind = momentKind(presetKey)
+  if (kind === 'party' || kind === 'entrance-party') {
+    return entryHasSong(lenient)
+  }
+  return false
+}
+
+/**
+ * The Roxana tripwire (Dec 15, 2026). Her portal count dropped by one
+ * moment across a save and the cause was never proven — the class of
+ * event is a stored plan whose filled moments do not all survive the
+ * reader's normalization (duplicate rows collapsing, entries merging,
+ * rows dropping). This compares the filled-moment count of the plan
+ * exactly as stored against the count after a full parse, so a repeat
+ * is a recorded fact in the planning export instead of a debate. A
+ * clean plan — the overwhelming norm — reports nothing.
+ */
+export function planAnomalies(
+  stored: string | null | undefined,
+  seed: PlanningSeed,
+): PlanAnomaly[] {
+  if (!stored?.trim()) return []
+  let raw: unknown
+  try {
+    raw = JSON.parse(stored) as unknown
+  } catch {
+    return []
+  }
+  const { planning, saved } = parsePlanning(stored, seed)
+  if (!saved) return []
+  const rows = asRecord(raw).timeline
+  const storedFilled = (Array.isArray(rows) ? rows : []).reduce(
+    (count, row) => count + (storedRowFilled(asRecord(row)) ? 1 : 0),
+    0,
+  )
+  const normalizedFilled = planning.timeline.filter(
+    (row) => !row.hidden && momentFilled(row),
+  ).length
+  if (storedFilled === normalizedFilled) return []
+  return [{ kind: 'filled-count-drift', storedFilled, normalizedFilled }]
 }
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

@@ -3,7 +3,12 @@ import { describe, it } from 'node:test'
 import { createPlanAutosaver } from './plan-autosave.ts'
 import type { PlanSaveResult } from './plan-autosave.ts'
 
-type Plan = { planVersion: number; title: string; artist: string }
+type Plan = {
+  planVersion: number
+  lastSaveId: string
+  title: string
+  artist: string
+}
 
 /**
  * A fake server with the real overwrite guard: a save must name the
@@ -15,7 +20,7 @@ type Plan = { planVersion: number; title: string; artist: string }
  * a conflict and the artist never saved.
  */
 function harness() {
-  let current: Plan = { planVersion: 3, title: '', artist: '' }
+  let current: Plan = { planVersion: 3, lastSaveId: '', title: '', artist: '' }
   let serverVersion = 3
   let stored: Plan = { ...current }
   let canSave = true
@@ -27,6 +32,8 @@ function harness() {
   const saved: Plan[] = []
   const conflicts: string[] = []
   const errors: Array<{ error: string; locked: boolean }> = []
+  const authErrors: string[] = []
+  const stuck: string[] = []
   const waits: number[] = []
   // Per-call override: return a result to answer at once, or null to
   // hold the save at a gate until the test releases it.
@@ -50,7 +57,11 @@ function harness() {
       current = planning
     },
     onConflict: (error) => conflicts.push(error),
-    onError: (error, failure) => errors.push({ error, locked: failure.locked }),
+    onError: (error, failure) => {
+      errors.push({ error, locked: failure.locked })
+      if (failure.auth) authErrors.push(error)
+    },
+    onStuck: (error) => stuck.push(error),
     wait: async (ms) => {
       waits.push(ms)
     },
@@ -79,6 +90,8 @@ function harness() {
     saved,
     conflicts,
     errors,
+    authErrors,
+    stuck,
     waits,
     release,
     edit: (patch: Partial<Plan>) => {
@@ -86,11 +99,22 @@ function harness() {
     },
     current: () => current,
     stored: () => stored,
+    version: () => serverVersion,
     setCanSave: (value: boolean) => {
       canSave = value
     },
     bumpServer: () => {
       serverVersion += 1
+    },
+    /** A save reaches the server and lands; only its response is lost. */
+    landSilently: (snapshot: Plan) => {
+      serverVersion += 1
+      stored = { ...snapshot, planVersion: serverVersion }
+    },
+    /** Another writer lands: the version moves and the save id clears. */
+    landOther: (patch: Partial<Plan>) => {
+      serverVersion += 1
+      stored = { ...stored, ...patch, planVersion: serverVersion, lastSaveId: '' }
     },
     answerWith: (
       fn: (snapshot: Plan, call: number) => PlanSaveResult<Plan> | null,
@@ -245,7 +269,12 @@ describe('plan autosave serialization', () => {
     h.edit({ artist: 'Etta James' })
     // Review & send locked the plan while the save was in flight.
     h.setCanSave(false)
-    h.autosaver.noteExternal({ planVersion: 9, title: 'At Last', artist: '' })
+    h.autosaver.noteExternal({
+      planVersion: 9,
+      lastSaveId: '',
+      title: 'At Last',
+      artist: '',
+    })
     h.release()
     await tick()
     // No adoption over the locked copy, no chained save behind it.
@@ -259,5 +288,203 @@ describe('plan autosave serialization', () => {
     h.autosaver.request()
     assert.equal(h.calls.length, 2)
     assert.equal(h.calls[1]?.planVersion, 9)
+  })
+})
+
+describe('plan autosave save ids and adoption', () => {
+  /**
+   * The server rule the fake answers with, mirroring the store: a
+   * version mismatch refuses — unless the stored plan's last-applied
+   * save id is the submitted one, in which case that save already
+   * landed and the stored plan comes back as an adoption.
+   */
+  function serverRule(h: ReturnType<typeof harness>) {
+    return (snapshot: Plan): PlanSaveResult<Plan> | null => {
+      if (snapshot.planVersion === h.version()) return null // gate it
+      if (snapshot.lastSaveId && snapshot.lastSaveId === h.stored().lastSaveId) {
+        return { ok: true, adopted: true, planning: h.stored() }
+      }
+      return {
+        ok: false,
+        conflict: true,
+        error: 'This plan changed on another phone.',
+      }
+    }
+  }
+
+  it('a save that landed but whose response was lost is adopted on retry, and queued edits follow', async () => {
+    const h = harness()
+    const rule = serverRule(h)
+    h.answerWith((snapshot, call) => {
+      if (call === 1) {
+        // The save lands on the server; the response never arrives.
+        h.landSilently(snapshot)
+        return { ok: false, error: 'network dropped' }
+      }
+      return rule(snapshot)
+    })
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    // The artist is typed during the retry pause: the retry carries it.
+    h.edit({ artist: 'Etta James' })
+    await tick()
+    // Call 2 is the retry: same save id as call 1, still naming v3 —
+    // adopted, not refused. Call 3 sends the queued edits against the
+    // adopted version under a fresh save id.
+    assert.deepEqual(h.conflicts, [])
+    assert.equal(h.calls.length, 3)
+    assert.equal(h.calls[1]?.lastSaveId, h.calls[0]?.lastSaveId)
+    assert.ok(h.calls[0]?.lastSaveId)
+    assert.equal(h.calls[1]?.planVersion, 3)
+    assert.equal(h.calls[2]?.planVersion, 4)
+    assert.notEqual(h.calls[2]?.lastSaveId, h.calls[0]?.lastSaveId)
+    assert.equal(h.calls[2]?.artist, 'Etta James')
+
+    h.release()
+    await tick()
+    assert.equal(h.stored().artist, 'Etta James')
+    assert.equal(h.saved.length, 1)
+    assert.deepEqual(h.stuck, [])
+  })
+
+  it("a different session's stale save still conflicts — its id can never match", async () => {
+    const h = harness()
+    const rule = serverRule(h)
+    h.answerWith((snapshot, call) => {
+      if (call === 1) {
+        // Our save starts; before it lands, the Desk saves (another
+        // writer): the version moves and the stored save id clears.
+        h.landOther({ title: 'Desk edit' })
+      }
+      return rule(snapshot)
+    })
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    await tick()
+    assert.deepEqual(h.conflicts, ['This plan changed on another phone.'])
+    assert.equal(h.saved.length, 0)
+  })
+
+  it('each separate save mints its own id; a plain-failure retry keeps its save id', async () => {
+    const h = harness()
+    h.answerWith((_snapshot, call) =>
+      call === 2 ? { ok: false, error: 'Could not save.' } : null,
+    )
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    h.release()
+    await tick()
+    assert.equal(h.saved.length, 1)
+
+    h.edit({ artist: 'Etta James' })
+    h.autosaver.request()
+    await tick()
+    // Call 2 failed plainly; call 3 is its retry — same save id.
+    assert.equal(h.calls.length, 3)
+    assert.equal(h.calls[2]?.lastSaveId, h.calls[1]?.lastSaveId)
+    assert.notEqual(h.calls[1]?.lastSaveId, h.calls[0]?.lastSaveId)
+    h.release()
+    await tick()
+    assert.equal(h.stored().artist, 'Etta James')
+  })
+})
+
+describe('plan autosave after the retry', () => {
+  it('a failed retry leaves the edits pending and stuck — and the next request saves them', async () => {
+    const h = harness()
+    h.answerWith((_snapshot, call) =>
+      call <= 2 ? { ok: false, error: 'Could not save.' } : null,
+    )
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    await tick()
+    // First attempt and its one retry both failed: no third attempt
+    // fires on its own, and the failure is reported as stuck, not
+    // silently dropped.
+    assert.equal(h.calls.length, 2)
+    assert.deepEqual(h.stuck, ['Could not save.'])
+    assert.equal(h.saved.length, 0)
+
+    // The next request — an edit, the browser back online, the tab
+    // regaining focus all call request() — tries again and lands.
+    h.autosaver.request()
+    assert.equal(h.calls.length, 3)
+    h.release()
+    await tick()
+    assert.equal(h.stored().title, 'At Last')
+    assert.equal(h.saved.length, 1)
+  })
+
+  it('never retries an expired sign-in, and stops until the plan is re-adopted', async () => {
+    const h = harness()
+    h.answerWith(() => ({
+      ok: false,
+      auth: true,
+      error: 'Open the link Piper sent you.',
+    }))
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    await tick()
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(h.waits, [])
+    assert.deepEqual(h.authErrors, ['Open the link Piper sent you.'])
+    assert.deepEqual(h.stuck, ['Open the link Piper sent you.'])
+
+    // Further requests do not storm a dead session…
+    h.edit({ artist: 'Etta James' })
+    h.autosaver.request()
+    await tick()
+    assert.equal(h.calls.length, 1)
+
+    // …until the server's copy is adopted again (the reload a fresh
+    // sign-in amounts to), which re-arms the saver.
+    h.answerWith(() => null)
+    h.autosaver.noteExternal(h.stored())
+    h.autosaver.request()
+    assert.equal(h.calls.length, 2)
+    h.release()
+    await tick()
+    assert.equal(h.saved.length, 1)
+  })
+
+  it('a lock refusal flagged by the server is never retried as a plain failure', async () => {
+    const h = harness()
+    h.answerWith(() => ({
+      ok: false,
+      locked: true,
+      error: 'This plan is locked.',
+    }))
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    await tick()
+    assert.equal(h.calls.length, 1)
+    assert.deepEqual(h.waits, [])
+    assert.deepEqual(h.errors, [{ error: 'This plan is locked.', locked: true }])
+    assert.deepEqual(h.stuck, [])
+  })
+
+  it('when the lock lifts, an adopted copy re-arms the saver and saving resumes', async () => {
+    const h = harness()
+    h.answerWith(() => ({
+      ok: false,
+      locked: true,
+      error: 'This plan is locked.',
+    }))
+    h.edit({ title: 'At Last' })
+    h.autosaver.request()
+    await tick()
+    assert.equal(h.calls.length, 1)
+
+    // The Desk unlocks the plan; the portal adopts the unlocked copy
+    // (noteExternal) and the saver can save again.
+    h.answerWith(() => null)
+    h.autosaver.noteExternal({ ...h.stored(), lastSaveId: '' })
+    h.edit({ artist: 'Etta James' })
+    h.autosaver.request()
+    assert.equal(h.calls.length, 2)
+    h.release()
+    await tick()
+    assert.equal(h.stored().artist, 'Etta James')
+    assert.equal(h.saved.length, 1)
   })
 })

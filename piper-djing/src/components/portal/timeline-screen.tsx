@@ -592,7 +592,11 @@ function AnchorRow({ row, index }: { row: TimelineRow; index: number }) {
               : 'text-[var(--text-muted)]'
             : 'text-[var(--text-faint)]'
         }`}
-        aria-hidden="true"
+        // A set anchor time is real content, like a moment's — the
+        // moment TimeChip leaves its filled state exposed, and this
+        // chip hid it in every state (the Dec 15 aria sweep). Only
+        // the empty placeholder is hidden, matching TimeChip.
+        aria-hidden={!raw ? true : undefined}
       >
         {momentChipTime(row)}
       </div>

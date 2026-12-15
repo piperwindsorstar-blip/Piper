@@ -37,9 +37,10 @@ import {
   contactToFill,
   mergeCoupleSave,
   parsePlanning,
+  planAnomalies,
   planningFromUnknown,
 } from './planning.ts'
-import type { Planning, PlanningSeed } from './planning.ts'
+import type { PlanAnomaly, Planning, PlanningSeed } from './planning.ts'
 import { addressKey, travelFromKm } from './travel.ts'
 import type { TravelSource, TravelTier } from './travel.ts'
 import { drivingKm } from './travel.server.ts'
@@ -3922,6 +3923,19 @@ export class PlanConflictError extends Error {
   }
 }
 
+/**
+ * A save refused because the plan is locked. Its own class so callers
+ * can tell a lock refusal from a plain failure structurally instead
+ * of matching on the message: a lock refusal is never worth retrying.
+ */
+export class PlanLockedError extends Error {
+  readonly code = 'PLAN_LOCKED'
+  constructor() {
+    super('This plan is locked.')
+    this.name = 'PlanLockedError'
+  }
+}
+
 /** The stored planning text exactly as read, for the compare-and-swap. */
 function storedPlanningText(row: { planning?: string }): string {
   return typeof row.planning === 'string' ? row.planning : ''
@@ -3965,9 +3979,13 @@ async function casWritePlanning(
  */
 async function writePlanning(
   slugValue: string,
-  opts: { baseVersion?: number; refuseLocked?: boolean },
+  opts: { baseVersion?: number; refuseLocked?: boolean; saveId?: string },
   build: (existing: Planning, seed: PlanningSeed) => Planning,
-): Promise<{ planning: Planning; row: BookingRow & { planning?: string } }> {
+): Promise<{
+  planning: Planning
+  row: BookingRow & { planning?: string }
+  adopted: boolean
+}> {
   await ensurePlanningColumn()
   const attempts = opts.baseVersion !== undefined ? 1 : 3
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -3980,22 +3998,53 @@ async function writePlanning(
     const seed = planningSeed(row)
     const existing = parsePlanning(row.planning, seed).planning
     if (opts.refuseLocked && isPlanLocked(existing)) {
-      throw new Error('This plan is locked.')
+      throw new PlanLockedError()
     }
     if (
       opts.baseVersion !== undefined &&
       opts.baseVersion !== existing.planVersion
     ) {
+      // The version moved — but if the write that moved it was this
+      // very save landing earlier (its response never reached the
+      // couple, so they retried with the same save id), the retry is
+      // not a conflict: adopt the stored plan and let the saver send
+      // anything newer against its version. Only the save that wrote
+      // the stored id can match it — every other writer clears the
+      // id, so another session's stale save still refuses here.
+      if (opts.saveId && existing.lastSaveId === opts.saveId) {
+        return { planning: existing, row, adopted: true }
+      }
       throw new PlanConflictError()
     }
     const planning: Planning = {
       ...build(existing, seed),
       planVersion: existing.planVersion + 1,
+      lastSaveId: opts.saveId ?? '',
     }
     if (await casWritePlanning(row.id, storedPlanningText(row), planning)) {
-      return { planning, row }
+      return { planning, row, adopted: false }
     }
-    if (opts.baseVersion !== undefined) throw new PlanConflictError()
+    if (opts.baseVersion !== undefined) {
+      // The swap lost a race. If the write that beat it was this same
+      // save arriving twice at once, its id is now the stored one:
+      // adopt that landing rather than refusing the twin.
+      const again = await query<BookingRow & { planning?: string }>(
+        'SELECT * FROM bookings WHERE slug = $1',
+        [slugValue],
+      )
+      const againRow = again.at(0)
+      if (againRow) {
+        const againPlan = parsePlanning(againRow.planning, seed).planning
+        if (
+          opts.saveId &&
+          againPlan.lastSaveId === opts.saveId &&
+          againPlan.planVersion !== existing.planVersion
+        ) {
+          return { planning: againPlan, row: againRow, adopted: true }
+        }
+      }
+      throw new PlanConflictError()
+    }
   }
   throw new Error('That did not save — the plan kept changing. Try again.')
 }
@@ -4003,14 +4052,31 @@ async function writePlanning(
 export async function saveCouplePlanning(
   slugValue: string,
   value: unknown,
-  opts: { baseVersion?: number } = {},
+  opts: { baseVersion?: number; saveId?: string } = {},
 ): Promise<Planning> {
-  const { planning, row } = await writePlanning(
+  const { planning } = await saveCouplePlanningResult(slugValue, value, opts)
+  return planning
+}
+
+/**
+ * A couple save, with the adoption told apart from a fresh landing.
+ * Adopted means this save (named by its save id) had already landed
+ * once — its response was lost on the way back — so the stored plan
+ * is returned as the success and the post-save mirrors below do not
+ * run a second time.
+ */
+export async function saveCouplePlanningResult(
+  slugValue: string,
+  value: unknown,
+  opts: { baseVersion?: number; saveId?: string } = {},
+): Promise<{ planning: Planning; adopted: boolean }> {
+  const { planning, row, adopted } = await writePlanning(
     slugValue,
-    { baseVersion: opts.baseVersion, refuseLocked: true },
+    { baseVersion: opts.baseVersion, refuseLocked: true, saveId: opts.saveId },
     (existing, seed) =>
       mergeCoupleSave(existing, planningFromUnknown(value, seed)),
   )
+  if (adopted) return { planning, adopted }
   // The anniversary-playlist answer also lives on the booking itself, so
   // the first-anniversary send can find opted-in couples at a glance.
   // Unanswered (blank) leaves the booking column untouched.
@@ -4042,7 +4108,7 @@ export async function saveCouplePlanning(
       [fill.phone, row.id],
     )
   }
-  return planning
+  return { planning, adopted }
 }
 
 export async function savePortalDeskFields(
@@ -4130,6 +4196,42 @@ export async function issueCoupleSignInToken(
     [signInTokenHash(token), expires, row.id],
   )
   return { email, token }
+}
+
+/** The booking a sign-in token belongs to, while it is still live. */
+async function signInTokenRow(
+  clean: string,
+): Promise<{ slug: string; portal_signin_expires?: string } | null> {
+  await ensurePortalColumns()
+  const rows = await query<{
+    slug: string
+    portal_signin_expires?: string
+  }>(
+    'SELECT slug, portal_signin_expires FROM bookings WHERE portal_signin_token = $1',
+    [signInTokenHash(clean)],
+  )
+  const row = rows.at(0)
+  if (!row) return null
+  const expires = Date.parse(row.portal_signin_expires ?? '')
+  if (!Number.isFinite(expires) || expires < Date.now()) return null
+  return row
+}
+
+/**
+ * Looks at a sign-in link WITHOUT spending it: the slug when the link
+ * is live, null when it is spent, expired, or unknown. Opening the
+ * emailed link lands on a page first — mail scanners and link
+ * checkers fetch links on their own, and a fetch must never use up
+ * the couple's one-time sign-in. The real open (below) happens only
+ * when a person taps the button on the page the link lands on.
+ */
+export async function peekCoupleSignInToken(
+  token: string,
+): Promise<string | null> {
+  const clean = token.trim()
+  if (!clean) return null
+  const row = await signInTokenRow(clean)
+  return row?.slug ?? null
 }
 
 /**
@@ -4239,6 +4341,12 @@ export type BookingPlanningExport = {
   eventDate: string
   /** The stored planning JSON, parsed. Null when the couple has none saved. */
   planning: unknown
+  /**
+   * Drift flags for this booking's plan (the filled-count tripwire).
+   * Empty for a healthy plan; a backup that carries a flag is how a
+   * repeat of the unexplained count drop would surface.
+   */
+  anomalies: PlanAnomaly[]
 }
 
 /**
@@ -4256,7 +4364,7 @@ export async function listBookingPlanning(): Promise<
   await ensurePlanningColumn()
   const rows = await query<
     BookingRow & { planning?: string | null }
-  >('SELECT id, slug, sample, status, event_date, planning FROM bookings ORDER BY event_date, id')
+  >('SELECT * FROM bookings ORDER BY event_date, id')
   return rows.map((row) => {
     const raw = typeof row.planning === 'string' ? row.planning.trim() : ''
     let planning: unknown = null
@@ -4274,6 +4382,7 @@ export async function listBookingPlanning(): Promise<
       status: row.status,
       eventDate: row.event_date,
       planning,
+      anomalies: raw ? planAnomalies(raw, planningSeed(row)) : [],
     }
   })
 }

@@ -4,6 +4,7 @@ import { Armchair, Ellipsis, LayoutDashboard, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  autoRemindToggle,
   countsAreFinal,
   eventReplyCount,
   overviewNote,
@@ -1218,6 +1219,14 @@ export function Events({ data }: { data: ReadyManage }) {
   const [caterer, setCaterer] = useState(data.wedding.catererDeadline)
   const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
   const [editing, setEditing] = useState('')
+  // Past the deadline the switch must not pretend a reminder can
+  // still go out: it renders unticked and disabled (autoRemindToggle).
+  // It reads the form's own deadline, so moving the date back into
+  // the future revives the switch without a reload.
+  const remindToggle = autoRemindToggle(
+    { deadline, eventDate: data.wedding.eventDate, autoRemind },
+    data.today,
+  )
   const original = new Set(data.wedding.events.map((item) => item.id))
   /**
    * Removing a saved event asks first, in the page (the shared
@@ -1598,7 +1607,8 @@ export function Events({ data }: { data: ReadyManage }) {
           Auto-reminder 7 days before deadline
           <input
             type="checkbox"
-            checked={autoRemind}
+            checked={remindToggle.checked}
+            disabled={remindToggle.disabled}
             onChange={(event) => setRemind(event.target.checked)}
           />
         </label>

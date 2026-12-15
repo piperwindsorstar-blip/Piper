@@ -466,6 +466,26 @@ export function rsvpPhase(
 }
 
 /**
+ * How the Auto-reminder switch renders in Events & questions. Once
+ * the reply deadline has passed, no reminder can go out — the server
+ * already refuses to send — so a ticked, tappable switch would be a
+ * lie about a setting that can no longer act. Past the deadline the
+ * switch shows unticked and disabled; moving the deadline back into
+ * the future (the form's own edits are what is passed in) revives it
+ * exactly as it was. The stored setting itself is untouched: this is
+ * display honesty only.
+ */
+export function autoRemindToggle(
+  wedding: Pick<RsvpWedding, 'deadline' | 'eventDate' | 'autoRemind'>,
+  today: string,
+): { checked: boolean; disabled: boolean } {
+  if (rsvpPhase(wedding, today) !== 'open') {
+    return { checked: false, disabled: true }
+  }
+  return { checked: wedding.autoRemind, disabled: false }
+}
+
+/**
  * Whether this wedding's guests get the photo album. Guest photos
  * (HitchPics) are a perk of a Piper booking and are never sold on their
  * own, so the RSVP's own record of "part of a booking" — priceKind

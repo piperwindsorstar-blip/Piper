@@ -17,11 +17,34 @@
  * else — and it stops the saver until the page reloads, exactly as
  * before. A plain failure retries once after a pause, sending the
  * newest edits rather than the stale snapshot that failed.
+ *
+ * Every save also carries a save id, minted per save and kept across
+ * that save's retry. If a save lands but its response never reaches
+ * the couple (the venue Wi-Fi drops at the wrong second), the retry
+ * arrives naming a stale version — but the stored plan's last-applied
+ * save id is the retry's own, so the server adopts the retry instead
+ * of refusing it, and this saver sends anything newer against the
+ * adopted version. A different session's save id can never match, so
+ * a genuine conflict still refuses.
+ *
+ * Failure classes are kept apart, because they must not be retried
+ * alike: a conflict and an expired sign-in stop the saver outright; a
+ * lock refusal is never resent for the same edits; only a plain
+ * failure earns the one retry. When even the retry fails, the edits
+ * stay pending — onStuck says so — and the next request (the next
+ * edit, the browser coming back online, the tab regaining focus)
+ * tries again with a fresh retry of its own.
  */
 
 export type PlanSaveResult<TPlan> =
-  | { ok: true; planning: TPlan }
-  | { ok: false; error: string; conflict?: boolean }
+  | { ok: true; planning: TPlan; adopted?: boolean }
+  | {
+      ok: false
+      error: string
+      conflict?: boolean
+      locked?: boolean
+      auth?: boolean
+    }
 
 export type PlanAutosaver<TPlan> = {
   /** Ask for the latest edits to be saved; safe to call any time. */
@@ -33,8 +56,21 @@ export type PlanAutosaver<TPlan> = {
   noteExternal: (planning: TPlan) => void
 }
 
+/** A save id that cannot collide with another tab's or session's. */
+function mintSaveId(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `save-${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`
+  }
+  return `save-${Date.now().toString(36)}${Math.random()
+    .toString(36)
+    .slice(2, 12)}`
+}
+
 export function createPlanAutosaver<
-  TPlan extends { planVersion: number },
+  TPlan extends { planVersion: number; lastSaveId: string },
 >(opts: {
   /** The plan as loaded; its version is the first save's base. */
   initial: TPlan
@@ -48,17 +84,29 @@ export function createPlanAutosaver<
   onSaved: (planning: TPlan) => void
   /** The plan changed somewhere else; autosave has stopped. */
   onConflict: (error: string) => void
-  onError: (error: string, failure: { locked: boolean }) => void
+  onError: (
+    error: string,
+    failure: { locked: boolean; auth?: boolean },
+  ) => void
+  /**
+   * The saver gave up for now with edits still unsaved — the retry
+   * failed too, or a failure class that is never retried stopped it.
+   * The edits are not lost; they stay pending for the next request.
+   */
+  onStuck?: (error: string) => void
   /** Pause before the one retry; injectable for tests. */
   wait?: (ms: number) => Promise<void>
+  /** Save id minter; injectable for tests. */
+  newSaveId?: () => string
 }): PlanAutosaver<TPlan> {
   const wait =
     opts.wait ??
     ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const newSaveId = opts.newSaveId ?? mintSaveId
   let baseVersion = opts.initial.planVersion
   let lastSaved: TPlan = opts.initial
   let inFlight = false
-  let conflicted = false
+  let stopped = false
 
   async function attempt(snapshot: TPlan): Promise<PlanSaveResult<TPlan>> {
     try {
@@ -76,20 +124,50 @@ export function createPlanAutosaver<
   async function run(): Promise<void> {
     inFlight = true
     let retried = false
+    let adoptions = 0
+    // The id of the save currently being landed or retried. A landed
+    // (or adopted) save retires its id: the next snapshot mints a
+    // fresh one, so an id names exactly one save, never a session.
+    let saveId = ''
     try {
       for (;;) {
-        if (conflicted || !opts.canSave()) return
+        if (stopped || !opts.canSave()) return
         const source = opts.latest()
         if (source === lastSaved) return
         opts.onSaving()
-        const result = await attempt({ ...source, planVersion: baseVersion })
+        if (!saveId) saveId = newSaveId()
+        const result = await attempt({
+          ...source,
+          planVersion: baseVersion,
+          lastSaveId: saveId,
+        })
         // The plan locked while this was in flight; the locked copy on
         // screen is the server's own and nothing here may overwrite it.
         if (!opts.canSave()) return
+        if (result.ok && result.adopted) {
+          // This save had already landed once; its response was the
+          // only thing lost. Adopt the stored version and send
+          // anything newer against it, under a fresh save id.
+          baseVersion = result.planning.planVersion
+          lastSaved = result.planning
+          retried = false
+          saveId = ''
+          adoptions += 1
+          if (adoptions > 3) {
+            // Adoption should settle in one round; a server that keeps
+            // adopting without ever landing the follow-up is a loop,
+            // not a save. Stop and say the edits are unsaved.
+            opts.onError('Could not save.', { locked: false })
+            opts.onStuck?.('Could not save.')
+            return
+          }
+          continue
+        }
         if (result.ok) {
           baseVersion = result.planning.planVersion
           lastSaved = source
           retried = false
+          saveId = ''
           if (opts.latest() === source) {
             lastSaved = result.planning
             opts.onSaved(result.planning)
@@ -100,13 +178,24 @@ export function createPlanAutosaver<
           continue
         }
         if (result.conflict) {
-          conflicted = true
+          stopped = true
           opts.onConflict(result.error)
           return
         }
-        if (/locked/i.test(result.error)) {
-          // This snapshot will never save; a newer edit may still try
-          // (and hear the same), but a stray timer must not resend it.
+        if (result.auth) {
+          // The sign-in is gone; saving cannot succeed until the
+          // couple opens their link again, so retrying only storms.
+          // The edits stay pending and the state says they are unsaved.
+          stopped = true
+          opts.onError(result.error, { locked: false, auth: true })
+          opts.onStuck?.(result.error)
+          return
+        }
+        if (result.locked || /locked/i.test(result.error)) {
+          // A lock refusal is final for this snapshot — it will never
+          // save — and is never retried as if it were a plain failure.
+          // A newer edit may still try (and hear the same), but a stray
+          // timer must not resend this one.
           lastSaved = source
           opts.onError(result.error, { locked: true })
           return
@@ -129,7 +218,10 @@ export function createPlanAutosaver<
           retried = false
           continue
         }
+        // The retry failed too. The edits stay pending — not saved,
+        // and not dropped: the next request tries again.
         opts.onError(result.error, { locked: false })
+        opts.onStuck?.(result.error)
         return
       }
     } finally {
@@ -139,14 +231,14 @@ export function createPlanAutosaver<
 
   return {
     request: () => {
-      if (inFlight || conflicted) return
+      if (inFlight || stopped) return
       void run()
     },
     noteExternal: (planning) => {
       baseVersion = planning.planVersion
       lastSaved = planning
       // Adopting the server's copy is the reload a conflict asks for.
-      conflicted = false
+      stopped = false
     },
   }
 }

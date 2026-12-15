@@ -50,6 +50,13 @@ type PortalState = {
   savedLabel: string
   saveError: string
   /**
+   * The saver gave up for now — the retry failed too, or the sign-in
+   * expired — with edits still unsaved. Distinct from a mid-retry
+   * error: nothing is on its way, and the status must say "not saved"
+   * plainly until a later request lands the edits.
+   */
+  saveStuck: boolean
+  /**
    * The plan changed on another phone and this tab's saves are
    * refused until it reloads. On-screen edits are never discarded by
    * the conflict itself — they stay put for the couple to copy first.
@@ -101,6 +108,7 @@ export function PortalProvider({
   const [saveState, setSaveState] = useState<PortalState['saveState']>('idle')
   const [savedLabel, setSavedLabel] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [saveStuck, setSaveStuck] = useState(false)
   const [saveConflict, setSaveConflict] = useState(false)
   /** Mirror of locked for the autosaver, which reads it mid-save. */
   const lockedRef = useRef(page.locked)
@@ -173,23 +181,61 @@ export function PortalProvider({
         saverRef.current
           ? saverRef.current(snapshot)
           : saveRef.current({ data: { planning: snapshot } }),
-      onSaving: () => setSaveState('saving'),
+      onSaving: () => {
+        setSaveState('saving')
+        setSaveStuck(false)
+      },
       onSaved: (next) => keep(next),
       onConflict: (error) => noteConflict(error),
       onError: (error, failure) => {
         setSaveState('error')
-        setSaveError(error)
-        if (failure.locked) pending.current = false
+        if (failure.locked) {
+          // A lock refusal means the edits in that save are not on
+          // the server and never will be — say so plainly rather than
+          // leaving the couple to trust a "saved" that never happened.
+          setSaveError(
+            "This plan is locked, so your last changes weren't saved.",
+          )
+          pending.current = false
+        } else {
+          setSaveError(error)
+        }
       },
+      onStuck: () => setSaveStuck(true),
     })
   }
   const autosaver = autosaverRef.current
+
+  /**
+   * A stuck saver re-tries when the world gives it a chance: the
+   * browser coming back online, or the couple returning to the tab.
+   * request() is a no-op while a save is in flight, after a conflict,
+   * or when nothing is waiting, so these listeners cost nothing in
+   * the healthy case.
+   */
+  useEffect(() => {
+    function nudge() {
+      autosaver.request()
+    }
+    function onVisible() {
+      if (!document.hidden) nudge()
+    }
+    window.addEventListener('online', nudge)
+    window.addEventListener('focus', nudge)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', nudge)
+      window.removeEventListener('focus', nudge)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [autosaver])
 
   /** A stale save was refused: autosave has stopped; keep the edits. */
   function noteConflict(error: string) {
     setSaveConflict(true)
     setSaveState('error')
     setSaveError(error)
+    setSaveStuck(false)
     // pending stays true on purpose: the couple's typed work is not
     // saved, so leaving the page should still warn them first.
   }
@@ -215,6 +261,7 @@ export function PortalProvider({
     setPlanning(next)
     setSaveState('saved')
     setSaveError('')
+    setSaveStuck(false)
     setSavedLabel(savedClock())
   }
 
@@ -233,6 +280,7 @@ export function PortalProvider({
     saveState,
     savedLabel,
     saveError,
+    saveStuck,
     saveConflict,
     reloadForLatest: () => {
       // The banner told them their typed work stays on screen to copy
@@ -386,12 +434,24 @@ export function PortalProvider({
     markLocked: (next) => {
       echo.current = true
       dirty.current = false
+      // Edits still waiting when the lock lands are not saved, and
+      // the locked copy replaces them on screen — that must be said,
+      // not silent. (A lock with nothing pending is just the lock.)
+      const hadPending = pending.current
+      pending.current = false
       // A locked plan takes no more saves, so a standing conflict is
       // moot — the copy on screen is now the server's own. Adopting
       // it also stands down any save still in flight behind it.
       lockedRef.current = true
       autosaver.noteExternal(next)
       setSaveConflict(false)
+      setSaveStuck(false)
+      if (hadPending) {
+        setSaveState('error')
+        setSaveError(
+          "Your last changes weren't saved — the plan is locked now.",
+        )
+      }
       setPlanning(next)
       setLocked(true)
     },
