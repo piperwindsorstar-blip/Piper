@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { withAnchors } from '../crm/planning.ts'
 import type { TimelineRow } from '../crm/planning.ts'
-import { momentLines, sheetChapters } from './sheet-lines.ts'
+import { momentLines, playlistLines, sheetChapters } from './sheet-lines.ts'
 
 function row(partial: Partial<TimelineRow>): TimelineRow {
   return {
@@ -129,5 +129,43 @@ describe('plan sheet run of show chapters', () => {
       groups[0]?.rows.map((item) => item.id),
       ['a'],
     )
+  })
+})
+
+describe('plan sheet playlist lines', () => {
+  it('gives each playlist its own line entry', () => {
+    assert.deepEqual(
+      playlistLines(
+        'First dance picks\nCocktail hour jazz\nLate night throwbacks',
+      ),
+      ['First dance picks', 'Cocktail hour jazz', 'Late night throwbacks'],
+    )
+  })
+
+  it('keeps a real couple\u2019s two special playlists as two lines, text unchanged', () => {
+    assert.deepEqual(
+      playlistLines(
+        'Reception dance list: https://music.youtube.com/playlist?list=PLRD-pFFIkEmI\nPersian list: https://music.youtube.com/playlist?list=PLd0Z5AxZ4iBo',
+      ),
+      [
+        'Reception dance list: https://music.youtube.com/playlist?list=PLRD-pFFIkEmI',
+        'Persian list: https://music.youtube.com/playlist?list=PLd0Z5AxZ4iBo',
+      ],
+    )
+  })
+
+  it('drops blank lines, trims each line and handles CRLF', () => {
+    assert.deepEqual(playlistLines('  One  \r\n\r\n\nTwo\n'), ['One', 'Two'])
+  })
+
+  it('leaves a single unbroken entry as one line', () => {
+    assert.deepEqual(playlistLines('https://open.spotify.com/playlist/x'), [
+      'https://open.spotify.com/playlist/x',
+    ])
+  })
+
+  it('returns no lines for an empty box', () => {
+    assert.deepEqual(playlistLines(''), [])
+    assert.deepEqual(playlistLines('  \n  '), [])
   })
 })

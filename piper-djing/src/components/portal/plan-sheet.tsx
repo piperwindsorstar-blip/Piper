@@ -9,6 +9,7 @@ import {
 import { pairNames } from '../../lib/crm/names.ts'
 import {
   momentLines,
+  playlistLines,
   safeHref,
   sheetChapters,
   songText,
@@ -44,6 +45,8 @@ export function PlanSheet({
   // "Not part of our day" lists only moments inside the chapters this
   // sheet shows — a ceremony-only sheet never mentions the rest of a
   // day the couple did not book.
+  const specialPlaylistLines = playlistLines(planning.specialPlaylists)
+  const playlistLinkLines = playlistLines(planning.playlistLinks)
   const rowChapters = dayChapters(planning.timeline)
   const hidden = planning.timeline
     .filter(
@@ -215,32 +218,39 @@ export function PlanSheet({
               items={songsOf(planning.doNotPlayItems, planning.doNotPlay)}
             />
           </div>
-          <p className="mt-4 text-sm">
-            {'Playlists: '}
-            <span className="plan-playlist-item">
-              <Playlist label="Pre-ceremony" href={planning.preCeremony} />
-            </span>
-            <span className="plan-playlist-sep">{' · '}</span>
-            <span className="plan-playlist-item">
-              <Playlist label="Cocktail" href={planning.cocktail} />
-            </span>
-            <span className="plan-playlist-sep">{' · '}</span>
-            <span className="plan-playlist-item">
-              <Playlist label="Dinner" href={planning.dinner} />
-            </span>
-            <span className="plan-playlist-sep">{' · '}</span>
-            <span className="plan-playlist-item">
-              <Playlist label="Dance" href={planning.dance} />
-            </span>
-          </p>
-          {planning.specialPlaylists.trim() ? (
-            <p className="mt-2 text-sm">{planning.specialPlaylists}</p>
+          <div className="mt-4 text-sm">
+            <p>Playlists:</p>
+            <ul className="mt-1 grid gap-1">
+              <li className="plan-playlist-item">
+                <Playlist label="Pre-ceremony" href={planning.preCeremony} />
+              </li>
+              <li className="plan-playlist-item">
+                <Playlist label="Cocktail" href={planning.cocktail} />
+              </li>
+              <li className="plan-playlist-item">
+                <Playlist label="Dinner" href={planning.dinner} />
+              </li>
+              <li className="plan-playlist-item">
+                <Playlist label="Dance" href={planning.dance} />
+              </li>
+            </ul>
+          </div>
+          {specialPlaylistLines.length > 0 ? (
+            <div className="mt-2 grid gap-1 text-sm">
+              {specialPlaylistLines.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </div>
           ) : null}
-          {planning.playlistLinks.trim() ? (
-            <p className="mt-2 text-sm">
-              {'Playlist links: '}
-              {planning.playlistLinks}
-            </p>
+          {playlistLinkLines.length > 0 ? (
+            <div className="mt-2 text-sm">
+              <p>Playlist links:</p>
+              <div className="mt-1 grid gap-1">
+                {playlistLinkLines.map((line, index) => (
+                  <p key={index}>{line}</p>
+                ))}
+              </div>
+            </div>
           ) : null}
         </Section>
 

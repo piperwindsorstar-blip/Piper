@@ -23,6 +23,21 @@ export function safeHref(link: string): string {
   return /^https?:\/\//i.test(next) ? next : ''
 }
 
+/**
+ * The playlists a couple typed into one box (special playlists,
+ * playlist links), one entry per line: they wrote them on separate
+ * lines, so the sheet shows them on separate lines (Martin's ruling,
+ * Dec 15, 2026). Blank lines the textarea kept are dropped and each
+ * line is trimmed; a single unbroken entry stays one line, exactly
+ * as typed.
+ */
+export function playlistLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
 export function songText(
   song: string,
   artist: string,

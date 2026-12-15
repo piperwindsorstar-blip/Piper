@@ -594,10 +594,6 @@ html:has(.desk) {
     display: block;
   }
 
-  .plan-playlist-sep {
-    display: none;
-  }
-
   .plan-line + .plan-line {
     margin-top: 3px;
   }
