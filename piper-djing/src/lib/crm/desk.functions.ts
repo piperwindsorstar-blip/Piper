@@ -41,6 +41,7 @@ import {
   addMedia,
   addPayment,
   addQuestion,
+  PlanConflictError,
   coupleBySlug,
   couplePortalForDesk,
   listCouplePortals,
@@ -1149,11 +1150,29 @@ export const saveDeskPlan = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     await requireDesk()
     try {
+      // The editor's snapshot carries the plan version it was loaded
+      // from; that is the base the overwrite guard checks against,
+      // exactly as on the couple's own save.
+      const raw =
+        data.planning && typeof data.planning === 'object'
+          ? (data.planning as { planVersion?: unknown })
+          : {}
+      const baseVersion =
+        typeof raw.planVersion === 'number' ? raw.planVersion : undefined
       return {
         ok: true as const,
-        planning: await saveDeskPlanning(data.slug, data.planning),
+        planning: await saveDeskPlanning(data.slug, data.planning, {
+          baseVersion,
+        }),
       }
     } catch (error) {
+      if (error instanceof PlanConflictError) {
+        return {
+          ok: false as const,
+          conflict: true as const,
+          error: 'This plan changed since you opened it.',
+        }
+      }
       return fail(error)
     }
   })

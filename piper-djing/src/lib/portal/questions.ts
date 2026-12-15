@@ -456,6 +456,32 @@ export function isOptional(question: Pick<Question, 'id'>): boolean {
 }
 
 /**
+ * Details and Music questions a ceremony-only couple (The Aisle) is
+ * never shown, because they ask about a reception Martin is not
+ * playing: where it is, what the guests may request, dedications he
+ * would introduce at the reception, and uplight colours. Everything
+ * else stays — the basics, the venue and ceremony address, the
+ * wedding party, setup logistics, the all-day lists (must play /
+ * never play), playlist links and the anniversary keepsake all cover
+ * the ceremony or the whole day. The MC question stays too: it is the
+ * closest call (the ceremony package itself has no MC — the officiant
+ * conducts), but an MC can still make ceremony announcements, and
+ * hiding it would make a stored answer invisible everywhere.
+ *
+ * Same view-level rule as the timeline's chapter filtering: this only
+ * shapes which questions are built, never the stored plan, so an
+ * answer given before a downgrade survives in storage (and a package
+ * upgrade brings the questions back).
+ */
+export const CEREMONY_HIDDEN_QUESTIONS = new Set([
+  'receptionSame',
+  'receptionAddress',
+  'guestRequests',
+  'dedications',
+  'uplightColours',
+])
+
+/**
  * The questions whose answers come over from the inquiry / booking when a
  * couple's plan is created (the PlanningSeed fields). When one of them
  * already holds a value, the portal shows it in a "From your inquiry"
@@ -549,9 +575,12 @@ export function sectionQuestions(
 ): Question[] {
   if (section === 'timeline')
     return timelineQuestions(planning, master, ceremonyOnly)
-  return QUESTIONS.filter((question) => question.section === section).map(
-    (question) => applyMaster(question, master),
-  )
+  return QUESTIONS.filter((question) => question.section === section)
+    .filter(
+      (question) =>
+        !ceremonyOnly || !CEREMONY_HIDDEN_QUESTIONS.has(question.id),
+    )
+    .map((question) => applyMaster(question, master))
 }
 
 export function allQuestions(
@@ -560,8 +589,8 @@ export function allQuestions(
   ceremonyOnly = false,
 ): Question[] {
   return [
-    ...sectionQuestions(planning, 'details', master),
-    ...sectionQuestions(planning, 'music', master),
+    ...sectionQuestions(planning, 'details', master, ceremonyOnly),
+    ...sectionQuestions(planning, 'music', master, ceremonyOnly),
     ...sectionQuestions(planning, 'timeline', master, ceremonyOnly),
   ]
 }

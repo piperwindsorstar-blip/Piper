@@ -100,12 +100,20 @@ describe('ceremony-only (The Aisle) view filtering', () => {
     const unfiltered = sectionProgress(plan, 'timeline')
     assert.ok(unfiltered.total > timeline.total)
     // The reception answers still on the plan do not leak into the
-    // ceremony couple's overall percentage either.
+    // ceremony couple's overall percentage either: the overall total
+    // drops by exactly what each section's filtering removes (the
+    // timeline chapters, plus the reception questions in Details and
+    // Music).
     const overall = overallProgress(plan, {}, true)
-    const timelineAll = sectionProgress(plan, 'timeline')
+    const sectionDelta = (section: 'details' | 'music' | 'timeline') =>
+      sectionProgress(plan, section).total -
+      sectionProgress(plan, section, {}, true).total
     assert.equal(
       overall.total,
-      overallProgress(plan).total - (timelineAll.total - timeline.total),
+      overallProgress(plan).total -
+        (sectionDelta('details') +
+          sectionDelta('music') +
+          sectionDelta('timeline')),
     )
   })
 

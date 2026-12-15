@@ -168,7 +168,15 @@ function PasscodeEditor({
 }
 
 function AnswerEditor() {
-  const { page, planning, saveState, saveError, ceremonyOnly } = usePortal()
+  const {
+    page,
+    planning,
+    saveState,
+    saveError,
+    ceremonyOnly,
+    saveConflict,
+    reloadForLatest,
+  } = usePortal()
   const [section, setSection] = useState<SectionId>('details')
   const [currentId, setCurrentId] = useState('weddingDate')
   const questions = sectionQuestions(planning, section, page.master, ceremonyOnly).filter(
@@ -231,6 +239,22 @@ function AnswerEditor() {
         {saveState === 'saved' ? 'Saved' : ''}
         {saveState === 'error' ? saveError : ''}
       </p>
+      {saveConflict ? (
+        <div className="mt-4 rounded-2xl border border-rose-300/40 bg-rose-400/10 px-4 py-3 text-sm">
+          <p>
+            This plan changed since you opened it — it was saved somewhere
+            else first, so this screen's edits were not saved. They are
+            still on this screen if you want to copy anything first.
+          </p>
+          <button
+            type="button"
+            className={deskPrimary + ' mt-3'}
+            onClick={reloadForLatest}
+          >
+            Reload with the latest
+          </button>
+        </div>
+      ) : null}
       <h2 className="portal-display mt-3 text-[32px] leading-[1.02]">
         {current.label}
       </h2>

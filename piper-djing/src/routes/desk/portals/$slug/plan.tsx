@@ -5,6 +5,8 @@ import { getCouplePortalDesk } from '../../../../lib/crm/desk.functions.ts'
 import { deskHead } from '../../../../lib/desk-head.ts'
 import { isCeremonyPackage } from '../../../../lib/crm/planning.ts'
 import { overallProgress } from '../../../../lib/portal/progress.ts'
+import { outsideAisleAnswers } from '../../../../lib/portal/sheet-lines.ts'
+import type { OutsideAisleAnswer } from '../../../../lib/portal/sheet-lines.ts'
 
 export const Route = createFileRoute('/desk/portals/$slug/plan')({
   // Private page: its data loading rides in the same lazy chunk as its
@@ -28,7 +30,12 @@ function DeskPlanPage() {
   const page = Route.useLoaderData()
   const ceremonyOnly = isCeremonyPackage(page.packageId)
   const progress = overallProgress(page.planning, page.master, ceremonyOnly)
+  // Desk only, never the couple's sheet or the share link: what an
+  // Aisle couple answered outside the ceremony (say, before a
+  // downgrade) stays readable here even though their day is filtered.
+  const outside = ceremonyOnly ? outsideAisleAnswers(page.planning) : []
   return (
+    <>
     <PlanSheet
       partnerOne={page.partnerOne}
       partnerTwo={page.partnerTwo}
@@ -58,5 +65,49 @@ function DeskPlanPage() {
         </>
       }
     />
+    {outside.length > 0 ? <OutsideAisleSection answers={outside} /> : null}
+    </>
+  )
+}
+
+/**
+ * Collapsed by default, read-only, Desk only: the answers an Aisle
+ * couple gave outside the ceremony. Not part of the printed sheet —
+ * it is Martin's reference for what they told him before the day was
+ * cut down to the ceremony, not something the night runs from.
+ */
+function OutsideAisleSection({ answers }: { answers: OutsideAisleAnswer[] }) {
+  return (
+    <details className="no-print mx-auto mt-4 max-w-[820px] rounded-3xl border border-white/10 px-5 py-4">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+        {`Outside The Aisle · ${answers.length} ${
+          answers.length === 1 ? 'answer' : 'answers'
+        } from the rest of the day`}
+      </summary>
+      <ul className="grid gap-3 pb-2">
+        {answers.map((answer, index) => (
+          <li
+            key={`${answer.label}-${index}`}
+            className="border-t border-white/10 pt-3 text-sm"
+          >
+            <p className="font-semibold">
+              {answer.label}
+              <span className="ml-2 font-normal text-white/60">
+                {answer.chapter}
+                {answer.time ? ` · ${answer.time}` : ''}
+              </span>
+            </p>
+            {answer.lines.map((line, lineIndex) => (
+              <p key={lineIndex} className="mt-1 text-white/80">
+                {line}
+              </p>
+            ))}
+            {answer.notes ? (
+              <p className="mt-1 text-white/60">{answer.notes}</p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

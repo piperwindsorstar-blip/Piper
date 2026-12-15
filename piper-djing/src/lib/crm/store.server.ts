@@ -3922,44 +3922,95 @@ export class PlanConflictError extends Error {
   }
 }
 
+/** The stored planning text exactly as read, for the compare-and-swap. */
+function storedPlanningText(row: { planning?: string }): string {
+  return typeof row.planning === 'string' ? row.planning : ''
+}
+
+/**
+ * One planning write as a single Book call: a compare-and-swap on the
+ * stored text (write only if the plan is still byte-for-byte what was
+ * read) plus a read-back of what landed, batched together. The Book
+ * runs a batch inside one Durable Object call with no awaits between
+ * its statements, so no other save can slip between the swap and the
+ * read-back. Separate query calls get no such promise: two saves on
+ * separate calls can interleave read-for-read and write-for-write,
+ * which is exactly the lost update the overwrite guard exists to stop.
+ */
+async function casWritePlanning(
+  rowId: number,
+  oldText: string,
+  planning: Planning,
+): Promise<boolean> {
+  const newText = JSON.stringify(planning)
+  const [, after] = await queryBatch<{ planning?: string }>([
+    {
+      sql: "UPDATE bookings SET planning = $1 WHERE id = $2 AND COALESCE(planning, '') = $3",
+      params: [newText, rowId, oldText],
+    },
+    { sql: 'SELECT planning FROM bookings WHERE id = $1', params: [rowId] },
+  ])
+  return after?.at(0)?.planning === newText
+}
+
+/**
+ * The one road every planning write travels: read the stored plan,
+ * build the next one, land it through the compare-and-swap above, and
+ * bump planVersion. A save that carries the version it loaded
+ * (baseVersion) gets exactly one attempt — if the stored plan has
+ * moved past it, in the read or in the swap, the save is refused with
+ * PlanConflictError. A save without a base version (the store's own
+ * field writes) re-reads and re-merges until it lands, so writers who
+ * touch different fields never overwrite each other either.
+ */
+async function writePlanning(
+  slugValue: string,
+  opts: { baseVersion?: number; refuseLocked?: boolean },
+  build: (existing: Planning, seed: PlanningSeed) => Planning,
+): Promise<{ planning: Planning; row: BookingRow & { planning?: string } }> {
+  await ensurePlanningColumn()
+  const attempts = opts.baseVersion !== undefined ? 1 : 3
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const rows = await query<BookingRow & { planning?: string }>(
+      'SELECT * FROM bookings WHERE slug = $1',
+      [slugValue],
+    )
+    const row = rows.at(0)
+    if (!row) throw new Error('That page was not found.')
+    const seed = planningSeed(row)
+    const existing = parsePlanning(row.planning, seed).planning
+    if (opts.refuseLocked && isPlanLocked(existing)) {
+      throw new Error('This plan is locked.')
+    }
+    if (
+      opts.baseVersion !== undefined &&
+      opts.baseVersion !== existing.planVersion
+    ) {
+      throw new PlanConflictError()
+    }
+    const planning: Planning = {
+      ...build(existing, seed),
+      planVersion: existing.planVersion + 1,
+    }
+    if (await casWritePlanning(row.id, storedPlanningText(row), planning)) {
+      return { planning, row }
+    }
+    if (opts.baseVersion !== undefined) throw new PlanConflictError()
+  }
+  throw new Error('That did not save — the plan kept changing. Try again.')
+}
+
 export async function saveCouplePlanning(
   slugValue: string,
   value: unknown,
   opts: { baseVersion?: number } = {},
 ): Promise<Planning> {
-  await ensurePlanningColumn()
-  const rows = await query<BookingRow & { planning?: string }>(
-    'SELECT * FROM bookings WHERE slug = $1',
-    [slugValue],
+  const { planning, row } = await writePlanning(
+    slugValue,
+    { baseVersion: opts.baseVersion, refuseLocked: true },
+    (existing, seed) =>
+      mergeCoupleSave(existing, planningFromUnknown(value, seed)),
   )
-  const row = rows.at(0)
-  if (!row) throw new Error('That page was not found.')
-  const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  if (isPlanLocked(existing)) {
-    throw new Error('This plan is locked.')
-  }
-  // The overwrite guard: a save that carries the version it loaded is
-  // refused when the stored plan has moved past it. Saves without a
-  // base version (the desk's own writes) are never refused — they
-  // just bump, which is what invalidates a stale couple tab. The book
-  // is a Durable Object, so this check-and-bump cannot race.
-  if (
-    opts.baseVersion !== undefined &&
-    opts.baseVersion !== existing.planVersion
-  ) {
-    throw new PlanConflictError()
-  }
-  const planning: Planning = {
-    ...mergeCoupleSave(
-      existing,
-      planningFromUnknown(value, planningSeed(row)),
-    ),
-    planVersion: existing.planVersion + 1,
-  }
-  await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
-    JSON.stringify(planning),
-    row.id,
-  ])
   // The anniversary-playlist answer also lives on the booking itself, so
   // the first-anniversary send can find opted-in couples at a glance.
   // Unanswered (blank) leaves the booking column untouched.
@@ -3998,23 +4049,10 @@ export async function savePortalDeskFields(
   slugValue: string,
   fields: { unlock: boolean },
 ): Promise<Planning> {
-  await ensurePlanningColumn()
-  const rows = await query<BookingRow & { planning?: string }>(
-    'SELECT * FROM bookings WHERE slug = $1',
-    [slugValue],
-  )
-  const row = rows.at(0)
-  if (!row) throw new Error('That page was not found.')
-  const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  const planning = {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
     ...existing,
     planLocked: fields.unlock ? false : existing.planLocked,
-    planVersion: existing.planVersion + 1,
-  }
-  await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
-    JSON.stringify(planning),
-    row.id,
-  ])
+  }))
   return planning
 }
 
@@ -4606,47 +4644,28 @@ export async function couplePortalForDesk(slugValue: string) {
 export async function saveDeskPlanning(
   slugValue: string,
   value: unknown,
+  opts: { baseVersion?: number } = {},
 ): Promise<Planning> {
-  await ensurePlanningColumn()
-  const rows = await query<BookingRow & { planning?: string }>(
-    'SELECT * FROM bookings WHERE slug = $1',
-    [slugValue],
+  // The Desk editor's snapshot is a whole-plan overwrite of the
+  // couple's fields (mergeCoupleSave keeps only the DJ's own fields
+  // from the stored plan), so it carries the version it loaded just
+  // like a couple save: a stale Desk tab is refused, never silently
+  // wins. The Desk's server function turns that refusal into the
+  // Desk's own plain wording and a reload, mirroring the couple side.
+  const { planning } = await writePlanning(
+    slugValue,
+    { baseVersion: opts.baseVersion },
+    (existing, seed) =>
+      mergeCoupleSave(existing, planningFromUnknown(value, seed)),
   )
-  const row = rows.at(0)
-  if (!row) throw new Error('That page was not found.')
-  const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  const planning: Planning = {
-    ...mergeCoupleSave(
-      existing,
-      planningFromUnknown(value, planningSeed(row)),
-    ),
-    planVersion: existing.planVersion + 1,
-  }
-  await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
-    JSON.stringify(planning),
-    row.id,
-  ])
   return planning
 }
 
 export async function lockCouplePlan(slugValue: string): Promise<Planning> {
-  await ensurePlanningColumn()
-  const rows = await query<BookingRow & { planning?: string }>(
-    'SELECT * FROM bookings WHERE slug = $1',
-    [slugValue],
-  )
-  const row = rows.at(0)
-  if (!row) throw new Error('That page was not found.')
-  const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  const planning = {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
     ...existing,
     planLocked: true,
-    planVersion: existing.planVersion + 1,
-  }
-  await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
-    JSON.stringify(planning),
-    row.id,
-  ])
+  }))
   return planning
 }
 

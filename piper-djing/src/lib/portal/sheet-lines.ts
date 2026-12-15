@@ -2,10 +2,11 @@ import {
   DAY_CHAPTERS,
   dayChapters,
   entryName,
+  momentFilled,
   momentKind,
   PARTY_OPTIONS,
 } from '../crm/planning.ts'
-import type { DayChapter, TimelineRow } from '../crm/planning.ts'
+import type { DayChapter, Planning, TimelineRow } from '../crm/planning.ts'
 import { linkPlatform } from './questions.ts'
 
 export type SheetLine = {
@@ -57,6 +58,45 @@ export function sheetChapters(
     chapter,
     rows: visible.filter((_, index) => chapters[index] === chapter),
   })).filter((group) => group.rows.length > 0)
+}
+
+export type OutsideAisleAnswer = {
+  label: string
+  chapter: DayChapter
+  time: string
+  lines: string[]
+  notes: string
+}
+
+/**
+ * What a ceremony-only couple answered outside the Ceremony chapter —
+ * for the Desk only, so an answer given before a downgrade (a first
+ * dance picked while they were still a full-day booking) stays
+ * visible to Martin even though the couple's own portal and sheet
+ * show the ceremony alone. Read-only reference: filled moments only,
+ * in day order; a moment the couple later hid still counts, because
+ * they did answer it. Empty when they never answered anything outside
+ * the ceremony, and the Desk renders no section at all then.
+ */
+export function outsideAisleAnswers(planning: Planning): OutsideAisleAnswer[] {
+  const chapters = dayChapters(planning.timeline)
+  const answers: OutsideAisleAnswer[] = []
+  planning.timeline.forEach((row, index) => {
+    const chapter = chapters[index]
+    if (!chapter || chapter === 'Ceremony') return
+    if (!momentFilled(row)) return
+    const lines = momentLines(row)
+      .map((line) => [line.name, line.text].filter(Boolean).join(' ').trim())
+      .filter((text) => text !== '' && text !== '—')
+    answers.push({
+      label: row.label.trim() || row.activity,
+      chapter,
+      time: row.time.trim(),
+      lines,
+      notes: row.notes.trim(),
+    })
+  })
+  return answers
 }
 
 /** What the DJ reads in the song column, whatever kind of moment it is. */
