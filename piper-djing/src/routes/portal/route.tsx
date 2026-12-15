@@ -45,6 +45,7 @@ function toPage(
     partnerOne: page.partnerOne,
     partnerTwo: page.partnerTwo,
     eventDate: page.eventDate,
+    packageId: page.packageId,
     packageName: page.packageName,
     venueName: page.venueName,
     invoiceSlug: page.invoiceSlug,

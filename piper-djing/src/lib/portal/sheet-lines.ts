@@ -47,10 +47,13 @@ export function songText(
  */
 export function sheetChapters(
   timeline: TimelineRow[],
+  ceremonyOnly = false,
 ): Array<{ chapter: DayChapter; rows: TimelineRow[] }> {
   const visible = timeline.filter((row) => !row.hidden)
   const chapters = dayChapters(visible)
-  return DAY_CHAPTERS.map((chapter) => ({
+  return DAY_CHAPTERS.filter(
+    (chapter) => !ceremonyOnly || chapter === 'Ceremony',
+  ).map((chapter) => ({
     chapter,
     rows: visible.filter((_, index) => chapters[index] === chapter),
   })).filter((group) => group.rows.length > 0)

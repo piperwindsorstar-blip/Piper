@@ -3,6 +3,7 @@ import { emailLetter, emailOwner } from '../crm/mail.server.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
+  PlanConflictError,
   coupleByPasscode,
   coupleBySlug,
   disableCoupleShare,
@@ -16,7 +17,7 @@ import {
   saveCouplePlanning,
   suggestionsForCouple,
 } from '../crm/store.server.ts'
-import { isPlanLocked } from '../crm/planning.ts'
+import { isCeremonyPackage, isPlanLocked } from '../crm/planning.ts'
 import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
 import {
@@ -145,9 +146,22 @@ export const savePortal = createServerFn({ method: 'POST' })
     if (!slug)
       return { ok: false as const, error: 'Open the link Piper sent you.' }
     try {
-      const planning = await saveCouplePlanning(slug, data.planning)
+      // The couple's snapshot carries the plan version it was loaded
+      // from; that is the base the overwrite guard checks against.
+      const raw =
+        data.planning && typeof data.planning === 'object'
+          ? (data.planning as { planVersion?: unknown })
+          : {}
+      const baseVersion =
+        typeof raw.planVersion === 'number' ? raw.planVersion : undefined
+      const planning = await saveCouplePlanning(slug, data.planning, {
+        baseVersion,
+      })
       return { ok: true as const, planning, locked: false }
     } catch (error) {
+      if (error instanceof PlanConflictError) {
+        return { ok: false as const, conflict: true as const, error: error.message }
+      }
       const message = error instanceof Error ? error.message : 'Could not save.'
       return { ok: false as const, error: message }
     }
@@ -163,7 +177,11 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
     if (isPlanLocked(page.planning)) {
       return { ok: false as const, error: 'This plan is already locked.' }
     }
-    const progress = overallProgress(page.planning, await readPortalMaster())
+    const progress = overallProgress(
+      page.planning,
+      await readPortalMaster(),
+      isCeremonyPackage(page.packageId),
+    )
     const mailed = await emailOwner(
       planLetter({
         partnerOne: page.partnerOne,

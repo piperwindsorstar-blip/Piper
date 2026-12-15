@@ -9,6 +9,7 @@ import {
   addCustomMomentAfter,
   addCustomMomentFirst,
   freshCustomId,
+  isCeremonyPackage,
   reorderMoments,
   TIMELINE,
 } from '../../lib/crm/planning.ts'
@@ -18,6 +19,8 @@ export type PortalPage = {
   partnerOne: string
   partnerTwo: string
   eventDate: string
+  /** The booking's package id — 'ceremony' is The Aisle (ceremony only). */
+  packageId: string
   packageName: string
   venueName: string
   invoiceSlug: string | null
@@ -34,7 +37,10 @@ export type PortalPage = {
 
 type PlanSave = (
   planning: Planning,
-) => Promise<{ ok: true; planning: Planning } | { ok: false; error: string }>
+) => Promise<
+  | { ok: true; planning: Planning }
+  | { ok: false; error: string; conflict?: boolean }
+>
 
 type PortalState = {
   page: PortalPage
@@ -43,6 +49,14 @@ type PortalState = {
   saveState: 'idle' | 'saving' | 'saved' | 'error'
   savedLabel: string
   saveError: string
+  /**
+   * The plan changed on another phone and this tab's saves are
+   * refused until it reloads. On-screen edits are never discarded by
+   * the conflict itself — they stay put for the couple to copy first.
+   */
+  saveConflict: boolean
+  /** Reload past the conflict, standing down the leave-warning first. */
+  reloadForLatest: () => void
   editText: (id: string, value: string) => void
   editChips: (chips: string[]) => void
   editTimeline: (index: number, patch: Partial<TimelineRow>) => void
@@ -56,6 +70,8 @@ type PortalState = {
   markLocked: (planning: Planning) => void
   /** Marks a question as skipped for now. */
   skip: (id: string) => void
+  /** True for The Aisle bookings: the portal shows the ceremony only. */
+  ceremonyOnly: boolean
   /** The partner name this browser is filling in as, when one is picked. */
   fillingInAs: string
   setFillingInAs: (name: string) => void
@@ -83,6 +99,9 @@ export function PortalProvider({
   const [saveState, setSaveState] = useState<PortalState['saveState']>('idle')
   const [savedLabel, setSavedLabel] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [saveConflict, setSaveConflict] = useState(false)
+  /** Once a save is refused as stale, autosave stops until a reload. */
+  const conflicted = useRef(false)
   const [fillingInAs, setFillingInAsState] = useState('')
 
   useEffect(() => {
@@ -134,12 +153,25 @@ export function PortalProvider({
   const latest = useRef(planning)
   latest.current = planning
 
+  /** A stale save was refused: stop saving, keep the edits on screen. */
+  function noteConflict(error: string) {
+    conflicted.current = true
+    setSaveConflict(true)
+    setSaveState('error')
+    setSaveError(error)
+    // pending stays true on purpose: the couple's typed work is not
+    // saved, so leaving the page should still warn them first.
+  }
+
   useEffect(() => {
     if (echo.current) {
       echo.current = false
       return
     }
     if (!dirty.current || locked) return
+    // A conflicted tab never saves again — no retry storm against a
+    // plan that has already moved on. The couple reloads when ready.
+    if (conflicted.current) return
     const snapshot = planning
     const timer = window.setTimeout(() => {
       setSaveState('saving')
@@ -150,6 +182,10 @@ export function PortalProvider({
       void run.then(async (result) => {
         if (latest.current !== snapshot) return
         if (!result.ok) {
+          if (result.conflict) {
+            noteConflict(result.error)
+            return
+          }
           setSaveState('error')
           setSaveError(result.error)
           if (/locked/i.test(result.error)) {
@@ -163,6 +199,10 @@ export function PortalProvider({
             : await save({ data: { planning: snapshot } })
           if (latest.current !== snapshot || !again.ok) {
             if (latest.current === snapshot && !again.ok) {
+              if (again.conflict) {
+                noteConflict(again.error)
+                return
+              }
               setSaveState('error')
               setSaveError(again.error)
             }
@@ -195,11 +235,20 @@ export function PortalProvider({
 
   const value: PortalState = {
     page,
+    ceremonyOnly: isCeremonyPackage(page.packageId),
     planning,
     locked,
     saveState,
     savedLabel,
     saveError,
+    saveConflict,
+    reloadForLatest: () => {
+      // The banner told them their typed work stays on screen to copy
+      // first; once they choose Reload, the leave-warning stands down
+      // so the button does what it says.
+      pending.current = false
+      window.location.reload()
+    },
     fillingInAs,
     setFillingInAs,
     editText: (id, text) => {
@@ -345,6 +394,10 @@ export function PortalProvider({
     markLocked: (next) => {
       echo.current = true
       dirty.current = false
+      // A locked plan takes no more saves, so a standing conflict is
+      // moot — the copy on screen is now the server's own.
+      conflicted.current = false
+      setSaveConflict(false)
       setPlanning(next)
       setLocked(true)
     },

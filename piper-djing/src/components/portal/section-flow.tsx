@@ -20,7 +20,7 @@ import { QuestionControl } from './question-controls.tsx'
 import { QuestionRail } from './rail.tsx'
 
 export function SectionFlow({ section }: { section: SectionId }) {
-  const { page, planning, locked, skip } = usePortal()
+  const { page, planning, locked, skip, ceremonyOnly } = usePortal()
   const master = page.master
   const navigate = useNavigate()
   const q = useRouterState({
@@ -29,7 +29,7 @@ export function SectionFlow({ section }: { section: SectionId }) {
       return typeof search.q === 'string' ? search.q : ''
     },
   })
-  const questions = sectionQuestions(planning, section, master)
+  const questions = sectionQuestions(planning, section, master, ceremonyOnly)
   const visible = questions.filter((question) => isVisible(planning, question))
   const matched = questions.find((question) => question.id === q)
   const current = matched ?? itemAt(visible, 0)
@@ -47,7 +47,7 @@ export function SectionFlow({ section }: { section: SectionId }) {
   if (!current) return null
   const question = current
 
-  const upcoming = stepFrom(planning, question, 1, master)
+  const upcoming = stepFrom(planning, question, 1, master, ceremonyOnly)
   const nextLabel = upcoming ? upcoming.rail : 'review'
 
   function go(direction: 1 | -1) {
@@ -55,7 +55,7 @@ export function SectionFlow({ section }: { section: SectionId }) {
     if (direction === 1 && !locked && !questionAnswered(planning, question)) {
       skip(question.id)
     }
-    const next = stepFrom(planning, question, direction, master)
+    const next = stepFrom(planning, question, direction, master, ceremonyOnly)
     if (!next) {
       void navigate({ to: direction === 1 ? '/portal/review' : '/portal' })
       return
@@ -82,7 +82,7 @@ export function SectionFlow({ section }: { section: SectionId }) {
   return (
     <PortalColumns
       railTitle={SECTION_LABEL[section]}
-      railSubtitle={answeredLabel(planning, master, section)}
+      railSubtitle={answeredLabel(planning, master, section, ceremonyOnly)}
       rail={<QuestionRail section={section} currentId={current.id} />}
     >
       <div onKeyDown={onKeyDown}>

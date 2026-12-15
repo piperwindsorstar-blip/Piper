@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { PlanSheet } from '../../components/portal/plan-sheet.tsx'
+import { isCeremonyPackage } from '../../lib/crm/planning.ts'
 import { getSharedPlan } from '../../lib/portal/portal.functions.ts'
 import { overallProgress } from '../../lib/portal/progress.ts'
 import { privateHead } from '../../lib/seo.ts'
@@ -27,7 +28,8 @@ function SharePage() {
       </main>
     )
   }
-  const progress = overallProgress(page.planning, page.master)
+  const ceremonyOnly = isCeremonyPackage(page.packageId)
+  const progress = overallProgress(page.planning, page.master, ceremonyOnly)
   return (
     <PlanSheet
       partnerOne={page.partnerOne}
@@ -38,6 +40,7 @@ function SharePage() {
       planning={page.planning}
       percent={progress.percent}
       prepared={page.today}
+      ceremonyOnly={ceremonyOnly}
       actions={
         <button
           type="button"

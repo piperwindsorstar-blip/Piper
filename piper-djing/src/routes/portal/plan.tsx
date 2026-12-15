@@ -7,6 +7,7 @@ import {
   sharePortalPlan,
   stopPortalShare,
 } from '../../lib/portal/portal.functions.ts'
+import { isCeremonyPackage } from '../../lib/crm/planning.ts'
 import { overallProgress } from '../../lib/portal/progress.ts'
 
 export const Route = createFileRoute('/portal/plan')({
@@ -17,7 +18,8 @@ function CouplePlanPage() {
   const { page, planning, locked } = usePortal()
   const share = useServerFn(sharePortalPlan)
   const stop = useServerFn(stopPortalShare)
-  const progress = overallProgress(planning, page.master)
+  const ceremonyOnly = isCeremonyPackage(page.packageId)
+  const progress = overallProgress(planning, page.master, ceremonyOnly)
   const [notice, setNotice] = useState('')
   const [on, setOn] = useState(page.shareOn === true)
   const quiet =
@@ -35,6 +37,7 @@ function CouplePlanPage() {
       planning={planning}
       percent={progress.percent}
       prepared={page.today}
+      ceremonyOnly={ceremonyOnly}
       actions={
         <>
           {locked ? null : (

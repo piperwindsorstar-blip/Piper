@@ -36,7 +36,7 @@ const HEADINGS: Record<'details' | 'music', string> = {
  * no more marching through one question per screen.
  */
 export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
-  const { page, planning, locked } = usePortal()
+  const { page, planning, locked, ceremonyOnly } = usePortal()
   const master = page.master
   const navigate = useNavigate()
   const q = useRouterState({
@@ -45,7 +45,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
       return typeof search.q === 'string' ? search.q : ''
     },
   })
-  const questions = sectionQuestions(planning, section, master).filter(
+  const questions = sectionQuestions(planning, section, master, ceremonyOnly).filter(
     (question) => isVisible(planning, question, { uplights: page.uplights }),
   )
   // Answers that came over from the inquiry get confirmed in a strip at
@@ -58,7 +58,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
   const cardQuestions = questions.filter(
     (question) => !transferred.includes(question),
   )
-  const progress = sectionProgress(planning, section, master)
+  const progress = sectionProgress(planning, section, master, ceremonyOnly)
   const firstUnanswered = cardQuestions.find(
     (question) => !questionAnswered(planning, question),
   )?.id
@@ -95,7 +95,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
   return (
     <PortalColumns
       railTitle={SECTION_LABEL[section]}
-      railSubtitle={answeredLabel(planning, master, section)}
+      railSubtitle={answeredLabel(planning, master, section, ceremonyOnly)}
       rail={
         <QuestionRail
           section={section}

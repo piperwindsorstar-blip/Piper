@@ -26,10 +26,10 @@ import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
 
 export function ReviewScreen() {
-  const { page, planning, locked, markLocked } = usePortal()
+  const { page, planning, locked, markLocked, ceremonyOnly } = usePortal()
   const send = useServerFn(sendPortalPlan)
   const ask = useServerFn(requestPortalChange)
-  const progress = overallProgress(planning, page.master)
+  const progress = overallProgress(planning, page.master, ceremonyOnly)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [asked, setAsked] = useState(false)
@@ -41,7 +41,7 @@ export function ReviewScreen() {
   return (
     <PortalColumns
       railTitle="Review"
-      railSubtitle={answeredLabel(planning, page.master)}
+      railSubtitle={answeredLabel(planning, page.master, undefined, ceremonyOnly)}
       rail={<ReviewRail />}
     >
       <MobileQuestionBar
@@ -59,11 +59,12 @@ export function ReviewScreen() {
       </p>
       <div className="mt-8 grid gap-6">
         {SECTION_ORDER.map((section) => {
-          const counts = sectionProgress(planning, section, page.master)
+          const counts = sectionProgress(planning, section, page.master, ceremonyOnly)
           const blanks = sectionQuestions(
             planning,
             section,
             page.master,
+            ceremonyOnly,
           ).filter(
             (question) =>
               isVisible(planning, question) &&
@@ -256,12 +257,12 @@ export function ReviewScreen() {
 }
 
 function ReviewRail({ compact = false }: { compact?: boolean }) {
-  const { page, planning } = usePortal()
+  const { page, planning, ceremonyOnly } = usePortal()
   const sections = compact ? SECTION_ORDER.slice(0, 3) : SECTION_ORDER
   return (
     <ol className="grid gap-2">
       {sections.map((section) => {
-        const counts = sectionProgress(planning, section, page.master)
+        const counts = sectionProgress(planning, section, page.master, ceremonyOnly)
         return (
           <li key={section} className="text-sm">
             <span className="block font-bold">{SECTION_LABEL[section]}</span>

@@ -28,8 +28,17 @@ export function useCloseSheet(): () => void {
 }
 
 export function PortalChrome({ children }: { children: ReactNode }) {
-  const { page, planning, saveState, savedLabel, saveError } = usePortal()
-  const progress = overallProgress(planning, page.master)
+  const {
+    page,
+    planning,
+    saveState,
+    savedLabel,
+    saveError,
+    ceremonyOnly,
+    saveConflict,
+    reloadForLatest,
+  } = usePortal()
+  const progress = overallProgress(planning, page.master, ceremonyOnly)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const current = stepFor(path)
   if (path.startsWith('/portal/plan')) return <div>{children}</div>
@@ -55,6 +64,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
             state={saveState}
             savedLabel={savedLabel}
             error={saveError}
+            conflict={saveConflict}
           />
         </p>
       </header>
@@ -64,10 +74,10 @@ export function PortalChrome({ children }: { children: ReactNode }) {
       >
         <ol className="flex flex-wrap items-center gap-y-3">
           {STEPS.map((step, index) => {
-            const state = stepState(step.id, current, planning, page.master)
+            const state = stepState(step.id, current, planning, page.master, ceremonyOnly)
             const lineDone =
               index > 0 &&
-              stepState(STEPS[index - 1].id, current, planning, page.master) ===
+              stepState(STEPS[index - 1].id, current, planning, page.master, ceremonyOnly) ===
                 'done'
             return (
               <li key={step.id} className="flex items-center">
@@ -104,6 +114,27 @@ export function PortalChrome({ children }: { children: ReactNode }) {
         </ol>
         <FillingInAs />
       </nav>
+      {saveConflict ? (
+        <div
+          role="alert"
+          className="border-b border-[var(--border)] px-6 py-4 min-[1024px]:px-14"
+        >
+          <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm">
+              This plan was just changed on another phone. Reload to see
+              the latest — anything you&rsquo;ve typed here is still on
+              this screen if you want to copy it first.
+            </p>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-full bg-[var(--pink)] px-5 text-sm font-bold text-[#0d0d0d]"
+              onClick={reloadForLatest}
+            >
+              Reload to see the latest
+            </button>
+          </div>
+        </div>
+      ) : null}
       {children}
     </div>
   )
@@ -113,13 +144,18 @@ function SaveNote({
   state,
   savedLabel,
   error,
+  conflict = false,
 }: {
   state: 'idle' | 'saving' | 'saved' | 'error'
   savedLabel: string
   error: string
+  conflict?: boolean
 }) {
   if (state === 'saving') return <span className="ml-3">Saving…</span>
   if (state === 'error') {
+    if (conflict) {
+      return <span className="ml-3">Changed on another phone</span>
+    }
     return (
       <span className="ml-3">{`Couldn't save, retrying. ${error ?? ''}`}</span>
     )
@@ -208,14 +244,15 @@ function stepState(
   current: StepId,
   planning: ReturnType<typeof usePortal>['planning'],
   master: ReturnType<typeof usePortal>['page']['master'],
+  ceremonyOnly = false,
 ): 'done' | 'current' | 'upcoming' {
   if (current === 'review') {
     if (id === 'overview') return 'done'
-    return sectionPercent(planning, id, master) === 100 ? 'done' : 'upcoming'
+    return sectionPercent(planning, id, master, ceremonyOnly) === 100 ? 'done' : 'upcoming'
   }
   if (id === current) return 'current'
   if (id === 'overview') return 'done'
-  return sectionPercent(planning, id, master) === 100 ? 'done' : 'upcoming'
+  return sectionPercent(planning, id, master, ceremonyOnly) === 100 ? 'done' : 'upcoming'
 }
 
 export function PortalColumns({
@@ -462,8 +499,9 @@ export function MobileQuestionBar({
   count: string
   current: StepId
 }) {
-  const { page, planning, saveState, savedLabel } = usePortal()
-  const progress = overallProgress(planning, page.master)
+  const { page, planning, saveState, savedLabel, ceremonyOnly, saveConflict } =
+    usePortal()
+  const progress = overallProgress(planning, page.master, ceremonyOnly)
   return (
     <div className="mb-6 min-[1024px]:hidden">
       <div className="flex items-center justify-between gap-3 text-sm">
@@ -475,7 +513,9 @@ export function MobileQuestionBar({
           {saveState === 'saving'
             ? 'Saving…'
             : saveState === 'error'
-              ? "Couldn't save, retrying"
+              ? saveConflict
+                ? 'Changed on another phone'
+                : "Couldn't save, retrying"
               : saveState === 'saved' && savedLabel
                 ? `Saved ${savedLabel}`
                 : count}
@@ -503,7 +543,7 @@ export function MobileQuestionBar({
                 <span
                   className="block h-full bg-[var(--pink)]"
                   style={{
-                    width: segmentWidth(id, current, planning, page.master),
+                    width: segmentWidth(id, current, planning, page.master, ceremonyOnly),
                   }}
                 />
               </span>
@@ -525,9 +565,10 @@ function segmentWidth(
   current: StepId,
   planning: ReturnType<typeof usePortal>['planning'],
   master: ReturnType<typeof usePortal>['page']['master'],
+  ceremonyOnly = false,
 ): string {
   if (id === 'overview') return '100%'
-  const percent = sectionPercent(planning, id, master)
+  const percent = sectionPercent(planning, id, master, ceremonyOnly)
   // The section you're in always shows a sliver, so you can see where you are.
   return `${id === current ? Math.max(percent, 12) : percent}%`
 }
@@ -536,8 +577,9 @@ export function sectionCounts(
   planning: ReturnType<typeof usePortal>['planning'],
   section: SectionId,
   master: ReturnType<typeof usePortal>['page']['master'] = {},
+  ceremonyOnly = false,
 ) {
-  return sectionProgress(planning, section, master)
+  return sectionProgress(planning, section, master, ceremonyOnly)
 }
 
 function CheckIcon() {

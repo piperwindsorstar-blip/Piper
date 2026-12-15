@@ -32,6 +32,7 @@ import { HOME_BASE } from './home-base.ts'
 import type { PackageOffer } from './packages.ts'
 import {
   djArrivalTime,
+  isCeremonyPackage,
   isPlanLocked,
   contactToFill,
   mergeCoupleSave,
@@ -3885,6 +3886,7 @@ export async function coupleBySlug(slugValue: string) {
     eventDate: view.eventDate,
     stagDate: view.stagDate,
     stagReleased: view.stagReleased,
+    packageId: view.packageId,
     packageName: view.packageName,
     withStag: view.withStag,
     status: view.status,
@@ -3906,9 +3908,24 @@ export async function coupleBySlug(slugValue: string) {
   }
 }
 
+/**
+ * A couple save whose base version is stale: another phone (or the
+ * desk) saved first. A distinct error, not a generic failure, so the
+ * portal can stop retrying and show the couple the calm conflict
+ * state instead of silently overwriting the newer save.
+ */
+export class PlanConflictError extends Error {
+  readonly code = 'PLAN_CONFLICT'
+  constructor() {
+    super('This plan was just changed on another phone.')
+    this.name = 'PlanConflictError'
+  }
+}
+
 export async function saveCouplePlanning(
   slugValue: string,
   value: unknown,
+  opts: { baseVersion?: number } = {},
 ): Promise<Planning> {
   await ensurePlanningColumn()
   const rows = await query<BookingRow & { planning?: string }>(
@@ -3921,10 +3938,24 @@ export async function saveCouplePlanning(
   if (isPlanLocked(existing)) {
     throw new Error('This plan is locked.')
   }
-  const planning = mergeCoupleSave(
-    existing,
-    planningFromUnknown(value, planningSeed(row)),
-  )
+  // The overwrite guard: a save that carries the version it loaded is
+  // refused when the stored plan has moved past it. Saves without a
+  // base version (the desk's own writes) are never refused — they
+  // just bump, which is what invalidates a stale couple tab. The book
+  // is a Durable Object, so this check-and-bump cannot race.
+  if (
+    opts.baseVersion !== undefined &&
+    opts.baseVersion !== existing.planVersion
+  ) {
+    throw new PlanConflictError()
+  }
+  const planning: Planning = {
+    ...mergeCoupleSave(
+      existing,
+      planningFromUnknown(value, planningSeed(row)),
+    ),
+    planVersion: existing.planVersion + 1,
+  }
   await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
     JSON.stringify(planning),
     row.id,
@@ -3978,6 +4009,7 @@ export async function savePortalDeskFields(
   const planning = {
     ...existing,
     planLocked: fields.unlock ? false : existing.planLocked,
+    planVersion: existing.planVersion + 1,
   }
   await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
     JSON.stringify(planning),
@@ -4134,7 +4166,11 @@ export async function listCouplePortals() {
       ])
     }
     const planning = parsePlanning(row.planning, planningSeed(row)).planning
-    const progress = overallProgress(planning, master)
+    const progress = overallProgress(
+      planning,
+      master,
+      isCeremonyPackage(row.package_id),
+    )
     portals.push({
       slug: row.slug,
       partnerOne: row.partner_one,
@@ -4258,7 +4294,11 @@ export async function listPlanProgress(): Promise<PlanProgress[]> {
     .filter((row) => !flag(row.non_wedding))
     .map((row) => {
       const planning = parsePlanning(row.planning, planningSeed(row)).planning
-      const progress = overallProgress(planning, master)
+      const progress = overallProgress(
+        planning,
+        master,
+        isCeremonyPackage(row.package_id),
+      )
       return {
         bookingId: row.id,
         slug: row.slug,
@@ -4307,7 +4347,8 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
     .filter((row) => !flag(row.non_wedding))
     .map((row) => {
       const planning = parsePlanning(row.planning, planningSeed(row)).planning
-      const progress = overallProgress(planning, master)
+      const ceremonyOnly = isCeremonyPackage(row.package_id)
+      const progress = overallProgress(planning, master, ceremonyOnly)
       return {
         bookingId: row.id,
         slug: row.slug,
@@ -4330,7 +4371,7 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
         percent: progress.percent,
         answered: progress.answered,
         total: progress.total,
-        next: firstUnanswered(planning, master)?.rail ?? '',
+        next: firstUnanswered(planning, master, { ceremonyOnly })?.rail ?? '',
       }
     })
 }
@@ -4508,6 +4549,7 @@ export async function planByShareToken(token: string) {
     partnerOne: view.partnerOne,
     partnerTwo: view.partnerTwo,
     eventDate: view.eventDate,
+    packageId: view.packageId,
     packageName: view.packageName,
     venueName: view.venueName,
     planning: planning.planning,
@@ -4573,10 +4615,13 @@ export async function saveDeskPlanning(
   const row = rows.at(0)
   if (!row) throw new Error('That page was not found.')
   const existing = parsePlanning(row.planning, planningSeed(row)).planning
-  const planning = mergeCoupleSave(
-    existing,
-    planningFromUnknown(value, planningSeed(row)),
-  )
+  const planning: Planning = {
+    ...mergeCoupleSave(
+      existing,
+      planningFromUnknown(value, planningSeed(row)),
+    ),
+    planVersion: existing.planVersion + 1,
+  }
   await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
     JSON.stringify(planning),
     row.id,
@@ -4592,9 +4637,11 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
   )
   const row = rows.at(0)
   if (!row) throw new Error('That page was not found.')
+  const existing = parsePlanning(row.planning, planningSeed(row)).planning
   const planning = {
-    ...parsePlanning(row.planning, planningSeed(row)).planning,
+    ...existing,
     planLocked: true,
+    planVersion: existing.planVersion + 1,
   }
   await query('UPDATE bookings SET planning = $1 WHERE id = $2', [
     JSON.stringify(planning),

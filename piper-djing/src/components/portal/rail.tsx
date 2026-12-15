@@ -21,9 +21,9 @@ export function QuestionRail({
   currentId: string
   ids?: string[]
 }) {
-  const { page, planning } = usePortal()
+  const { page, planning, ceremonyOnly } = usePortal()
   const close = useCloseSheet()
-  const questions = sectionQuestions(planning, section, page.master).filter(
+  const questions = sectionQuestions(planning, section, page.master, ceremonyOnly).filter(
     (question) =>
       (ids ? ids.includes(question.id) : true) &&
       // The details and music rails follow the same gates as the cards
@@ -121,8 +121,9 @@ export function neighbourIds(
   section: SectionId,
   currentId: string,
   master: Parameters<typeof sectionQuestions>[2] = {},
+  ceremonyOnly = false,
 ): string[] {
-  const visible = sectionQuestions(planning, section, master).filter(
+  const visible = sectionQuestions(planning, section, master, ceremonyOnly).filter(
     (question) => isVisible(planning, question),
   )
   const index = visible.findIndex((question) => question.id === currentId)

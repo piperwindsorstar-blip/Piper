@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { djArrivalTime } from '../../lib/crm/planning.ts'
+import { dayChapters, djArrivalTime } from '../../lib/crm/planning.ts'
 import type { Planning, TimelineRow } from '../../lib/crm/planning.ts'
 import {
   boothSpaceAnswer,
@@ -24,6 +24,7 @@ export function PlanSheet({
   percent,
   prepared,
   actions,
+  ceremonyOnly = false,
 }: {
   partnerOne: string
   partnerTwo: string
@@ -34,13 +35,22 @@ export function PlanSheet({
   percent: number
   prepared: string
   actions?: ReactNode
+  /** The Aisle: the run of show is the ceremony and nothing after it. */
+  ceremonyOnly?: boolean
 }) {
   const venue = planning.venueName.trim() || venueName.trim()
   const guests = planning.guestCount.trim()
+  const chapters = sheetChapters(planning.timeline, ceremonyOnly)
+  // "Not part of our day" lists only moments inside the chapters this
+  // sheet shows — a ceremony-only sheet never mentions the rest of a
+  // day the couple did not book.
+  const rowChapters = dayChapters(planning.timeline)
   const hidden = planning.timeline
-    .filter((row) => row.hidden)
+    .filter(
+      (row, index) =>
+        row.hidden && (!ceremonyOnly || rowChapters[index] === 'Ceremony'),
+    )
     .map((row) => row.label.trim() || row.activity)
-  const chapters = sheetChapters(planning.timeline)
   return (
     <div className="plan-page px-4 py-8">
       {actions ? (

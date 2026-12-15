@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   DAY_CHAPTERS,
   dayChapters,
+  isCeremonyPackage,
   momentChipTime,
   momentFilled,
   momentKind,
@@ -51,6 +52,9 @@ type Entry =
 export function TimelineScreen() {
   const { page, planning, locked } = usePortal()
   const master = page.master
+  // The Aisle: the day line is the ceremony and nothing after it. The
+  // rest of the plan stays stored untouched — only the view filters.
+  const ceremonyOnly = isCeremonyPackage(page.packageId)
   const q = useRouterState({
     select: (state) => {
       const search = state.location.search as { q?: string }
@@ -58,8 +62,8 @@ export function TimelineScreen() {
     },
   })
   const questions = useMemo(
-    () => timelineQuestions(planning, master),
-    [planning, master],
+    () => timelineQuestions(planning, master, ceremonyOnly),
+    [planning, master, ceremonyOnly],
   )
   const items = useMemo<Item[]>(
     () =>
@@ -126,18 +130,27 @@ export function TimelineScreen() {
         chapterOf.get(
           entry.kind === 'anchor' ? entry.row.id : entry.item.row.id,
         ) ?? 'Ceremony'
-      const groups = DAY_CHAPTERS.map((chapter) => ({
+      const groups = DAY_CHAPTERS.filter(
+        (chapter) => !ceremonyOnly || chapter === 'Ceremony',
+      ).map((chapter) => ({
         chapter,
         entries: entries.filter((entry) => chapterOfEntry(entry) === chapter),
       })).filter((group) => group.entries.length > 0)
       return {
         section,
         groups,
-        hiddenAnchors,
+        // Both anchors live outside the Ceremony chapter, so a
+        // ceremony-only day line never folds them away on screen.
+        hiddenAnchors: ceremonyOnly ? [] : hiddenAnchors,
         items: items.filter((item) => item.row.section === section),
       }
-    })
-  }, [items, planning.timeline])
+    }).filter(
+      (block) =>
+        block.groups.length > 0 ||
+        block.hiddenAnchors.length > 0 ||
+        block.items.some((item) => item.row.hidden),
+    )
+  }, [items, planning.timeline, ceremonyOnly])
 
   return (
     // No rail on this page: the day line already is the whole list, and
@@ -147,7 +160,7 @@ export function TimelineScreen() {
     // Details and Music screens still use it.
     <PortalColumns
       railTitle="Timeline"
-      railSubtitle={answeredLabel(planning, master, 'timeline')}
+      railSubtitle={answeredLabel(planning, master, 'timeline', ceremonyOnly)}
     >
       <MobileQuestionBar
         section="Timeline"

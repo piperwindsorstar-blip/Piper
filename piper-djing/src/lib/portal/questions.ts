@@ -1,4 +1,9 @@
-import { MOMENTS, TIMELINE, momentKind } from '../crm/planning.ts'
+import {
+  MOMENTS,
+  TIMELINE,
+  dayChapters,
+  momentKind,
+} from '../crm/planning.ts'
 import type { Planning, SongItem } from '../crm/planning.ts'
 
 export type SectionId = 'details' | 'music' | 'timeline'
@@ -503,11 +508,19 @@ export function applyMaster(question: Question, master: MasterMap): Question {
 export function timelineQuestions(
   planning: Planning,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question[] {
+  // A ceremony-only couple (The Aisle) is shown the Ceremony chapter
+  // and nothing after it, so only ceremony moments become questions —
+  // the same exclusion shape as the anchors below. The rest of the
+  // plan stays in storage untouched; this only shapes the view, so a
+  // couple who upgrades packages gets their answers back.
+  const chapters = ceremonyOnly ? dayChapters(planning.timeline) : null
   return planning.timeline.flatMap((row, index) => {
     // The Photos and dinner-playlist markers are not questions: no
     // editor, and they never count toward progress.
     if (momentKind(row.presetKey) === 'anchor') return []
+    if (chapters && chapters[index] !== 'Ceremony') return []
     const renamed = row.label.trim()
     const base = applyMaster(
       {
@@ -532,8 +545,10 @@ export function sectionQuestions(
   planning: Planning,
   section: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question[] {
-  if (section === 'timeline') return timelineQuestions(planning, master)
+  if (section === 'timeline')
+    return timelineQuestions(planning, master, ceremonyOnly)
   return QUESTIONS.filter((question) => question.section === section).map(
     (question) => applyMaster(question, master),
   )
@@ -542,11 +557,12 @@ export function sectionQuestions(
 export function allQuestions(
   planning: Planning,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question[] {
   return [
     ...sectionQuestions(planning, 'details', master),
     ...sectionQuestions(planning, 'music', master),
-    ...sectionQuestions(planning, 'timeline', master),
+    ...sectionQuestions(planning, 'timeline', master, ceremonyOnly),
   ]
 }
 

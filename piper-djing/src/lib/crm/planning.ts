@@ -252,6 +252,14 @@ export type Planning = {
   anniversaryPlaylist: string
   /** Who filled in an answer, when the couple said: question id → name + time. */
   answerMeta: Record<string, { by: string; at: string }>
+  /**
+   * The overwrite guard's counter: the server bumps it on every save
+   * of the plan, and a couple save carries the version it loaded as
+   * its base — a mismatch means another phone saved first, and the
+   * stale save is refused instead of silently winning. Plans stored
+   * before the counter existed read as 0.
+   */
+  planVersion: number
   fromInquiry: string[]
   genreChips: string[]
   mustPlayItems: SongItem[]
@@ -328,6 +336,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     playlistLinks: '',
     anniversaryPlaylist: '',
     answerMeta: {},
+    planVersion: 0,
     fromInquiry: [...INQUIRY_FIELDS],
     genreChips: [],
     mustPlayItems: [],
@@ -516,6 +525,7 @@ export function planningFromUnknown(
     playlistLinks: clip(raw.playlistLinks, LONG),
     anniversaryPlaylist: choice(raw.anniversaryPlaylist),
     answerMeta: answerMetaMap(raw.answerMeta),
+    planVersion: planVersionOf(raw.planVersion),
     fromInquiry: inquiryList(raw.fromInquiry),
     genreChips: stringList(raw.genreChips, 24),
     mustPlayItems: songList(raw.mustPlayItems),
@@ -575,6 +585,12 @@ function isoDate(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(next) ? next : ''
 }
 
+/** A stored plan version: a non-negative whole number, else 0. */
+function planVersionOf(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0
+  return Math.max(0, Math.floor(value))
+}
+
 /** The couple cannot change the DJ's fields or unlock a sent plan. */
 export function mergeCoupleSave(
   existing: Planning,
@@ -586,6 +602,9 @@ export function mergeCoupleSave(
     dueDate: existing.dueDate,
     djName: existing.djName,
     arrivalTime: existing.arrivalTime,
+    // The version is the server's counter, never the client's echo:
+    // the store compares the echo before merging, then bumps this.
+    planVersion: existing.planVersion,
   }
 }
 
@@ -658,6 +677,18 @@ export function momentChipTime(row: TimelineRow): string {
   const raw = row.time.trim()
   if (!raw) return 'add time'
   return timeChipLabel(raw) ?? raw
+}
+
+/**
+ * The Aisle is the ceremony-only package: its couples plan a ceremony
+ * and nothing after it. The booking's packageId is the only reliable
+ * signal — packageName is display copy the desk can edit, so nothing
+ * keys off it.
+ */
+export function isCeremonyPackage(
+  packageId: string | null | undefined,
+): boolean {
+  return packageId === 'ceremony'
 }
 
 /** The chapters the timeline day line groups moments into, in day order. */

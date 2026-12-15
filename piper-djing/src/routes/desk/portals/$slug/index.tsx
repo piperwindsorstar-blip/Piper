@@ -54,6 +54,7 @@ function CouplePortalPage() {
     partnerOne: page.partnerOne,
     partnerTwo: page.partnerTwo,
     eventDate: page.eventDate,
+    packageId: page.packageId,
     packageName: page.packageName,
     venueName: page.venueName,
     invoiceSlug: page.invoiceSlug,
@@ -167,10 +168,10 @@ function PasscodeEditor({
 }
 
 function AnswerEditor() {
-  const { page, planning, saveState, saveError } = usePortal()
+  const { page, planning, saveState, saveError, ceremonyOnly } = usePortal()
   const [section, setSection] = useState<SectionId>('details')
   const [currentId, setCurrentId] = useState('weddingDate')
-  const questions = sectionQuestions(planning, section, page.master).filter(
+  const questions = sectionQuestions(planning, section, page.master, ceremonyOnly).filter(
     (question) => !question.hiddenByMaster,
   )
   const index = Math.max(
@@ -215,7 +216,7 @@ function AnswerEditor() {
             className={id === section ? deskPrimary : deskGhost}
             onClick={() => {
               setSection(id)
-              const first = sectionQuestions(planning, id, page.master).find(
+              const first = sectionQuestions(planning, id, page.master, ceremonyOnly).find(
                 (question) => !question.hiddenByMaster,
               )
               if (first) setCurrentId(first.id)

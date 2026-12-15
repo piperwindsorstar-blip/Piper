@@ -3,6 +3,7 @@ import { PlanSheet } from '../../../../components/portal/plan-sheet.tsx'
 import { deskGhost } from '../../../../components/desk-ui.tsx'
 import { getCouplePortalDesk } from '../../../../lib/crm/desk.functions.ts'
 import { deskHead } from '../../../../lib/desk-head.ts'
+import { isCeremonyPackage } from '../../../../lib/crm/planning.ts'
 import { overallProgress } from '../../../../lib/portal/progress.ts'
 
 export const Route = createFileRoute('/desk/portals/$slug/plan')({
@@ -25,7 +26,8 @@ export const Route = createFileRoute('/desk/portals/$slug/plan')({
 
 function DeskPlanPage() {
   const page = Route.useLoaderData()
-  const progress = overallProgress(page.planning, page.master)
+  const ceremonyOnly = isCeremonyPackage(page.packageId)
+  const progress = overallProgress(page.planning, page.master, ceremonyOnly)
   return (
     <PlanSheet
       partnerOne={page.partnerOne}
@@ -36,6 +38,7 @@ function DeskPlanPage() {
       planning={page.planning}
       percent={progress.percent}
       prepared={page.today}
+      ceremonyOnly={ceremonyOnly}
       actions={
         <>
           <Link

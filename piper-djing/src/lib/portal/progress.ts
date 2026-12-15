@@ -48,10 +48,11 @@ export function visibleQuestions(
   planning: Planning,
   section?: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question[] {
   const source = section
-    ? sectionQuestions(planning, section, master)
-    : allQuestions(planning, master)
+    ? sectionQuestions(planning, section, master, ceremonyOnly)
+    : allQuestions(planning, master, ceremonyOnly)
   return source.filter((question) => isVisible(planning, question))
 }
 
@@ -75,8 +76,9 @@ export function countedQuestions(
   planning: Planning,
   section?: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question[] {
-  return visibleQuestions(planning, section, master).filter(
+  return visibleQuestions(planning, section, master, ceremonyOnly).filter(
     (question) => !isOptional(question) && !isTransferred(planning, question),
   )
 }
@@ -86,8 +88,9 @@ export function extrasProgress(
   planning: Planning,
   section?: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): { answered: number; total: number } {
-  const extras = visibleQuestions(planning, section, master).filter(isOptional)
+  const extras = visibleQuestions(planning, section, master, ceremonyOnly).filter(isOptional)
   return {
     answered: extras.filter((question) => questionAnswered(planning, question))
       .length,
@@ -99,8 +102,9 @@ export function sectionProgress(
   planning: Planning,
   section: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): SectionProgress {
-  const questions = countedQuestions(planning, section, master)
+  const questions = countedQuestions(planning, section, master, ceremonyOnly)
   return {
     id: section,
     answered: questions.filter((question) =>
@@ -113,12 +117,13 @@ export function sectionProgress(
 export function overallProgress(
   planning: Planning,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): {
   answered: number
   total: number
   percent: number
 } {
-  const questions = countedQuestions(planning, undefined, master)
+  const questions = countedQuestions(planning, undefined, master, ceremonyOnly)
   const answered = questions.filter((question) =>
     questionAnswered(planning, question),
   ).length
@@ -135,12 +140,13 @@ export function answeredLabel(
   planning: Planning,
   master: MasterMap = {},
   section?: SectionId,
+  ceremonyOnly = false,
 ): string {
-  const questions = countedQuestions(planning, section, master)
+  const questions = countedQuestions(planning, section, master, ceremonyOnly)
   const answered = questions.filter((question) =>
     questionAnswered(planning, question),
   ).length
-  const extras = extrasProgress(planning, section, master)
+  const extras = extrasProgress(planning, section, master, ceremonyOnly)
   const base = `${answered} of ${questions.length} essentials`
   return extras.total
     ? `${base} · ${extras.answered} of ${extras.total} nice-to-haves`
@@ -151,8 +157,9 @@ export function sectionPercent(
   planning: Planning,
   section: SectionId,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): number {
-  const progress = sectionProgress(planning, section, master)
+  const progress = sectionProgress(planning, section, master, ceremonyOnly)
   if (progress.total === 0) return 0
   return Math.round((progress.answered / progress.total) * 100)
 }
@@ -164,11 +171,14 @@ export function sectionPercent(
 export function firstUnanswered(
   planning: Planning,
   master: MasterMap = {},
-  { includeSkipped = false }: { includeSkipped?: boolean } = {},
+  {
+    includeSkipped = false,
+    ceremonyOnly = false,
+  }: { includeSkipped?: boolean; ceremonyOnly?: boolean } = {},
 ): Question | null {
   const skipped = new Set(planning.skipped ?? [])
   for (const section of SECTION_ORDER) {
-    const next = countedQuestions(planning, section, master).find(
+    const next = countedQuestions(planning, section, master, ceremonyOnly).find(
       (question) =>
         !questionAnswered(planning, question) &&
         (includeSkipped || !skipped.has(question.id)),
@@ -190,8 +200,9 @@ export function stepFrom(
   question: Question,
   direction: 1 | -1,
   master: MasterMap = {},
+  ceremonyOnly = false,
 ): Question | null {
-  const visible = visibleQuestions(planning, undefined, master)
+  const visible = visibleQuestions(planning, undefined, master, ceremonyOnly)
   const index = visible.findIndex((item) => item.id === question.id)
   if (index < 0) return visible[0] ?? null
   return visible[index + direction] ?? null

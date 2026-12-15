@@ -30,9 +30,9 @@ import { usePortal } from './portal-state.tsx'
 import { pairNames } from '../../lib/crm/names.ts'
 
 export function OverviewScreen() {
-  const { page, planning, locked } = usePortal()
-  const progress = overallProgress(planning, page.master)
-  const next = firstUnanswered(planning, page.master)
+  const { page, planning, locked, ceremonyOnly } = usePortal()
+  const progress = overallProgress(planning, page.master, ceremonyOnly)
+  const next = firstUnanswered(planning, page.master, { ceremonyOnly })
   const finish = planFinishBy(page.eventDate)
   const days = daysToWedding(page.today, page.eventDate) ?? 0
   const venue = planning.venueName.trim() || page.venueName.trim() || 'Venue'
@@ -44,7 +44,7 @@ export function OverviewScreen() {
   return (
     <PortalColumns
       railTitle="Your plan"
-      railSubtitle={answeredLabel(planning, page.master)}
+      railSubtitle={answeredLabel(planning, page.master, undefined, ceremonyOnly)}
       rail={<PlanRail current={next?.section ?? null} />}
     >
       <MobileQuestionBar
@@ -212,11 +212,11 @@ const STEP_TITLE: Record<SectionId, string> = {
  * their call, the card just stops advertising it.
  */
 function PlanSteps() {
-  const { page, planning, locked } = usePortal()
+  const { page, planning, locked, ceremonyOnly } = usePortal()
   const master = page.master
   const steps = SECTION_ORDER.map((section) => {
-    const progress = sectionProgress(planning, section, master)
-    const questions = sectionQuestions(planning, section, master)
+    const progress = sectionProgress(planning, section, master, ceremonyOnly)
+    const questions = sectionQuestions(planning, section, master, ceremonyOnly)
     const open = questions.filter(
       (question) =>
         isVisible(planning, question) && !questionAnswered(planning, question),
@@ -231,7 +231,7 @@ function PlanSteps() {
     step.done || step.progress.total === 0
   // Light up the step that holds the plan's actual next question, so the
   // checklist agrees with the Continue flow and Martin's note above.
-  const next = firstUnanswered(planning, master)
+  const next = firstUnanswered(planning, master, { ceremonyOnly })
   const currentSection =
     next?.section ?? steps.find((step) => !complete(step))?.section ?? null
   const allDone = steps.every(complete)
@@ -366,7 +366,7 @@ function PlanRail({
   current: SectionId | null
   compact?: boolean
 }) {
-  const { page, planning } = usePortal()
+  const { page, planning, ceremonyOnly } = usePortal()
   const master = page.master
   const close = useCloseSheet()
   const sections = compact ? compactSections(current) : SECTION_ORDER
@@ -374,8 +374,8 @@ function PlanRail({
     <div className="grid gap-5">
       <ol className="grid gap-1">
         {sections.map((section) => {
-          const progress = sectionProgress(planning, section, master)
-          const open = sectionQuestions(planning, section, master).filter(
+          const progress = sectionProgress(planning, section, master, ceremonyOnly)
+          const open = sectionQuestions(planning, section, master, ceremonyOnly).filter(
             (question) =>
               isVisible(planning, question) &&
               !questionAnswered(planning, question),
@@ -383,7 +383,7 @@ function PlanRail({
           const firstOpen = itemAt(open, 0)
           const target =
             firstOpen ??
-            sectionQuestions(planning, section, master).find((question) =>
+            sectionQuestions(planning, section, master, ceremonyOnly).find((question) =>
               isVisible(planning, question),
             )
           const active = section === current
