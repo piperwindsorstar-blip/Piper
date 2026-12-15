@@ -14,6 +14,7 @@ import {
   isDeskGlance,
   isDeskUsageRoot,
   isImportedPlansPath,
+  isPlanningExportPath,
   rsvpBotTarget,
 } from './lib/bots/desk-rest.ts'
 import { deskUsageResponse } from './lib/bots/usage.server.ts'
@@ -49,7 +50,8 @@ const legacyHost = createMiddleware().server(async ({ next, request }) => {
     deskBotTarget(url.pathname) ||
     rsvpBotTarget(url.pathname) ||
     hubFeedKey(url.pathname) ||
-    isImportedPlansPath(url.pathname)
+    isImportedPlansPath(url.pathname) ||
+    isPlanningExportPath(url.pathname)
   ) {
     return finish(await deskBotResponse(request))
   }

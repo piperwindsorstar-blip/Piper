@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
   coupleBySlug,
@@ -457,6 +458,17 @@ describe('rsvp email log over the bot API', { skip: liveBook }, () => {
       async () => 'no',
     )
     assert.equal(denied.status, 404)
+  })
+})
+
+describe('planning export routing', () => {
+  it('the start middleware lets the path reach the bots handler', () => {
+    // deskBotResponse alone is not enough: src/start.ts decides which
+    // paths are bots traffic before the router ever sees them. The
+    // first live deploy of this endpoint fell through to the website
+    // because the gate did not name it — pin the gate here.
+    const start = readFileSync('src/start.ts', 'utf8')
+    assert.ok(start.includes('isPlanningExportPath(url.pathname)'))
   })
 })
 
