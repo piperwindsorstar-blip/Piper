@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useServerFn } from '@tanstack/react-start'
+import { createPlanAutosaver } from '../../lib/portal/plan-autosave.ts'
+import type {
+  PlanAutosaver,
+  PlanSaveResult,
+} from '../../lib/portal/plan-autosave.ts'
 import { savePortal } from '../../lib/portal/portal.functions.ts'
 import { withSkipped } from '../../lib/portal/progress.ts'
 import type { MasterMap } from '../../lib/portal/questions.ts'
@@ -35,12 +40,7 @@ export type PortalPage = {
   shareOn?: boolean
 }
 
-type PlanSave = (
-  planning: Planning,
-) => Promise<
-  | { ok: true; planning: Planning }
-  | { ok: false; error: string; conflict?: boolean }
->
+type PlanSave = (planning: Planning) => Promise<PlanSaveResult<Planning>>
 
 type PortalState = {
   page: PortalPage
@@ -94,14 +94,17 @@ export function PortalProvider({
   const save = useServerFn(savePortal)
   const saverRef = useRef(saver)
   saverRef.current = saver
+  const saveRef = useRef(save)
+  saveRef.current = save
   const [planning, setPlanning] = useState(page.planning)
   const [locked, setLocked] = useState(page.locked)
   const [saveState, setSaveState] = useState<PortalState['saveState']>('idle')
   const [savedLabel, setSavedLabel] = useState('')
   const [saveError, setSaveError] = useState('')
   const [saveConflict, setSaveConflict] = useState(false)
-  /** Once a save is refused as stale, autosave stops until a reload. */
-  const conflicted = useRef(false)
+  /** Mirror of locked for the autosaver, which reads it mid-save. */
+  const lockedRef = useRef(page.locked)
+  lockedRef.current = locked
   const [fillingInAs, setFillingInAsState] = useState('')
 
   useEffect(() => {
@@ -153,9 +156,37 @@ export function PortalProvider({
   const latest = useRef(planning)
   latest.current = planning
 
-  /** A stale save was refused: stop saving, keep the edits on screen. */
+  /**
+   * Saves are serialized through the autosaver: one in flight at a
+   * time, each stamped with the last version the server confirmed,
+   * and edits made during a save go out right behind it. Without
+   * that, a second snapshot still naming the old version was refused
+   * as a conflict in a single session and the edit was lost.
+   */
+  const autosaverRef = useRef<PlanAutosaver<Planning> | null>(null)
+  if (!autosaverRef.current) {
+    autosaverRef.current = createPlanAutosaver<Planning>({
+      initial: page.planning,
+      latest: () => latest.current,
+      canSave: () => !lockedRef.current,
+      save: (snapshot) =>
+        saverRef.current
+          ? saverRef.current(snapshot)
+          : saveRef.current({ data: { planning: snapshot } }),
+      onSaving: () => setSaveState('saving'),
+      onSaved: (next) => keep(next),
+      onConflict: (error) => noteConflict(error),
+      onError: (error, failure) => {
+        setSaveState('error')
+        setSaveError(error)
+        if (failure.locked) pending.current = false
+      },
+    })
+  }
+  const autosaver = autosaverRef.current
+
+  /** A stale save was refused: autosave has stopped; keep the edits. */
   function noteConflict(error: string) {
-    conflicted.current = true
     setSaveConflict(true)
     setSaveState('error')
     setSaveError(error)
@@ -169,53 +200,14 @@ export function PortalProvider({
       return
     }
     if (!dirty.current || locked) return
-    // A conflicted tab never saves again — no retry storm against a
-    // plan that has already moved on. The couple reloads when ready.
-    if (conflicted.current) return
-    const snapshot = planning
-    const timer = window.setTimeout(() => {
-      setSaveState('saving')
-      const persist = saverRef.current
-      const run = persist
-        ? persist(snapshot)
-        : save({ data: { planning: snapshot } })
-      void run.then(async (result) => {
-        if (latest.current !== snapshot) return
-        if (!result.ok) {
-          if (result.conflict) {
-            noteConflict(result.error)
-            return
-          }
-          setSaveState('error')
-          setSaveError(result.error)
-          if (/locked/i.test(result.error)) {
-            pending.current = false
-            return
-          }
-          await new Promise((resolve) => window.setTimeout(resolve, 2000))
-          if (latest.current !== snapshot) return
-          const again = persist
-            ? await persist(snapshot)
-            : await save({ data: { planning: snapshot } })
-          if (latest.current !== snapshot || !again.ok) {
-            if (latest.current === snapshot && !again.ok) {
-              if (again.conflict) {
-                noteConflict(again.error)
-                return
-              }
-              setSaveState('error')
-              setSaveError(again.error)
-            }
-            return
-          }
-          keep(again.planning)
-          return
-        }
-        keep(result.planning)
-      })
-    }, 600)
+    // Debounced, then serialized by the autosaver — a request that
+    // lands while a save is in flight is not a second save; the
+    // autosaver sends the newest edits when the first one lands. A
+    // conflicted tab's requests are refused there, so no retry storm
+    // against a plan that has already moved on.
+    const timer = window.setTimeout(() => autosaver.request(), 600)
     return () => window.clearTimeout(timer)
-  }, [planning, locked, save])
+  }, [planning, locked, autosaver])
 
   function keep(next: Planning) {
     pending.current = false
@@ -395,8 +387,10 @@ export function PortalProvider({
       echo.current = true
       dirty.current = false
       // A locked plan takes no more saves, so a standing conflict is
-      // moot — the copy on screen is now the server's own.
-      conflicted.current = false
+      // moot — the copy on screen is now the server's own. Adopting
+      // it also stands down any save still in flight behind it.
+      lockedRef.current = true
+      autosaver.noteExternal(next)
       setSaveConflict(false)
       setPlanning(next)
       setLocked(true)

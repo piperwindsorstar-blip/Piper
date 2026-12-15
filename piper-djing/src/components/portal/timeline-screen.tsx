@@ -238,9 +238,12 @@ export function TimelineScreen() {
 
 function ChapterHeader({ chapter }: { chapter: DayChapter }) {
   return (
-    <div className="flex items-baseline gap-[10px]" aria-hidden="true">
-      <div className="w-[62px] shrink-0" />
-      <div className="w-[14px] shrink-0" />
+    // The heading itself stays exposed: it is the only place the
+    // chapter (Dancing included) is named, for screen readers and
+    // snapshots alike. Only the layout spacers are decorative.
+    <div className="flex items-baseline gap-[10px]">
+      <div className="w-[62px] shrink-0" aria-hidden="true" />
+      <div className="w-[14px] shrink-0" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 items-baseline gap-2 pt-5 pb-1">
         <h2 className="shrink-0 text-[12px] font-bold tracking-[0.16em] whitespace-nowrap text-[var(--gold)] uppercase">
           {chapter}
@@ -272,12 +275,13 @@ function MomentGroup({
 }) {
   const { editTimeline, locked } = usePortal()
   const hidden = items.filter((item) => item.row.hidden)
-  // The stored section is "Cocktail time"; the chapter couples see is
-  // "Cocktail hour" — the region label matches what is on screen.
-  const regionLabel = section === 'Cocktail time' ? 'Cocktail hour' : section
 
   return (
-    <section aria-label={regionLabel} className="relative">
+    // No region label: a stored-section block is not a chapter (the
+    // Reception block holds the Dancing chapter too), so naming it
+    // as a landmark would misdescribe its contents. The chapter
+    // headings inside carry the structure couples actually see.
+    <section className="relative">
       {/* The day line itself: one thread down the whole part of the day. */}
       <div
         className="absolute top-0 bottom-0 left-[78px] w-[2px] bg-[var(--line)]"

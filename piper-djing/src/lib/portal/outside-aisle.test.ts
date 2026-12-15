@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { blankPlanning } from '../crm/planning.ts'
+import { blankPlanning, parsePlanning } from '../crm/planning.ts'
 import type { PlanningSeed } from '../crm/planning.ts'
 import { outsideAisleAnswers } from './sheet-lines.ts'
 
@@ -73,6 +73,54 @@ describe('Outside The Aisle (Desk reference for ceremony bookings)', () => {
     assert.equal(answers.length, 1)
     assert.equal(answers[0]?.chapter, 'Dancing')
     assert.deepEqual(answers[0]?.lines, ['Closing Time'])
+  })
+
+  it('keeps the artist through the stored-plan read the Desk actually uses', () => {
+    // The live finding (Dec 15, 2026): the Desk listed the test
+    // booking's first dance as a title alone. The composition was
+    // never the gap — the artist edit was the snapshot the Wrinkle 2
+    // false conflict refused, so it never reached storage. This pins
+    // the whole read path the Desk plan page walks (stored JSON →
+    // parsePlanning → outsideAisleAnswers) so a stored artist can
+    // never silently drop on the way to this section.
+    const plan = blankPlanning(SEED)
+    for (const row of plan.timeline) {
+      if (row.presetKey === 'first-dance') {
+        row.song = 'Test Song'
+        row.artist = 'Test Artist'
+      }
+    }
+    const stored = JSON.stringify(plan)
+    const { planning } = parsePlanning(stored, SEED)
+    const answers = outsideAisleAnswers(planning)
+    const firstDance = answers.find((answer) =>
+      /first dance/i.test(answer.label),
+    )
+    assert.ok(firstDance)
+    assert.deepEqual(firstDance.lines, ['Test Song — Test Artist'])
+  })
+
+  it('shows the artist on entry-based songs too', () => {
+    const plan = blankPlanning(SEED)
+    for (const row of plan.timeline) {
+      if (row.presetKey === 'entrance-party') {
+        row.entries = [
+          {
+            id: 'e-1',
+            name: 'Sam',
+            song: 'Entrance Song',
+            artist: 'Entrance Artist',
+            link: '',
+            time: '',
+          },
+        ]
+      }
+    }
+    const answers = outsideAisleAnswers(plan)
+    const entrance = answers.find((answer) => /entrance/i.test(answer.label))
+    assert.ok(entrance)
+    assert.equal(entrance.lines.length, 1)
+    assert.ok(entrance.lines[0]?.includes('Entrance Song — Entrance Artist'))
   })
 
   it('renders only in the Desk plan view — never the couple portal or share link', () => {
