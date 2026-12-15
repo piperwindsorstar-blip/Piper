@@ -39,6 +39,10 @@ describe('playlist questions render as structured rows', () => {
     assert.ok(editor.includes('editText(question.id, text)'))
   })
 
+  it('a paste carrying line breaks is split into rows at edit time', () => {
+    assert.ok(editor.includes('expandRowLines(row)'))
+  })
+
   it('rows can be added and removed', () => {
     assert.ok(editor.includes('Add a playlist'))
     assert.ok(editor.includes('Remove'))

@@ -3,6 +3,7 @@ import { textValue } from '../../lib/portal/questions.ts'
 import type { Question } from '../../lib/portal/questions.ts'
 import {
   defaultSeparator,
+  expandRowLines,
   parsePlaylistRows,
   serializePlaylistRows,
 } from '../../lib/portal/playlist-rows.ts'
@@ -45,7 +46,13 @@ export function PlaylistRows({
   }
 
   function update(index: number, row: PlaylistRow) {
-    commit(rows.map((item, itemIndex) => (itemIndex === index ? row : item)))
+    // A paste carrying line breaks becomes one row per line, right
+    // here — never a field that secretly holds two playlists.
+    commit([
+      ...rows.slice(0, index),
+      ...expandRowLines(row),
+      ...rows.slice(index + 1),
+    ])
   }
 
   return (

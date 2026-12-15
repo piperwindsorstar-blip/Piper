@@ -372,7 +372,7 @@ const MUSIC_QUESTIONS: Question[] = [
     type: 'textarea',
     label: 'Playlist links',
     helper:
-      'Made a Spotify, YouTube or Apple Music playlist for part of the day? Add it here and tell me which part. No playlists? Skip this — most couples do.',
+      "Playlists you've made for parts of the day — dinner, dancing, the whole night.",
     rail: 'Playlist links',
   },
   {
@@ -383,7 +383,7 @@ const MUSIC_QUESTIONS: Question[] = [
     type: 'textarea',
     label: 'Any special playlists?',
     helper:
-      'A playlist made for a specific moment, or one somebody put together for you? Add each one on its own row.',
+      'Playlists for one moment or one crowd — a cultural set, a family favourites list.',
     rail: 'Special playlists',
   },
   {

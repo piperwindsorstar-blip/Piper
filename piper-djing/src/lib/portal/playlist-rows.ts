@@ -36,14 +36,59 @@ function looksLikeLink(tail: string): boolean {
 }
 
 export function parsePlaylistRow(line: string): PlaylistRow {
+  // Anchor on the link: try split points from the right, so a label
+  // that itself contains ": " or " - " ("Father - Daughter dance -
+  // https://…") stays whole, and a link's own "https:" colon is never
+  // mistaken for a separator. The first split (from the right) whose
+  // tail is one link-like token wins.
+  const splits: { at: number; sep: string }[] = []
   for (const sep of SEPARATORS) {
-    const at = line.indexOf(sep)
-    if (at <= 0) continue
-    const label = line.slice(0, at)
+    let from = 0
+    for (;;) {
+      const at = line.indexOf(sep, from)
+      if (at < 0) break
+      if (at > 0) splits.push({ at, sep })
+      from = at + 1
+    }
+  }
+  splits.sort((a, b) => b.at - a.at)
+  for (const { at, sep } of splits) {
     const link = line.slice(at + sep.length)
-    if (looksLikeLink(link)) return { kind: 'link', label, link, sep }
+    if (looksLikeLink(link)) {
+      return { kind: 'link', label: line.slice(0, at), link, sep }
+    }
   }
   return { kind: 'text', text: line }
+}
+
+/**
+ * One row whose field was pasted into with line breaks becomes one
+ * row per line (Claude's edge case, Dec 15, 2026): the first line
+ * stays in the field it was pasted into, and each following line is
+ * parsed as a row of its own, by the usual rules — so a paste can
+ * never silently change the row count on the next load. A row with
+ * no line breaks comes back untouched, which is what keeps every
+ * stored value's round trip byte-identical.
+ */
+export function expandRowLines(row: PlaylistRow): PlaylistRow[] {
+  if (row.kind === 'text') {
+    if (!/[\r\n]/.test(row.text)) return [row]
+    return parsePlaylistRows(row.text)
+  }
+  let { label, link } = row
+  const extras: PlaylistRow[] = []
+  if (/[\r\n]/.test(label)) {
+    const lines = label.split(/\r?\n/)
+    label = lines[0] ?? ''
+    extras.push(...parsePlaylistRows(lines.slice(1).join('\n')))
+  }
+  if (/[\r\n]/.test(link)) {
+    const lines = link.split(/\r?\n/)
+    link = lines[0] ?? ''
+    extras.push(...parsePlaylistRows(lines.slice(1).join('\n')))
+  }
+  if (extras.length === 0) return [row]
+  return [{ ...row, label, link }, ...extras]
 }
 
 /**

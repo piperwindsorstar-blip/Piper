@@ -6,10 +6,12 @@ import { playlistLines } from './sheet-lines.ts'
 import { textValue } from './questions.ts'
 import {
   defaultSeparator,
+  expandRowLines,
   parsePlaylistRow,
   parsePlaylistRows,
   serializePlaylistRows,
 } from './playlist-rows.ts'
+import { QUESTIONS } from './questions.ts'
 
 const SEED: PlanningSeed = {
   coupleNames: 'Roxana and Ibu',
@@ -166,6 +168,169 @@ describe('playlist rows: adding and removing rows', () => {
         { kind: 'link', label: '', link: 'Spotify.com/1234', sep: ' - ' },
       ]),
       'Spotify.com/1234',
+    )
+  })
+})
+
+describe('playlist rows: the split anchors on the link (Claude’s edge cases)', () => {
+  it('a label containing " - " keeps the whole label', () => {
+    const line =
+      'Father - Daughter dance - https://open.spotify.com/playlist/xyz'
+    assert.deepEqual(parsePlaylistRow(line), {
+      kind: 'link',
+      label: 'Father - Daughter dance',
+      link: 'https://open.spotify.com/playlist/xyz',
+      sep: ' - ',
+    })
+    assert.equal(serializePlaylistRows(parsePlaylistRows(line)), line)
+  })
+
+  it('a label containing ": " keeps the whole label', () => {
+    const line = 'Songs: dinner set: https://open.spotify.com/playlist/xyz'
+    assert.deepEqual(parsePlaylistRow(line), {
+      kind: 'link',
+      label: 'Songs: dinner set',
+      link: 'https://open.spotify.com/playlist/xyz',
+      sep: ': ',
+    })
+    assert.equal(serializePlaylistRows(parsePlaylistRows(line)), line)
+  })
+
+  it('a link’s own "https:" colon is never a separator', () => {
+    const line = 'https://open.spotify.com/playlist/xyz'
+    assert.deepEqual(parsePlaylistRow(line), { kind: 'text', text: line })
+    const labelled = 'Dinner - https://open.spotify.com/playlist/xyz'
+    assert.deepEqual(parsePlaylistRow(labelled), {
+      kind: 'link',
+      label: 'Dinner',
+      link: 'https://open.spotify.com/playlist/xyz',
+      sep: ' - ',
+    })
+  })
+
+  it('a line whose tail is not link-like still stays one freeform row', () => {
+    const line = 'Dinner - the playlist Sam made last summer'
+    assert.deepEqual(parsePlaylistRow(line), { kind: 'text', text: line })
+    assert.equal(serializePlaylistRows(parsePlaylistRows(line)), line)
+  })
+})
+
+describe('playlist rows: blank and partial rows (the deliberate rules)', () => {
+  it('a row added and left empty leaves no trace in storage or on reload', () => {
+    const rows = parsePlaylistRows('Dinner - Spotify.com/1234')
+    rows.push({ kind: 'link', label: '', link: '', sep: ' - ' })
+    rows.push({ kind: 'text', text: '' })
+    const stored = serializePlaylistRows(rows)
+    assert.equal(stored, 'Dinner - Spotify.com/1234')
+    assert.equal(parsePlaylistRows(stored).length, 1)
+  })
+
+  it('a label-only row is kept as the label itself, and reloads as a text row holding it exactly', () => {
+    const stored = serializePlaylistRows([
+      { kind: 'link', label: 'Cousin Vinny list', link: '', sep: ': ' },
+    ])
+    assert.equal(stored, 'Cousin Vinny list')
+    assert.deepEqual(parsePlaylistRows(stored), [
+      { kind: 'text', text: 'Cousin Vinny list' },
+    ])
+  })
+
+  it('a link-only row serializes as the bare link line', () => {
+    const stored = serializePlaylistRows([
+      { kind: 'link', label: '', link: 'https://youtu.be/abc', sep: ': ' },
+    ])
+    assert.equal(stored, 'https://youtu.be/abc')
+    assert.deepEqual(parsePlaylistRows(stored), [
+      { kind: 'text', text: 'https://youtu.be/abc' },
+    ])
+  })
+})
+
+describe('playlist rows: pasted line breaks split into rows at once', () => {
+  it('two links pasted into one link field become two rows', () => {
+    const rows = expandRowLines({
+      kind: 'link',
+      label: 'Dinner',
+      link: 'https://a.example/1\nhttps://b.example/2',
+      sep: ' - ',
+    })
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'Dinner - https://a.example/1\nhttps://b.example/2',
+    )
+    // And what reload shows is exactly those two rows — no silent change.
+    assert.deepEqual(parsePlaylistRows(serializePlaylistRows(rows)), rows)
+  })
+
+  it('two labelled lines pasted into a text field become two link rows', () => {
+    const rows = expandRowLines({
+      kind: 'text',
+      text: 'Dinner - Spotify.com/1234\nMust play - Spotify.com/3456',
+    })
+    assert.deepEqual(rows, [
+      { kind: 'link', label: 'Dinner', link: 'Spotify.com/1234', sep: ' - ' },
+      {
+        kind: 'link',
+        label: 'Must play',
+        link: 'Spotify.com/3456',
+        sep: ' - ',
+      },
+    ])
+  })
+
+  it('lines pasted into a label field keep the first as the label and parse the rest as rows', () => {
+    const rows = expandRowLines({
+      kind: 'link',
+      label: 'First\nSecond: https://c.example/3',
+      link: '',
+      sep: ': ',
+    })
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'First\nSecond: https://c.example/3',
+    )
+  })
+
+  it('CRLF pastes split the same way, and blank pasted lines vanish', () => {
+    const rows = expandRowLines({
+      kind: 'text',
+      text: 'Dinner - Spotify.com/1234\r\n\r\nMust play - Spotify.com/3456',
+    })
+    assert.equal(rows.length, 2)
+    assert.equal(
+      serializePlaylistRows(rows),
+      'Dinner - Spotify.com/1234\nMust play - Spotify.com/3456',
+    )
+  })
+
+  it('a row with no line breaks comes back untouched', () => {
+    for (const { value } of REAL_VALUES) {
+      for (const row of parsePlaylistRows(value)) {
+        assert.deepEqual(expandRowLines(row), [row])
+      }
+    }
+    const single = { kind: 'text', text: 'one line only' } as const
+    assert.deepEqual(expandRowLines(single), [single])
+  })
+})
+
+describe('playlist questions: the helper lines draw the distinction', () => {
+  const helper = (id: string) =>
+    QUESTIONS.find((question) => question.id === id)?.helper ?? ''
+
+  it('playlist links are for parts of the day', () => {
+    assert.equal(
+      helper('playlistLinks'),
+      "Playlists you've made for parts of the day — dinner, dancing, the whole night.",
+    )
+  })
+
+  it('special playlists are for one moment or one crowd', () => {
+    assert.equal(
+      helper('specialPlaylists'),
+      'Playlists for one moment or one crowd — a cultural set, a family favourites list.',
     )
   })
 })
