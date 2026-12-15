@@ -832,12 +832,6 @@ function readMoment(
   const activity = clip(row.activity, SHORT)
   const presetKey =
     clip(row.presetKey, 80) || LEGACY_MOMENT[activity.toLowerCase()] || ''
-  if (
-    presetKey === 'cake' ||
-    presetKey === 'dinner' ||
-    /^(cake cutting|dinner music)$/i.test(activity)
-  )
-    return null
   const preset = MOMENTS.find((moment) => moment.key === presetKey)
   const songBits = timelineSong(row)
   const shared = {
@@ -852,6 +846,29 @@ function readMoment(
     entries: readEntries(row.entries),
     mode: entranceMode(row.mode),
     direct: row.direct === true,
+  }
+  // The retired 'cake' and 'dinner' moments drop on read — but only
+  // while they are empty. One carrying anything a couple typed (a
+  // time, a song, a note) is preserved as their own moment with its
+  // content intact, so a later save can never silently erase it.
+  const retired =
+    presetKey === 'cake' ||
+    presetKey === 'dinner' ||
+    /^(cake cutting|dinner music)$/i.test(activity)
+  if (retired) {
+    if (!momentContent(row)) return null
+    const cake = presetKey === 'cake' || /^cake cutting$/i.test(activity)
+    const name =
+      clip(row.label, SHORT) || (cake ? 'Cake cutting' : 'Dinner')
+    return {
+      ...shared,
+      id:
+        clip(row.id, 80) ||
+        `legacy-${cake ? 'cake' : 'dinner'}-${index + 1}`,
+      presetKey: '',
+      section: clip(row.section, SHORT) || 'Reception',
+      activity: name,
+    }
   }
   const anchor = ANCHOR_MOMENTS.find((item) => item.key === presetKey)
   if (anchor) {
@@ -1071,6 +1088,42 @@ export function addCustomMomentAfter(
   const next = timeline.slice()
   next.splice(at + 1, 0, moment)
   return next
+}
+
+/**
+ * Add a couple's own moment at the very start of the day — before the
+ * first moment there is. The "After:" picker offers it as "Start of
+ * the day" for the things that happen before everything else (guest
+ * arrival is a preset, but a pre-ceremony photo stop is theirs). It
+ * takes the first moment's part of the day, and the chapter model
+ * shows it under Ceremony, where the day begins.
+ */
+export function addCustomMomentFirst(
+  timeline: TimelineRow[],
+  name: string,
+): TimelineRow[] {
+  const label = name.trim().slice(0, SHORT)
+  if (!label) return timeline
+  const customs = timeline.filter((row) => row.presetKey === '').length
+  if (customs >= 12) return timeline
+  const moment: TimelineRow = {
+    id: `custom-${Date.now().toString(36)}`,
+    presetKey: '',
+    time: '',
+    section: timeline[0]?.section ?? 'Ceremony',
+    activity: label,
+    song: '',
+    artist: '',
+    notes: '',
+    link: '',
+    hidden: false,
+    label,
+    people: '',
+    entries: [],
+    mode: '',
+    direct: false,
+  }
+  return [moment, ...timeline]
 }
 
 function entryId(value: unknown, index: number): string {

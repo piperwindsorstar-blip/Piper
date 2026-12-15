@@ -9,9 +9,15 @@ export const Route = createFileRoute('/rsvp/$slug/')({
   // screen, so the server calls it imports stay off the public pages.
   codeSplitGroupings: [['loader', 'component']],
   head: () => rsvpHead('Wedding RSVP · DJ Piper P'),
-  validateSearch: (search: Record<string, unknown>): { code: string } => ({
-    code: typeof search.code === 'string' ? search.code.slice(0, 20) : '',
-  }),
+  // The invite code is optional: most guest links carry it, the plain
+  // /rsvp/<slug> address does not. The search type says so — declaring
+  // it required made every code-less Link to this page a type error,
+  // though the page has always worked without one.
+  validateSearch: (search: Record<string, unknown>): { code?: string } => {
+    const code =
+      typeof search.code === 'string' ? search.code.slice(0, 20) : ''
+    return code ? { code } : {}
+  },
   loader: ({ params }) => getRsvpHome({ data: { slug: params.slug } }),
   component: function Page() {
     const data = Route.useLoaderData()
@@ -24,7 +30,7 @@ export const Route = createFileRoute('/rsvp/$slug/')({
         tint={'tint' in data ? data.tint : 0}
         photo={'photo' in data ? data.photo : null}
       >
-        <GuestHome data={data} autoCode={code} />
+        <GuestHome data={data} autoCode={code ?? ''} />
       </RsvpThemeProvider>
     )
   },

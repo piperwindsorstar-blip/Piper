@@ -128,11 +128,23 @@ describe('ordered moments', () => {
     assert.equal(momentFilled({ ...cocktail, time: '5:00 pm' }), true)
   })
 
-  it('has no dinner music moment and drops it from saved plans', () => {
+  it('has no dinner music moment; an empty one drops, a filled one is kept as their own moment', () => {
     assert.equal(
       blankPlanning(seed).timeline.some((row) => row.presetKey === 'dinner'),
       false,
     )
+    const empty = planningFromUnknown(
+      { timeline: [{ presetKey: 'dinner', activity: 'Dinner music' }] },
+      seed,
+    )
+    assert.equal(
+      empty.timeline.some((row) => row.activity === 'Dinner'),
+      false,
+    )
+    // A retired row carrying something the couple typed is never
+    // silently dropped: it comes back as their own moment with its
+    // content intact, so a later save cannot erase it. (The
+    // 'dinner-anchor' time marker is a different, newer row.)
     const saved = planningFromUnknown(
       {
         timeline: [
@@ -141,20 +153,17 @@ describe('ordered moments', () => {
       },
       seed,
     )
-    // The retired dinner-music moment stays dropped: its key never
-    // comes back and its song never survives. (The 'dinner-anchor'
-    // time marker is a different, newer row — not this moment.)
     assert.equal(
       saved.timeline.some((row) => row.presetKey === 'dinner'),
       false,
     )
-    assert.equal(
-      saved.timeline.some((row) => row.song === 'Moon River'),
-      false,
-    )
+    const kept = saved.timeline.find((row) => row.song === 'Moon River')
+    assert.ok(kept)
+    assert.equal(kept.presetKey, '')
+    assert.equal(kept.activity, 'Dinner')
   })
 
-  it('has no cake cutting and drops it from saved plans', () => {
+  it('has no cake cutting moment; a filled legacy cake row survives as their own moment', () => {
     assert.equal(
       blankPlanning(seed).timeline.some((row) => row.presetKey === 'cake'),
       false,
@@ -162,7 +171,13 @@ describe('ordered moments', () => {
     const saved = planningFromUnknown(
       {
         timeline: [
-          { presetKey: 'cake', activity: 'Cake cutting', song: 'Sugar' },
+          {
+            presetKey: 'cake',
+            activity: 'Cake cutting',
+            song: 'Sugar',
+            time: '9:15 pm',
+            notes: 'Head table first',
+          },
           { presetKey: 'first-dance', song: 'At Last' },
         ],
       },
@@ -172,14 +187,27 @@ describe('ordered moments', () => {
       saved.timeline.some((row) => row.presetKey === 'cake'),
       false,
     )
-    assert.equal(
-      saved.timeline.some((row) => row.activity === 'Cake cutting'),
-      false,
-    )
+    const kept = saved.timeline.find((row) => row.activity === 'Cake cutting')
+    assert.ok(kept)
+    assert.equal(kept.presetKey, '')
+    assert.equal(kept.song, 'Sugar')
+    assert.equal(kept.time, '9:15 pm')
+    assert.equal(kept.notes, 'Head table first')
     assert.equal(
       saved.timeline.find((row) => row.presetKey === 'first-dance')?.song,
       'At Last',
     )
+    // And it survives the full round trip: read back what was saved.
+    const again = planningFromUnknown(
+      JSON.parse(JSON.stringify(saved)) as unknown,
+      seed,
+    )
+    const twice = again.timeline.find(
+      (row) => row.activity === 'Cake cutting',
+    )
+    assert.ok(twice)
+    assert.equal(twice.song, 'Sugar')
+    assert.equal(twice.time, '9:15 pm')
   })
 
   it('lets the bridal party pick groups and add their own, each with a song', () => {

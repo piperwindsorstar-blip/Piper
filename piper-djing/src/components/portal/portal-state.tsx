@@ -7,6 +7,7 @@ import type { MasterMap } from '../../lib/portal/questions.ts'
 import {
   addCustomMoment,
   addCustomMomentAfter,
+  addCustomMomentFirst,
   reorderMoments,
   TIMELINE,
 } from '../../lib/crm/planning.ts'
@@ -47,6 +48,7 @@ type PortalState = {
   reorderTimeline: (section: string, fromId: string, toId: string) => void
   addMoment: (section: string, name: string) => void
   addMomentAfter: (afterId: string, name: string) => void
+  addMomentFirst: (name: string) => void
   removeMoment: (id: string) => void
   editSongs: (id: 'mustPlay' | 'doNotPlay', items: SongItem[]) => void
   editSameReception: (same: boolean) => void
@@ -287,6 +289,11 @@ export function PortalProvider({
       touch({
         ...planning,
         timeline: addCustomMomentAfter(planning.timeline, afterId, name),
+      }),
+    addMomentFirst: (name) =>
+      touch({
+        ...planning,
+        timeline: addCustomMomentFirst(planning.timeline, name),
       }),
     removeMoment: (id) =>
       touch({

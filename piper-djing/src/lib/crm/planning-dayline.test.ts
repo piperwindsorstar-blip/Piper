@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   DAY_CHAPTERS,
+  addCustomMomentFirst,
   blankPlanning,
   dayChapters,
   momentChipTime,
@@ -56,7 +57,13 @@ describe('time chips', () => {
 describe('day chapters', () => {
   it('groups a blank plan into the four chapters, in day order', () => {
     const chapters = chaptersOf(blankPlanning(seed))
+    // Every preset kind there is, enumerated — all 15 moments plus
+    // the 2 anchors. A new preset without a chapter fails here first.
+    assert.equal(chapters.size, 17)
     assert.equal(chapters.get('guest-arrival'), 'Ceremony')
+    assert.equal(chapters.get('bridal-party'), 'Ceremony')
+    assert.equal(chapters.get('bride-processional'), 'Ceremony')
+    assert.equal(chapters.get('registry'), 'Ceremony')
     assert.equal(chapters.get('recessional'), 'Ceremony')
     assert.equal(chapters.get('photos-anchor'), 'Cocktail hour')
     assert.equal(chapters.get('cocktail-hour'), 'Cocktail hour')
@@ -161,6 +168,54 @@ describe('day chapters', () => {
       ...base.timeline.slice(afterBouquet + 1),
     ]
     assert.equal(dayChapters(timeline2)[afterBouquet + 1], 'Dancing')
+  })
+
+  it('pins the drift: a custom moment has no chapter of its own — it follows the row above it', () => {
+    // This is the current rule, pinned on purpose (Claude flagged it;
+    // Martin's pass keeps it): move the rows around a custom moment
+    // and its chapter changes without anyone touching the moment.
+    const base = blankPlanning(seed)
+    const custom: TimelineRow = {
+      ...(base.timeline[0] as TimelineRow),
+      id: 'custom-drift',
+      presetKey: '',
+      activity: 'Sparkler send-off',
+      label: 'Sparkler send-off',
+      section: 'Reception',
+    }
+    const without = base.timeline.filter(
+      (row) => row.presetKey !== 'first-dance' && row.presetKey !== 'bouquet',
+    )
+    const firstDance = base.timeline.find(
+      (row) => row.presetKey === 'first-dance',
+    ) as TimelineRow
+    const bouquet = base.timeline.find(
+      (row) => row.presetKey === 'bouquet',
+    ) as TimelineRow
+    // Below the first dance: the custom moment reads as Reception.
+    const inReception = [firstDance, custom, bouquet, ...without]
+    assert.equal(
+      dayChapters(inReception)[inReception.indexOf(custom)],
+      'Reception',
+    )
+    // The same untouched moment, now stored below the bouquet toss:
+    // it reads as Dancing. Nothing edited the moment itself.
+    const inDancing = [firstDance, bouquet, custom, ...without]
+    assert.equal(
+      dayChapters(inDancing)[inDancing.indexOf(custom)],
+      'Dancing',
+    )
+  })
+
+  it('a moment added at the start of the day lands first, under Ceremony', () => {
+    const base = blankPlanning(seed)
+    const next = addCustomMomentFirst(base.timeline, 'Photos with the dog')
+    assert.equal(next.length, base.timeline.length + 1)
+    assert.equal(next[0]?.activity, 'Photos with the dog')
+    assert.equal(next[0]?.presetKey, '')
+    assert.equal(dayChapters(next)[0], 'Ceremony')
+    // Blank names add nothing.
+    assert.equal(addCustomMomentFirst(base.timeline, '  '), base.timeline)
   })
 })
 

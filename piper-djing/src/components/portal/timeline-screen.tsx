@@ -36,13 +36,6 @@ type Entry =
   | { kind: 'moment'; item: Item }
   | { kind: 'anchor'; row: TimelineRow; index: number }
 
-const CHAPTER_SUBS: Record<DayChapter, string> = {
-  Ceremony: 'where it all starts',
-  'Cocktail hour': 'guests mingle, you two get photos',
-  Reception: 'the grand entrance, first dance and speeches',
-  Dancing: 'the party itself',
-}
-
 /**
  * The timeline as one day, top to bottom: the whole day on a single
  * line, grouped into the chapters couples think in (Ceremony, Cocktail
@@ -116,10 +109,14 @@ export function TimelineScreen() {
     }
     return order.map((section) => {
       const entries: Entry[] = []
+      const hiddenAnchors: Array<{ row: TimelineRow; index: number }> = []
       planning.timeline.forEach((row, index) => {
         if (row.section !== section) return
         if (momentKind(row.presetKey) === 'anchor') {
-          entries.push({ kind: 'anchor', row, index })
+          // A hidden anchor folds away like any other moment the
+          // couple is not having — it never renders on the day line.
+          if (row.hidden) hiddenAnchors.push({ row, index })
+          else entries.push({ kind: 'anchor', row, index })
         } else {
           const item = itemById.get(row.id)
           if (item && !item.row.hidden) entries.push({ kind: 'moment', item })
@@ -136,6 +133,7 @@ export function TimelineScreen() {
       return {
         section,
         groups,
+        hiddenAnchors,
         items: items.filter((item) => item.row.section === section),
       }
     })
@@ -200,6 +198,7 @@ export function TimelineScreen() {
             section={block.section}
             items={block.items}
             groups={block.groups}
+            hiddenAnchors={block.hiddenAnchors}
             openId={openId}
             setOpenId={setOpenId}
           />
@@ -233,9 +232,6 @@ function ChapterHeader({ chapter }: { chapter: DayChapter }) {
         <h2 className="shrink-0 text-[12px] font-bold tracking-[0.16em] whitespace-nowrap text-[var(--gold)] uppercase">
           {chapter}
         </h2>
-        <span className="min-w-0 truncate text-xs text-[var(--text-muted)]">
-          {CHAPTER_SUBS[chapter]}
-        </span>
       </div>
     </div>
   )
@@ -250,20 +246,25 @@ function MomentGroup({
   section,
   items,
   groups,
+  hiddenAnchors,
   openId,
   setOpenId,
 }: {
   section: string
   items: Item[]
   groups: ChapterGroupData[]
+  hiddenAnchors: Array<{ row: TimelineRow; index: number }>
   openId: string | null
   setOpenId: (id: string | null) => void
 }) {
   const { editTimeline, locked } = usePortal()
   const hidden = items.filter((item) => item.row.hidden)
+  // The stored section is "Cocktail time"; the chapter couples see is
+  // "Cocktail hour" — the region label matches what is on screen.
+  const regionLabel = section === 'Cocktail time' ? 'Cocktail hour' : section
 
   return (
-    <section aria-label={section} className="relative">
+    <section aria-label={regionLabel} className="relative">
       {/* The day line itself: one thread down the whole part of the day. */}
       <div
         className="absolute top-0 bottom-0 left-[78px] w-[2px] bg-[var(--line)]"
@@ -306,6 +307,31 @@ function MomentGroup({
           </div>
         )
       })}
+      {hiddenAnchors.map(({ row, index }) => (
+        <div key={row.id} className="relative mt-2 flex gap-[10px]">
+          <div className="w-[62px] shrink-0" />
+          <div className="relative w-[14px] shrink-0">
+            <span
+              className="absolute top-[22px] left-[1px] h-3 w-3 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg)]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 rounded-[18px] border-[1.5px] border-[var(--border)] px-4 opacity-70">
+            <p className="min-w-0 truncate text-base text-[var(--text-muted)]">
+              {row.activity}
+              <span className="text-sm"> · Not part of our day</span>
+            </p>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 text-sm font-bold text-[var(--pink-soft)] underline"
+              disabled={locked}
+              onClick={() => editTimeline(index, { hidden: false })}
+            >
+              Undo
+            </button>
+          </div>
+        </div>
+      ))}
     </section>
   )
 }
@@ -404,8 +430,10 @@ function ChapterGroup({
  * it at the end and leaving a phone-length drag. The bouquet toss is
  * the default: it is where couples' own moments have always landed.
  */
+const START_OF_DAY = '__start__'
+
 function DayAdd({ items }: { items: Item[] }) {
-  const { planning, addMomentAfter, locked } = usePortal()
+  const { planning, addMomentAfter, addMomentFirst, locked } = usePortal()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [afterId, setAfterId] = useState('')
@@ -415,9 +443,12 @@ function DayAdd({ items }: { items: Item[] }) {
   const fallback =
     options.find((item) => item.row.presetKey === 'bouquet') ??
     options[options.length - 1]
-  const chosen = options.some((item) => item.row.id === afterId)
-    ? afterId
-    : (fallback?.row.id ?? '')
+  const chosen =
+    afterId === START_OF_DAY
+      ? START_OF_DAY
+      : options.some((item) => item.row.id === afterId)
+        ? afterId
+        : (fallback?.row.id ?? '')
   return (
     <div className="relative mt-2 flex gap-[10px]">
       <div className="w-[62px] shrink-0" />
@@ -434,7 +465,8 @@ function DayAdd({ items }: { items: Item[] }) {
             onSubmit={(event) => {
               event.preventDefault()
               if (!name.trim() || !chosen) return
-              addMomentAfter(chosen, name)
+              if (chosen === START_OF_DAY) addMomentFirst(name)
+              else addMomentAfter(chosen, name)
               setName('')
               setAdding(false)
             }}
@@ -455,6 +487,7 @@ function DayAdd({ items }: { items: Item[] }) {
                 value={chosen}
                 onChange={(event) => setAfterId(event.target.value)}
               >
+                <option value={START_OF_DAY}>Start of the day</option>
                 {options.map((item) => (
                   <option key={item.row.id} value={item.row.id}>
                     {item.row.label.trim() || item.row.activity}
@@ -552,9 +585,25 @@ function AnchorRow({ row, index }: { row: TimelineRow; index: number }) {
           aria-hidden="true"
         />
       </div>
-      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[16px] border-[1.5px] border-dashed border-[var(--border-strong)] px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-sm text-[var(--text-muted)]">
-          <span className="font-bold text-[var(--gold)]">{row.activity}</span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-[16px] border-[1.5px] border-dashed border-[var(--border-strong)] px-3 py-2">
+        <p className="min-w-[110px] flex-1 truncate text-sm text-[var(--text-muted)]">
+          {row.presetKey === 'dinner-anchor' ? (
+            // The dinner playlist lives in Music now — the old
+            // per-part playlist boxes retired into the one Playlists
+            // question — so the marker's name points there. (Its time
+            // stays a plain input: the chip on a marker is for typing.)
+            <Link
+              to="/portal/music"
+              search={{ q: 'playlistLinks' }}
+              className="font-bold text-[var(--gold)] underline"
+            >
+              {row.activity}
+            </Link>
+          ) : (
+            <span className="font-bold text-[var(--gold)]">
+              {row.activity}
+            </span>
+          )}
           {` — ${ANCHOR_HINTS[row.presetKey] ?? ''}`}
         </p>
         <label className="shrink-0">
@@ -569,6 +618,14 @@ function AnchorRow({ row, index }: { row: TimelineRow; index: number }) {
             }
           />
         </label>
+        <button
+          type="button"
+          className="ml-auto shrink-0 text-xs text-[var(--text-faint)] underline"
+          disabled={locked}
+          onClick={() => editTimeline(index, { hidden: true })}
+        >
+          Not part of our day
+        </button>
       </div>
     </div>
   )

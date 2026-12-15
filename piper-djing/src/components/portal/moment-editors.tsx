@@ -899,7 +899,7 @@ function MomentFooter({
 
 /** On the bouquet toss: add a moment of the couple's own, right after it. */
 function AddYourOwn({ disabled }: { disabled: boolean }) {
-  const { planning, addMoment } = usePortal()
+  const { planning, addMoment, addMomentAfter } = usePortal()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [added, setAdded] = useState('')
@@ -913,7 +913,15 @@ function AddYourOwn({ disabled }: { disabled: boolean }) {
             event.preventDefault()
             const label = name.trim()
             if (!label) return
-            addMoment('Reception', label)
+            // The same add path as the day line's button: right after
+            // the bouquet toss, so a moment added here lands exactly
+            // where one added there does — same stored spot, same
+            // chapter (the chapter of the moment above it: Dancing).
+            const bouquet = planning.timeline.find(
+              (row) => row.presetKey === 'bouquet',
+            )
+            if (bouquet) addMomentAfter(bouquet.id, label)
+            else addMoment('Reception', label)
             setAdded(label)
             setName('')
             setOpen(false)

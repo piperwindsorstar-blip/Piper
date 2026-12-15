@@ -1,5 +1,11 @@
-import { entryName, momentKind, PARTY_OPTIONS } from '../crm/planning.ts'
-import type { TimelineRow } from '../crm/planning.ts'
+import {
+  DAY_CHAPTERS,
+  dayChapters,
+  entryName,
+  momentKind,
+  PARTY_OPTIONS,
+} from '../crm/planning.ts'
+import type { DayChapter, TimelineRow } from '../crm/planning.ts'
 import { linkPlatform } from './questions.ts'
 
 export type SheetLine = {
@@ -29,6 +35,25 @@ export function songText(
   if (platform) return { text: platform, choice: false }
   if (link.trim()) return { text: 'Link', choice: false }
   return { text: "DJ's choice", choice: true }
+}
+
+/**
+ * The run of show, grouped the way the couple's portal groups it: by
+ * chapter (Ceremony / Cocktail hour / Reception / Dancing), kind-based,
+ * through the same dayChapters the day line uses — so the sheet Martin
+ * runs the night from shows the same day the couple saw. Moments stay
+ * in stored order inside their chapter; hidden moments are left off
+ * (the sheet lists them separately as "not part of our day").
+ */
+export function sheetChapters(
+  timeline: TimelineRow[],
+): Array<{ chapter: DayChapter; rows: TimelineRow[] }> {
+  const visible = timeline.filter((row) => !row.hidden)
+  const chapters = dayChapters(visible)
+  return DAY_CHAPTERS.map((chapter) => ({
+    chapter,
+    rows: visible.filter((_, index) => chapters[index] === chapter),
+  })).filter((group) => group.rows.length > 0)
 }
 
 /** What the DJ reads in the song column, whatever kind of moment it is. */

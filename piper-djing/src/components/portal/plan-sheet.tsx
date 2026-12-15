@@ -10,6 +10,7 @@ import { pairNames } from '../../lib/crm/names.ts'
 import {
   momentLines,
   safeHref,
+  sheetChapters,
   songText,
 } from '../../lib/portal/sheet-lines.ts'
 
@@ -39,7 +40,7 @@ export function PlanSheet({
   const hidden = planning.timeline
     .filter((row) => row.hidden)
     .map((row) => row.label.trim() || row.activity)
-  const phases = ['Ceremony', 'Cocktail time', 'Reception']
+  const chapters = sheetChapters(planning.timeline)
   return (
     <div className="plan-page px-4 py-8">
       {actions ? (
@@ -164,13 +165,10 @@ export function PlanSheet({
         </Section>
 
         <Section title="Run of show">
-          {phases.map((phase) => {
-            const rows = planning.timeline.filter(
-              (row) => row.section === phase && !row.hidden,
-            )
+          {chapters.map(({ chapter, rows }) => {
             return (
-              <div key={phase} className="plan-phase mt-5">
-                <h3 className="plan-keep text-base font-bold">{phase}</h3>
+              <div key={chapter} className="plan-phase mt-5">
+                <h3 className="plan-keep text-base font-bold">{chapter}</h3>
                 <table className="plan-table mt-2 w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="text-[11px] tracking-[0.12em] text-[#6b6b73] uppercase">

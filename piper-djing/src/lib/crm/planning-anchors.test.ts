@@ -146,7 +146,7 @@ describe('photos and dinner anchors', () => {
     )
   })
 
-  it('the retired dinner and cake rows still drop; the new Dinner marker is not them', () => {
+  it('retired dinner and cake rows: empty ones drop, filled ones are preserved; the new Dinner marker is not them', () => {
     const planning = planningFromUnknown(
       {
         timeline: [
@@ -154,18 +154,99 @@ describe('photos and dinner anchors', () => {
           { presetKey: 'cake', activity: 'Cake cutting', song: 'Sugar' },
           { activity: 'Dinner music', song: 'Older Song' },
           { activity: 'Cake cutting', song: 'Sweeter' },
+          { presetKey: 'dinner', activity: 'Dinner music' },
+          { presetKey: 'cake', activity: 'Cake cutting' },
         ],
       },
       seed,
     )
+    // The retired keys never come back as presets…
+    assert.ok(
+      !planning.timeline.some(
+        (row) => row.presetKey === 'dinner' || row.presetKey === 'cake',
+      ),
+    )
+    // …but what couples typed into them survives as their own moments,
+    // so a later save cannot silently erase it.
     const songs = planning.timeline.map((row) => row.song)
-    assert.ok(!songs.includes('Old Song'))
-    assert.ok(!songs.includes('Sugar'))
-    assert.ok(!songs.includes('Older Song'))
-    assert.ok(!songs.includes('Sweeter'))
+    assert.ok(songs.includes('Old Song'))
+    assert.ok(songs.includes('Sugar'))
+    assert.ok(songs.includes('Older Song'))
+    assert.ok(songs.includes('Sweeter'))
+    const preserved = planning.timeline.filter(
+      (row) => row.presetKey === '' && row.song,
+    )
+    assert.equal(preserved.length, 4)
+    // The empty retired rows dropped: exactly the four filled ones remain.
+    assert.equal(
+      planning.timeline.filter(
+        (row) =>
+          row.presetKey === '' &&
+          (row.activity === 'Dinner' || row.activity === 'Cake cutting'),
+      ).length,
+      4,
+    )
     assert.ok(
       planning.timeline.some((row) => row.presetKey === 'dinner-anchor'),
     )
+  })
+
+  it('a hidden anchor stays hidden across a reload — never resurrected, never doubled', () => {
+    const stored = {
+      timeline: [
+        { presetKey: 'photos-anchor', time: '4:35 pm', hidden: true },
+        { presetKey: 'dinner-anchor', time: '7:00 pm', hidden: true },
+        ...richRawTimeline(),
+      ],
+    }
+    const planning = planningFromUnknown(stored, seed)
+    const photos = planning.timeline.filter(
+      (row) => row.presetKey === 'photos-anchor',
+    )
+    const dinner = planning.timeline.filter(
+      (row) => row.presetKey === 'dinner-anchor',
+    )
+    assert.equal(photos.length, 1)
+    assert.equal(dinner.length, 1)
+    assert.equal(photos[0]?.hidden, true)
+    assert.equal(dinner[0]?.hidden, true)
+    // The time they set before hiding it is still theirs.
+    assert.equal(photos[0]?.time, '4:35 pm')
+    assert.equal(dinner[0]?.time, '7:00 pm')
+    // And back through the round trip: still hidden, still one each.
+    const again = planningFromUnknown({ timeline: planning.timeline }, seed)
+    assert.equal(
+      again.timeline.filter((row) => row.presetKey === 'photos-anchor')
+        .length,
+      1,
+    )
+    assert.equal(
+      again.timeline.find((row) => row.presetKey === 'photos-anchor')
+        ?.hidden,
+      true,
+    )
+  })
+
+  it('an anchor unhidden by the couple comes back visible, time kept', () => {
+    const stored = {
+      timeline: [
+        { presetKey: 'photos-anchor', time: '4:35 pm', hidden: true },
+        ...richRawTimeline(),
+      ],
+    }
+    const planning = planningFromUnknown(stored, seed)
+    const index = planning.timeline.findIndex(
+      (row) => row.presetKey === 'photos-anchor',
+    )
+    const timeline = planning.timeline.slice()
+    const row = timeline[index] as TimelineRow
+    timeline[index] = { ...row, hidden: false }
+    const again = planningFromUnknown({ timeline }, seed)
+    const photos = again.timeline.find(
+      (item) => item.presetKey === 'photos-anchor',
+    )
+    assert.equal(photos?.hidden, false)
+    assert.equal(photos?.time, '4:35 pm')
   })
 
   it('never count toward progress', () => {
