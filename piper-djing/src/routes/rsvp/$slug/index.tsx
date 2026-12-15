@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { GuestHome } from '../../../components/rsvp/guest-home.tsx'
 import { RsvpThemeProvider } from '../../../components/rsvp/shell.tsx'
 import { rsvpHead } from '../../../lib/rsvp/head.ts'
+import { rsvpInviteSearch } from '../../../lib/rsvp/invite-search.ts'
 import { getRsvpHome } from '../../../lib/rsvp/rsvp.functions.ts'
 
 export const Route = createFileRoute('/rsvp/$slug/')({
@@ -13,11 +14,7 @@ export const Route = createFileRoute('/rsvp/$slug/')({
   // /rsvp/<slug> address does not. The search type says so — declaring
   // it required made every code-less Link to this page a type error,
   // though the page has always worked without one.
-  validateSearch: (search: Record<string, unknown>): { code?: string } => {
-    const code =
-      typeof search.code === 'string' ? search.code.slice(0, 20) : ''
-    return code ? { code } : {}
-  },
+  validateSearch: rsvpInviteSearch,
   loader: ({ params }) => getRsvpHome({ data: { slug: params.slug } }),
   component: function Page() {
     const data = Route.useLoaderData()

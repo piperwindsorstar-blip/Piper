@@ -5,6 +5,7 @@ import {
   addCustomEntry,
   entryHasSong,
   entryName,
+  freshCustomId,
   isCustomEntry,
   momentKind,
   pairCount,
@@ -265,7 +266,7 @@ function Speakers({
   const shown: MomentEntry[] =
     entries.length > 0
       ? entries
-      : [{ id: 'custom-1', name: '', time: '', song: '', artist: '', link: '' }]
+      : [{ id: freshCustomId(), name: '', time: '', song: '', artist: '', link: '' }]
   function edit(entry: MomentEntry, change: Partial<Omit<MomentEntry, 'id'>>) {
     patch({
       entries: entries.some((item) => item.id === entry.id)

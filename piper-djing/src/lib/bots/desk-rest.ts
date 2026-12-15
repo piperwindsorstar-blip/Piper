@@ -65,6 +65,17 @@ export function isImportedPlansPath(pathname: string): boolean {
   return bareBotPath(pathname) === '/api/bots/v1/imported-plans'
 }
 
+/**
+ * /api/bots/v1/planning-export — every booking's portal planning JSON,
+ * for backups. The bookings resource leaves planning out on purpose
+ * (it is the couple's whole plan, not desk summary data), so without
+ * this path no backup anywhere contains it. Read-only, and gated to
+ * writer/CEO bots in the handler — never public, never couple-facing.
+ */
+export function isPlanningExportPath(pathname: string): boolean {
+  return bareBotPath(pathname) === '/api/bots/v1/planning-export'
+}
+
 const RSVP_SLUG = '([a-z0-9]+(?:-[a-z0-9]+)*)'
 const RSVP_TOKEN = '([A-Za-z0-9_-]+)'
 

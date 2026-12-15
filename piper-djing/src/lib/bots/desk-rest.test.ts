@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { inviteBot, listPackageOffers } from '../crm/store.server.ts'
+import {
+  coupleBySlug,
+  createBooking,
+  inviteBot,
+  listPackageOffers,
+  saveCouplePlanning,
+} from '../crm/store.server.ts'
 import { sampleWedding } from '../rsvp/demo.ts'
 import { deleteRsvp, readRsvp, writeRsvp } from '../rsvp/store.server.ts'
 import { deskBotResponse } from './desk-rest.server.ts'
@@ -451,5 +457,85 @@ describe('rsvp email log over the bot API', { skip: liveBook }, () => {
       async () => 'no',
     )
     assert.equal(denied.status, 404)
+  })
+})
+
+describe('planning export', { skip: liveBook }, () => {
+  it('hands a writer every booking’s planning and refuses a reader', async () => {
+    const reader = await inviteBot('Planning Reader', 'reader')
+    const writer = await inviteBot('Planning Writer', 'writer')
+    const booking = await createBooking({
+      partnerOne: 'Export',
+      partnerTwo: 'Tester',
+      email: 'export-tester@example.com',
+      phone: '555-0100',
+      eventDate: '2028-06-19',
+      stagDate: null,
+      packageId: 'reception',
+      withStag: false,
+      uplights: 0,
+      venueKm: [],
+      venueName: "River's Edge",
+      venueStreet: '',
+      venueTwoName: '',
+      venueTwoStreet: '',
+      sample: true,
+      notes: '',
+    })
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    await saveCouplePlanning(booking.slug, {
+      ...page.planning,
+      timeline: page.planning.timeline.map((row) =>
+        row.presetKey === 'first-dance'
+          ? { ...row, song: 'Export Marker Song' }
+          : row,
+      ),
+    })
+
+    const anon = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/planning-export'),
+      async () => 'no',
+    )
+    assert.equal(anon.status, 401)
+
+    const denied = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/planning-export', {
+        headers: { authorization: `Bearer ${reader.token}` },
+      }),
+      async () => 'no',
+    )
+    assert.equal(denied.status, 403)
+
+    const ok = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/planning-export', {
+        headers: { authorization: `Bearer ${writer.token}` },
+      }),
+      async () => 'no',
+    )
+    assert.equal(ok.status, 200)
+    const body = (await ok.json()) as {
+      bookings: number
+      withPlanning: number
+      plans: { slug: string; planning: unknown }[]
+    }
+    assert.ok(body.bookings >= 1)
+    assert.ok(body.withPlanning >= 1)
+    const mine = body.plans.find((plan) => plan.slug === booking.slug)
+    assert.ok(mine)
+    assert.ok(JSON.stringify(mine.planning).includes('Export Marker Song'))
+
+    const write = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/planning-export', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${writer.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }),
+      async () => 'no',
+    )
+    assert.equal(write.status, 405)
   })
 })

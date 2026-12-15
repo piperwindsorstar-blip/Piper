@@ -8,6 +8,7 @@ import {
   addCustomMoment,
   addCustomMomentAfter,
   addCustomMomentFirst,
+  freshCustomId,
   reorderMoments,
   TIMELINE,
 } from '../../lib/crm/planning.ts'
@@ -248,7 +249,7 @@ export function PortalProvider({
       if (index === timeline.length) {
         if (timeline.length >= TIMELINE.length + 12) return
         timeline.push({
-          id: `custom-${timeline.length + 1}`,
+          id: freshCustomId(),
           presetKey: '',
           time: '',
           section: 'Reception',

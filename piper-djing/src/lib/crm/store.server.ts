@@ -4157,6 +4157,53 @@ export async function listCouplePortals() {
   return { portals, drafts: masterDrafts(master), master }
 }
 
+export type BookingPlanningExport = {
+  bookingId: number
+  slug: string
+  sample: boolean
+  status: string
+  eventDate: string
+  /** The stored planning JSON, parsed. Null when the couple has none saved. */
+  planning: unknown
+}
+
+/**
+ * Every booking's raw portal planning, for the Bots API backup export.
+ * The planning column lives only in this book — the desk bookings
+ * resource leaves it out — so this read is the one path a backup can
+ * take. Nothing here parses or reshapes the plan: what is stored is
+ * what comes back, so a restore gets the couple's answers verbatim.
+ * A stored value that no longer parses as JSON is returned as the raw
+ * string rather than dropped — a backup keeps even a broken plan.
+ */
+export async function listBookingPlanning(): Promise<
+  BookingPlanningExport[]
+> {
+  await ensurePlanningColumn()
+  const rows = await query<
+    BookingRow & { planning?: string | null }
+  >('SELECT id, slug, sample, status, event_date, planning FROM bookings ORDER BY event_date, id')
+  return rows.map((row) => {
+    const raw = typeof row.planning === 'string' ? row.planning.trim() : ''
+    let planning: unknown = null
+    if (raw) {
+      try {
+        planning = JSON.parse(raw)
+      } catch {
+        planning = raw
+      }
+    }
+    return {
+      bookingId: whole(row.id, 'Booking'),
+      slug: row.slug,
+      sample: flag(row.sample),
+      status: row.status,
+      eventDate: row.event_date,
+      planning,
+    }
+  })
+}
+
 export type PlanProgress = {
   bookingId: number
   slug: string

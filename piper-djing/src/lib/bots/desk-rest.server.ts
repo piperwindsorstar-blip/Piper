@@ -16,6 +16,7 @@ import {
   getTerms,
   inviteBot,
   listBots,
+  listBookingPlanning,
   listBookings,
   listSongPlans,
   listExternalDates,
@@ -86,6 +87,7 @@ import {
   deskBotTarget,
   hubFeedKey,
   isImportedPlansPath,
+  isPlanningExportPath,
   rsvpBotTarget,
 } from './desk-rest.ts'
 import { readHubFeed, writeHubFeed } from '../hub-feed.server.ts'
@@ -133,7 +135,8 @@ export async function deskBotResponse(
   const target = deskBotTarget(pathname)
   const hubKey = hubFeedKey(pathname)
   const importedPlans = isImportedPlansPath(pathname)
-  if (!target && !nested && !hubKey && !importedPlans) {
+  const planningExport = isPlanningExportPath(pathname)
+  if (!target && !nested && !hubKey && !importedPlans && !planningExport) {
     return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
   const token = bearer(request)
@@ -166,6 +169,7 @@ export async function deskBotResponse(
     role,
     hubKey,
     importedPlans,
+    planningExport,
   )
   if (writing && key && response.status < 500) {
     await remember(token, key, response)
@@ -276,6 +280,7 @@ async function dispatch(
   role: BotRole,
   hubKey: string | null = null,
   importedPlans = false,
+  planningExport = false,
 ): Promise<Response> {
   const method = request.method
   if (
@@ -295,6 +300,7 @@ async function dispatch(
   try {
     if (hubKey) return await hubFeed(method, hubKey, body)
     if (importedPlans) return await importedPlansRoute(method, body)
+    if (planningExport) return await planningExportRoute(method, role)
     if (nested) return await rsvpNested(method, nested, body)
     if (!target) {
       return botJson({ error: 'That resource is not on the desk.' }, 404)
@@ -373,6 +379,35 @@ async function importedPlansRoute(
     })
   }
   return botJson({ error: 'Use GET or POST.' }, 405)
+}
+
+/**
+ * GET /api/bots/v1/planning-export — every booking's portal planning
+ * JSON, keyed by booking slug, so the Desk backup can carry it. The
+ * planning column is the couple's whole portal plan and lives nowhere
+ * else; the bookings resource leaves it out, so this export is the
+ * only copy a backup makes. Read-only, and a reader bot is not
+ * enough: the full set of couples' plans goes to writer/CEO bots only.
+ */
+async function planningExportRoute(
+  method: string,
+  role: BotRole,
+): Promise<Response> {
+  if (method !== 'GET') {
+    return botJson({ error: 'Planning is exported read-only here.' }, 405)
+  }
+  if (!canWrite(role)) {
+    return botJson(
+      { error: 'The planning export needs a writer or CEO bot.' },
+      403,
+    )
+  }
+  const plans = await listBookingPlanning()
+  return botJson({
+    bookings: plans.length,
+    withPlanning: plans.filter((plan) => plan.planning !== null).length,
+    plans,
+  })
 }
 
 async function route(

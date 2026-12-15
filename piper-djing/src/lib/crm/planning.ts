@@ -1017,7 +1017,7 @@ export function addCustomMoment(
   const customs = timeline.filter((row) => row.presetKey === '').length
   if (customs >= 12) return timeline
   const moment: TimelineRow = {
-    id: `custom-${Date.now().toString(36)}`,
+    id: freshCustomId(),
     presetKey: '',
     time: '',
     section,
@@ -1069,7 +1069,7 @@ export function addCustomMomentAfter(
   const anchor = timeline[at]
   if (!anchor) return timeline
   const moment: TimelineRow = {
-    id: `custom-${Date.now().toString(36)}`,
+    id: freshCustomId(),
     presetKey: '',
     time: '',
     section: anchor.section,
@@ -1107,7 +1107,7 @@ export function addCustomMomentFirst(
   const customs = timeline.filter((row) => row.presetKey === '').length
   if (customs >= 12) return timeline
   const moment: TimelineRow = {
-    id: `custom-${Date.now().toString(36)}`,
+    id: freshCustomId(),
     presetKey: '',
     time: '',
     section: timeline[0]?.section ?? 'Ceremony',
@@ -1126,9 +1126,54 @@ export function addCustomMomentFirst(
   return [moment, ...timeline]
 }
 
+/**
+ * A fresh id for a couple-added moment or entry. The old date-based
+ * ids (`custom-<timestamp><count>`) collided whenever two phones added
+ * at the same moment with the same list length — the collision the
+ * readEntries rules below then had to clean up. A UUID fragment does
+ * not collide; the fallback keeps the same shape where randomUUID is
+ * unavailable. Ids stay within the 40-char, word-char limit readEntries
+ * enforces, and keep the `custom-` prefix isCustomEntry looks for.
+ */
+export function freshCustomId(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return `custom-${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`
+  }
+  return `custom-${Date.now().toString(36)}${Math.random()
+    .toString(36)
+    .slice(2, 12)}`
+}
+
 function entryId(value: unknown, index: number): string {
   const id = clip(value, 40)
   return /^[\w-]{1,40}$/.test(id) ? id : `custom-${index + 1}`
+}
+
+const ENTRY_FIELDS = ['name', 'time', 'song', 'artist', 'link'] as const
+
+/**
+ * Two entries under one id are the SAME entry echoed back when they
+ * never disagree: every field is equal, or blank on one side. A field
+ * filled differently on both sides is something an echo cannot
+ * produce — those are two distinct entries that happen to share an id.
+ */
+function entriesConflict(a: MomentEntry, b: MomentEntry): boolean {
+  return ENTRY_FIELDS.some((field) => {
+    const left = a[field].trim()
+    const right = b[field].trim()
+    return left !== '' && right !== '' && left !== right
+  })
+}
+
+/** A suffix variant of a colliding id that is free in this list. */
+function rehomeId(base: string, taken: Map<string, MomentEntry>): string {
+  for (let n = 2; ; n += 1) {
+    const candidate = `${base.slice(0, 36)}-${n}`
+    if (!taken.has(candidate)) return candidate
+  }
 }
 
 function readEntries(value: unknown): MomentEntry[] {
@@ -1147,23 +1192,31 @@ function readEntries(value: unknown): MomentEntry[] {
       link: clip(item.link, LONG),
     }
     const kept = seen.get(id)
-    if (kept) {
-      // Two entries carrying the same id (an editor collision, or two
-      // phones adding a speaker at once): never drop the later one
-      // outright — a filled entry shadowed by a blank twin would
-      // silently un-fill the moment on the next save, and nothing
-      // would ever bring it back. Fill the kept entry's blanks from
-      // the later one instead, so everything either entry carried
-      // survives.
-      kept.name = kept.name || entry.name
-      kept.time = kept.time || entry.time
-      kept.song = kept.song || entry.song
-      kept.artist = kept.artist || entry.artist
-      kept.link = kept.link || entry.link
+    if (!kept) {
+      seen.set(id, entry)
+      entries.push(entry)
       continue
     }
-    seen.set(id, entry)
-    entries.push(entry)
+    if (entriesConflict(kept, entry)) {
+      // Two DISTINCT entries sharing an id (the old date-based ids let
+      // two phones mint the same one). Merging would throw the second
+      // entry's words away wherever the first already had that field
+      // filled, so keep both: the later entry moves to a fresh id of
+      // its own, and nothing either entry carried is lost.
+      const moved: MomentEntry = { ...entry, id: rehomeId(id, seen) }
+      seen.set(moved.id, moved)
+      entries.push(moved)
+      continue
+    }
+    // The same entry echoed back (or a partial copy of it — a filled
+    // entry shadowed by a blank twin): fill the kept entry's blanks
+    // from the later one, so everything either copy carried survives
+    // and the moment never silently un-fills on the next save.
+    kept.name = kept.name || entry.name
+    kept.time = kept.time || entry.time
+    kept.song = kept.song || entry.song
+    kept.artist = kept.artist || entry.artist
+    kept.link = kept.link || entry.link
   }
   return entries
 }
@@ -1230,7 +1283,7 @@ export function addCustomEntry(
   name = '',
 ): MomentEntry[] {
   if (entries.length >= ENTRY_MAX) return entries
-  const id = `custom-${Date.now().toString(36)}${entries.length}`
+  const id = freshCustomId()
   return [...entries, blankEntry(id, name.trim().slice(0, SHORT))]
 }
 
