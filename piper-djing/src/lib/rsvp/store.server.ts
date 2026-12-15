@@ -176,13 +176,39 @@ type QuestionRow = {
   reply_author: string
 }
 
+let replyAuthorColumnReady = false
+
+/**
+ * The reply_author column, added once per Worker. The live Book speaks
+ * SQLite, which has no ADD COLUMN IF NOT EXISTS (Postgres does — the
+ * original statement passed every local test and failed live), so probe
+ * for the column and add it plainly, the way the CRM store migrates.
+ * Replies saved before authorship was recorded keep '' — never Martin.
+ */
+async function ensureReplyAuthorColumn(): Promise<void> {
+  if (replyAuthorColumnReady) return
+  try {
+    await query('SELECT reply_author FROM rsvp_questions LIMIT 0')
+    replyAuthorColumnReady = true
+    return
+  } catch {
+    // Missing: add it below.
+  }
+  try {
+    await query(
+      `ALTER TABLE rsvp_questions ADD COLUMN reply_author text NOT NULL DEFAULT ''`,
+    )
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (!/duplicate column|already exists/i.test(message)) throw error
+  }
+  replyAuthorColumnReady = true
+}
+
 async function ensureRsvpDesk(): Promise<void> {
   await ensureRsvp()
   await query(QUESTIONS)
-  // Replies saved before authorship was recorded keep '' — never Martin.
-  await query(
-    `ALTER TABLE rsvp_questions ADD COLUMN IF NOT EXISTS reply_author text NOT NULL DEFAULT ''`,
-  )
+  await ensureReplyAuthorColumn()
   await query(
     'CREATE INDEX IF NOT EXISTS rsvp_questions_slug ON rsvp_questions (slug)',
   )
