@@ -225,7 +225,7 @@ export type StepResult =
   | { ok: true; backupCodes?: string[] }
   | { ok: false; reason: 'wrong' | 'locked' | 'expired' | 'unavailable'; message?: string }
 
-async function guard(): Promise<{ material: string } | StepResult> {
+async function guard(): Promise<{ material: string } | Extract<StepResult, { ok: false }>> {
   const material = keyMaterial()
   if (!material) return { ok: false, reason: 'unavailable' }
   if (await lockedOut(clientKey(), Date.now())) return { ok: false, reason: 'locked' }

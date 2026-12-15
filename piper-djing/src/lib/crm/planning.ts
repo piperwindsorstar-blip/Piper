@@ -141,6 +141,22 @@ export type MomentEntry = {
 
 export type EntranceMode = 'pairs' | 'split' | 'whole'
 
+/**
+ * Time-only markers on the day line — Photos while the guests are at
+ * cocktail hour, Dinner itself. They are NOT the retired 'cake' and
+ * 'dinner' moments: brand-new keys, no questions, no editor, and they
+ * never count toward a couple's progress. A couple can set their time
+ * and nothing else.
+ */
+export const ANCHOR_MOMENTS: ReadonlyArray<{
+  key: string
+  section: string
+  activity: string
+}> = [
+  { key: 'photos-anchor', section: 'Cocktail time', activity: 'Photos' },
+  { key: 'dinner-anchor', section: 'Reception', activity: 'Dinner' },
+]
+
 export type MomentKind =
   | 'song'
   | 'time'
@@ -149,8 +165,11 @@ export type MomentKind =
   | 'party'
   | 'entrance-party'
   | 'entrance-couple'
+  | 'anchor'
 
 export function momentKind(presetKey: string): MomentKind {
+  if (presetKey === 'photos-anchor' || presetKey === 'dinner-anchor')
+    return 'anchor'
   if (presetKey === 'guest-arrival') return 'time'
   if (presetKey === 'cocktail-hour') return 'time-notes'
   if (presetKey === 'speeches') return 'speakers'
@@ -299,7 +318,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     dinner: '',
     dance: '',
     specialPlaylists: '',
-    timeline: MOMENTS.map(blankMoment),
+    timeline: withAnchors(MOMENTS.map(blankMoment)),
     mcContact: '',
     mcToldFindDj: '',
     boothSpace: '',
@@ -318,6 +337,63 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     djName: '',
     skipped: [],
   }
+}
+
+function blankAnchor(anchor: (typeof ANCHOR_MOMENTS)[number]): TimelineRow {
+  return {
+    id: anchor.key,
+    presetKey: anchor.key,
+    time: '',
+    section: anchor.section,
+    activity: anchor.activity,
+    song: '',
+    artist: '',
+    notes: '',
+    link: '',
+    hidden: false,
+    label: '',
+    people: '',
+    entries: [],
+    mode: '',
+    direct: false,
+  }
+}
+
+/**
+ * The two time markers, in their places on the day: Photos right before
+ * cocktail hour, Dinner right before the speeches. Existing markers
+ * keep the time the couple set; missing ones arrive blank. Pure: it
+ * only shapes the list a load produces — nothing here saves anything.
+ */
+export function withAnchors(rows: TimelineRow[]): TimelineRow[] {
+  const found = new Map<string, TimelineRow>()
+  for (const row of rows) {
+    if (momentKind(row.presetKey) === 'anchor' && !found.has(row.presetKey)) {
+      found.set(row.presetKey, row)
+    }
+  }
+  const rest = rows.filter((row) => momentKind(row.presetKey) !== 'anchor')
+  const out: TimelineRow[] = []
+  let photosPlaced = false
+  let dinnerPlaced = false
+  for (const row of rest) {
+    if (!photosPlaced && row.presetKey === 'cocktail-hour') {
+      out.push(found.get('photos-anchor') ?? blankAnchor(ANCHOR_MOMENTS[0]))
+      photosPlaced = true
+    }
+    if (!dinnerPlaced && row.presetKey === 'speeches') {
+      out.push(found.get('dinner-anchor') ?? blankAnchor(ANCHOR_MOMENTS[1]))
+      dinnerPlaced = true
+    }
+    out.push(row)
+  }
+  if (!photosPlaced) {
+    out.push(found.get('photos-anchor') ?? blankAnchor(ANCHOR_MOMENTS[0]))
+  }
+  if (!dinnerPlaced) {
+    out.push(found.get('dinner-anchor') ?? blankAnchor(ANCHOR_MOMENTS[1]))
+  }
+  return out
 }
 
 function blankMoment(moment: (typeof MOMENTS)[number]): TimelineRow {
@@ -552,6 +628,118 @@ function minutesLabel(total: number): string {
 }
 
 /**
+ * The tidy label for a moment's time chip on the day line, or null when
+ * tidying would mean guessing. A time only tidies when the couple's own
+ * text settles the half of the day: an am/pm they typed, or a 24-hour
+ * time past noon. A bare "4:15" stays exactly as typed — showing it back
+ * as "4:15 AM" would be a guess. Anything that does not parse at all
+ * ("after speeches", "6:30 PM – 1:00 AM", "TBD") also stays as typed.
+ */
+export function timeChipLabel(raw: string): string | null {
+  const text = raw.trim()
+  if (!text) return null
+  const minutes = timeToMinutes(text)
+  if (minutes === null) return null
+  const hasHalf = /(am|pm)\.?$/i.test(text.replace(/\s+/g, ' '))
+  const hour24 = Math.floor(minutes / 60)
+  if (!hasHalf && hour24 >= 1 && hour24 <= 12) return null
+  return minutesLabel(minutes).toLowerCase()
+}
+
+/** The chapters the timeline day line groups moments into, in day order. */
+export const DAY_CHAPTERS = [
+  'Ceremony',
+  'Cocktail hour',
+  'The entrance',
+  'Dinner & speeches',
+  'Dancing',
+] as const
+
+export type DayChapter = (typeof DAY_CHAPTERS)[number]
+
+const CHAPTER_OF: Record<string, DayChapter> = {
+  'guest-arrival': 'Ceremony',
+  'bridal-party': 'Ceremony',
+  'bride-processional': 'Ceremony',
+  registry: 'Ceremony',
+  recessional: 'Ceremony',
+  'photos-anchor': 'Cocktail hour',
+  'cocktail-hour': 'Cocktail hour',
+  'entrance-party': 'The entrance',
+  'entrance-couple': 'The entrance',
+  'dinner-anchor': 'Dinner & speeches',
+  speeches: 'Dinner & speeches',
+  'mother-son': 'Dancing',
+  'father-daughter': 'Dancing',
+  bouquet: 'Dancing',
+  'open-dance': 'Dancing',
+  'last-dance': 'Dancing',
+}
+
+/** The moments that can open their chapter; the rest join the chapter above. */
+const CHAPTER_STARTERS = new Set([
+  'guest-arrival',
+  'photos-anchor',
+  'cocktail-hour',
+  'entrance-party',
+  'entrance-couple',
+  'dinner-anchor',
+  'speeches',
+  'mother-son',
+  'father-daughter',
+])
+
+/**
+ * The chapter each row displays under on the day line, worked out from
+ * position: a chapter opens at its first starter moment in the couple's
+ * stored order, a moment dragged back into an earlier part of the day
+ * joins the chapter of the moment above it, and a couple's own moment
+ * joins the chapter above it too — so headers never duplicate and never
+ * run backwards. The first dance sits in The entrance, unless the
+ * couple picked their entrance song and left "straight into our first
+ * dance" off — then it is a dancing moment, and can open Dancing.
+ */
+export function dayChapters(timeline: TimelineRow[]): DayChapter[] {
+  const entrance = timeline.find((row) => row.presetKey === 'entrance-couple')
+  const firstDanceLate = Boolean(
+    entrance && !entrance.direct && entryHasSong(entrance),
+  )
+  const order = new Map<DayChapter, number>(
+    DAY_CHAPTERS.map((chapter, index) => [chapter, index]),
+  )
+  const seen = new Set<DayChapter>()
+  let current: DayChapter | null = null
+  return timeline.map((row) => {
+    let natural: DayChapter | null
+    if (row.presetKey === 'first-dance') {
+      natural = firstDanceLate ? 'Dancing' : 'The entrance'
+    } else if (row.presetKey === '') {
+      natural = null
+    } else {
+      natural = CHAPTER_OF[row.presetKey] ?? null
+    }
+    const starter =
+      CHAPTER_STARTERS.has(row.presetKey) ||
+      (row.presetKey === 'first-dance' && firstDanceLate)
+    if (natural) {
+      if (current === null) {
+        current = natural
+        seen.add(natural)
+      } else if (
+        starter &&
+        natural !== current &&
+        !seen.has(natural) &&
+        (order.get(natural) ?? 0) > (order.get(current) ?? 0)
+      ) {
+        current = natural
+        seen.add(natural)
+      }
+    }
+    return current ?? 'Ceremony'
+  })
+}
+
+/**
  * The DJ's arrival: always 3 hours before the ceremony. The ceremony start
  * is the earliest time the couple set on a ceremony moment in their
  * timeline. Empty until they set one.
@@ -685,6 +873,16 @@ function readMoment(
     mode: entranceMode(row.mode),
     direct: row.direct === true,
   }
+  const anchor = ANCHOR_MOMENTS.find((item) => item.key === presetKey)
+  if (anchor) {
+    return {
+      ...shared,
+      id: anchor.key,
+      presetKey: anchor.key,
+      section: anchor.section,
+      activity: anchor.activity,
+    }
+  }
   if (preset) {
     return {
       ...carryLegacySong(shared, preset.key),
@@ -724,10 +922,16 @@ function normalizeTimeline(rows: Record<string, unknown>[]): TimelineRow[] {
   const legacy = !rows.some((row) =>
     MOMENTS.some((moment) => moment.key === row.presetKey),
   )
-  const read = rows.flatMap((row, index) => {
+  const readAll = rows.flatMap((row, index) => {
     const moment = readMoment(row, index)
     return moment ? [moment] : []
   })
+  // The anchors are re-placed by withAnchors at the end; the copies read
+  // here ride along so a saved anchor time survives the load.
+  const read = readAll.filter((row) => momentKind(row.presetKey) !== 'anchor')
+  const anchors = readAll.filter(
+    (row) => momentKind(row.presetKey) === 'anchor',
+  )
   const result: TimelineRow[] = []
   for (const section of ['Ceremony', 'Cocktail time', 'Reception']) {
     const presets = MOMENTS.filter((moment) => moment.section === section)
@@ -775,7 +979,10 @@ function normalizeTimeline(rows: Record<string, unknown>[]): TimelineRow[] {
       .slice(0, 12)
       .map((row) => row.id),
   )
-  return result.filter((row) => row.presetKey !== '' || kept.has(row.id))
+  return withAnchors([
+    ...anchors,
+    ...result.filter((row) => row.presetKey !== '' || kept.has(row.id)),
+  ])
 }
 
 export function reorderMoments(
@@ -842,6 +1049,47 @@ export function addCustomMoment(
         )
   const next = timeline.slice()
   next.splice(last + 1, 0, moment)
+  return next
+}
+
+/**
+ * Add a couple's own moment right after the moment they picked — the
+ * one add button on the day line asks "after what?", so nobody has to
+ * drag a new moment up a phone screen full of rows. The new moment
+ * takes the picked moment's part of the day.
+ */
+export function addCustomMomentAfter(
+  timeline: TimelineRow[],
+  afterId: string,
+  name: string,
+): TimelineRow[] {
+  const label = name.trim().slice(0, SHORT)
+  if (!label) return timeline
+  const customs = timeline.filter((row) => row.presetKey === '').length
+  if (customs >= 12) return timeline
+  const at = timeline.findIndex((row) => row.id === afterId)
+  if (at < 0) return timeline
+  const anchor = timeline[at]
+  if (!anchor) return timeline
+  const moment: TimelineRow = {
+    id: `custom-${Date.now().toString(36)}`,
+    presetKey: '',
+    time: '',
+    section: anchor.section,
+    activity: label,
+    song: '',
+    artist: '',
+    notes: '',
+    link: '',
+    hidden: false,
+    label,
+    people: '',
+    entries: [],
+    mode: '',
+    direct: false,
+  }
+  const next = timeline.slice()
+  next.splice(at + 1, 0, moment)
   return next
 }
 
@@ -994,6 +1242,7 @@ export function pairCount(entries: MomentEntry[]): number {
 /** True when a moment has something filled in, whatever kind it is. */
 export function momentFilled(row: TimelineRow): boolean {
   const kind = momentKind(row.presetKey)
+  if (kind === 'anchor') return false
   if (kind === 'time' || kind === 'time-notes') return row.time.trim() !== ''
   if (kind === 'speakers')
     return row.entries.some((entry) => entry.name.trim() !== '')

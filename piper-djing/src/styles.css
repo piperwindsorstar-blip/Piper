@@ -417,6 +417,7 @@ html:has(.desk) {
   --pink: #ff4f9a;
   --pink-soft: #ff8dbe;
   --pink-tint: #2a1220;
+  --gold: #c0a069;
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
@@ -439,6 +440,7 @@ html:has(.desk) {
   --pink: #d1006b;
   --pink-soft: #a3005a;
   --pink-tint: #ffe3f1;
+  --gold: #8a6d3b;
   color-scheme: light;
 }
 

@@ -48,10 +48,10 @@ describe('planning form', { skip: liveBook }, () => {
     assert.equal(page.planning.ceremonyAddress, '12 Chapel Lane')
     assert.equal(page.planning.receptionAddress, '12 Chapel Lane')
     assert.ok(page.planning.fromInquiry.includes('ceremonyAddress'))
-    assert.equal(page.planning.timeline.length, TIMELINE.length)
+    assert.equal(page.planning.timeline.length, TIMELINE.length + 2)
     assert.equal(page.planning.timeline[0]?.activity, 'Guest arrival & seating')
     assert.equal(page.planning.timeline[4]?.activity, 'Recessional')
-    assert.equal(page.planning.timeline[8]?.activity, 'First dance')
+    assert.equal(page.planning.timeline.find((row) => row.presetKey === 'first-dance')?.activity, 'First dance')
     const printed = JSON.stringify(page.planning)
     assert.match(printed, /Chapel/)
     assert.doesNotMatch(printed, /Butcher/)
@@ -61,14 +61,16 @@ describe('planning form', { skip: liveBook }, () => {
       mustPlay: 'At Last',
       tableForDj: 'Yes',
       ceremonyAddress: '12 Chapel Lane',
-      timeline: page.planning.timeline.map((row, index) =>
-        index === 8 ? { ...row, song: 'At Last', artist: 'Etta James' } : row,
+      timeline: page.planning.timeline.map((row) =>
+        row.presetKey === 'first-dance'
+          ? { ...row, song: 'At Last', artist: 'Etta James' }
+          : row,
       ),
     })
     assert.equal(saved.mustPlay, 'At Last')
     assert.equal(saved.tableForDj, 'Yes')
-    assert.equal(saved.timeline[8]?.song, 'At Last')
-    assert.equal(saved.timeline[8]?.activity, 'First dance')
+    assert.equal(saved.timeline.find((row) => row.presetKey === 'first-dance')?.song, 'At Last')
+    assert.equal(saved.timeline.find((row) => row.presetKey === 'first-dance')?.activity, 'First dance')
     assert.equal(saved.planLocked, false)
 
     const again = await coupleBySlug(booking.slug)
@@ -171,7 +173,7 @@ describe('planning values', () => {
     assert.equal(parsed.timeline[0]?.notes, '')
     assert.equal(parsed.timeline[0]?.song, 'At Last')
     assert.equal(parsed.timeline[0]?.activity, 'Guest arrival & seating')
-    assert.equal(parsed.timeline.length, TIMELINE.length)
+    assert.equal(parsed.timeline.length, TIMELINE.length + 2)
   })
 
   it('finish-by is 5 days before, and arrival is 3 hours before the ceremony', () => {

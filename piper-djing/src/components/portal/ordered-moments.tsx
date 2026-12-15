@@ -17,7 +17,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
-import { momentFilled } from '../../lib/crm/planning.ts'
+import { momentFilled, momentKind } from '../../lib/crm/planning.ts'
 import type { TimelineRow } from '../../lib/crm/planning.ts'
 import { momentSummary } from '../../lib/portal/progress.ts'
 import { useCloseSheet } from './portal-chrome.tsx'
@@ -49,7 +49,9 @@ export function OrderedMoments({
   const [name, setName] = useState('')
   const [hiddenOpen, setHiddenOpen] = useState(false)
   const rows = planning.timeline.flatMap((row, index) =>
-    row.section === section ? [{ row, index }] : [],
+    row.section === section && momentKind(row.presetKey) !== 'anchor'
+      ? [{ row, index }]
+      : [],
   )
   const shown = rows.filter((item) => !item.row.hidden)
   const hidden = rows.filter((item) => item.row.hidden)

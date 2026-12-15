@@ -141,8 +141,15 @@ describe('ordered moments', () => {
       },
       seed,
     )
+    // The retired dinner-music moment stays dropped: its key never
+    // comes back and its song never survives. (The 'dinner-anchor'
+    // time marker is a different, newer row — not this moment.)
     assert.equal(
-      saved.timeline.some((row) => /dinner/i.test(row.activity)),
+      saved.timeline.some((row) => row.presetKey === 'dinner'),
+      false,
+    )
+    assert.equal(
+      saved.timeline.some((row) => row.song === 'Moon River'),
       false,
     )
   })

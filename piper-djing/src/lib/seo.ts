@@ -50,6 +50,8 @@ export function publicHead(opts: {
     | '/for-djs'
     | '/dj-cancelled'
     | '/guest-photos'
+    | '/privacy'
+    | '/promos'
     | '/weekday'
     | '/hamilton-wedding-dj'
     | '/cambridge-wedding-dj'

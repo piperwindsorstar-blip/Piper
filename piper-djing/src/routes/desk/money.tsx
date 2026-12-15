@@ -815,6 +815,7 @@ function InvoiceCard({
     email: string
     eventDate: string
     sample: boolean
+    showNumber: string
     invoice: {
       slug: string
       status: string
@@ -978,7 +979,7 @@ function InvoiceCard({
                     ? result.markedSent
                       ? `The invoice email is on its way to ${booking.email}. The invoice is marked sent.`
                       : (result.detail ?? '').startsWith('The invoice email went out')
-                        ? result.detail
+                        ? (result.detail ?? '')
                         : `The invoice email is on its way to ${booking.email}.`
                     : (result.detail ?? 'That did not save.'),
               )

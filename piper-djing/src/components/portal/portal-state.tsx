@@ -6,6 +6,7 @@ import { withSkipped } from '../../lib/portal/progress.ts'
 import type { MasterMap } from '../../lib/portal/questions.ts'
 import {
   addCustomMoment,
+  addCustomMomentAfter,
   reorderMoments,
   TIMELINE,
 } from '../../lib/crm/planning.ts'
@@ -45,6 +46,7 @@ type PortalState = {
   editTimeline: (index: number, patch: Partial<TimelineRow>) => void
   reorderTimeline: (section: string, fromId: string, toId: string) => void
   addMoment: (section: string, name: string) => void
+  addMomentAfter: (afterId: string, name: string) => void
   removeMoment: (id: string) => void
   editSongs: (id: 'mustPlay' | 'doNotPlay', items: SongItem[]) => void
   editSameReception: (same: boolean) => void
@@ -280,6 +282,11 @@ export function PortalProvider({
       touch({
         ...planning,
         timeline: addCustomMoment(planning.timeline, section, name),
+      }),
+    addMomentAfter: (afterId, name) =>
+      touch({
+        ...planning,
+        timeline: addCustomMomentAfter(planning.timeline, afterId, name),
       }),
     removeMoment: (id) =>
       touch({

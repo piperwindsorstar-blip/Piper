@@ -23,7 +23,7 @@ export function base32Encode(bytes: Uint8Array): string {
   return out
 }
 
-export function base32Decode(text: string): Uint8Array {
+export function base32Decode(text: string): Uint8Array<ArrayBuffer> {
   const clean = text.toUpperCase().replace(/[^A-Z2-7]/g, '')
   let bits = 0
   let value = 0
@@ -39,7 +39,7 @@ export function base32Decode(text: string): Uint8Array {
   return new Uint8Array(out)
 }
 
-export function randomBytesWeb(length: number): Uint8Array {
+export function randomBytesWeb(length: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(length)
   crypto.getRandomValues(bytes)
   return bytes
@@ -60,7 +60,7 @@ export function otpauthUrl(secret: string, account = 'Piper Desk', issuer = 'DJ 
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=${TOTP_STEP_SECONDS}`
 }
 
-function counterBytes(counter: number): Uint8Array {
+function counterBytes(counter: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(8)
   let rest = counter
   for (let i = 7; i >= 0; i -= 1) {

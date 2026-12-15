@@ -21,6 +21,7 @@ import type {
 } from '../../lib/crm/planning.ts'
 import { itemAt, linkPlatform } from '../../lib/portal/questions.ts'
 import type { Question } from '../../lib/portal/questions.ts'
+import type { SongHit } from '../../lib/portal/song-search.ts'
 import { usePortal } from './portal-state.tsx'
 import { CouplePicks, MusicIcon, Platform, SongSearch } from './song-pick.tsx'
 
@@ -126,42 +127,75 @@ function Field({
   )
 }
 
+/**
+ * People and notes: the same two fields at the foot of every editor,
+ * always on show — never behind a disclosure, so an answer a couple
+ * already saved can never sit invisible in the new layout.
+ */
+function PeopleNotes({
+  row,
+  patch,
+  disabled,
+  notesPlaceholder = 'Notes: start at, fade out, special edit...',
+}: {
+  row: TimelineRow
+  patch: Patch
+  disabled: boolean
+  notesPlaceholder?: string
+}) {
+  return (
+    <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
+      <Field
+        label="People"
+        placeholder="People"
+        value={row.people}
+        disabled={disabled}
+        onChange={(people) => patch({ people })}
+      />
+      <Field
+        label="Notes"
+        placeholder={notesPlaceholder}
+        value={row.notes}
+        disabled={disabled}
+        onChange={(notes) => patch({ notes })}
+        wide
+      />
+    </div>
+  )
+}
+
 function TimeAndNotes({
   row,
   patch,
   disabled,
-  notes = true,
   placeholder = 'Notes: start at, fade out, special edit...',
   hideTime = false,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
-  notes?: boolean
   placeholder?: string
   hideTime?: boolean
 }) {
   return (
-    <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
+    <div>
       {hideTime ? null : (
-        <Field
-          label="Time"
-          placeholder="Time: 6:10 pm"
-          value={row.time}
-          disabled={disabled}
-          onChange={(time) => patch({ time })}
-        />
+        <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
+          <Field
+            label="Time"
+            placeholder="Time: 6:10 pm"
+            value={row.time}
+            disabled={disabled}
+            onChange={(time) => patch({ time })}
+          />
+        </div>
       )}
-      {notes ? (
-        <Field
-          label="Notes"
-          placeholder={placeholder}
-          value={row.notes}
-          disabled={disabled}
-          onChange={(value) => patch({ notes: value })}
-          wide
-        />
-      ) : null}
+      <PeopleNotes
+        row={row}
+        patch={patch}
+        disabled={disabled}
+        notesPlaceholder={placeholder}
+      />
     </div>
   )
 }
@@ -177,16 +211,20 @@ function TimeOnly({
   disabled: boolean
   hideTime?: boolean
 }) {
-  if (hideTime) return null
   return (
-    <div className="grid gap-3 min-[1024px]:grid-cols-2">
-      <Field
-        label="Time"
-        placeholder="Time: 3:30 pm"
-        value={row.time}
-        disabled={disabled}
-        onChange={(time) => patch({ time })}
-      />
+    <div>
+      {hideTime ? null : (
+        <div className="grid gap-3 min-[1024px]:grid-cols-2">
+          <Field
+            label="Time"
+            placeholder="Time: 3:30 pm"
+            value={row.time}
+            disabled={disabled}
+            onChange={(time) => patch({ time })}
+          />
+        </div>
+      )}
+      <PeopleNotes row={row} patch={patch} disabled={disabled} />
     </div>
   )
 }
@@ -237,30 +275,38 @@ function Speakers({
   }
   return (
     <div>
-      <ul className="grid gap-3">
+      <ul className="grid gap-2">
         {shown.map((entry, index) => (
-          <li
-            key={entry.id}
-            className="grid gap-3 min-[1024px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
-          >
-            <Field
-              label={`Who is speaking (speech ${index + 1})`}
-              placeholder="Person speaking"
-              value={entry.name}
-              disabled={disabled}
-              onChange={(name) => edit(entry, { name })}
-            />
-            <Field
-              label={`When (speech ${index + 1})`}
-              placeholder="When: 7:15 pm"
-              value={entry.time}
-              disabled={disabled}
-              onChange={(time) => edit(entry, { time })}
-            />
+          <li key={entry.id} className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Field
+                label={`Who is speaking (speech ${index + 1})`}
+                placeholder="Person speaking"
+                value={entry.name}
+                disabled={disabled}
+                onChange={(name) => edit(entry, { name })}
+              />
+            </div>
+            <div className="w-[92px] shrink-0">
+              <label>
+                <span className="sr-only">{`When (speech ${index + 1})`}</span>
+                <input
+                  className={`portal-input text-center ${
+                    entry.time.trim()
+                      ? 'font-bold text-[var(--pink-soft)]'
+                      : ''
+                  }`}
+                  placeholder="7:15 pm"
+                  value={entry.time}
+                  disabled={disabled}
+                  onChange={(event) => edit(entry, { time: event.target.value })}
+                />
+              </label>
+            </div>
             {entries.length > 0 ? (
               <button
                 type="button"
-                className="min-h-11 text-left text-sm text-[var(--text-muted)] underline"
+                className="min-h-11 shrink-0 text-sm whitespace-nowrap text-[var(--text-muted)] underline"
                 disabled={disabled}
                 onClick={() =>
                   patch({ entries: removeEntry(entries, entry.id) })
@@ -280,6 +326,7 @@ function Speakers({
       >
         + Add another speech
       </button>
+      <PeopleNotes row={row} patch={patch} disabled={disabled} />
     </div>
   )
 }
@@ -604,6 +651,114 @@ function EntryList({
   )
 }
 
+/**
+ * The one song box every song answer uses: search or paste a link, see
+ * the pick on a Selected card, and type it by hand from a link right
+ * under the search when search cannot find it — a live version, an
+ * edit, a cousin's band. Hand-typed songs (title only, artist only, no
+ * link at all) still land on the Selected card, so a saved answer never
+ * reads as blank.
+ */
+function SongBox({
+  song,
+  artist,
+  link,
+  disabled,
+  label,
+  onPick,
+  onLink,
+  onManual,
+}: {
+  song: string
+  artist: string
+  link: string
+  disabled: boolean
+  label: string
+  onPick: (hit: SongHit) => void
+  onLink: (link: string) => void
+  onManual: (patch: { song?: string; artist?: string }) => void
+}) {
+  const platform = linkPlatform(link)
+  const picked = entryHasSong({ song, artist, link })
+  const [manual, setManual] = useState(
+    () => (song.trim() !== '' || artist.trim() !== '') && link.trim() === '',
+  )
+  const title =
+    song.trim() ||
+    artist.trim() ||
+    (platform ? `${platform} link` : 'Your pick')
+  const sub =
+    [
+      song.trim() && artist.trim() ? artist.trim() : '',
+      platform,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Selected'
+  return (
+    <div>
+      <SongSearch
+        disabled={disabled}
+        label={label}
+        onLink={onLink}
+        onPick={onPick}
+        onUseTyped={(text) => {
+          onManual({ song: text })
+          setManual(true)
+        }}
+      />
+      <p className="mt-2 text-sm text-[var(--text-muted)]">
+        Search, or paste a YouTube, Spotify, Apple Music or SoundCloud
+        link.
+      </p>
+      {link.trim() ? <Platform value={link} /> : null}
+      {picked ? (
+        <div className="mt-4 flex items-center gap-4 rounded-[18px] border-2 border-[var(--pink)] bg-[var(--pink-tint)] p-3">
+          <span className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-2xl bg-[#0d0d0d] text-[var(--pink)]">
+            <MusicIcon />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-bold">{title}</span>
+            <span className="block truncate text-sm text-[var(--pink-soft)]">
+              {sub}
+            </span>
+          </span>
+          <span className="text-sm text-[var(--pink-soft)]">Selected</span>
+        </div>
+      ) : null}
+      <p className="mt-3 text-sm text-[var(--text-muted)]">
+        Can&rsquo;t find it?{' '}
+        <button
+          type="button"
+          className="font-bold text-[var(--pink-soft)] underline"
+          aria-expanded={manual}
+          disabled={disabled}
+          onClick={() => setManual((value) => !value)}
+        >
+          Type the song and artist instead
+        </button>
+      </p>
+      {manual ? (
+        <div className="mt-3 grid gap-3 min-[1024px]:grid-cols-2">
+          <Field
+            label="Song title"
+            placeholder="Song title"
+            value={song}
+            disabled={disabled}
+            onChange={(value) => onManual({ song: value })}
+          />
+          <Field
+            label="Artist"
+            placeholder="Artist"
+            value={artist}
+            disabled={disabled}
+            onChange={(value) => onManual({ artist: value })}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function EntrySong({
   entry,
   disabled,
@@ -613,42 +768,20 @@ function EntrySong({
   disabled: boolean
   onChange: (patch: Partial<Omit<MomentEntry, 'id'>>) => void
 }) {
-  const platform = linkPlatform(entry.link)
   return (
     <div className="mt-3">
-      <SongSearch
+      <SongBox
+        song={entry.song}
+        artist={entry.artist}
+        link={entry.link}
         disabled={disabled}
         label={`Song or link for ${entry.name || 'this entry'}`}
         onLink={(link) => onChange({ link })}
         onPick={(hit) =>
           onChange({ song: hit.title, artist: hit.artist, link: hit.link })
         }
+        onManual={(patch) => onChange(patch)}
       />
-      {entry.link.trim() ? <Platform value={entry.link} /> : null}
-      {entryHasSong(entry) ? (
-        <p className="mt-3 text-sm text-[var(--pink-soft)]">
-          {"Selected · "}
-          {[entry.song.trim(), entry.artist.trim(), platform]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      ) : null}
-      <div className="mt-3 grid gap-3 min-[1024px]:grid-cols-2">
-        <Field
-          label="Song title"
-          placeholder="Song title"
-          value={entry.song}
-          disabled={disabled}
-          onChange={(song) => onChange({ song })}
-        />
-        <Field
-          label="Artist"
-          placeholder="Artist"
-          value={entry.artist}
-          disabled={disabled}
-          onChange={(artist) => onChange({ artist })}
-        />
-      </div>
     </div>
   )
 }
@@ -665,17 +798,19 @@ function SingleSong({
   hideTime?: boolean
 }) {
   const { page } = usePortal()
-  const platform = linkPlatform(row.link)
-  const picked = entryHasSong(row)
-  const pick = (hit: { title: string; artist: string; link: string }) =>
+  const pick = (hit: SongHit) =>
     patch({ song: hit.title, artist: hit.artist, link: hit.link })
   return (
     <div>
-      <SongSearch
+      <SongBox
+        song={row.song}
+        artist={row.artist}
+        link={row.link}
         disabled={disabled}
         label="Song or link"
         onLink={(link) => patch({ link })}
         onPick={pick}
+        onManual={(next) => patch(next)}
       />
       <CouplePicks
         slug={page.slug}
@@ -683,41 +818,6 @@ function SingleSong({
         disabled={disabled}
         onPick={pick}
       />
-      {row.link.trim() ? <Platform value={row.link} /> : null}
-      {picked ? (
-        <div className="mt-4 flex items-center gap-4 rounded-[18px] border-2 border-[var(--pink)] bg-[var(--pink-tint)] p-3">
-          <span className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-2xl bg-[#0d0d0d] text-[var(--pink)]">
-            <MusicIcon />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-bold">
-              {row.song.trim() || 'Song title'}
-            </span>
-            <span className="block truncate text-sm text-[var(--pink-soft)]">
-              {[row.artist.trim() || 'Artist', platform]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </span>
-          <span className="text-sm text-[var(--pink-soft)]">Selected</span>
-        </div>
-      ) : null}
-      <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
-        <Field
-          label="Song title"
-          placeholder="Song title"
-          value={row.song}
-          disabled={disabled}
-          onChange={(song) => patch({ song })}
-        />
-        <Field
-          label="Artist"
-          placeholder="Artist"
-          value={row.artist}
-          disabled={disabled}
-          onChange={(artist) => patch({ artist })}
-        />
-      </div>
       {hideTime ? null : (
         <div className="mt-4">
           <Field
@@ -729,53 +829,7 @@ function SingleSong({
           />
         </div>
       )}
-      <MoreDetails row={row} patch={patch} disabled={disabled} />
-    </div>
-  )
-}
-
-/** People and notes, tucked away until the couple wants them. */
-function MoreDetails({
-  row,
-  patch,
-  disabled,
-}: {
-  row: TimelineRow
-  patch: Patch
-  disabled: boolean
-}) {
-  const [open, setOpen] = useState(
-    () => row.people.trim() !== '' || row.notes.trim() !== '',
-  )
-  return (
-    <div className="mt-2">
-      <button
-        type="button"
-        className="min-h-11 text-sm text-[var(--text-muted)] underline"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? 'Fewer details' : 'More details — people, notes'}
-      </button>
-      {open ? (
-        <div className="grid gap-3 min-[1024px]:grid-cols-2">
-          <Field
-            label="People"
-            placeholder="People"
-            value={row.people}
-            disabled={disabled}
-            onChange={(people) => patch({ people })}
-          />
-          <Field
-            label="Notes"
-            placeholder="Notes: start at, fade out, special edit..."
-            value={row.notes}
-            disabled={disabled}
-            onChange={(notes) => patch({ notes })}
-            wide
-          />
-        </div>
-      ) : null}
+      <PeopleNotes row={row} patch={patch} disabled={disabled} />
     </div>
   )
 }

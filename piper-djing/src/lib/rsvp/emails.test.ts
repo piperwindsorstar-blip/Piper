@@ -19,6 +19,7 @@ import {
   venueParts,
   welcomeEmail,
 } from './emails.ts'
+import { LINE_DEFAULTS } from './invite-words.ts'
 import { catererCsv, overviewStats } from './model.ts'
 import { parsePhoto } from './templates.ts'
 
@@ -134,6 +135,8 @@ describe('invitation style', () => {
       request: 'invite you to celebrate their wedding',
       after: '',
       note: 'Bring your dancing shoes!',
+      lines: LINE_DEFAULTS,
+      boxes: [],
     }
     const words = invitationEmail(wedding, party, url)
     assert.match(words.html, /With joyful hearts/)

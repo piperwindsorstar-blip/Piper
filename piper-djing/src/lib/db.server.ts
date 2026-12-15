@@ -8,10 +8,37 @@ type Client = {
 
 let opened: Client | null = null
 
+/**
+ * The in-flight local open, shared so a parallel cold burst opens one
+ * database instead of several. Local fallback only: the DATABASE_URL path
+ * below never holds a promise, and this is cleared the moment the open
+ * settles, so `opened` is always the client value itself.
+ */
+let openingLocal: Promise<Client> | null = null
+
 /** The fallback client, opened once and kept as a value, never a promise. */
 async function openClient(): Promise<Client> {
-  if (!opened) opened = await open()
-  return opened
+  if (opened) return opened
+  if (process.env.DATABASE_URL) {
+    opened = await open()
+    return opened
+  }
+  if (!openingLocal) {
+    openingLocal = open().then(
+      (client) => {
+        opened = client
+        openingLocal = null
+        return client
+      },
+      (error: unknown) => {
+        // A failed open must not latch: clear the cached promise so the
+        // next call retries, just as `opened` staying null does above.
+        openingLocal = null
+        throw error
+      },
+    )
+  }
+  return openingLocal
 }
 
 const SCHEMA = `

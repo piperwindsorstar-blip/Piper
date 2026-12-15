@@ -45,7 +45,13 @@ describe('portal master wording', () => {
       'timeline-8': { label: 'Your song' },
     })
     const planning = blankPlanning(seed)
-    planning.timeline[8] = { ...planning.timeline[8], label: 'Our dance' }
+    const firstDanceAt = planning.timeline.findIndex(
+      (row) => row.presetKey === 'first-dance',
+    )
+    planning.timeline[firstDanceAt] = {
+      ...planning.timeline[firstDanceAt],
+      label: 'Our dance',
+    }
     const questions = sectionQuestions(planning, 'timeline', master)
     const firstDance = questions.find(
       (question) => question.id === 'moment-first-dance',

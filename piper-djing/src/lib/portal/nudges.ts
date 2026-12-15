@@ -282,7 +282,12 @@ export function anniversarySongs(planning: Planning): AnniversarySongs {
       if (entryHasSong(row)) dance.push(songOf(row))
       continue
     }
-    if (kind === 'time' || kind === 'time-notes' || kind === 'speakers') {
+    if (
+      kind === 'time' ||
+      kind === 'time-notes' ||
+      kind === 'speakers' ||
+      kind === 'anchor'
+    ) {
       continue
     }
     if (kind === 'party' || kind === 'entrance-party') {

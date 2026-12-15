@@ -88,11 +88,14 @@ export function SongSearch({
   label,
   onLink,
   onPick,
+  onUseTyped,
 }: {
   disabled: boolean
   label: string
   onLink: (link: string) => void
   onPick: (hit: SongHit) => void
+  /** Offer "Use what I typed" when a search finds nothing. */
+  onUseTyped?: (text: string) => void
 }) {
   const search = useServerFn(searchSongs)
   const searchRef = useRef(search)
@@ -193,6 +196,22 @@ export function SongSearch({
         <p className="mt-2 text-sm text-[var(--text-muted)]">
           Nothing came up for that. Type the song and artist below, or paste a
           link.
+          {onUseTyped && draft.trim() ? (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="font-bold text-[var(--pink-soft)] underline"
+                onClick={() => {
+                  onUseTyped(draft.trim())
+                  setDraft('')
+                  setStatus('idle')
+                }}
+              >
+                Use what I typed
+              </button>
+            </>
+          ) : null}
         </p>
       ) : null}
       {hits.length > 0 ? (

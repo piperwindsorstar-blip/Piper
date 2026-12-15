@@ -14,7 +14,7 @@ import {
   sectionQuestions,
   textValue,
 } from '../../lib/portal/questions.ts'
-import type { Question, SectionId } from '../../lib/portal/questions.ts'
+import type { Question } from '../../lib/portal/questions.ts'
 import type { Planning } from '../../lib/crm/planning.ts'
 import { longDate } from '../../lib/crm/dates.ts'
 import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
@@ -105,6 +105,7 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
     >
       <MobileQuestionBar
         section={SECTION_LABEL[section]}
+        subsection=""
         count={`${progress.answered} of ${progress.total} essentials`}
         current={section}
       />
