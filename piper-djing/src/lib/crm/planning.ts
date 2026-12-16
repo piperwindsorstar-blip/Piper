@@ -278,6 +278,35 @@ export type Planning = {
    * existed read as ''.
    */
   lastSaveId: string
+  /**
+   * When the couple last tapped "Looks right" on the final-weeks
+   * handshake ("Here's your day as Martin has it"). '' while the
+   * plan stands unconfirmed. Server-owned: the couple's own saves
+   * can only lapse it (see mergeCoupleSave), never set it — the
+   * handshake buttons write through their own store path.
+   */
+  planConfirmedAt: string
+  /**
+   * The couple confirmed once, then changed the plan: the
+   * confirmation lapsed and the handshake card asks them to look
+   * again. Cleared by a fresh "Looks right".
+   */
+  planConfirmStale: boolean
+  /**
+   * When the couple last tapped "Something's changed" on the
+   * handshake. Martin sees the flag in the Desk and clears it once
+   * handled; a later "Looks right" clears it too. '' while clear.
+   */
+  planChangeFlaggedAt: string
+  /**
+   * When the plan's content last actually changed, stamped by the
+   * store on the snapshot saves (couple and Desk editor) whose
+   * content differs from what was stored. Marker writes — the
+   * handshake buttons, the lock, the unlock — do not move it: it
+   * answers "when did the facts last change", nothing else. Plans
+   * saved before the stamp existed read ''.
+   */
+  planUpdatedAt: string
   fromInquiry: string[]
   genreChips: string[]
   mustPlayItems: SongItem[]
@@ -357,6 +386,10 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     answerMeta: {},
     planVersion: 0,
     lastSaveId: '',
+    planConfirmedAt: '',
+    planConfirmStale: false,
+    planChangeFlaggedAt: '',
+    planUpdatedAt: '',
     fromInquiry: [...INQUIRY_FIELDS],
     genreChips: [],
     mustPlayItems: [],
@@ -548,6 +581,10 @@ export function planningFromUnknown(
     answerMeta: answerMetaMap(raw.answerMeta),
     planVersion: planVersionOf(raw.planVersion),
     lastSaveId: saveIdOf(raw.lastSaveId),
+    planConfirmedAt: isoTimeOf(raw.planConfirmedAt),
+    planConfirmStale: raw.planConfirmStale === true,
+    planChangeFlaggedAt: isoTimeOf(raw.planChangeFlaggedAt),
+    planUpdatedAt: isoTimeOf(raw.planUpdatedAt),
     fromInquiry: inquiryList(raw.fromInquiry),
     genreChips: stringList(raw.genreChips, 24),
     mustPlayItems: songList(raw.mustPlayItems),
@@ -619,12 +656,19 @@ function saveIdOf(value: unknown): string {
   return /^[\w-]{1,80}$/.test(next) ? next : ''
 }
 
+/** A stored ISO timestamp: kept only when it really parses as a time. */
+function isoTimeOf(value: unknown): string {
+  const next = clip(value, 40)
+  if (!next) return ''
+  return Number.isFinite(Date.parse(next)) ? next : ''
+}
+
 /** The couple cannot change the DJ's fields or unlock a sent plan. */
 export function mergeCoupleSave(
   existing: Planning,
   incoming: Planning,
 ): Planning {
-  return {
+  const merged: Planning = {
     ...incoming,
     planLocked: existing.planLocked,
     dueDate: existing.dueDate,
@@ -636,7 +680,82 @@ export function mergeCoupleSave(
     // The save id is likewise the server's record of the last save it
     // applied; the store stamps the incoming save's id when it lands.
     lastSaveId: existing.lastSaveId,
+    // The handshake fields are the server's too: a snapshot can only
+    // ever echo them back, and the buttons that move them write
+    // through their own store path.
+    planConfirmedAt: existing.planConfirmedAt,
+    planConfirmStale: existing.planConfirmStale,
+    planChangeFlaggedAt: existing.planChangeFlaggedAt,
+    planUpdatedAt: existing.planUpdatedAt,
   }
+  // A confirmation covers the facts as they stood when the couple
+  // tapped "Looks right". Any save — the couple's or the Desk
+  // editor's — whose content actually differs from those facts
+  // lapses it: the card comes back and asks them to look again. A
+  // save that changes nothing (an echo, a re-save of the same
+  // answers) leaves the confirmation standing.
+  if (
+    existing.planConfirmedAt !== '' &&
+    planContentChanged(existing, merged)
+  ) {
+    merged.planConfirmedAt = ''
+    merged.planConfirmStale = true
+  }
+  return merged
+}
+
+/**
+ * The fields a save's bookkeeping owns — the version counter, the
+ * save id, the content stamp and the handshake markers. Everything
+ * else on the record is content: the couple's answers and the day
+ * itself.
+ */
+const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
+  'planVersion',
+  'lastSaveId',
+  'planUpdatedAt',
+  'planConfirmedAt',
+  'planConfirmStale',
+  'planChangeFlaggedAt',
+])
+
+/**
+ * Whether two readings of a plan differ in content — every field
+ * except the bookkeeping above. Compared key by key so the answer
+ * never depends on how the two objects were assembled.
+ */
+export function planContentChanged(a: Planning, b: Planning): boolean {
+  const left = a as unknown as Record<string, unknown>
+  const right = b as unknown as Record<string, unknown>
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
+  for (const key of keys) {
+    if (BOOKKEEPING_KEYS.has(key)) continue
+    if (JSON.stringify(left[key]) !== JSON.stringify(right[key])) return true
+  }
+  return false
+}
+
+export type HandshakeState =
+  | { kind: 'flagged'; at: string }
+  | { kind: 'confirmed'; at: string }
+  | { kind: 'stale' }
+  | { kind: 'open' }
+
+/**
+ * The handshake as one state, read the same way by the couple's
+ * card and the Desk: a standing flag outranks everything (the
+ * couple is waiting on Martin), then a live confirmation, then a
+ * lapsed one, then a plan nobody has confirmed yet.
+ */
+export function handshakeStateOf(planning: Planning): HandshakeState {
+  if (planning.planChangeFlaggedAt !== '') {
+    return { kind: 'flagged', at: planning.planChangeFlaggedAt }
+  }
+  if (planning.planConfirmedAt !== '') {
+    return { kind: 'confirmed', at: planning.planConfirmedAt }
+  }
+  if (planning.planConfirmStale) return { kind: 'stale' }
+  return { kind: 'open' }
 }
 
 /** The couple's finish-by date: always 5 days before the wedding. */

@@ -32,12 +32,14 @@ import { HOME_BASE } from './home-base.ts'
 import type { PackageOffer } from './packages.ts'
 import {
   djArrivalTime,
+  handshakeStateOf,
   isCeremonyPackage,
   isPlanLocked,
   contactToFill,
   mergeCoupleSave,
   parsePlanning,
   planAnomalies,
+  planContentChanged,
   planningFromUnknown,
 } from './planning.ts'
 import type { PlanAnomaly, Planning, PlanningSeed } from './planning.ts'
@@ -4055,6 +4057,16 @@ async function writePlanning(
   throw new Error('That did not save — the plan kept changing. Try again.')
 }
 
+/**
+ * The content clock: a snapshot save stamps planUpdatedAt only when
+ * the facts actually changed, so the handshake's "last updated" line
+ * is the last real edit — never a marker write, never an echo.
+ */
+function stampPlanSave(existing: Planning, merged: Planning): Planning {
+  if (!planContentChanged(existing, merged)) return merged
+  return { ...merged, planUpdatedAt: new Date().toISOString() }
+}
+
 export async function saveCouplePlanning(
   slugValue: string,
   value: unknown,
@@ -4080,7 +4092,10 @@ export async function saveCouplePlanningResult(
     slugValue,
     { baseVersion: opts.baseVersion, refuseLocked: true, saveId: opts.saveId },
     (existing, seed) =>
-      mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+      stampPlanSave(
+        existing,
+        mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+      ),
   )
   if (adopted) return { planning, adopted }
   // The anniversary-playlist answer also lives on the booking itself, so
@@ -4361,6 +4376,7 @@ export async function listCouplePortals() {
       answered: progress.answered,
       total: progress.total,
       locked: isPlanLocked(planning),
+      handshake: handshakeStateOf(planning),
     })
   }
   portals.sort(
@@ -4833,7 +4849,10 @@ export async function saveDeskPlanning(
     slugValue,
     { baseVersion: opts.baseVersion },
     (existing, seed) =>
-      mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+      stampPlanSave(
+        existing,
+        mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+      ),
   )
   return planning
 }
@@ -4842,6 +4861,52 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
   const { planning } = await writePlanning(slugValue, {}, (existing) => ({
     ...existing,
     planLocked: true,
+  }))
+  return planning
+}
+
+/**
+ * The handshake writes. All three ride the one planning road
+ * (writePlanning: read, build, compare-and-swap, version bump), so
+ * a confirm or a flag can never overwrite a save that landed first,
+ * and a save can never silently swallow one of these. They are
+ * markers, not content: they do not move planUpdatedAt, and they
+ * are allowed on a locked plan — a couple whose plan is sent can
+ * still say "looks right", and can still flag that something
+ * changed (the card then sends them to Martin directly).
+ */
+export async function confirmCouplePlan(
+  slugValue: string,
+): Promise<Planning> {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
+    ...existing,
+    planConfirmedAt: new Date().toISOString(),
+    planConfirmStale: false,
+    planChangeFlaggedAt: '',
+  }))
+  return planning
+}
+
+/** "Something's changed": the flag Martin sees in the Desk. */
+export async function flagCouplePlanChange(
+  slugValue: string,
+): Promise<Planning> {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
+    ...existing,
+    planChangeFlaggedAt: new Date().toISOString(),
+    planConfirmedAt: '',
+    planConfirmStale: false,
+  }))
+  return planning
+}
+
+/** Martin clears the flag in the Desk once he has handled it. */
+export async function clearCouplePlanChangeFlag(
+  slugValue: string,
+): Promise<Planning> {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
+    ...existing,
+    planChangeFlaggedAt: '',
   }))
   return planning
 }

@@ -42,6 +42,7 @@ import {
   addPayment,
   addQuestion,
   clearEtransferPending,
+  clearCouplePlanChangeFlag,
   listBookingMoneyFlags,
   setInvoicePayLock,
   PlanConflictError,
@@ -1136,6 +1137,23 @@ export const savePortalMasterDesk = createServerFn({ method: 'POST' })
     try {
       const master = await savePortalMaster(masterFromDrafts(data.drafts))
       return { ok: true as const, master }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/**
+ * The couple tapped "Something's changed" on the final-weeks
+ * handshake; Martin clears the flag here once he has handled it.
+ * (A later "Looks right" from the couple clears it too.)
+ */
+export const clearPlanChangeFlagDesk = createServerFn({ method: 'POST' })
+  .validator((data: { slug: string }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await clearCouplePlanChangeFlag(data.slug)
+      return { ok: true as const }
     } catch (error) {
       return fail(error)
     }

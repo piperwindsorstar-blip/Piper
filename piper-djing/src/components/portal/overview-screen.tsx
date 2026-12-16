@@ -20,6 +20,9 @@ import {
 } from '../../lib/portal/questions.ts'
 import type { SectionId } from '../../lib/portal/questions.ts'
 import { DjBubble } from './dj-bubble.tsx'
+import { HandshakeCard, RsvpStatusLine } from './handshake-card.tsx'
+import { portalPhase } from '../../lib/portal/home-phase.ts'
+import { WeddingWeekHome } from './wedding-week.tsx'
 import {
   MobileQuestionBar,
   PortalColumns,
@@ -31,6 +34,12 @@ import { pairNames } from '../../lib/crm/names.ts'
 
 export function OverviewScreen() {
   const { page, planning, locked, ceremonyOnly } = usePortal()
+  // The home changes with the phase of the wedding: inside seven
+  // days the wedding-week view takes the whole home; inside
+  // fourteen the handshake leads and this overview stays below it.
+  // Anything new replaces the lead for its phase — nothing stacks.
+  const phase = portalPhase(page.today, page.eventDate)
+  if (phase === 'wedding-week') return <WeddingWeekHome />
   const progress = overallProgress(planning, page.master, ceremonyOnly)
   const next = firstUnanswered(planning, page.master, { ceremonyOnly })
   const finish = planFinishBy(page.eventDate)
@@ -53,6 +62,12 @@ export function OverviewScreen() {
         count={`${progress.percent}% planned`}
         current="overview"
       />
+      {phase === 'final-weeks' ? (
+        <>
+          <HandshakeCard />
+          <RsvpStatusLine />
+        </>
+      ) : null}
       <p className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
         {`${longDate(page.eventDate) ?? ''} · ${venue ?? ''}`}
       </p>

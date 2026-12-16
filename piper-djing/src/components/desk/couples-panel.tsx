@@ -11,12 +11,14 @@ import {
 } from '../desk-ui.tsx'
 import { longDate } from '../../lib/crm/dates.ts'
 import {
+  clearPlanChangeFlagDesk,
   getPortalDesk,
   saveCoupleEmailDesk,
   saveCouplePasscodeDesk,
   savePlanRemindersDesk,
   savePortalMasterDesk,
 } from '../../lib/crm/desk.functions.ts'
+import { stampDateLabel } from '../../lib/portal/home-phase.ts'
 import type { NudgeRow } from '../../lib/portal/nudges.ts'
 import { shiftIso } from '../../lib/portal/progress.ts'
 import { SECTION_LABEL, SECTION_ORDER } from '../../lib/portal/questions.ts'
@@ -72,6 +74,7 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
                 row={data.nudges.rows.find((row) => row.slug === portal.slug)}
                 on={data.nudges.on}
               />
+              <HandshakeLine slug={portal.slug} handshake={portal.handshake} />
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
               <div className="flex flex-wrap gap-2">
@@ -144,6 +147,61 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
           Save question wording
         </button>
       </section>
+    </div>
+  )
+}
+
+/**
+ * The final-weeks handshake, as Martin reads it: a couple's flag
+ * needs him (amber, with the clear button); a confirmation is a
+ * quiet fact; a lapsed confirmation waits on the couple, not him.
+ * Nothing shows while the plan simply stands unconfirmed.
+ */
+function HandshakeLine({
+  slug,
+  handshake,
+}: {
+  slug: string
+  handshake: PortalDeskData['portals'][number]['handshake']
+}) {
+  const clear = useServerFn(clearPlanChangeFlagDesk)
+  const router = useRouter()
+  if (!handshake || handshake.kind === 'open') return null
+  if (handshake.kind === 'confirmed') {
+    return (
+      <p className="text-sm text-white/70">
+        {`Plan confirmed ${stampDateLabel(handshake.at)}.`}
+      </p>
+    )
+  }
+  if (handshake.kind === 'stale') {
+    return (
+      <p className="text-sm text-white/70">
+        Plan was confirmed, then changed — the couple sees the handshake
+        again.
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-sm font-semibold text-amber-200">
+        {`Couple flagged a change ${stampDateLabel(handshake.at)} — check the plan.`}
+      </p>
+      <ActionButton
+        className={deskGhost}
+        busy="Clearing…"
+        done="Cleared"
+        surface={deskSurface}
+        onRun={async (): Promise<RunResult> => {
+          const result = await clear({ data: { slug } })
+          if (result.ok) await router.invalidate()
+          return result.ok
+            ? { ok: true, message: 'Flag cleared.' }
+            : { ok: false, message: result.error }
+        }}
+      >
+        Clear flag
+      </ActionButton>
     </div>
   )
 }

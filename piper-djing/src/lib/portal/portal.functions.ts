@@ -7,11 +7,13 @@ import {
   PlanConflictError,
   PlanLockedError,
   cardContextBySlug,
+  confirmCouplePlan,
   coupleByPasscode,
   coupleBySlug,
   disableCoupleShare,
   enableCoupleShare,
   ensureCouplePasscode,
+  flagCouplePlanChange,
   invoiceBySlug,
   invoiceMoneyFlags,
   lockCouplePlan,
@@ -26,6 +28,10 @@ import {
   setEtransferPending,
   suggestionsForCouple,
 } from '../crm/store.server.ts'
+import { weddingForBooking } from '../rsvp/model.ts'
+import { listRsvps } from '../rsvp/store.server.ts'
+import { portalPhase, rsvpLineFor } from './home-phase.ts'
+import type { PortalRsvpLine } from './home-phase.ts'
 import { cardQuoteForInvoice, startPortalCheckout } from '../crm/stripe.server.ts'
 import { buildPaymentsView } from './payments.ts'
 import { isCeremonyPackage, isPlanLocked } from '../crm/planning.ts'
@@ -66,8 +72,41 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
     master: await readPortalMaster(),
     shareToken: share.token,
     shareOn: share.on,
+    rsvpLine: await portalRsvpLine(page, today),
   }
 })
+
+/**
+ * The home screen's one-line RSVP status, in the final-weeks and
+ * wedding-week phases only. The booking finds its RSVP wedding by
+ * the match the codebase already trusts (weddingForBooking: same
+ * date, same two names — the wedding record's bookingSlug field is
+ * never filled, so it cannot answer this), and the line is shaped
+ * from the RSVP record's own counts. A couple with no RSVP site —
+ * or a read that fails — simply gets no line; the home never
+ * breaks over it.
+ */
+async function portalRsvpLine(
+  page: NonNullable<Awaited<ReturnType<typeof coupleBySlug>>>,
+  today: string,
+): Promise<PortalRsvpLine | null> {
+  const phase = portalPhase(today, page.eventDate)
+  if (phase !== 'final-weeks' && phase !== 'wedding-week') return null
+  try {
+    const wedding = weddingForBooking(
+      {
+        partnerOne: page.partnerOne,
+        partnerTwo: page.partnerTwo,
+        eventDate: page.eventDate,
+        sample: page.sample,
+      },
+      await listRsvps(),
+    )
+    return wedding ? rsvpLineFor(wedding, today) : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * A couple's /c/<slug> link must open that couple's plan, never whichever
@@ -263,6 +302,49 @@ export const savePortal = createServerFn({ method: 'POST' })
       return { ok: false as const, error: message }
     }
   })
+
+/**
+ * The final-weeks handshake: "Looks right". Records the couple's
+ * confirmation on the plan itself, through the store's CAS road —
+ * the returned plan is the server's own reading, and the client
+ * adopts it whole. Allowed on a locked plan: confirming the facts
+ * changes none of them.
+ */
+export const confirmPortalHandshake = createServerFn({
+  method: 'POST',
+}).handler(async () => {
+  const slug = await coupleSlugFromCookie()
+  if (!slug)
+    return { ok: false as const, error: 'Open the link Piper sent you.' }
+  try {
+    const planning = await confirmCouplePlan(slug)
+    return { ok: true as const, planning }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not save.'
+    return { ok: false as const, error: message }
+  }
+})
+
+/**
+ * The handshake's other button: "Something's changed". Flags the
+ * booking for Martin in the Desk — no form, no note required; the
+ * couple fixes the plan itself (or, on a locked plan, Martin does
+ * after they reach him).
+ */
+export const flagPortalHandshakeChange = createServerFn({
+  method: 'POST',
+}).handler(async () => {
+  const slug = await coupleSlugFromCookie()
+  if (!slug)
+    return { ok: false as const, error: 'Open the link Piper sent you.' }
+  try {
+    const planning = await flagCouplePlanChange(slug)
+    return { ok: true as const, planning }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not save.'
+    return { ok: false as const, error: message }
+  }
+})
 
 export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
   async () => {

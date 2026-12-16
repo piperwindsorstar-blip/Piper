@@ -7,6 +7,7 @@ import type {
   PlanSaveResult,
 } from '../../lib/portal/plan-autosave.ts'
 import { savePortal } from '../../lib/portal/portal.functions.ts'
+import type { PortalRsvpLine } from '../../lib/portal/home-phase.ts'
 import { withSkipped } from '../../lib/portal/progress.ts'
 import type { MasterMap } from '../../lib/portal/questions.ts'
 import {
@@ -38,6 +39,12 @@ export type PortalPage = {
   uplights: number
   shareToken?: string
   shareOn?: boolean
+  /**
+   * The home screen's one-line RSVP status, present only in the
+   * final-weeks and wedding-week phases for a couple whose booking
+   * has an RSVP site. Null everywhere else — no empty card.
+   */
+  rsvpLine?: PortalRsvpLine | null
 }
 
 type PlanSave = (planning: Planning) => Promise<PlanSaveResult<Planning>>
@@ -83,6 +90,12 @@ type PortalState = {
   editSongs: (id: 'mustPlay' | 'doNotPlay', items: SongItem[]) => void
   editSameReception: (same: boolean) => void
   markLocked: (planning: Planning) => void
+  /**
+   * Adopts a whole plan the server just wrote outside the autosaver
+   * (the handshake buttons), making it the saver's new base so a
+   * later edit saves against the right version.
+   */
+  adoptPlanning: (planning: Planning) => void
   /** Marks a question as skipped for now. */
   skip: (id: string) => void
   /** True for The Aisle bookings: the portal shows the ceremony only. */
@@ -461,6 +474,22 @@ export function PortalProvider({
     skip: (id) => {
       const next = withSkipped(planning, id)
       if (next !== planning) touch(next)
+    },
+    adoptPlanning: (next) => {
+      // Same adoption as a lock, minus the lock: the server's copy
+      // becomes the screen's copy and the saver's base. Edits still
+      // in flight behind it land on top through the saver's own
+      // version tracking, exactly as after any external write.
+      echo.current = true
+      dirty.current = false
+      pending.current = false
+      autosaver.noteExternal(next)
+      setSaveConflict(false)
+      setSaveStuck(false)
+      setPlanning(next)
+      setSaveState('saved')
+      setSaveError('')
+      setSavedLabel(savedClock())
     },
     markLocked: (next) => {
       echo.current = true

@@ -238,6 +238,51 @@ export function coupleReplyAddress(
   return ''
 }
 
+export type BookingForWedding = {
+  partnerOne: string
+  partnerTwo: string
+  eventDate: string
+  sample: boolean
+}
+
+/**
+ * The RSVP wedding that belongs to a CRM booking, when there is one.
+ *
+ * There is no working explicit link: the wedding record carries a
+ * bookingSlug field, but no creation path ever fills it — it reads
+ * '' for every real wedding, booked couples included. So this uses
+ * the same match the codebase already trusts to route a couple's
+ * reply emails (coupleReplyAddress above): the same wedding date
+ * and the same two partner names, folded, in either order. Only
+ * live weddings count — not samples, and not a checkout that was
+ * started but never paid (that couple has no working RSVP to open).
+ * When more than one wedding matches, the booking's own free RSVP
+ * (priceKind 'piper') wins, then the lowest slug, so the pick never
+ * depends on read order.
+ */
+export function weddingForBooking(
+  booking: BookingForWedding,
+  weddings: RsvpWedding[],
+): RsvpWedding | null {
+  if (booking.sample) return null
+  const one = foldName(booking.partnerOne)
+  const two = foldName(booking.partnerTwo)
+  if (!one || !two) return null
+  const matches = weddings.filter((wedding) => {
+    if (wedding.sample || !wedding.paid) return false
+    if (wedding.eventDate !== booking.eventDate) return false
+    const left = foldName(wedding.partnerOne)
+    const right = foldName(wedding.partnerTwo)
+    return (left === one && right === two) || (left === two && right === one)
+  })
+  matches.sort(
+    (a, b) =>
+      Number(b.priceKind === 'piper') - Number(a.priceKind === 'piper') ||
+      a.slug.localeCompare(b.slug),
+  )
+  return matches.at(0) ?? null
+}
+
 export type PriceQuote = {
   cents: number
   kind: PriceKind
