@@ -7,6 +7,7 @@ import {
   CEREMONY_HIDDEN_QUESTIONS,
   allQuestions,
   isOptional,
+  textValue,
 } from './questions.ts'
 
 const SEED: PlanningSeed = {
@@ -48,6 +49,18 @@ describe('gift registry question', () => {
       allQuestions(plan, {}, true).some(
         (question) => question.id === 'registryUrl',
       ),
+    )
+  })
+
+  it('reads back through textValue — the control’s only window on the plan', () => {
+    // textValue is a hand-kept switch over question ids; a missing
+    // case reads '' forever and the couple's typing silently reverts.
+    const plan = blankPlanning(SEED)
+    assert.equal(textValue(plan, 'registryUrl'), '')
+    plan.registryUrl = 'https://www.zola.com/registry/vowsandtester'
+    assert.equal(
+      textValue(plan, 'registryUrl'),
+      'https://www.zola.com/registry/vowsandtester',
     )
   })
 

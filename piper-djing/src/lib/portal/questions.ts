@@ -636,6 +636,8 @@ export function textValue(planning: Planning, id: string): string {
       return planning.phone
     case 'guestCount':
       return planning.guestCount
+    case 'registryUrl':
+      return planning.registryUrl
     case 'venueName':
       return planning.venueName
     case 'venuePhone':
