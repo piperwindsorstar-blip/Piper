@@ -3,10 +3,17 @@ import { PlanSheet } from '../../../../components/portal/plan-sheet.tsx'
 import { deskGhost } from '../../../../components/desk-ui.tsx'
 import { getCouplePortalDesk } from '../../../../lib/crm/desk.functions.ts'
 import { deskHead } from '../../../../lib/desk-head.ts'
+import { longDate } from '../../../../lib/crm/dates.ts'
+import { pairNames } from '../../../../lib/crm/names.ts'
 import { isCeremonyPackage } from '../../../../lib/crm/planning.ts'
+import type { Planning } from '../../../../lib/crm/planning.ts'
 import { overallProgress } from '../../../../lib/portal/progress.ts'
 import { outsideAisleAnswers } from '../../../../lib/portal/sheet-lines.ts'
 import type { OutsideAisleAnswer } from '../../../../lib/portal/sheet-lines.ts'
+import {
+  songListFilename,
+  songListM3u8,
+} from '../../../../lib/portal/song-export.ts'
 
 export const Route = createFileRoute('/desk/portals/$slug/plan')({
   // Private page: its data loading rides in the same lazy chunk as its
@@ -62,12 +69,52 @@ function DeskPlanPage() {
           >
             Download PDF
           </button>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-semibold text-[#161616]"
+            onClick={() => downloadSongList(page)}
+          >
+            Download song list
+          </button>
         </>
       }
     />
     {outside.length > 0 ? <OutsideAisleSection answers={outside} /> : null}
     </>
   )
+}
+
+/**
+ * Desk only: the wedding's songs as an .m3u8 for Martin's DJ
+ * software, generated in the browser from the plan on screen — the
+ * same Blob-and-anchor download the Desk's other exports use. The
+ * couple never sees this; their surfaces have no such action.
+ */
+function downloadSongList(page: {
+  planning: Planning
+  partnerOne: string
+  partnerTwo: string
+  eventDate: string
+  packageId: string
+}) {
+  const text = songListM3u8(page.planning, {
+    couple: pairNames(page.partnerOne, page.partnerTwo, '&'),
+    dateLabel: longDate(page.eventDate),
+    ceremonyOnly: isCeremonyPackage(page.packageId),
+  })
+  const blob = new Blob([text], { type: 'audio/x-mpegurl;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = songListFilename(
+    page.partnerOne,
+    page.partnerTwo,
+    page.eventDate,
+  )
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 /**
