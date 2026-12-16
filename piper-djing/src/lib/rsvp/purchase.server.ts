@@ -1,5 +1,6 @@
 import { query } from '../db.server.ts'
 import { emailOwner } from '../crm/mail.server.ts'
+import { postRsvpIncome } from '../fin/fin.server.ts'
 import { PUBLIC_EMAIL } from '../crm/defaults.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import type { RsvpOutcome } from '../crm/stripe-webhook.ts'
@@ -198,6 +199,18 @@ export async function fulfilRsvpPurchase(input: {
       new Date().toISOString(),
     ],
   )
+  // A paid purchase posts its own Financials income row, claimed against
+  // this session so a re-run of this fulfil never posts it twice. The
+  // free claim ($0) posts nothing. A failure here fails the fulfil on
+  // purpose: the webhook's claim is released, Stripe retries, and the
+  // retry lands the row — the purchase insert above is a no-op by then.
+  if (input.baseCents + input.hstCents > 0) {
+    await postRsvpIncome({
+      sessionId: input.sessionId,
+      name: `${amount} — RSVP page · ${couple}`,
+      cents: input.baseCents + input.hstCents,
+    })
+  }
   return result
 }
 

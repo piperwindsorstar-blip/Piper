@@ -8,7 +8,9 @@ import { SEED_INCOME, SEED_RATES, SEED_SHIFTS } from './seed.ts'
  * calls reads these tables, apart from the Bots API's read-only finances
  * export, which exists so backups can include them. The sheet's data is
  * added once; after that only the Desk changes it, so a deleted row stays
- * deleted.
+ * deleted. The one exception: a paid RSVP page sale posts its own income
+ * row (postRsvpIncome below), claimed per purchase in fin_rsvp_income so
+ * it can never land twice.
  */
 
 const TABLES = [
@@ -34,6 +36,10 @@ const TABLES = [
     cents integer NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS fin_setup (key text PRIMARY KEY)`,
+  `CREATE TABLE IF NOT EXISTS fin_rsvp_income (
+    session_id text PRIMARY KEY,
+    income_id integer NOT NULL
+  )`,
 ]
 
 let ready = false
@@ -149,6 +155,61 @@ export async function addIncome(draft: IncomeDraft): Promise<void> {
   await query('INSERT INTO fin_income (id, day, name, cents, category) VALUES ($1, $2, $3, $4, $5)', [
     await nextId('fin_income'), row.date, row.name, row.cents, row.category,
   ])
+}
+
+/** The Toronto day (YYYY-MM-DD) a moment falls on, for the sheet's day column. */
+function torontoDay(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const part = (type: string) => parts.find((piece) => piece.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+export type RsvpSaleIncome = { sessionId: string; name: string; cents: number }
+
+/**
+ * A paid RSVP page sale posts its own income row, exactly once. The sale
+ * first claims its session in fin_rsvp_income, reserving the income row's
+ * id; a fulfil that runs again for the same purchase — a webhook replay,
+ * a retry — finds the claim taken and the row already there, and posts
+ * nothing. (SQLite CTEs are SELECT-only, so the claim-and-write the
+ * Postgres way is two steps here; if an earlier try died between them,
+ * the taken claim is what lets the next run finish the write.) The row
+ * is stamped with the Toronto day the purchase is recorded, the same
+ * moment the purchase row itself is stamped. A $0 sale (a Piper couple's
+ * free claim) posts nothing.
+ */
+export async function postRsvpIncome(sale: RsvpSaleIncome): Promise<void> {
+  await ensureFin()
+  if (!Number.isInteger(sale.cents) || sale.cents <= 0) return
+  const name = finText(sale.name, 120, 'What it was for', true)
+  const day = torontoDay(new Date())
+  const reserved = await nextId('fin_income')
+  const claimed = await query<{ income_id: unknown }>(
+    `INSERT INTO fin_rsvp_income (session_id, income_id) VALUES ($1, $2)
+     ON CONFLICT (session_id) DO NOTHING
+     RETURNING income_id`,
+    [sale.sessionId, reserved],
+  )
+  let incomeId = num(claimed[0]?.income_id)
+  if (!incomeId) {
+    const links = await query<{ income_id: unknown }>(
+      'SELECT income_id FROM fin_rsvp_income WHERE session_id = $1',
+      [sale.sessionId],
+    )
+    incomeId = num(links[0]?.income_id)
+    if (!incomeId) return
+    const posted = await query('SELECT id FROM fin_income WHERE id = $1', [incomeId])
+    if (posted.length > 0) return
+  }
+  await query(
+    'INSERT INTO fin_income (id, day, name, cents, category) VALUES ($1, $2, $3, $4, $5)',
+    [incomeId, day, name, sale.cents, 'piper'],
+  )
 }
 
 export async function updateIncome(id: number, draft: IncomeDraft): Promise<void> {
