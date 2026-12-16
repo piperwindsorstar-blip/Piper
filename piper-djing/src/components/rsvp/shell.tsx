@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
+import { rsvpCreditHref } from '../../lib/rsvp/credit.ts'
 import { skinFor } from '../../lib/rsvp/templates.ts'
 import type { RsvpTemplateId } from '../../lib/rsvp/templates.ts'
 
@@ -17,6 +18,8 @@ export type RsvpStyle = {
   template: RsvpTemplateId
   tint: number
   photo: GuestPhoto | null
+  /** The wedding whose guest pages these are ('' where there is none). */
+  slug: string
 }
 
 const RsvpStyleContext = createContext<RsvpStyle>({
@@ -24,6 +27,7 @@ const RsvpStyleContext = createContext<RsvpStyle>({
   template: 'ivory',
   tint: 0,
   photo: null,
+  slug: '',
 })
 
 export function RsvpThemeProvider({
@@ -31,16 +35,18 @@ export function RsvpThemeProvider({
   template = 'ivory',
   tint = 0,
   photo = null,
+  slug = '',
   children,
 }: {
   theme: 'dark' | 'light'
   template?: RsvpTemplateId
   tint?: number
   photo?: GuestPhoto | null
+  slug?: string
   children: ReactNode
 }) {
   return (
-    <RsvpStyleContext.Provider value={{ theme, template, tint, photo }}>
+    <RsvpStyleContext.Provider value={{ theme, template, tint, photo, slug }}>
       {children}
     </RsvpStyleContext.Provider>
   )
@@ -94,7 +100,7 @@ export function RsvpFrame({
   /** The page shows the invitation card, which carries the photo itself. */
   hidePhoto?: boolean
 }) {
-  const { theme, template, tint, photo } = useRsvpStyle()
+  const { theme, template, tint, photo, slug } = useRsvpStyle()
   const { skin } = skinFor(template, tint)
   const web = skin.web
   const light = web ? web.light : theme === 'light'
@@ -121,12 +127,11 @@ export function RsvpFrame({
       </div>
       <footer className="mx-auto mt-10 w-full max-w-[430px] text-center">
         <p className="text-xs text-[var(--text-muted)]">
-          RSVP by{' '}
           <a
-            href="https://piperpweddingdj.services"
+            href={rsvpCreditHref(slug)}
             className="underline underline-offset-2"
           >
-            DJ Piper P
+            RSVP by DJ Piper P
           </a>{' '}
           · piperpweddingdj.services
         </p>

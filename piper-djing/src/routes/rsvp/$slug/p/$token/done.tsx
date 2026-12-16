@@ -18,6 +18,7 @@ export const Route = createFileRoute('/rsvp/$slug/p/$token/done')({
     getHousehold({ data: { slug: params.slug, token: params.token } }),
   component: function Page() {
     const data = Route.useLoaderData()
+    const { slug } = Route.useParams()
     const { sent } = Route.useSearch()
     if (!data) return null
     return (
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/rsvp/$slug/p/$token/done')({
         template={data.template}
         tint={data.tint}
         photo={data.photo}
+        slug={slug}
       >
         <ReplyDone data={data} sent={sent === '1'} />
       </RsvpThemeProvider>

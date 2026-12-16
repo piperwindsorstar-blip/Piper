@@ -77,6 +77,7 @@ import {
   newToken,
   readRsvp,
   replyCoupleQuestion,
+  rsvpFooterClicks,
   writeRsvp,
 } from '../rsvp/store.server.ts'
 import { listRsvpEmails } from '../rsvp/mailer.server.ts'
@@ -238,6 +239,10 @@ export async function deskGlanceResponse(
   const dates = [...taken, ...stag, ...external].sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
   )
+  // The guest-page footer credit ("RSVP by DJ Piper P") counts its taps
+  // per wedding; the glance carries the tally so it can be read here and
+  // in every Desk backup without opening the site.
+  const creditRows = await rsvpFooterClicks()
   return botJson({
     book: 'piperpweddingdj.services',
     asOf: torontoToday(),
@@ -247,6 +252,14 @@ export async function deskGlanceResponse(
       external: external.length,
     },
     dates,
+    rsvpCredit: {
+      total: creditRows.reduce((sum, row) => sum + row.clicks, 0),
+      byWedding: creditRows.map((row) => ({
+        slug: row.slug,
+        clicks: row.clicks,
+        lastAt: row.lastAt,
+      })),
+    },
   })
 }
 

@@ -18,6 +18,7 @@ export const Route = createFileRoute('/rsvp/$slug/')({
   loader: ({ params }) => getRsvpHome({ data: { slug: params.slug } }),
   component: function Page() {
     const data = Route.useLoaderData()
+    const { slug } = Route.useParams()
     const { code } = Route.useSearch()
     const theme = 'theme' in data && data.theme ? data.theme : 'dark'
     return (
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/rsvp/$slug/')({
         template={'template' in data ? data.template : 'ivory'}
         tint={'tint' in data ? data.tint : 0}
         photo={'photo' in data ? data.photo : null}
+        slug={slug}
       >
         <GuestHome data={data} autoCode={code ?? ''} />
       </RsvpThemeProvider>

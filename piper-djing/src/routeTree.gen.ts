@@ -73,6 +73,7 @@ import { Route as PortalReviewRouteImport } from './routes/portal/review'
 import { Route as PortalTimelineRouteImport } from './routes/portal/timeline'
 import { Route as PortalTutorialRouteImport } from './routes/portal/tutorial'
 import { Route as RsvpIndexRouteImport } from './routes/rsvp/index'
+import { Route as RsvpByRouteImport } from './routes/rsvp/by'
 import { Route as RsvpManageRouteRouteImport } from './routes/rsvp/manage/route'
 import { Route as RsvpSignInRouteImport } from './routes/rsvp/sign-in'
 import { Route as RsvpTutorialRouteImport } from './routes/rsvp/tutorial'
@@ -421,6 +422,11 @@ const RsvpIndexRoute = RsvpIndexRouteImport.update({
   path: '/rsvp/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RsvpByRoute = RsvpByRouteImport.update({
+  id: '/rsvp/by',
+  path: '/rsvp/by',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RsvpManageRouteRoute = RsvpManageRouteRouteImport.update({
   id: '/rsvp/manage',
   path: '/rsvp/manage',
@@ -620,6 +626,7 @@ export interface FileRoutesByFullPath {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/by': typeof RsvpByRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -710,6 +717,7 @@ export interface FileRoutesByTo {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/by': typeof RsvpByRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -804,6 +812,7 @@ export interface FileRoutesById {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/by': typeof RsvpByRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -899,6 +908,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/by'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -989,6 +999,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/by'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -1082,6 +1093,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/by'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -1147,6 +1159,7 @@ export interface RootRouteChildren {
   CSlugRoute: typeof CSlugRoute
   PSlugRoute: typeof PSlugRoute
   PayReturnRoute: typeof PayReturnRoute
+  RsvpByRoute: typeof RsvpByRoute
   RsvpSignInRoute: typeof RsvpSignInRoute
   RsvpTutorialRoute: typeof RsvpTutorialRoute
   ShareTokenRoute: typeof ShareTokenRoute
@@ -1614,6 +1627,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rsvp/by': {
+      id: '/rsvp/by'
+      path: '/rsvp/by'
+      fullPath: '/rsvp/by'
+      preLoaderRoute: typeof RsvpByRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rsvp/manage': {
       id: '/rsvp/manage'
       path: '/rsvp/manage'
@@ -1956,6 +1976,7 @@ const rootRouteChildren: RootRouteChildren = {
   CSlugRoute: CSlugRoute,
   PSlugRoute: PSlugRoute,
   PayReturnRoute: PayReturnRoute,
+  RsvpByRoute: RsvpByRoute,
   RsvpSignInRoute: RsvpSignInRoute,
   RsvpTutorialRoute: RsvpTutorialRoute,
   ShareTokenRoute: ShareTokenRoute,

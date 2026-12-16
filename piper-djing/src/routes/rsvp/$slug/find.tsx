@@ -24,7 +24,7 @@ export const Route = createFileRoute('/rsvp/$slug/find')({
     const { slug } = Route.useParams()
     const data = Route.useLoaderData()
     return (
-      <RsvpThemeProvider theme={data.theme} template={data.template} tint={data.tint}>
+      <RsvpThemeProvider theme={data.theme} template={data.template} tint={data.tint} slug={slug}>
         <FindInvitation slug={slug} contact={{ name: data.name, phone: data.phone }} />
       </RsvpThemeProvider>
     )

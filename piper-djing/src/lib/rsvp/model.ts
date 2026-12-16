@@ -16,7 +16,7 @@ export const STANDALONE_RSVP_CENTS = 7900
 export const LOOKUP_LIMIT = 8
 export const LOOKUP_WINDOW_MS = 10 * 60 * 1000
 
-const RESERVED_SLUGS = new Set(['sign-in', 'manage', 'open', 'start', 'rsvp'])
+const RESERVED_SLUGS = new Set(['sign-in', 'manage', 'open', 'start', 'rsvp', 'by'])
 
 export type RsvpStatus = 'pending' | 'attending' | 'declined'
 export type AccessMode = 'code' | 'checkin' | 'public'

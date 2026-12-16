@@ -415,6 +415,50 @@ export async function coupleRegistryUrl(
   return registryHref(planning.registryUrl)
 }
 
+const FOOTER_CLICKS = `
+CREATE TABLE IF NOT EXISTS rsvp_footer_clicks (
+  slug text PRIMARY KEY,
+  clicks integer NOT NULL DEFAULT 0,
+  last_at text NOT NULL DEFAULT ''
+)`
+
+/**
+ * The guest pages close with a small "RSVP by DJ Piper P" credit that
+ * points at the standalone RSVP page. The link rides a first-party
+ * redirect (/rsvp/by) that counts the tap here — one row per wedding,
+ * so the Desk glance can say which weddings' guests ever follow it.
+ * Nothing else is stored: no guest identity, no timestamp trail beyond
+ * the most recent tap.
+ */
+export async function noteRsvpFooterClick(slug: string): Promise<void> {
+  const clean = slug.trim().toLowerCase().slice(0, 120)
+  if (!clean) return
+  await query(FOOTER_CLICKS)
+  await query(
+    `INSERT INTO rsvp_footer_clicks (slug, clicks, last_at)
+     VALUES ($1, 1, $2)
+     ON CONFLICT (slug) DO UPDATE SET clicks = rsvp_footer_clicks.clicks + 1, last_at = EXCLUDED.last_at`,
+    [clean, new Date().toISOString()],
+  )
+}
+
+/** Every wedding whose guests have followed the footer credit. */
+export async function rsvpFooterClicks(): Promise<
+  { slug: string; clicks: number; lastAt: string }[]
+> {
+  await query(FOOTER_CLICKS)
+  const rows = await query<{
+    slug: string
+    clicks: unknown
+    last_at: string
+  }>('SELECT slug, clicks, last_at FROM rsvp_footer_clicks ORDER BY slug')
+  return rows.map((row) => ({
+    slug: row.slug,
+    clicks: whole(row.clicks),
+    lastAt: row.last_at,
+  }))
+}
+
 export async function coupleBookings(): Promise<CoupleBooking[]> {
   const rows = await query<{
     partner_one: string

@@ -13,6 +13,7 @@ export const Route = createFileRoute('/rsvp/$slug/p/$token/')({
     getHousehold({ data: { slug: params.slug, token: params.token } }),
   component: function Page() {
     const data = Route.useLoaderData()
+    const { slug } = Route.useParams()
     if (!data) {
       return (
         <main className="portal grid min-h-screen place-items-center px-6">
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/rsvp/$slug/p/$token/')({
         template={data.template}
         tint={data.tint}
         photo={data.photo}
+        slug={slug}
       >
         <HouseholdForm data={data} />
       </RsvpThemeProvider>
