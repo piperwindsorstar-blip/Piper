@@ -558,6 +558,87 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
+const MONTH_NUMBER: Record<string, number> = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+}
+
+/** A stored date answer as a YYYY-MM-DD day, or null when unreadable. */
+function dayOf(value: string): string | null {
+  const text = value.trim()
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  const gb = /^(\d{1,2}) ([A-Za-z]+) (\d{4})$/.exec(text)
+  if (gb) {
+    const month = MONTH_NUMBER[gb[2].toLowerCase()]
+    if (month)
+      return `${gb[3]}-${String(month).padStart(2, '0')}-${gb[1].padStart(2, '0')}`
+  }
+  const us = /^([A-Za-z]+) (\d{1,2}), (\d{4})$/.exec(text)
+  if (us) {
+    const month = MONTH_NUMBER[us[1].toLowerCase()]
+    if (month)
+      return `${us[3]}-${String(month).padStart(2, '0')}-${us[2].padStart(2, '0')}`
+  }
+  return null
+}
+
+function nameTokens(value: string): Set<string> {
+  return new Set(
+    value
+      .toLowerCase()
+      .split(/[^a-zà-ÿ']+/)
+      .map((token) => token.replace(/^'+|'+$/g, ''))
+      .filter((token) => token !== '' && token !== 'and'),
+  )
+}
+
+/**
+ * The booking is the record of who a plan belongs to and when their
+ * wedding is. The plan's own copies of those two answers are only
+ * ever a restyle of them — a fuller name the couple wants said out
+ * loud — never a different couple or a different day. A stored value
+ * that cannot be this couple at all (names sharing not one token
+ * with the booking's partners, or a date that parses to a different
+ * day) is another couple's data sitting in this plan: a bad seed
+ * from the transfer era put Cobi & Cameron's names and wedding date
+ * into CJ & Laura's stored plan, and every read trusted them. Such a
+ * value never survives a read — the booking's own value takes its
+ * place, the same protection applyLiveInquiry gives the inquiry
+ * fields. Legitimate restyles keep at least one partner's name and
+ * pass untouched, as does everything when the seed carries no
+ * identity (the suggestion reader's empty seed).
+ */
+export function guardPlanIdentity(
+  planning: Planning,
+  seed: PlanningSeed,
+): Planning {
+  const next = { ...planning }
+  const seedNames = nameTokens(seed.coupleNames)
+  if (seedNames.size > 0 && next.coupleNames.trim() !== '') {
+    const stored = nameTokens(next.coupleNames)
+    if (![...stored].some((token) => seedNames.has(token))) {
+      next.coupleNames = seed.coupleNames
+    }
+  }
+  const seedDay = dayOf(seed.weddingDate)
+  const storedDay = dayOf(next.weddingDate)
+  if (seedDay && storedDay && storedDay !== seedDay) {
+    next.weddingDate = seed.weddingDate
+  }
+  return next
+}
+
 export function planningFromUnknown(
   value: unknown,
   seed: PlanningSeed,
@@ -571,7 +652,7 @@ export function planningFromUnknown(
   const vibe = [clip(raw.genres, LONG).trim(), clip(raw.mood, LONG).trim()]
     .filter(Boolean)
     .join(' — ')
-  return {
+  const built: Planning = {
     ...base,
     coupleNames: field(raw, 'coupleNames', SHORT, seed.coupleNames),
     email: field(raw, 'email', SHORT, seed.email),
@@ -635,6 +716,7 @@ export function planningFromUnknown(
       /^[\w-]{1,80}$/.test(id),
     ),
   }
+  return guardPlanIdentity(built, seed)
 }
 
 function stringList(value: unknown, max: number): string[] {
