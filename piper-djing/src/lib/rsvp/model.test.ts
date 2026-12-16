@@ -9,6 +9,7 @@ import {
   applyHousehold,
   autoRemindToggle,
   applyPartyDraft,
+  calendarIcs,
   catererCsv,
   codesMatch,
   csvCell,
@@ -631,5 +632,67 @@ describe('rsvp auto-reminder switch', () => {
       checked: true,
       disabled: false,
     })
+  })
+})
+
+describe('calendarIcs', () => {
+  it('runs from the stored start to the last moment of the day, in Toronto time', () => {
+    // Sample: ceremony 4:00 PM, reception ends 1:00 AM (EDT, UTC-4).
+    const ics = calendarIcs(sampleWedding())
+    assert.match(ics, /DTSTART:20270612T200000Z/)
+    assert.match(ics, /DTEND:20270613T050000Z/)
+    assert.match(ics, /SUMMARY:Sarah & Michael/)
+    assert.match(
+      ics,
+      /LOCATION:The Glenhyrst Gardens\\, Brantford ON\\, 20 Ava Rd\\, Brantford ON/,
+    )
+    assert.match(ics, /UID:sarah-and-michael@piperpweddingdj\.services/)
+    assert.match(ics, /DTSTAMP:\d{8}T\d{6}Z/)
+  })
+
+  it('converts a winter date on Eastern Standard Time', () => {
+    const wedding = sampleWedding()
+    wedding.eventDate = '2027-01-13'
+    wedding.events = wedding.events.map((event) => ({ ...event, time: '' }))
+    wedding.schedule = [
+      { name: 'Ceremony', time: '4:00 PM', place: '', note: '' },
+    ]
+    const ics = calendarIcs(wedding)
+    // 4:00 PM EST is 21:00 UTC; with nothing later stored, the block
+    // runs five hours, to 2:00 AM UTC.
+    assert.match(ics, /DTSTART:20270113T210000Z/)
+    assert.match(ics, /DTEND:20270114T020000Z/)
+  })
+
+  it('stays an all-day entry when no time is stored', () => {
+    const wedding = sampleWedding()
+    wedding.events = wedding.events.map((event) => ({ ...event, time: '' }))
+    wedding.schedule = wedding.schedule.map((item) => ({ ...item, time: '' }))
+    const ics = calendarIcs(wedding)
+    assert.match(ics, /DTSTART;VALUE=DATE:20270612/)
+    assert.doesNotMatch(ics, /DTEND/)
+  })
+
+  it('stays an all-day entry when the stored time cannot be read', () => {
+    const wedding = sampleWedding()
+    wedding.events = wedding.events.map((event) => ({ ...event, time: 'TBD' }))
+    wedding.schedule = wedding.schedule.map((item) => ({
+      ...item,
+      time: 'after dinner',
+    }))
+    const ics = calendarIcs(wedding)
+    assert.match(ics, /DTSTART;VALUE=DATE:20270612/)
+    assert.doesNotMatch(ics, /DTEND/)
+  })
+
+  it('a morning item on the schedule does not stretch the day', () => {
+    const wedding = sampleWedding()
+    wedding.schedule = [
+      { name: 'Hair & makeup', time: '9:00 AM', place: '', note: '' },
+      ...wedding.schedule,
+    ]
+    const ics = calendarIcs(wedding)
+    assert.match(ics, /DTSTART:20270612T200000Z/)
+    assert.match(ics, /DTEND:20270613T050000Z/)
   })
 })

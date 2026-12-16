@@ -2,6 +2,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useState } from 'react'
 import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
+import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
 import {
   getRsvpCalendar,
@@ -716,9 +717,9 @@ export function ReplyDone({
   const calendar = useServerFn(getRsvpCalendar)
   const tally = tallyGuests(data.events, data.party.guests)
   const songs = data.party.guests.filter((guest) => guest.song).length
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    [data.venue, data.address].filter(Boolean).join(', '),
-  )}`
+  // No venue or address on the record means no map button at all —
+  // never a link with an empty search.
+  const maps = mapLink({ venue: data.venue, address: data.address })
   return (
     <RsvpFrame>
       <RsvpHeader />
@@ -743,7 +744,7 @@ export function ReplyDone({
             : ''}
         </p>
       </section>
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className={`mt-4 grid gap-2 ${maps ? 'grid-cols-2' : ''}`}>
         <button
           type="button"
           className={rsvpGhost}
@@ -757,9 +758,16 @@ export function ReplyDone({
         >
           Add to calendar
         </button>
-        <a className={rsvpGhost} href={maps}>
-          Directions
-        </a>
+        {maps ? (
+          <a
+            className={rsvpGhost}
+            href={maps}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Map &amp; directions
+          </a>
+        ) : null}
       </div>
       <Link
         to="/rsvp/$slug/p/$token"

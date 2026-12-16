@@ -8,6 +8,7 @@ import {
 } from './templates.ts'
 import { DEFAULT_WORDING, parseWording } from './invite-words.ts'
 import type { InviteWording } from './invite-words.ts'
+import { startTime } from './invite.ts'
 import type { RsvpPhoto, RsvpTemplateId } from './templates.ts'
 
 export const PIPER_RSVP_CENTS = 0
@@ -1589,24 +1590,141 @@ export function csvFor(wedding: RsvpWedding, kind: CsvKind): string {
   return guestCsv(wedding)
 }
 
+/**
+ * Minutes after midnight for a stored time in the invitation's own
+ * format ("4:00 PM", "4 pm"), or a plain 24-hour "16:30". Anything the
+ * invitation itself cannot read ("TBD", "after dinner") is null, so
+ * the calendar never invents a time the couple did not state.
+ */
+function clockMinutes(raw: string): number | null {
+  const text = raw.trim()
+  const twelve = /^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\.?$/i.exec(text)
+  if (twelve) {
+    const hour = Number(twelve[1])
+    const minute = Number(twelve[2] ?? '0')
+    if (hour < 1 || hour > 12 || minute > 59) return null
+    return ((hour % 12) + (twelve[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + minute
+  }
+  const plain = /^(\d{1,2}):(\d{2})$/.exec(text)
+  if (plain) {
+    const hour = Number(plain[1])
+    const minute = Number(plain[2])
+    if (hour > 23 || minute > 59) return null
+    return hour * 60 + minute
+  }
+  return null
+}
+
+/**
+ * The last moment of the day, in minutes after midnight: the latest
+ * stored time across the enabled events and the day's schedule, with a
+ * range ("6:30 PM – 1:00 AM") counting by its end. An end in the small
+ * hours (up to 4 AM) belongs to the wedding night, so it rolls past
+ * midnight; a morning item (hair at 9 AM) never stretches the day.
+ * Null when nothing stored ends after the start.
+ */
+function dayEndMinutes(
+  wedding: Pick<RsvpWedding, 'events' | 'schedule'>,
+  start: number,
+): number | null {
+  let end: number | null = null
+  const consider = (raw: string) => {
+    const parts = raw.split(/\s[–-]\s/)
+    const parsed = clockMinutes(parts[parts.length - 1] ?? '')
+    if (parsed === null) return
+    const rolled = parsed <= start && parsed <= 4 * 60 ? parsed + 24 * 60 : parsed
+    if (rolled > start && (end === null || rolled > end)) end = rolled
+  }
+  for (const event of wedding.events) {
+    if (event.enabled) consider(event.time)
+  }
+  for (const item of wedding.schedule) consider(item.time)
+  return end
+}
+
+const TORONTO_ZONE = 'America/Toronto'
+
+/** A Toronto wall-clock moment (a date plus minutes into it) as a UTC instant. */
+function torontoToUtc(dateIso: string, minutes: number): Date {
+  const [year, month, day] = dateIso.split('-').map(Number)
+  const wall = Date.UTC(year, month - 1, day) + minutes * 60_000
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone: TORONTO_ZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+  let utc = wall
+  for (let i = 0; i < 3; i += 1) {
+    const parts = format.formatToParts(new Date(utc))
+    const part = (type: string) =>
+      Number(parts.find((entry) => entry.type === type)?.value ?? '0')
+    const wallAtUtc = Date.UTC(
+      part('year'),
+      part('month') - 1,
+      part('day'),
+      part('hour'),
+      part('minute'),
+      part('second'),
+    )
+    const next = wall - (wallAtUtc - utc)
+    if (next === utc) break
+    utc = next
+  }
+  return new Date(utc)
+}
+
+/** "20270619T200000Z" — the basic UTC stamp .ics files use. */
+function utcStamp(instant: Date): string {
+  return instant
+    .toISOString()
+    .replaceAll('-', '')
+    .replaceAll(':', '')
+    .replace(/\.\d{3}/, '')
+}
+
+/**
+ * The guest's "Add to calendar" file. When the couple stored a start
+ * time, the entry runs from that time (the same first time the
+ * invitation shows) to the last timed moment of the day, in Toronto
+ * time; with no readable time it stays an all-day entry on the date,
+ * rather than guessing an hour.
+ */
 export function calendarIcs(wedding: RsvpWedding): string {
-  const stamp = wedding.eventDate.replaceAll('-', '')
   const summary = icsText(coupleTitle(wedding))
   const location = icsText(
     [wedding.venue, wedding.address].filter(Boolean).join(', '),
   )
-  return [
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//DJ Piper P//RSVP//EN',
     'BEGIN:VEVENT',
-    `DTSTART;VALUE=DATE:${stamp}`,
+    `UID:${wedding.slug}@piperpweddingdj.services`,
+    `DTSTAMP:${utcStamp(new Date())}`,
+  ]
+  const start = clockMinutes(startTime(wedding))
+  if (start === null) {
+    lines.push(`DTSTART;VALUE=DATE:${wedding.eventDate.replaceAll('-', '')}`)
+  } else {
+    // No later moment stored: a five-hour block from the start covers
+    // a ceremony and reception without pretending to know more.
+    const end = dayEndMinutes(wedding, start) ?? start + 5 * 60
+    lines.push(`DTSTART:${utcStamp(torontoToUtc(wedding.eventDate, start))}`)
+    lines.push(`DTEND:${utcStamp(torontoToUtc(wedding.eventDate, end))}`)
+  }
+  lines.push(
     `SUMMARY:${summary}`,
     `LOCATION:${location}`,
     'END:VEVENT',
     'END:VCALENDAR',
     '',
-  ].join('\r\n')
+  )
+  return lines.join('\r\n')
 }
 
 function icsText(value: string): string {
