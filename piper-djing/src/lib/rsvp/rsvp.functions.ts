@@ -72,6 +72,7 @@ import { listRsvpEmails, sendKey, sendRsvpEmail } from './mailer.server.ts'
 import { requestRsvpSignInLink } from './signin-request.server.ts'
 import { parsePhotoUpload } from './photo.ts'
 import { photoPath, parseTemplateId, parseTint } from './templates.ts'
+import { seatingSummary } from './home.ts'
 import { inviteView } from './invite.ts'
 import { parseWording } from './invite-words.ts'
 import { notifyCouplePaid, notifyPiperSignup } from './notify.server.ts'
@@ -908,6 +909,10 @@ async function manageView(
   const questions = await listCoupleQuestions(copy.slug)
   const emails = await listRsvpEmails(copy.slug)
   const sends = lastSends(emails)
+  // The Manage home's read of the seating chart: the raw stored plan,
+  // counted read-only (loadSeating would prune and write — a home page
+  // load must never save anything).
+  const seating = seatingSummary(copy, await readSeating(copy.slug))
   return {
     photo: photoView(copy),
     invited: sends.invited,
@@ -918,6 +923,7 @@ async function manageView(
     desk,
     wedding: copy,
     stats: overviewStats(copy, Date.now()),
+    seating,
     songs: songRows(copy),
     greeting: greeting(copy.partnerOne, torontoHour()),
     today: torontoToday(),

@@ -90,6 +90,8 @@ import { Route as RsvpManageDesignRouteImport } from './routes/rsvp/manage/desig
 import { Route as RsvpManageEventsRouteImport } from './routes/rsvp/manage/events'
 import { Route as RsvpManageExportsRouteImport } from './routes/rsvp/manage/exports'
 import { Route as RsvpManageGuestsRouteImport } from './routes/rsvp/manage/guests'
+import { Route as RsvpManageMoreRouteImport } from './routes/rsvp/manage/more'
+import { Route as RsvpManageRepliesRouteImport } from './routes/rsvp/manage/replies'
 import { Route as RsvpManageSeatingRouteImport } from './routes/rsvp/manage/seating'
 import { Route as RsvpManageSettingsRouteImport } from './routes/rsvp/manage/settings'
 import { Route as RsvpManageSongsRouteImport } from './routes/rsvp/manage/songs'
@@ -507,6 +509,16 @@ const RsvpManageGuestsRoute = RsvpManageGuestsRouteImport.update({
   path: '/guests',
   getParentRoute: () => RsvpManageRouteRoute,
 } as any)
+const RsvpManageMoreRoute = RsvpManageMoreRouteImport.update({
+  id: '/more',
+  path: '/more',
+  getParentRoute: () => RsvpManageRouteRoute,
+} as any)
+const RsvpManageRepliesRoute = RsvpManageRepliesRouteImport.update({
+  id: '/replies',
+  path: '/replies',
+  getParentRoute: () => RsvpManageRouteRoute,
+} as any)
 const RsvpManageSeatingRoute = RsvpManageSeatingRouteImport.update({
   id: '/seating',
   path: '/seating',
@@ -642,6 +654,8 @@ export interface FileRoutesByFullPath {
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
   '/rsvp/manage/exports': typeof RsvpManageExportsRoute
   '/rsvp/manage/guests': typeof RsvpManageGuestsRoute
+  '/rsvp/manage/more': typeof RsvpManageMoreRoute
+  '/rsvp/manage/replies': typeof RsvpManageRepliesRoute
   '/rsvp/manage/seating': typeof RsvpManageSeatingRoute
   '/rsvp/manage/settings': typeof RsvpManageSettingsRoute
   '/rsvp/manage/songs': typeof RsvpManageSongsRoute
@@ -733,6 +747,8 @@ export interface FileRoutesByTo {
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
   '/rsvp/manage/exports': typeof RsvpManageExportsRoute
   '/rsvp/manage/guests': typeof RsvpManageGuestsRoute
+  '/rsvp/manage/more': typeof RsvpManageMoreRoute
+  '/rsvp/manage/replies': typeof RsvpManageRepliesRoute
   '/rsvp/manage/seating': typeof RsvpManageSeatingRoute
   '/rsvp/manage/settings': typeof RsvpManageSettingsRoute
   '/rsvp/manage/songs': typeof RsvpManageSongsRoute
@@ -828,6 +844,8 @@ export interface FileRoutesById {
   '/rsvp/manage/events': typeof RsvpManageEventsRoute
   '/rsvp/manage/exports': typeof RsvpManageExportsRoute
   '/rsvp/manage/guests': typeof RsvpManageGuestsRoute
+  '/rsvp/manage/more': typeof RsvpManageMoreRoute
+  '/rsvp/manage/replies': typeof RsvpManageRepliesRoute
   '/rsvp/manage/seating': typeof RsvpManageSeatingRoute
   '/rsvp/manage/settings': typeof RsvpManageSettingsRoute
   '/rsvp/manage/songs': typeof RsvpManageSongsRoute
@@ -924,6 +942,8 @@ export interface FileRouteTypes {
     | '/rsvp/manage/events'
     | '/rsvp/manage/exports'
     | '/rsvp/manage/guests'
+    | '/rsvp/manage/more'
+    | '/rsvp/manage/replies'
     | '/rsvp/manage/seating'
     | '/rsvp/manage/settings'
     | '/rsvp/manage/songs'
@@ -1015,6 +1035,8 @@ export interface FileRouteTypes {
     | '/rsvp/manage/events'
     | '/rsvp/manage/exports'
     | '/rsvp/manage/guests'
+    | '/rsvp/manage/more'
+    | '/rsvp/manage/replies'
     | '/rsvp/manage/seating'
     | '/rsvp/manage/settings'
     | '/rsvp/manage/songs'
@@ -1109,6 +1131,8 @@ export interface FileRouteTypes {
     | '/rsvp/manage/events'
     | '/rsvp/manage/exports'
     | '/rsvp/manage/guests'
+    | '/rsvp/manage/more'
+    | '/rsvp/manage/replies'
     | '/rsvp/manage/seating'
     | '/rsvp/manage/settings'
     | '/rsvp/manage/songs'
@@ -1746,6 +1770,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpManageGuestsRouteImport
       parentRoute: typeof RsvpManageRouteRoute
     }
+    '/rsvp/manage/more': {
+      id: '/rsvp/manage/more'
+      path: '/more'
+      fullPath: '/rsvp/manage/more'
+      preLoaderRoute: typeof RsvpManageMoreRouteImport
+      parentRoute: typeof RsvpManageRouteRoute
+    }
+    '/rsvp/manage/replies': {
+      id: '/rsvp/manage/replies'
+      path: '/replies'
+      fullPath: '/rsvp/manage/replies'
+      preLoaderRoute: typeof RsvpManageRepliesRouteImport
+      parentRoute: typeof RsvpManageRouteRoute
+    }
     '/rsvp/manage/seating': {
       id: '/rsvp/manage/seating'
       path: '/seating'
@@ -1919,6 +1957,8 @@ interface RsvpManageRouteRouteChildren {
   RsvpManageEventsRoute: typeof RsvpManageEventsRoute
   RsvpManageExportsRoute: typeof RsvpManageExportsRoute
   RsvpManageGuestsRoute: typeof RsvpManageGuestsRoute
+  RsvpManageMoreRoute: typeof RsvpManageMoreRoute
+  RsvpManageRepliesRoute: typeof RsvpManageRepliesRoute
   RsvpManageSeatingRoute: typeof RsvpManageSeatingRoute
   RsvpManageSettingsRoute: typeof RsvpManageSettingsRoute
   RsvpManageSongsRoute: typeof RsvpManageSongsRoute
@@ -1931,6 +1971,8 @@ const RsvpManageRouteRouteChildren: RsvpManageRouteRouteChildren = {
   RsvpManageEventsRoute: RsvpManageEventsRoute,
   RsvpManageExportsRoute: RsvpManageExportsRoute,
   RsvpManageGuestsRoute: RsvpManageGuestsRoute,
+  RsvpManageMoreRoute: RsvpManageMoreRoute,
+  RsvpManageRepliesRoute: RsvpManageRepliesRoute,
   RsvpManageSeatingRoute: RsvpManageSeatingRoute,
   RsvpManageSettingsRoute: RsvpManageSettingsRoute,
   RsvpManageSongsRoute: RsvpManageSongsRoute,

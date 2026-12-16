@@ -1,13 +1,19 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { Armchair, Ellipsis, LayoutDashboard, Users, X } from 'lucide-react'
+import {
+  Armchair,
+  Download,
+  Inbox,
+  LayoutDashboard,
+  Settings as SettingsIcon,
+  Users,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   autoRemindToggle,
   countsAreFinal,
   eventReplyCount,
-  overviewNote,
   priceLabel,
   rsvpPhase,
 } from '../../lib/rsvp/model.ts'
@@ -32,6 +38,7 @@ import {
   setRsvpTheme,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import { GuestPaste } from './guest-paste.tsx'
+import { ReminderRoundButton } from './home.tsx'
 import {
   SIGN_IN_LINK_FAILED,
   SIGN_IN_LINK_SENT,
@@ -69,34 +76,41 @@ export type ManageData = NonNullable<Awaited<ReturnType<typeof getRsvpManage>>>
 export type ReadyManage = Extract<ManageData, { mode: 'ready' }>
 
 const LINKS = [
-  { to: '/rsvp/manage', label: 'Overview' },
+  { to: '/rsvp/manage', label: 'Home' },
   { to: '/rsvp/manage/design', label: 'Invitations' },
-  { to: '/rsvp/manage/guests', label: 'Guests & parties' },
+  { to: '/rsvp/manage/guests', label: 'Guests' },
+  { to: '/rsvp/manage/replies', label: 'Replies' },
   { to: '/rsvp/manage/events', label: 'Events & questions' },
-  { to: '/rsvp/manage/seating', label: 'Seating chart' },
+  { to: '/rsvp/manage/seating', label: 'Seating' },
   { to: '/rsvp/manage/timeline', label: 'Timeline' },
   { to: '/rsvp/manage/songs', label: 'Song requests' },
-  { to: '/rsvp/manage/exports', label: 'Exports' },
+  { to: '/rsvp/manage/exports', label: 'Hand-offs' },
   { to: '/rsvp/manage/settings', label: 'Site settings' },
+  { to: '/rsvp/manage/more', label: 'More' },
   { to: '/rsvp/tutorial', label: 'Tutorial' },
 ] as const
 
+// The five steps are the tab row (Dec 16, 2026 reorganization): Home,
+// Guests, Replies, Seating, Hand-offs. Everything else lives behind
+// the gear, on the More page and in the sidebar's second list.
 const PRIMARY = [
-  { to: '/rsvp/manage', label: 'Overview', Icon: LayoutDashboard },
+  { to: '/rsvp/manage', label: 'Home', Icon: LayoutDashboard },
   { to: '/rsvp/manage/guests', label: 'Guests', Icon: Users },
+  { to: '/rsvp/manage/replies', label: 'Replies', Icon: Inbox },
   { to: '/rsvp/manage/seating', label: 'Seating', Icon: Armchair },
+  { to: '/rsvp/manage/exports', label: 'Hand-offs', Icon: Download },
 ] as const
 
-const MORE = LINKS.filter(
-  (link) => !PRIMARY.some((primary) => primary.to === link.to),
-)
-
-// The sidebar leads with the three sections couples live in; the rest —
-// mostly set-once pages — sit under their own heading.
+// The sidebar leads with the five steps; the rest — mostly set-once
+// pages — sit under their own heading.
 const SIDEBAR_MAIN = LINKS.filter((link) =>
-  ['/rsvp/manage', '/rsvp/manage/guests', '/rsvp/manage/seating'].includes(
-    link.to,
-  ),
+  [
+    '/rsvp/manage',
+    '/rsvp/manage/guests',
+    '/rsvp/manage/replies',
+    '/rsvp/manage/seating',
+    '/rsvp/manage/exports',
+  ].includes(link.to),
 )
 const SIDEBAR_MORE = LINKS.filter(
   (link) => !SIDEBAR_MAIN.some((main) => main.to === link.to),
@@ -176,7 +190,6 @@ export function ManageShell({
   children: ReactNode
 }) {
   const theme = data.wedding.theme
-  const [more, setMore] = useState(false)
   const couple = `${data.wedding.partnerOne} & ${data.wedding.partnerTwo}`
   const days =
     data.daysLeft === null
@@ -202,9 +215,18 @@ export function ManageShell({
       >
         <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 print:hidden md:hidden">
           <RsvpLogo className="h-8 w-auto" />
-          <div className="min-w-0 text-right">
-            <p className="truncate text-sm font-semibold">{couple}</p>
-            <p className="truncate text-xs text-[var(--text-muted)]">{when}</p>
+          <div className="flex min-w-0 items-center gap-1">
+            <div className="min-w-0 text-right">
+              <p className="truncate text-sm font-semibold">{couple}</p>
+              <p className="truncate text-xs text-[var(--text-muted)]">{when}</p>
+            </div>
+            <Link
+              to="/rsvp/manage/more"
+              aria-label="More — settings and set-once pages"
+              className="grid h-11 w-11 shrink-0 place-items-center text-[var(--text-muted)] data-[status=active]:text-[var(--pink)]"
+            >
+              <SettingsIcon size={20} aria-hidden="true" />
+            </Link>
           </div>
         </header>
         <aside className="hidden p-4 print:hidden md:block md:border-r md:border-[var(--border)]">
@@ -263,13 +285,12 @@ export function ManageShell({
         </div>
         <nav
           aria-label="Wedding sections"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] print:hidden md:hidden"
         >
           {PRIMARY.map(({ to, label, Icon }) => (
             <Link
               key={to}
               to={to}
-              onClick={() => setMore(false)}
               className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-[var(--text-muted)] data-[status=active]:text-[var(--pink)]"
               activeOptions={{ exact: to === '/rsvp/manage' }}
             >
@@ -277,54 +298,7 @@ export function ManageShell({
               {label}
             </Link>
           ))}
-          <button
-            type="button"
-            aria-expanded={more}
-            onClick={() => setMore((open) => !open)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${more ? 'text-[var(--pink)]' : 'text-[var(--text-muted)]'}`}
-          >
-            <Ellipsis size={20} aria-hidden="true" />
-            More
-          </button>
         </nav>
-        {more ? (
-          <div
-            className="fixed inset-0 z-40 bg-black/50 print:hidden md:hidden"
-            onClick={() => setMore(false)}
-          >
-            <div
-              role="dialog"
-              aria-label="More sections"
-              className="absolute inset-x-0 bottom-0 rounded-t-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="flex items-center justify-between">
-                <p className="font-semibold">More</p>
-                <button
-                  type="button"
-                  aria-label="Close"
-                  className="grid h-11 w-11 place-items-center"
-                  onClick={() => setMore(false)}
-                >
-                  <X size={20} aria-hidden="true" />
-                </button>
-              </div>
-              <nav className="mt-2 grid gap-1">
-                {MORE.map((link) => (
-                  <Link
-                    key={link.to}
-                    to={link.to}
-                    onClick={() => setMore(false)}
-                    className="min-h-12 rounded-xl px-3 py-3 text-base data-[status=active]:bg-[var(--field)]"
-                  >
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-              <ThemeToggle theme={theme} />
-            </div>
-          </div>
-        ) : null}
       </div>
     </RsvpThemeProvider>
   )
@@ -444,125 +418,6 @@ function RepliesProgress({ data }: { data: ReadyManage }) {
 }
 
 /** The one setup step the couple needs next, out of the four. */
-function NextStep({ data }: { data: ReadyManage }) {
-  const { stats } = data
-  const [copied, setCopied] = useState(false)
-  const replied = stats.attending + stats.declined
-  const parties = data.wedding.parties.length
-  const codeMode = data.wedding.accessMode === 'code'
-  // The code rides inside the link, so guests who open it skip the code box.
-  const shareLink = codeMode
-    ? `${data.publicLink}?code=${data.wedding.inviteCode}`
-    : data.publicLink
-  const pinkAction =
-    'inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]'
-  const ghostAction =
-    'inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold'
-  const steps: {
-    title: string
-    done: boolean
-    body: string
-    extra?: string
-    action: ReactNode
-  }[] = [
-    {
-      title: 'Add your guests',
-      done: stats.guests > 0,
-      body:
-        stats.guests > 0
-          ? `Done — ${stats.guests} guests in ${parties} ${parties === 1 ? 'party' : 'parties'}. Add more any time; each party gets its own reply link.`
-          : 'Start with the guest list below — paste the names, and each party gets one link to reply.',
-      action: (
-        <Link to="/rsvp/manage/guests" className={ghostAction}>
-          Open guest list
-        </Link>
-      ),
-    },
-    {
-      title: 'Share your link',
-      done: replied > 0,
-      body: codeMode
-        ? 'One link for everybody — the invite code is inside it, so guests never type anything. Text it, email it, or print it.'
-        : 'One link for everybody — guests open it and find their name. Text it, email it, or print it.',
-      extra: codeMode
-        ? `Anyone who types the address by hand uses the code ${data.wedding.inviteCode}.`
-        : undefined,
-      action: (
-        <button
-          type="button"
-          className={pinkAction}
-          onClick={() => {
-            void navigator.clipboard
-              .writeText(shareLink)
-              .then(() => setCopied(true))
-          }}
-        >
-          {copied ? 'Copied' : 'Copy guest link'}
-        </button>
-      ),
-    },
-    {
-      title: 'Watch the replies',
-      done: stats.guests > 0 && stats.waitingParties === 0 && replied > 0,
-      body:
-        stats.guests === 0
-          ? 'Replies land here the moment a guest answers.'
-          : `${replied} of ${stats.guests} guests in · ${stats.attending} coming · ${stats.declined} can't make it${
-              stats.waitingParties > 0
-                ? ` · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`
-                : ''
-            }.`,
-      action: (
-        <Link to="/rsvp/manage/guests" className={ghostAction}>
-          {stats.waitingParties > 0 ? "See who's waiting" : 'Open guest list'}
-        </Link>
-      ),
-    },
-    {
-      title: 'Hand your caterer the numbers',
-      done: false,
-      body: `One page: every meal, every dietary need, table by table — kids flagged. It's ready when the replies are.${data.catererLabel ? ` Caterer counts due ${data.catererLabel}.` : ''}`,
-      action: (
-        <Link to="/rsvp/manage/exports" className={ghostAction}>
-          Caterer report
-        </Link>
-      ),
-    },
-  ]
-  const current = steps.findIndex((step) => !step.done)
-  const step = steps[current] ?? steps[steps.length - 1]!
-  return (
-    <section
-      aria-label="Your next step"
-      className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
-    >
-      <p className="text-xs font-semibold tracking-[0.14em] text-[var(--pink)]">
-        {`NEXT STEP · ${current + 1} OF 4`}
-      </p>
-      <h2 className="portal-display mt-1.5 text-2xl">{step.title}</h2>
-      <p className="mt-1 text-sm text-[var(--text-muted)]">{step.body}</p>
-      {step.extra ? (
-        <p className="mt-1 text-sm text-[var(--text-faint)]">{step.extra}</p>
-      ) : null}
-      <div className="mt-3">{step.action}</div>
-    </section>
-  )
-}
-
-/** Martin's note under the greeting, in his words, from the live counts. */
-function martinNote(data: ReadyManage): string {
-  return overviewNote(
-    data.stats,
-    rsvpPhase(data.wedding, data.today),
-    countsAreFinal(data.wedding, data.stats, data.today),
-  )
-}
-
-/**
- * The permanent, quiet copy control for the one guest link — the same
- * link (invite code inside it, in code mode) and the same copy behaviour
- * as the step card's button.
- */
 function CopyGuestLink({ data }: { data: ReadyManage }) {
   const [copied, setCopied] = useState(false)
   const shareLink =
@@ -666,47 +521,28 @@ function FinalActions({ data }: { data: ReadyManage }) {
   )
 }
 
-export function Overview({ data }: { data: ReadyManage }) {
+/**
+ * The Replies step (Dec 16, 2026 reorganization, stage 1): the reply
+ * content that used to share the Overview — counts, the guest link,
+ * the reminder round, the latest replies — under its own tab. The
+ * full merge with the chase list is a later stage; every control here
+ * is the one couples already use, unchanged.
+ */
+export function Replies({ data }: { data: ReadyManage }) {
   const { stats } = data
   const replied = stats.attending + stats.declined
-  const empty = stats.guests === 0
-  const setup = (
-    <section aria-labelledby="rsvp-setup">
-      <h2 id="rsvp-setup" className="portal-display text-2xl">
-        {empty ? 'Start with your guest list' : 'When you need them'}
-      </h2>
-      <p className="mt-1 text-sm text-[var(--text-muted)]">
-        {empty
-          ? 'Paste the names, and each party gets one link to reply.'
-          : 'Your guest list, meal choices and reply email.'}
-      </p>
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <GuestPaste
-          key={data.wedding.parties
-            .map(
-              (party) =>
-                `${party.id}:${party.token}:${party.guests.map((guest) => guest.id).join('.')}`,
-            )
-            .join('|')}
-          parties={data.wedding.parties}
-          publicLink={data.publicLink}
-          events={data.wedding.events}
-          meals={mealsOf(data)}
-          invited={data.invited}
-        />
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
-          <ReplyEmail data={data} />
-        </div>
-      </div>
-    </section>
-  )
+  const phase = rsvpPhase(data.wedding, data.today)
   return (
     <div>
       <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-        OVERVIEW
+        REPLIES
       </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="portal-display text-4xl">{data.greeting}</h1>
+        <h1 className="portal-display text-4xl">
+          {stats.guests === 0
+            ? 'No replies yet'
+            : `${replied} of ${stats.guests} in`}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           <CopyGuestLink data={data} />
           <Link
@@ -718,32 +554,24 @@ export function Overview({ data }: { data: ReadyManage }) {
           </Link>
         </div>
       </div>
-      <p className="mt-4 rounded-2xl border-l-4 border-[var(--pink)] bg-[var(--field)] px-4 py-3 text-sm">
-        {martinNote(data)}
-      </p>
       <RepliesProgress data={data} />
-      {empty ? (
-        <>
-          <NextStep data={data} />
-          <div className="mt-6">{setup}</div>
-        </>
+      {stats.guests === 0 ? (
+        <p className="mt-6 text-sm text-[var(--text-muted)]">
+          Replies land here the moment a guest answers. Add your parties
+          on the Guests tab, then share your link.
+        </p>
       ) : (
         <>
           <section
-            aria-label="Replies"
+            aria-label="Reply counts"
             className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
           >
-            <div>
-              <p className="text-xs tracking-[0.14em] text-[var(--text-muted)]">
-                REPLIES
-              </p>
-              <p className="mt-1 text-4xl font-semibold">
-                {replied}
-                <span className="text-xl font-normal text-[var(--text-muted)]">
-                  {` of ${stats.guests ?? ''} guests`}
-                </span>
-              </p>
-            </div>
+            <p className="text-4xl font-semibold">
+              {replied}
+              <span className="text-xl font-normal text-[var(--text-muted)]">
+                {` of ${stats.guests} guests`}
+              </span>
+            </p>
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
               <Legend
                 dot="bg-emerald-400"
@@ -758,8 +586,7 @@ export function Overview({ data }: { data: ReadyManage }) {
                 text={`${stats.waitingGuests} waiting · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`}
               />
             </ul>
-            {stats.waitingParties > 0 &&
-            rsvpPhase(data.wedding, data.today) === 'open' ? (
+            {stats.waitingParties > 0 && phase === 'open' ? (
               <Link
                 to="/rsvp/manage/guests"
                 className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
@@ -768,11 +595,24 @@ export function Overview({ data }: { data: ReadyManage }) {
               </Link>
             ) : null}
           </section>
-          {rsvpPhase(data.wedding, data.today) === 'open' ? (
-            <NextStep data={data} />
-          ) : (
-            <FinalActions data={data} />
-          )}
+          {phase === 'open' && stats.waitingParties > 0 ? (
+            <section
+              aria-label="Send a reminder"
+              className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+            >
+              <h2 className="font-semibold">
+                {`Still waiting on ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                One reminder round every 24 hours — it only ever goes to
+                parties still waiting.
+              </p>
+              <div className="mt-3">
+                <ReminderRoundButton data={data} />
+              </div>
+            </section>
+          ) : null}
+          {phase !== 'open' ? <FinalActions data={data} /> : null}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <h2 className="font-semibold">Latest replies</h2>
@@ -812,7 +652,7 @@ export function Overview({ data }: { data: ReadyManage }) {
                   <li key={event.id} className="flex justify-between gap-3">
                     <span>{event.name}</span>
                     <span className="shrink-0">
-                      {`${event.attending ?? ''} attending`}
+                      {`${event.attending} attending`}
                     </span>
                   </li>
                 ))}
@@ -838,15 +678,181 @@ export function Overview({ data }: { data: ReadyManage }) {
               </p>
             </section>
           </div>
-          <div className="mt-6">
-            <AskQuestion questions={data.questions} />
-          </div>
-          <div className="mt-8">{setup}</div>
         </>
       )}
     </div>
   )
 }
+
+/**
+ * The auto-reminder switch, on the More page (it lived in Events &
+ * questions until the reorganization). It sends only its own field —
+ * saveRsvpSetup keeps every other field's saved value, the same
+ * contract the settings pages rely on — and past the deadline it
+ * renders unticked and disabled, because no reminder can go out then.
+ */
+function AutoReminder({ data }: { data: ReadyManage }) {
+  const save = useServerFn(saveRsvpSetup)
+  const router = useRouter()
+  const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
+  const toggle = autoRemindToggle(
+    {
+      deadline: data.wedding.deadline,
+      eventDate: data.wedding.eventDate,
+      autoRemind,
+    },
+    data.today,
+  )
+  const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
+    const result = await save({ data: payload })
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: 'error' in result ? result.error : 'Could not save.',
+      }
+    }
+    await router.invalidate()
+    return { ok: true }
+  })
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    autosave.schedule({ autoRemind })
+    // Only the couple's own flip triggers a save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRemind])
+  useEffect(() => () => autosave.flush(), [autosave.flush])
+  return (
+    <div>
+      <label className="flex min-h-11 items-center justify-between gap-3">
+        <span>
+          <span className="block font-semibold">Automatic reminder</span>
+          <span className="text-sm text-[var(--text-muted)]">
+            {`7 days before the deadline · ${toggle.checked ? 'On' : 'Off'}`}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={toggle.checked}
+          disabled={toggle.disabled}
+          onChange={(event) => setRemind(event.target.checked)}
+        />
+      </label>
+      <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
+        Changes save on their own.
+        <SaveStatus phase={autosave.phase} error={autosave.error} />
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The More page (Dec 16, 2026 reorganization, stage 1): set-once
+ * things and the fine print, behind the gear. The reminder switch and
+ * the reply-notifications address live here; the rest are doors to
+ * the pages couples already know. No Delete — deleting an RSVP stays
+ * with Martin in the Desk (parked, Dec 16, 2026).
+ */
+export function More({ data }: { data: ReadyManage }) {
+  const access = data.wedding.accessMode
+  const accessTitle =
+    access === 'code'
+      ? 'Invite code'
+      : access === 'checkin'
+        ? 'Name check-in'
+        : 'Open link'
+  const accessBody =
+    access === 'code'
+      ? `Guests enter the code ${data.wedding.inviteCode} on their card.`
+      : access === 'checkin'
+        ? 'Guests find their own name on your list to get in.'
+        : 'Anyone with the link can open your page and reply.'
+  const doors = [
+    { to: '/rsvp/manage/design', label: 'Invitations' },
+    { to: '/rsvp/manage/events', label: 'Events & questions' },
+    { to: '/rsvp/manage/timeline', label: 'Timeline' },
+    { to: '/rsvp/manage/songs', label: 'Song requests' },
+    { to: '/rsvp/manage/settings', label: 'Site settings' },
+  ] as const
+  return (
+    <div className="grid max-w-3xl gap-8">
+      <div>
+        <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
+          MORE
+        </p>
+        <h1 className="portal-display mt-2 text-4xl">More</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Set-once things and the fine print.
+        </p>
+      </div>
+      <section
+        aria-label="Reminders"
+        className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+      >
+        <h2 className="text-xs font-semibold tracking-[0.14em] text-[var(--text-muted)]">
+          REMINDERS
+        </h2>
+        <div className="mt-2">
+          <AutoReminder data={data} />
+        </div>
+      </section>
+      <section
+        aria-label="Who can open your RSVP"
+        className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+      >
+        <h2 className="text-xs font-semibold tracking-[0.14em] text-[var(--text-muted)]">
+          WHO CAN OPEN YOUR RSVP
+        </h2>
+        <p className="mt-2 font-semibold">{accessTitle}</p>
+        <p className="mt-0.5 text-sm text-[var(--text-muted)]">{accessBody}</p>
+        <Link
+          to="/rsvp/manage/settings"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--pink-soft)]"
+        >
+          Change it in Site settings →
+        </Link>
+      </section>
+      <div>
+        <h2 className="mb-2 text-xs font-semibold tracking-[0.14em] text-[var(--text-muted)]">
+          REPLY NOTIFICATIONS
+        </h2>
+        <ReplyEmail data={data} />
+      </div>
+      <nav aria-label="Set-once pages" className="grid gap-1">
+        {doors.map((door) => (
+          <Link
+            key={door.to}
+            to={door.to}
+            className="min-h-12 rounded-xl px-3 py-3 text-base data-[status=active]:bg-[var(--field)]"
+          >
+            {door.label}
+          </Link>
+        ))}
+        <Link
+          to="/rsvp/tutorial"
+          className="min-h-12 rounded-xl px-3 py-3 text-base"
+        >
+          Tutorial
+          <span className="block text-sm text-[var(--text-muted)]">
+            Watch the walkthrough
+          </span>
+        </Link>
+      </nav>
+      <AskQuestion questions={data.questions} />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+        <p className="text-sm text-[var(--text-muted)]">
+          Questions come straight to Martin, the DJ who runs this — not a
+          help desk.
+        </p>
+        <ThemeToggle theme={data.wedding.theme} />
+      </div>
+    </div>
+  )
+}
+
 
 function Legend({ dot, text }: { dot: string; text: string }) {
   return (
@@ -1276,16 +1282,7 @@ export function Events({ data }: { data: ReadyManage }) {
   const [events, setEvents] = useState(data.wedding.events)
   const [deadline, setDeadline] = useState(data.wedding.deadline)
   const [caterer, setCaterer] = useState(data.wedding.catererDeadline)
-  const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
   const [editing, setEditing] = useState('')
-  // Past the deadline the switch must not pretend a reminder can
-  // still go out: it renders unticked and disabled (autoRemindToggle).
-  // It reads the form's own deadline, so moving the date back into
-  // the future revives the switch without a reload.
-  const remindToggle = autoRemindToggle(
-    { deadline, eventDate: data.wedding.eventDate, autoRemind },
-    data.today,
-  )
   const original = new Set(data.wedding.events.map((item) => item.id))
   /**
    * Removing a saved event asks first, in the page (the shared
@@ -1401,17 +1398,17 @@ export function Events({ data }: { data: ReadyManage }) {
       autosave.hold('Give every event a name to save.')
       return
     }
-    // Only this page's fields. The meals and site settings save on their
-    // own, so sending old copies of them here could undo those changes.
+    // Only this page's fields. The meals, the site settings and the
+    // auto-reminder switch (on the More page now) save on their own,
+    // so sending old copies of them here could undo those changes.
     autosave.schedule({
       deadline,
       catererDeadline: caterer,
-      autoRemind,
       events,
     })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, deadline, caterer, autoRemind])
+  }, [events, deadline, caterer])
   // A change made just before leaving the page still saves.
   useEffect(() => () => autosave.flush(), [autosave.flush])
   function patchEvent(id: string, change: Partial<(typeof events)[number]>) {
@@ -1662,15 +1659,10 @@ export function Events({ data }: { data: ReadyManage }) {
             />
           </label>
         </div>
-        <label className="flex min-h-11 items-center justify-between">
-          Auto-reminder 7 days before deadline
-          <input
-            type="checkbox"
-            checked={remindToggle.checked}
-            disabled={remindToggle.disabled}
-            onChange={(event) => setRemind(event.target.checked)}
-          />
-        </label>
+        <p className="text-sm text-[var(--text-muted)]">
+          The auto-reminder switch lives on the More page now — the gear
+          at the top of the screen.
+        </p>
         <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
           Changes save on their own.
           <SaveStatus phase={autosave.phase} error={autosave.error} />
