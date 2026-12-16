@@ -295,10 +295,12 @@ function PayByCard({ slug, quote }: { slug: string; quote: CardQuote }) {
               value={cad(shown.feeCents)}
             />
           ) : null}
-          <div className="flex justify-between gap-4 border-t border-ink py-2 font-semibold">
-            <dt>Card total</dt>
-            <dd className="tabular-nums">{cad(shown.chargeCents)}</dd>
-          </div>
+          {shown.chargeCents !== shown.baseCents ? (
+            <div className="flex justify-between gap-4 border-t border-ink py-2 font-semibold">
+              <dt>Card total</dt>
+              <dd className="tabular-nums">{cad(shown.chargeCents)}</dd>
+            </div>
+          ) : null}
           {quote.adjustable ? (
             <Row
               label="Remaining after this payment"

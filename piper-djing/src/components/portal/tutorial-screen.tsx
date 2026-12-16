@@ -15,20 +15,22 @@ export const PORTAL_LESSONS: {
   {
     n: 1,
     title: 'Getting in',
-    blurb: 'Your link, your passcode, and how this device remembers you.',
-    length: '0:28',
+    blurb:
+      'Your passcode, your emailed link, and how this device remembers you.',
+    length: '0:40',
     steps: [
       <>
         Open the <strong>link in your email</strong> from Piper, then type the{' '}
         <strong>passcode</strong> from the same email.
       </>,
       <>
-        After that, this device <strong>remembers you</strong> — just open your
-        link or the page.
+        No passcode handy? On the same page, enter the{' '}
+        <strong>email on your booking</strong> and we'll email you a sign-in
+        link — tap the button in that email and you're in.
       </>,
       <>
-        On a new phone it's the same two steps. Your passcode{' '}
-        <strong>never changes</strong>.
+        After that, this device <strong>remembers you</strong> — just open your
+        link or the page. Your passcode <strong>never changes</strong>.
       </>,
     ],
   },

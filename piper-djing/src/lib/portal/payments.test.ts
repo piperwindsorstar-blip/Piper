@@ -274,6 +274,30 @@ describe('portal payments: the wiring pins', () => {
     assert.deepEqual(offenders, [])
   })
 
+  it('the Card total row renders only when it differs from the amount due', () => {
+    // With no card fee (Dec 15, 2026) and no card HST, the total IS the
+    // amount due — showing both rows would print the same number twice.
+    // The row earns its place only when HST (or a fee) makes them differ.
+    const screen = read('components/portal/payments-screen.tsx')
+    const at = screen.indexOf('<dt>Card total</dt>')
+    assert.ok(at > 0, 'payments screen keeps a Card total row')
+    assert.ok(
+      screen
+        .slice(Math.max(0, at - 320), at)
+        .includes('(view.cardChargeCents ?? 0) !=='),
+      'the payments Card total row is gated on charge !== due',
+    )
+    const page = read('routes/p/$slug.tsx')
+    const pageAt = page.indexOf('<dt>Card total</dt>')
+    assert.ok(pageAt > 0, 'the public invoice page keeps a Card total row')
+    assert.ok(
+      page
+        .slice(Math.max(0, pageAt - 320), pageAt)
+        .includes('shown.chargeCents !== shown.baseCents'),
+      'the invoice page Card total row is gated on charge !== base',
+    )
+  })
+
   it('the menu entry is a plain link — no badge, no amounts', () => {
     const chrome = read('components/portal/portal-chrome.tsx')
     assert.ok(chrome.includes('to="/portal/payments"'))

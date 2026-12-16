@@ -318,12 +318,15 @@ function PaymentsPage({ view }: { view: PortalPaymentsView }) {
                     {view.cardFeeCents > 0 ? (
                       <Row label="Card fee" value={cad(view.cardFeeCents)} />
                     ) : null}
-                    <div className="flex justify-between gap-4 border-t border-[var(--line)] py-2 font-bold">
-                      <dt>Card total</dt>
-                      <dd className="tabular-nums">
-                        {cad(view.cardChargeCents ?? 0)}
-                      </dd>
-                    </div>
+                    {(view.cardChargeCents ?? 0) !==
+                    (view.cardDueCents ?? 0) ? (
+                      <div className="flex justify-between gap-4 border-t border-[var(--line)] py-2 font-bold">
+                        <dt>Card total</dt>
+                        <dd className="tabular-nums">
+                          {cad(view.cardChargeCents ?? 0)}
+                        </dd>
+                      </div>
+                    ) : null}
                   </dl>
                   <button
                     type="button"
