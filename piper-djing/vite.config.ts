@@ -49,6 +49,14 @@ const config = defineConfig({
       scheduledTasks: { '13 12 * * *': ['rsvp:daily'] },
       ...(cloudflareBuild
         ? {
+            // Wrap the preset's Worker entry with Sentry (see the file).
+            entry: fileURLToPath(
+              new URL('./entry.cloudflare.ts', import.meta.url),
+            ),
+          }
+        : {}),
+      ...(cloudflareBuild
+        ? {
             preset: 'cloudflare_module' as const,
             compatibilityDate: '2026-10-07',
             cloudflare: {
@@ -69,7 +77,9 @@ const config = defineConfig({
           }
         : {}),
       rollupConfig: {
-        external: [/^@sentry\//, 'pg', 'cloudflare:sockets'],
+        // @sentry/* must be bundled, not external: the Cloudflare deploy is
+        // no_bundle, so a bare @sentry import would fail at runtime.
+        external: ['pg', 'cloudflare:sockets'],
       },
     }),
     tailwindcss(),

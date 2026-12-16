@@ -1,5 +1,6 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen'
+import { initMonitoring } from './lib/monitoring.ts'
 
 export function getRouter() {
   const router = createTanStackRouter({
@@ -8,6 +9,9 @@ export function getRouter() {
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
   })
+
+  // Sentry + PostHog, browser only; a no-op during SSR.
+  initMonitoring()
 
   return router
 }
