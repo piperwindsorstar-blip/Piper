@@ -119,6 +119,10 @@ export function OverviewScreen() {
           Say hello
         </a>
       </div>
+      <p className="mt-2 text-sm text-[var(--text-muted)]">
+        Questions go straight to the DJ who&rsquo;s running your wedding —
+        not a help desk.
+      </p>
       <DjBubble text={note} reserve />
     </PortalColumns>
   )

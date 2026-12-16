@@ -223,6 +223,10 @@ function RsvpProduct() {
               <p className="mt-3 text-sm text-[#6f6a64]">
                 Prices in CAD. Paying by card adds no fee.
               </p>
+              <p className="mt-2 text-sm text-[#6f6a64]">
+                Questions come straight to Martin, the DJ who runs this — not
+                a help desk.
+              </p>
             </section>
           </div>
         </main>
