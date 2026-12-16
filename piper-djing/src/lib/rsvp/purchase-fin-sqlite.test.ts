@@ -4,6 +4,7 @@ import { after, describe, it } from 'node:test'
 import { incomeTotals } from '../fin/fin.ts'
 import { readFinancials } from '../fin/fin.server.ts'
 import { SEED_INCOME } from '../fin/seed.ts'
+import { listRsvpEmails } from './mailer.server.ts'
 import { blankWedding } from './model.ts'
 import type { RsvpPurchase } from './purchase.ts'
 import { fulfilRsvpPurchase } from './purchase.server.ts'
@@ -78,6 +79,15 @@ describe('RSVP sales in Financials, through the real fulfil (SQLite book)', () =
       hstCents: 0,
     })
     assert.equal(result.outcome, 'created')
+    const welcomes = (await listRsvpEmails(result.slug)).filter(
+      (row) => row.kind === 'welcome',
+    )
+    assert.equal(welcomes.length, 1)
+    assert.equal(welcomes[0]?.to, markMya.email)
+    assert.equal(
+      welcomes[0]?.subject,
+      'Your RSVP page is live · Mark & Mya',
+    )
     const rows = await saleRows('$79.00 — RSVP page · Mark & Mya')
     assert.equal(rows.length, 1)
     assert.equal(rows[0]?.cents, 7900)

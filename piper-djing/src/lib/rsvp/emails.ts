@@ -630,7 +630,12 @@ export function replyNoticeEmail(
 
 export function welcomeEmail(
   wedding: RsvpWedding,
-  input: { amountLabel: string; dashboardUrl: string; guestUrl: string },
+  input: {
+    amountLabel: string
+    dashboardUrl: string
+    guestUrl: string
+    tutorialUrl?: string
+  },
 ): RsvpEmail {
   const skin = skinOf(wedding)
   const title = coupleTitle(wedding)
@@ -647,6 +652,14 @@ export function welcomeEmail(
       t: 'line',
       text: 'Add your guest list, then share the link. Guests reply on their own page.',
     },
+    ...(input.tutorialUrl
+      ? [
+          {
+            t: 'line' as const,
+            text: `New here? <a href="${esc(input.tutorialUrl)}" style="color:${skin.accent};text-decoration:underline;">The tutorial</a> walks you through it.`,
+          },
+        ]
+      : []),
   ]
   if (name || town)
     blocks.push({
@@ -668,6 +681,11 @@ export function welcomeEmail(
       '',
       "What's next:",
       'Add your guest list, then share the link. Guests reply on their own page.',
+      ...(input.tutorialUrl
+        ? [
+            `New here? The tutorial walks you through it (${input.tutorialUrl}).`,
+          ]
+        : []),
       '',
       `Dashboard: ${input.dashboardUrl}`,
       `Guest link: ${input.guestUrl}`,

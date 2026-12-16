@@ -320,6 +320,32 @@ describe('the other guest emails', () => {
     assert.match(email.html, /\$20/)
   })
 
+  it('links a purchased welcome to the tutorial, and only that welcome', () => {
+    const tutorialUrl = 'https://piperpweddingdj.services/rsvp/tutorial'
+    const guestUrl = 'https://piperpweddingdj.services/rsvp/sarah-and-michael'
+    const email = welcomeEmail(sampleWedding(), {
+      amountLabel: '$79',
+      dashboardUrl: dashboard,
+      guestUrl,
+      tutorialUrl,
+    })
+    assert.match(
+      email.text,
+      /New here\? The tutorial walks you through it \(https:\/\/piperpweddingdj\.services\/rsvp\/tutorial\)\./,
+    )
+    assert.match(
+      email.html,
+      /New here\? <a href="https:\/\/piperpweddingdj\.services\/rsvp\/tutorial"[^>]*>The tutorial<\/a> walks you through it\./,
+    )
+    const ordinary = welcomeEmail(sampleWedding(), {
+      amountLabel: '$79',
+      dashboardUrl: dashboard,
+      guestUrl,
+    })
+    assert.doesNotMatch(ordinary.text, /New here\?/)
+    assert.doesNotMatch(ordinary.html, /New here\?/)
+  })
+
   it('attaches the caterer CSV to the deadline summary', () => {
     const wedding = sampleWedding()
     const email = deadlineSummaryEmail(

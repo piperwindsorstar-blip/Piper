@@ -84,6 +84,7 @@ async function welcome(
       amountLabel: amount,
       dashboardUrl,
       guestUrl: publicUrl(rsvpPath(wedding.slug)),
+      tutorialUrl: publicUrl('/rsvp/tutorial'),
     }),
   })
 }
