@@ -32,6 +32,7 @@ import { HOME_BASE } from './home-base.ts'
 import type { PackageOffer } from './packages.ts'
 import {
   djArrivalTime,
+  handshakeFactsChangedByBooking,
   handshakeStateOf,
   isCeremonyPackage,
   isPlanLocked,
@@ -2495,6 +2496,28 @@ export async function updateBooking(patch: BookingPatch): Promise<BookingView> {
     ],
   )
   await saveEmailTwo(current.id, patch.emailTwo)
+  // A new date or venue on the booking itself can move facts on
+  // the handshake card (see lapseHandshakeForBookingEdit); an
+  // edit touching neither runs no check at all. The booking is
+  // already saved at this point, so a lapse that fails to land
+  // is logged, never reported as the edit itself failing.
+  if (
+    next.eventDate !== current.event_date ||
+    next.venueName !== current.venue_name ||
+    next.venueStreet !== current.venue_street ||
+    next.venueTwoStreet !== current.venue_two_street
+  ) {
+    try {
+      await lapseHandshakeForBookingEdit(current, {
+        eventDate: next.eventDate,
+        venueName: next.venueName,
+        venueStreet: next.venueStreet,
+        venueTwoStreet: next.venueTwoStreet,
+      })
+    } catch (error) {
+      console.warn('[handshake] booking-edit lapse not applied:', error)
+    }
+  }
   // A new event year, or a sample made real, takes its next show number.
   if (
     !next.sample &&
@@ -4921,6 +4944,60 @@ export async function clearCouplePlanChangeFlag(
     planChangeFlaggedAt: '',
   }))
   return planning
+}
+
+/**
+ * The booking-edit side of the handshake lapse. Facts on the
+ * card are read off the booking — the date always, the places
+ * while the plan's venue and address answers still read "from
+ * your inquiry" — so a Desk edit to the booking's date or venue
+ * moves the card without any plan save running mergeCoupleSave's
+ * check. The decision is made HERE, from the stored plan parsed
+ * against the booking as it stood before the edit and as it
+ * stands after: the write below re-reads the plan against the
+ * new booking, where those same answers already read as the new
+ * values, so a comparison inside the write could never see the
+ * move. The write itself rides the one planning road and lapses
+ * only the very confirmation this check read — a fresher "Looks
+ * right" the couple tapped in between stands — and, like every
+ * marker write, it does not move planUpdatedAt. No confirmation
+ * standing, or no card fact moved (the plan carries its own
+ * ceremony place, so a venue rename never reaches the card):
+ * nothing is written at all.
+ */
+async function lapseHandshakeForBookingEdit(
+  row: BookingRow & { planning?: string },
+  next: {
+    eventDate: string
+    venueName: string
+    venueStreet: string
+    venueTwoStreet: string
+  },
+): Promise<void> {
+  const beforeSeed = planningSeed(row)
+  const before = parsePlanning(row.planning, beforeSeed).planning
+  if (before.planConfirmedAt === '') return
+  const afterSeed = planningSeed({
+    ...row,
+    event_date: next.eventDate,
+    venue_name: next.venueName,
+    venue_street: next.venueStreet,
+    venue_two_street: next.venueTwoStreet,
+  })
+  const after = parsePlanning(row.planning, afterSeed).planning
+  const changed = handshakeFactsChangedByBooking(
+    before,
+    after,
+    { eventDate: beforeSeed.weddingDate, venueName: beforeSeed.venueName },
+    { eventDate: afterSeed.weddingDate, venueName: afterSeed.venueName },
+  )
+  if (!changed) return
+  const confirmedAt = before.planConfirmedAt
+  await writePlanning(row.slug, {}, (plan) =>
+    plan.planConfirmedAt === confirmedAt
+      ? { ...plan, planConfirmedAt: '', planConfirmStale: true }
+      : plan,
+  )
 }
 
 export async function invoiceBySlug(slugValue: string) {

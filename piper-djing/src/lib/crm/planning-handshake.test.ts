@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   blankPlanning,
+  handshakeFactsChangedByBooking,
   handshakeStateOf,
   mergeCoupleSave,
   planContentChanged,
@@ -262,6 +263,31 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     assert.equal(merged.planConfirmStale, false)
   })
 
+  it('lapses when the ceremony moment is hidden ("Not part of our day")', () => {
+    const existing = confirmedRichPlan()
+    // The processional carries the ceremony time; hiding the
+    // moment takes it out of the derivation, so the time the
+    // couple confirmed is no longer the time on the card.
+    const merged = mergeCoupleSave(
+      existing,
+      withRow(existing, 'bride-processional', { hidden: true }),
+    )
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, true)
+  })
+
+  it('lapses when the ceremony moment is deleted outright', () => {
+    const existing = confirmedRichPlan()
+    const merged = mergeCoupleSave(existing, {
+      ...existing,
+      timeline: existing.timeline.filter(
+        (row) => row.presetKey !== 'bride-processional',
+      ),
+    })
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, true)
+  })
+
   it('a save on a plan nobody confirmed never goes stale', () => {
     const existing = blankPlanning(seed)
     const merged = mergeCoupleSave(existing, {
@@ -270,5 +296,94 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     })
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, false)
+  })
+})
+
+describe('a booking edit against a standing confirmation', () => {
+  // The booking values the store threads, before the edit: the
+  // seed's date (longDate of the booking's date) and venue name.
+  const BEFORE = { eventDate: '2027-06-19', venueName: 'The Barn' }
+
+  it('moves a fact when the booking date changes', () => {
+    const plan = blankPlanning(seed)
+    assert.equal(
+      handshakeFactsChangedByBooking(plan, plan, BEFORE, {
+        eventDate: '2027-06-26',
+        venueName: 'The Barn',
+      }),
+      true,
+    )
+  })
+
+  it('moves a fact when the venue changes and the plan has no place of its own', () => {
+    const plan = {
+      ...blankPlanning(seed),
+      venueName: '',
+      ceremonyAddress: '',
+      receptionAddress: '',
+    }
+    assert.equal(
+      handshakeFactsChangedByBooking(plan, plan, BEFORE, {
+        eventDate: '2027-06-19',
+        venueName: 'The Manor',
+      }),
+      true,
+    )
+  })
+
+  it('moves nothing when the plan carries its own places', () => {
+    const plan = {
+      ...blankPlanning(seed),
+      ceremonyAddress: 'St Mary Church',
+      receptionAddress: 'The Barn Hall',
+    }
+    assert.equal(
+      handshakeFactsChangedByBooking(plan, plan, BEFORE, {
+        eventDate: '2027-06-19',
+        venueName: 'The Manor',
+      }),
+      false,
+    )
+    // The plan's own venue name, baked in from the booking that
+    // was current when the plan was made, also overrides the
+    // booking's: a rename alone never reaches the card.
+    assert.equal(
+      handshakeFactsChangedByBooking(
+        blankPlanning(seed),
+        blankPlanning(seed),
+        BEFORE,
+        { eventDate: '2027-06-19', venueName: 'The Manor' },
+      ),
+      false,
+    )
+  })
+
+  it('moves a fact when an inquiry place re-reads a new venue street', () => {
+    // While the address answers still read "from your inquiry",
+    // the plan is parsed against the booking on every load: the
+    // same stored plan, read against the old street and the new.
+    const read = (street: string) =>
+      blankPlanning({
+        ...seed,
+        ceremonyAddress: street,
+        receptionAddress: street,
+      })
+    assert.equal(
+      handshakeFactsChangedByBooking(
+        read('12 Chapel Lane'),
+        read('99 Other Road'),
+        BEFORE,
+        BEFORE,
+      ),
+      true,
+    )
+  })
+
+  it('moves nothing when the booking values are unchanged', () => {
+    const plan = blankPlanning(seed)
+    assert.equal(
+      handshakeFactsChangedByBooking(plan, plan, BEFORE, BEFORE),
+      false,
+    )
   })
 })

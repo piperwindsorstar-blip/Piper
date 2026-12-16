@@ -11,6 +11,7 @@ import {
   lockCouplePlan,
   saveCouplePlanning,
   saveDeskPlanning,
+  updateBooking,
 } from './store.server.ts'
 
 const liveBook = Boolean(process.env.DATABASE_URL)
@@ -150,5 +151,158 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const flagged = await flagCouplePlanChange(booking.slug)
     assert.equal(flagged.planLocked, true)
     assert.notEqual(flagged.planChangeFlaggedAt, '')
+  })
+
+  // A booking edit is not a plan save: the date and the venue
+  // live on the booking, and the card reads them from there. The
+  // edits below are the Desk's own write (updateBooking, the one
+  // road the Desk, the Bots API and the Desk REST all travel).
+  const editInput = {
+    partnerOne: 'Nora',
+    partnerTwo: 'Ellis',
+    email: 'nora@example.com',
+    phone: '555-0100',
+    eventDate: '2028-08-12',
+    stagDate: null,
+    packageId: 'full',
+    withStag: false,
+    uplights: 0,
+    venueKm: [] as number[],
+    venueName: 'The Hall',
+    venueStreet: '12 Chapel Lane',
+    venueTwoName: '',
+    venueTwoStreet: '',
+    sample: true,
+    notes: '',
+  }
+
+  async function edit(
+    booking: { id: number },
+    overrides: Partial<typeof editInput>,
+  ) {
+    return updateBooking({ ...editInput, id: booking.id, ...overrides })
+  }
+
+  async function planOf(slug: string) {
+    const loaded = await coupleBySlug(slug)
+    assert.ok(loaded)
+    return loaded.planning
+  }
+
+  it('a booking date change lapses a standing confirmation', async () => {
+    const booking = await makeBooking()
+    const confirmed = await confirmCouplePlan(booking.slug)
+    await edit(booking, { eventDate: '2028-08-19' })
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, '')
+    assert.equal(plan.planConfirmStale, true)
+    assert.equal(handshakeStateOf(plan).kind, 'stale')
+    // A lapse is a marker write: the freshness stamp stays where
+    // the confirmation left it (nothing here ever edited content).
+    assert.equal(plan.planUpdatedAt, confirmed.planUpdatedAt)
+  })
+
+  it('a booking venue rename lapses it when the venue feeds the card', async () => {
+    const booking = await makeBooking()
+    // Clear the plan's own address answers and stop them reading
+    // "from your inquiry", so the places on the card fall back to
+    // the venue name — the booking's own value.
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        ceremonyAddress: '',
+        receptionAddress: '',
+        fromInquiry: loaded.planning.fromInquiry.filter(
+          (id) => id !== 'ceremonyAddress' && id !== 'receptionAddress',
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    await confirmCouplePlan(booking.slug)
+    await edit(booking, { venueName: 'The Manor' })
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, '')
+    assert.equal(plan.planConfirmStale, true)
+    assert.equal(handshakeStateOf(plan).kind, 'stale')
+  })
+
+  it('a booking venue street change lapses it while the places read from the booking', async () => {
+    const booking = await makeBooking()
+    await confirmCouplePlan(booking.slug)
+    await edit(booking, { venueStreet: '99 Other Road' })
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, '')
+    assert.equal(plan.planConfirmStale, true)
+  })
+
+  it('a booking venue rename leaves it standing when the plan carries its own places', async () => {
+    const booking = await makeBooking()
+    const confirmed = await confirmCouplePlan(booking.slug)
+    // The plan's places still read from the booking's streets,
+    // which this edit does not touch; the name alone never
+    // reaches the card.
+    await edit(booking, { venueName: 'The Manor' })
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, confirmed.planConfirmedAt)
+    assert.equal(plan.planConfirmStale, false)
+    assert.equal(handshakeStateOf(plan).kind, 'confirmed')
+  })
+
+  it('a booking edit touching neither date nor venue runs no check', async () => {
+    const booking = await makeBooking()
+    const confirmed = await confirmCouplePlan(booking.slug)
+    await edit(booking, { notes: 'A new note', phone: '555-0199' })
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, confirmed.planConfirmedAt)
+    assert.equal(plan.planConfirmStale, false)
+    // No planning write happened at all: the version never moved.
+    assert.equal(plan.planVersion, confirmed.planVersion)
+  })
+
+  it('a booking date change on an unconfirmed plan is a no-op', async () => {
+    const booking = await makeBooking()
+    const view = await edit(booking, { eventDate: '2028-08-19' })
+    assert.equal(view.eventDate, '2028-08-19')
+    const plan = await planOf(booking.slug)
+    assert.equal(plan.planConfirmedAt, '')
+    assert.equal(plan.planConfirmStale, false)
+    assert.equal(handshakeStateOf(plan).kind, 'open')
+  })
+
+  it('hiding the ceremony moment lapses the confirmation, end to end', async () => {
+    const booking = await makeBooking()
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    const timed = await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        timeline: loaded.planning.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, time: '3:00 PM' }
+            : row,
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    const confirmed = await confirmCouplePlan(booking.slug)
+    const saved = await saveCouplePlanning(
+      booking.slug,
+      {
+        ...timed,
+        timeline: timed.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, hidden: true }
+            : row,
+        ),
+      },
+      { baseVersion: confirmed.planVersion },
+    )
+    assert.equal(saved.planConfirmedAt, '')
+    assert.equal(saved.planConfirmStale, true)
+    assert.equal(handshakeStateOf(saved).kind, 'stale')
   })
 })

@@ -854,6 +854,18 @@ export function handshakeFacts(
  * when a plan's own venue name is blank — drops out of the
  * comparison.
  */
+/** Whether two readings of the card's facts differ at all. */
+function factsDiffer(before: HandshakeFacts, after: HandshakeFacts): boolean {
+  return (
+    before.dateLabel !== after.dateLabel ||
+    before.ceremonyTime !== after.ceremonyTime ||
+    before.ceremonyPlace !== after.ceremonyPlace ||
+    before.receptionTime !== after.receptionTime ||
+    before.receptionPlace !== after.receptionPlace ||
+    before.firstDance !== after.firstDance
+  )
+}
+
 export function handshakeFactsChanged(
   a: Planning,
   b: Planning,
@@ -862,15 +874,42 @@ export function handshakeFactsChanged(
     venueName: '',
   },
 ): boolean {
-  const before = handshakeFacts(a, booking.eventDate, booking.venueName)
-  const after = handshakeFacts(b, booking.eventDate, booking.venueName)
-  return (
-    before.dateLabel !== after.dateLabel ||
-    before.ceremonyTime !== after.ceremonyTime ||
-    before.ceremonyPlace !== after.ceremonyPlace ||
-    before.receptionTime !== after.receptionTime ||
-    before.receptionPlace !== after.receptionPlace ||
-    before.firstDance !== after.firstDance
+  return factsDiffer(
+    handshakeFacts(a, booking.eventDate, booking.venueName),
+    handshakeFacts(b, booking.eventDate, booking.venueName),
+  )
+}
+
+/**
+ * Whether a BOOKING edit — the date or venue on the booking
+ * itself changing, no plan save involved — moves any of the
+ * facts the handshake card shows. The card reads two of its
+ * facts off the booking: the date always (it is the booking
+ * argument, never the plan's own copy), and the places while
+ * the plan's venue and address answers still read "from your
+ * inquiry", which re-reads them from the booking every time the
+ * plan is parsed. So a Desk edit to the booking can move the
+ * card out from under a standing confirmation without any plan
+ * save ever running the check above. The store runs this on a
+ * booking write: the stored plan parsed against the old booking
+ * and against the new (the parse is half the comparison — an
+ * inquiry place changes in the reading, not the writing), each
+ * side's facts derived with its own booking values. It lapses
+ * the confirmation when this answers yes, through the same
+ * marker write a plan save uses. An edit whose facts all read
+ * the same (the plan carries its own ceremony place, so a venue
+ * rename never reaches the card) leaves the confirmation
+ * standing.
+ */
+export function handshakeFactsChangedByBooking(
+  before: Planning,
+  after: Planning,
+  beforeBooking: { eventDate: string; venueName: string },
+  afterBooking: { eventDate: string; venueName: string },
+): boolean {
+  return factsDiffer(
+    handshakeFacts(before, beforeBooking.eventDate, beforeBooking.venueName),
+    handshakeFacts(after, afterBooking.eventDate, afterBooking.venueName),
   )
 }
 
