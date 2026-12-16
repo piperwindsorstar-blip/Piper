@@ -1,10 +1,11 @@
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { signOutPortal } from '../../lib/portal/portal.functions.ts'
 import { longDate } from '../../lib/crm/dates.ts'
 import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
+import { portalPhase } from '../../lib/portal/home-phase.ts'
 import {
   overallProgress,
   sectionPercent,
@@ -29,6 +30,32 @@ export function useCloseSheet(): () => void {
   return useContext(SheetClose)
 }
 
+/**
+ * The mobile menu's shared state, owned by PortalChrome: whether the
+ * top panel is open, and the question list ("rail") the current
+ * screen has registered into it. PortalColumns registers its rail
+ * here because the panel itself lives in the chrome — screens that
+ * never render PortalColumns (Payments) still get a working menu,
+ * just without a question list.
+ */
+type MenuRail = { title: string; subtitle: string; node: ReactNode }
+
+type MobileMenuState = {
+  open: boolean
+  setOpen: (value: boolean | ((value: boolean) => boolean)) => void
+  registerRail: (rail: MenuRail | null) => void
+}
+
+const MobileMenuContext = createContext<MobileMenuState>({
+  open: false,
+  setOpen: () => {},
+  registerRail: () => {},
+})
+
+export function useMobileMenu(): MobileMenuState {
+  return useContext(MobileMenuContext)
+}
+
 export function PortalChrome({ children }: { children: ReactNode }) {
   const {
     page,
@@ -44,107 +71,486 @@ export function PortalChrome({ children }: { children: ReactNode }) {
   const progress = overallProgress(planning, page.master, ceremonyOnly)
   const path = useRouterState({ select: (state) => state.location.pathname })
   const current = stepFor(path)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuRail, setMenuRail] = useState<MenuRail | null>(null)
+  // Wedding week stays calm: inside the last seven days the mobile
+  // chrome drops every progress element — no "% planned" in the
+  // header line, no per-section tracks under the tabs — so the
+  // quiet wedding-week home isn't contradicted by its own header.
+  const quiet = portalPhase(page.today, page.eventDate) === 'wedding-week'
+  useEffect(() => {
+    if (!menuOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   if (path.startsWith('/portal/plan')) return <div>{children}</div>
+  const coupleLine = (
+    <>
+      {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''}`}
+      <PlannedFragment percent={progress.percent} quiet={quiet} />
+    </>
+  )
   return (
-    <div className="portal">
-      <header className="hidden border-b border-[var(--border)] px-14 py-6 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-between">
-        <Link to="/portal" aria-label="DJ Piper P">
-          <img src="/brand/dj-piper-p.png" alt="" className="h-10 w-auto" />
-        </Link>
-        <p className="text-sm text-[var(--text-muted)]">
-          {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''} · `}
-          <span className="font-bold text-[var(--pink)]">
-            {`${progress.percent ?? ''}%`}
-          </span>
-          {' planned'}
-          <Link to="/portal/plan" className="ml-4 underline">
-            Our plan
+    <MobileMenuContext.Provider
+      value={{
+        open: menuOpen,
+        setOpen: setMenuOpen,
+        registerRail: setMenuRail,
+      }}
+    >
+      <div className="portal">
+        <header className="hidden border-b border-[var(--border)] px-14 py-6 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-between">
+          <Link to="/portal" aria-label="DJ Piper P">
+            <img src="/brand/dj-piper-p.png" alt="" className="h-10 w-auto" />
           </Link>
-          <Link to="/portal/tutorial" className="ml-4 underline">
-            Tutorial
-          </Link>
-          <Link to="/portal/payments" className="ml-4 underline">
-            Payments
-          </Link>
-          <SignOutButton className="ml-4 underline" />
+          <p className="text-sm text-[var(--text-muted)]">
+            {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''} · `}
+            <span className="font-bold text-[var(--pink)]">
+              {`${progress.percent ?? ''}%`}
+            </span>
+            {' planned'}
+            <Link to="/portal/plan" className="ml-4 underline">
+              Our plan
+            </Link>
+            <Link to="/portal/tutorial" className="ml-4 underline">
+              Tutorial
+            </Link>
+            <Link to="/portal/payments" className="ml-4 underline">
+              Payments
+            </Link>
+            <SignOutButton className="ml-4 underline" />
+            <SaveNote
+              state={saveState}
+              savedLabel={savedLabel}
+              error={saveError}
+              conflict={saveConflict}
+              stuck={saveStuck}
+            />
+          </p>
+        </header>
+        <nav
+          aria-label="Plan sections"
+          className="hidden border-b border-[var(--border)] px-14 py-5 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-between min-[1024px]:gap-6"
+        >
+          <ol className="flex flex-wrap items-center gap-y-3">
+            {STEPS.map((step, index) => {
+              const state = stepState(
+                step.id,
+                current,
+                planning,
+                page.master,
+                ceremonyOnly,
+              )
+              const lineDone =
+                index > 0 &&
+                stepState(
+                  STEPS[index - 1].id,
+                  current,
+                  planning,
+                  page.master,
+                  ceremonyOnly,
+                ) === 'done'
+              return (
+                <li key={step.id} className="flex items-center">
+                  {index > 0 ? (
+                    <span
+                      className={`mx-3 h-0.5 w-8 ${lineDone ? 'bg-[var(--pink)]' : 'bg-[var(--line)]'}`}
+                    />
+                  ) : null}
+                  <Link
+                    to={step.to}
+                    aria-current={state === 'current' ? 'step' : undefined}
+                    className="flex items-center gap-2"
+                  >
+                    <StepMark index={index + 1} state={state} />
+                    <span
+                      className={`text-sm ${state === 'upcoming' ? 'text-[var(--text-muted)]' : 'text-white'}`}
+                    >
+                      {step.label}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+            <li className="flex items-center">
+              <span className="mx-3 h-0.5 w-8 bg-[var(--line)]" />
+              <Link
+                to="/portal/review"
+                aria-current={current === 'review' ? 'step' : undefined}
+                className={`text-sm ${current === 'review' ? 'text-white underline' : 'text-[var(--text-muted)]'}`}
+              >
+                Review & send
+              </Link>
+            </li>
+          </ol>
+          <FillingInAs />
+        </nav>
+        <div className="border-b border-[var(--border)] px-5 pt-5 pb-4 min-[1024px]:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/portal" aria-label="DJ Piper P">
+              <img src="/brand/dj-piper-p.png" alt="" className="h-8 w-auto" />
+            </Link>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((value) => !value)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] px-4 text-sm font-bold ${
+                menuOpen
+                  ? 'border-[var(--pink)] bg-[var(--pink-tint)] text-white'
+                  : 'border-[var(--border-strong)] bg-[var(--surface)]'
+              }`}
+            >
+              {menuOpen ? <CloseIcon /> : <BurgerIcon />}
+              {menuOpen ? 'Close' : 'Menu'}
+            </button>
+          </div>
+          <p className="mt-3 text-sm text-[var(--text-muted)]">{coupleLine}</p>
           <SaveNote
             state={saveState}
             savedLabel={savedLabel}
             error={saveError}
             conflict={saveConflict}
             stuck={saveStuck}
+            className="text-[13px] text-[var(--text-faint)]"
           />
-        </p>
-      </header>
-      <nav
-        aria-label="Plan sections"
-        className="hidden border-b border-[var(--border)] px-14 py-5 min-[1024px]:flex min-[1024px]:items-center min-[1024px]:justify-between min-[1024px]:gap-6"
-      >
-        <ol className="flex flex-wrap items-center gap-y-3">
-          {STEPS.map((step, index) => {
-            const state = stepState(step.id, current, planning, page.master, ceremonyOnly)
-            const lineDone =
-              index > 0 &&
-              stepState(STEPS[index - 1].id, current, planning, page.master, ceremonyOnly) ===
-                'done'
-            return (
-              <li key={step.id} className="flex items-center">
-                {index > 0 ? (
-                  <span
-                    className={`mx-3 h-0.5 w-8 ${lineDone ? 'bg-[var(--pink)]' : 'bg-[var(--line)]'}`}
-                  />
-                ) : null}
+        </div>
+        <MobileTabs current={current} quiet={quiet} />
+        {saveConflict ? (
+          <div
+            role="alert"
+            className="border-b border-[var(--border)] px-6 py-4 min-[1024px]:px-14"
+          >
+            <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 text-sm">
+                This plan was just changed on another phone. Reload to see the
+                latest — anything you&rsquo;ve typed here is still on this
+                screen if you want to copy it first.
+              </p>
+              <button
+                type="button"
+                className="min-h-11 shrink-0 rounded-full bg-[var(--pink)] px-5 text-sm font-bold text-[#0d0d0d]"
+                onClick={reloadForLatest}
+              >
+                Reload to see the latest
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {children}
+        {menuOpen ? (
+          <MobileMenuPanel
+            coupleLine={coupleLine}
+            current={current}
+            rail={menuRail}
+            onClose={() => setMenuOpen(false)}
+          />
+        ) : null}
+      </div>
+    </MobileMenuContext.Provider>
+  )
+}
+
+/** The "% planned" tail of the couple line — dropped entirely in
+ * wedding week, where the portal shows no progress anywhere. */
+function PlannedFragment({
+  percent,
+  quiet,
+}: {
+  percent: number | null
+  quiet: boolean
+}) {
+  if (quiet) return null
+  return (
+    <>
+      {' · '}
+      <span className="font-bold text-[var(--pink)]">{`${percent ?? ''}%`}</span>
+      {' planned'}
+    </>
+  )
+}
+
+/**
+ * The four working sections as a tab row under the mobile header —
+ * the job the old segmented bar did, with the full labels the web
+ * view uses. In wedding week the per-section progress tracks go
+ * away with the rest of the progress chrome; the labels stay.
+ */
+function MobileTabs({ current, quiet }: { current: StepId; quiet: boolean }) {
+  const { page, planning, ceremonyOnly } = usePortal()
+  return (
+    <nav
+      aria-label="Plan sections"
+      className="flex gap-1.5 border-b border-[var(--border)] px-5 pt-3 pb-2.5 min-[1024px]:hidden"
+    >
+      {STEPS.map((step) => {
+        const active = step.id === current
+        return (
+          <Link
+            key={step.id}
+            to={step.to}
+            aria-current={active ? 'step' : undefined}
+            className="block flex-1 py-1"
+          >
+            {quiet ? null : (
+              <span className="block h-1 overflow-hidden rounded-full bg-[var(--line)]">
+                <span
+                  className="block h-full bg-[var(--pink)]"
+                  style={{
+                    width: segmentWidth(
+                      step.id,
+                      current,
+                      planning,
+                      page.master,
+                      ceremonyOnly,
+                    ),
+                  }}
+                />
+              </span>
+            )}
+            <span
+              className={`mt-1 block truncate text-center text-xs ${
+                active ? 'font-bold text-white' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {step.label}
+            </span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** Which menu row is the page on screen — steps by their routes,
+ * plus the pages the step list doesn't cover. */
+function menuCurrentFor(
+  path: string,
+): StepId | 'plan' | 'tutorial' | 'payments' | null {
+  if (path.startsWith('/portal/review')) return 'review'
+  if (path.startsWith('/portal/details')) return 'details'
+  if (path.startsWith('/portal/music')) return 'music'
+  if (path.startsWith('/portal/timeline')) return 'timeline'
+  if (path.startsWith('/portal/plan')) return 'plan'
+  if (path.startsWith('/portal/tutorial')) return 'tutorial'
+  if (path.startsWith('/portal/payments')) return 'payments'
+  if (path === '/portal' || path === '/portal/') return 'overview'
+  return null
+}
+
+/**
+ * The full menu, dropped from the top of the screen — every page
+ * the web view offers, in the web view's order. Below the menu
+ * rows, on screens that have one, sits the screen's question list
+ * (the rail PortalColumns registered): the old bottom sheet's last
+ * job, rehoused here so nothing reachable before disappears.
+ */
+function MobileMenuPanel({
+  coupleLine,
+  current,
+  rail,
+  onClose,
+}: {
+  coupleLine: ReactNode
+  current: StepId
+  rail: MenuRail | null
+  onClose: () => void
+}) {
+  const { page, planning, ceremonyOnly } = usePortal()
+  const path = useRouterState({ select: (state) => state.location.pathname })
+  const here = menuCurrentFor(path)
+  const rowClass = (isHere: boolean) =>
+    `flex min-h-[49px] items-center gap-2.5 border-b border-[var(--border)] px-1 text-[15px] ${
+      isHere ? 'font-bold text-white' : ''
+    }`
+  const chevron = (
+    <span aria-hidden="true" className="ml-auto text-[var(--text-faint)]">
+      ›
+    </span>
+  )
+  const herePill = (
+    <span className="ml-auto rounded-full border border-[var(--pink)] bg-[var(--pink-tint)] px-2.5 py-1 text-[11px] font-bold tracking-[0.1em] text-[var(--pink)] uppercase">
+      You&rsquo;re here
+    </span>
+  )
+  return (
+    <div className="fixed inset-0 z-40 min-[1024px]:hidden">
+      <button
+        type="button"
+        aria-label="Close menu"
+        className="absolute inset-0 h-full w-full bg-black/60"
+        onClick={onClose}
+      />
+      <div className="absolute inset-x-0 top-0 max-h-[88vh] overflow-y-auto rounded-b-[24px] border-b border-[var(--border-strong)] bg-[var(--surface)] px-5 pt-5 pb-5">
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/portal" aria-label="DJ Piper P" onClick={onClose}>
+            <img src="/brand/dj-piper-p.png" alt="" className="h-8 w-auto" />
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-[var(--pink)] bg-[var(--pink-tint)] px-4 text-sm font-bold text-white"
+          >
+            <CloseIcon />
+            Close
+          </button>
+        </div>
+        <p className="mt-3 text-sm text-[var(--text-muted)]">{coupleLine}</p>
+        <nav aria-label="Menu" className="mt-2">
+          <p className="mt-3 text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+            Your plan
+          </p>
+          <ul>
+            {STEPS.map((step, index) => (
+              <li key={step.id}>
                 <Link
                   to={step.to}
-                  aria-current={state === 'current' ? 'step' : undefined}
-                  className="flex items-center gap-2"
+                  onClick={onClose}
+                  aria-current={here === step.id ? 'step' : undefined}
+                  className={rowClass(here === step.id)}
                 >
-                  <StepMark index={index + 1} state={state} />
-                  <span
-                    className={`text-sm ${state === 'upcoming' ? 'text-[var(--text-muted)]' : 'text-white'}`}
-                  >
-                    {step.label}
-                  </span>
+                  <StepMark
+                    index={index + 1}
+                    state={stepState(
+                      step.id,
+                      current,
+                      planning,
+                      page.master,
+                      ceremonyOnly,
+                    )}
+                  />
+                  {step.label}
+                  {here === step.id ? herePill : chevron}
                 </Link>
               </li>
-            )
-          })}
-          <li className="flex items-center">
-            <span className="mx-3 h-0.5 w-8 bg-[var(--line)]" />
-            <Link
-              to="/portal/review"
-              aria-current={current === 'review' ? 'step' : undefined}
-              className={`text-sm ${current === 'review' ? 'text-white underline' : 'text-[var(--text-muted)]'}`}
-            >
-              Review & send
-            </Link>
-          </li>
-        </ol>
-        <FillingInAs />
-      </nav>
-      {saveConflict ? (
-        <div
-          role="alert"
-          className="border-b border-[var(--border)] px-6 py-4 min-[1024px]:px-14"
-        >
-          <div className="mx-auto flex max-w-[820px] flex-wrap items-center gap-3">
-            <p className="min-w-0 flex-1 text-sm">
-              This plan was just changed on another phone. Reload to see
-              the latest — anything you&rsquo;ve typed here is still on
-              this screen if you want to copy it first.
+            ))}
+            <li>
+              <Link
+                to="/portal/review"
+                onClick={onClose}
+                aria-current={here === 'review' ? 'step' : undefined}
+                className={rowClass(here === 'review')}
+              >
+                Review &amp; send
+                {here === 'review' ? herePill : chevron}
+              </Link>
+            </li>
+          </ul>
+          <p className="mt-4 text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+            More
+          </p>
+          <ul>
+            <li>
+              <Link
+                to="/portal/plan"
+                onClick={onClose}
+                aria-current={here === 'plan' ? 'page' : undefined}
+                className={rowClass(here === 'plan')}
+              >
+                Our plan
+                {here === 'plan' ? herePill : chevron}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/portal/tutorial"
+                onClick={onClose}
+                aria-current={here === 'tutorial' ? 'page' : undefined}
+                className={rowClass(here === 'tutorial')}
+              >
+                Tutorial
+                {here === 'tutorial' ? herePill : chevron}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/portal/payments"
+                onClick={onClose}
+                aria-current={here === 'payments' ? 'page' : undefined}
+                className={rowClass(here === 'payments')}
+              >
+                Payments
+                {here === 'payments' ? herePill : chevron}
+              </Link>
+            </li>
+            {page.invoiceSlug ? (
+              <li>
+                <Link
+                  to="/p/$slug"
+                  params={{ slug: page.invoiceSlug }}
+                  onClick={onClose}
+                  className={rowClass(false)}
+                >
+                  Invoice
+                  {chevron}
+                </Link>
+              </li>
+            ) : null}
+            <li>
+              <a
+                href={sayHelloHref()}
+                onClick={onClose}
+                className={rowClass(false)}
+              >
+                Say hello
+                {chevron}
+              </a>
+            </li>
+            <li>
+              <SignOutButton className={rowClass(false)} onDone={onClose} />
+            </li>
+          </ul>
+        </nav>
+        {rail ? (
+          <div className="mt-6 border-t border-[var(--border)] pt-5">
+            <h2 className="portal-display text-2xl">{rail.title}</h2>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+              {rail.subtitle}
             </p>
-            <button
-              type="button"
-              className="min-h-11 shrink-0 rounded-full bg-[var(--pink)] px-5 text-sm font-bold text-[#0d0d0d]"
-              onClick={reloadForLatest}
-            >
-              Reload to see the latest
-            </button>
+            <div className="mt-5">{rail.node}</div>
           </div>
+        ) : null}
+        <div className="mt-6">
+          <FillingInAs />
         </div>
-      ) : null}
-      {children}
+      </div>
     </div>
+  )
+}
+
+function BurgerIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M5 5l14 14M19 5L5 19" />
+    </svg>
   )
 }
 
@@ -154,30 +560,36 @@ function SaveNote({
   error,
   conflict = false,
   stuck = false,
+  className = 'ml-3',
 }: {
   state: 'idle' | 'saving' | 'saved' | 'error'
   savedLabel: string
   error: string
   conflict?: boolean
   stuck?: boolean
+  className?: string
 }) {
-  if (state === 'saving') return <span className="ml-3">Saving…</span>
+  if (state === 'saving') return <span className={className}>Saving…</span>
   if (state === 'error') {
     if (conflict) {
-      return <span className="ml-3">Changed on another phone</span>
+      return <span className={className}>Changed on another phone</span>
     }
     if (stuck) {
       // The saver has given up for now: the edits are NOT saved, and
       // the note must not pretend a retry is already on its way.
-      return <span className="ml-3">{`Not saved. ${error ?? ''}`}</span>
+      return <span className={className}>{`Not saved. ${error ?? ''}`}</span>
     }
     return (
-      <span className="ml-3">{`Couldn't save, retrying. ${error ?? ''}`}</span>
+      <span
+        className={className}
+      >{`Couldn't save, retrying. ${error ?? ''}`}</span>
     )
   }
   if (state === 'saved' && savedLabel) {
     return (
-      <span className="ml-3">{`All changes saved · ${savedLabel ?? ''}`}</span>
+      <span
+        className={className}
+      >{`All changes saved · ${savedLabel ?? ''}`}</span>
     )
   }
   return null
@@ -263,11 +675,15 @@ function stepState(
 ): 'done' | 'current' | 'upcoming' {
   if (current === 'review') {
     if (id === 'overview') return 'done'
-    return sectionPercent(planning, id, master, ceremonyOnly) === 100 ? 'done' : 'upcoming'
+    return sectionPercent(planning, id, master, ceremonyOnly) === 100
+      ? 'done'
+      : 'upcoming'
   }
   if (id === current) return 'current'
   if (id === 'overview') return 'done'
-  return sectionPercent(planning, id, master, ceremonyOnly) === 100 ? 'done' : 'upcoming'
+  return sectionPercent(planning, id, master, ceremonyOnly) === 100
+    ? 'done'
+    : 'upcoming'
 }
 
 export function PortalColumns({
@@ -284,17 +700,35 @@ export function PortalColumns({
    * list beside it only duplicated the day. */
   rail?: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const menu = useMobileMenu()
+  const closeSheet = () => menu.setOpen(false)
+  // On mobile the rail — the screen's question list — lives inside
+  // the chrome's menu panel now, registered here because this is
+  // where it exists. The registered copy carries its own SheetClose
+  // provider: it renders in the panel, outside this component's
+  // tree, and its question links still need to close the menu.
+  useEffect(() => {
+    if (!rail) return
+    menu.registerRail({
+      title: railTitle,
+      subtitle: railSubtitle,
+      node: (
+        <SheetClose.Provider value={closeSheet}>{rail}</SheetClose.Provider>
+      ),
+    })
+    return () => menu.registerRail(null)
+    // Registration is refreshed on every render: the rail's content
+    // (answers, counts) changes as the couple types.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
   return (
-    <SheetClose.Provider value={() => setOpen(false)}>
+    <SheetClose.Provider value={closeSheet}>
       <div
         className={`grid gap-14 px-5 py-8 min-[1024px]:px-14 min-[1024px]:py-11 ${
           rail ? 'min-[1024px]:grid-cols-[minmax(0,1fr)_380px]' : ''
         }`}
       >
-        <div className="min-w-0 max-w-[760px] pb-28 min-[1024px]:pb-0">
-          {children}
-        </div>
+        <div className="min-w-0 max-w-[760px]">{children}</div>
         {rail ? (
           <aside className="sticky top-6 hidden max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-[26px] min-[1024px]:block">
             <h2 className="portal-display text-2xl">{railTitle}</h2>
@@ -305,203 +739,7 @@ export function PortalColumns({
           </aside>
         ) : null}
       </div>
-      {rail ? (
-        <MobileSheet
-          title={railTitle}
-          subtitle={railSubtitle}
-          open={open}
-          setOpen={setOpen}
-        >
-          {rail}
-        </MobileSheet>
-      ) : null}
     </SheetClose.Provider>
-  )
-}
-
-function MobileSheet({
-  title,
-  subtitle,
-  open,
-  setOpen,
-  children,
-}: {
-  title: string
-  subtitle: string
-  open: boolean
-  setOpen: (value: boolean | ((value: boolean) => boolean)) => void
-  children: ReactNode
-}) {
-  const startY = useRef<number | null>(null)
-  const moved = useRef(false)
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [setOpen])
-  return (
-    <div className="fixed inset-x-0 bottom-0 z-30 min-[1024px]:hidden">
-      <div
-        className={`rounded-t-[24px] border border-[var(--border)] bg-[var(--surface)] px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${open ? 'h-[85vh]' : ''}`}
-      >
-        <button
-          type="button"
-          className="flex min-h-14 w-full touch-none items-center justify-between gap-3 text-left"
-          aria-expanded={open}
-          onPointerDown={(event) => {
-            startY.current = event.clientY
-            moved.current = false
-          }}
-          onPointerMove={(event) => {
-            if (startY.current === null) return
-            if (Math.abs(event.clientY - startY.current) > 12)
-              moved.current = true
-          }}
-          onPointerUp={(event) => {
-            if (startY.current === null) return
-            const delta = startY.current - event.clientY
-            startY.current = null
-            if (moved.current && Math.abs(delta) > 24) {
-              setOpen(delta > 0)
-              return
-            }
-            setOpen((value) => !value)
-          }}
-        >
-          <span className="min-w-0">
-            <span className="block truncate text-[15px] font-bold">
-              {title}
-            </span>
-            <span className="block truncate text-[13px] text-[var(--text-muted)]">
-              {subtitle}
-            </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-[13px] font-semibold">
-            {open ? 'Close' : 'All questions'}
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className={open ? 'rotate-180' : ''}
-            >
-              <path d="M6 15l6-6 6 6" />
-            </svg>
-          </span>
-        </button>
-        {open ? (
-          <div className="h-[calc(85vh-4rem)] overflow-y-auto">
-            <SectionJump onNavigate={() => setOpen(false)} />
-            <div className="mb-5">
-              <FillingInAs />
-            </div>
-            <div>{children}</div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-function SectionJump({ onNavigate }: { onNavigate: () => void }) {
-  const { page } = usePortal()
-  const path = useRouterState({ select: (state) => state.location.pathname })
-  const current = stepFor(path)
-  const chipClass = (active: boolean) =>
-    `inline-flex min-h-11 items-center rounded-full border-[1.5px] px-4 text-sm font-bold ${
-      active
-        ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
-        : 'border-[var(--border-strong)]'
-    }`
-  return (
-    <nav aria-label="Jump to a section" className="mb-5">
-      <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
-        Jump to
-      </p>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {STEPS.map((step) => (
-          <li key={step.id}>
-            <Link
-              to={step.to}
-              onClick={onNavigate}
-              aria-current={step.id === current ? 'step' : undefined}
-              className={chipClass(step.id === current)}
-            >
-              {step.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-5 text-[11px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
-        More
-      </p>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        <li>
-          <Link
-            to="/portal/review"
-            onClick={onNavigate}
-            aria-current={current === 'review' ? 'step' : undefined}
-            className={chipClass(current === 'review')}
-          >
-            Review &amp; send
-          </Link>
-        </li>
-        <li>
-          <Link
-            to="/portal/plan"
-            onClick={onNavigate}
-            className={chipClass(false)}
-          >
-            Our plan
-          </Link>
-        </li>
-        <li>
-          <Link
-            to="/portal/tutorial"
-            onClick={onNavigate}
-            className={chipClass(false)}
-          >
-            Tutorial
-          </Link>
-        </li>
-        <li>
-          <Link
-            to="/portal/payments"
-            onClick={onNavigate}
-            className={chipClass(false)}
-          >
-            Payments
-          </Link>
-        </li>
-        {page.invoiceSlug ? (
-          <li>
-            <Link
-              to="/p/$slug"
-              params={{ slug: page.invoiceSlug }}
-              onClick={onNavigate}
-              className={chipClass(false)}
-            >
-              Invoice
-            </Link>
-          </li>
-        ) : null}
-        <li>
-          <a href={sayHelloHref()} className={chipClass(false)}>
-            Say hello
-          </a>
-        </li>
-        <li>
-          <SignOutButton className={chipClass(false)} onDone={onNavigate} />
-        </li>
-      </ul>
-    </nav>
   )
 }
 
@@ -614,7 +852,13 @@ export function MobileQuestionBar({
                 <span
                   className="block h-full bg-[var(--pink)]"
                   style={{
-                    width: segmentWidth(id, current, planning, page.master, ceremonyOnly),
+                    width: segmentWidth(
+                      id,
+                      current,
+                      planning,
+                      page.master,
+                      ceremonyOnly,
+                    ),
                   }}
                 />
               </span>
