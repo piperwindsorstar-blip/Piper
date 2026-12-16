@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { handshakeStateOf } from './planning.ts'
+import { query } from '../db.server.ts'
+import { handshakeFacts, handshakeStateOf } from './planning.ts'
+import type { Planning } from './planning.ts'
 import {
+  HandshakeFactsChangedError,
   clearCouplePlanChangeFlag,
   confirmCouplePlan,
   coupleBySlug,
@@ -251,7 +254,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(handshakeStateOf(plan).kind, 'confirmed')
   })
 
-  it('a booking edit touching neither date nor venue runs no check', async () => {
+  it('a booking edit touching neither date nor venue writes nothing', async () => {
     const booking = await makeBooking()
     const confirmed = await confirmCouplePlan(booking.slug)
     await edit(booking, { notes: 'A new note', phone: '555-0199' })
@@ -304,5 +307,227 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(saved.planConfirmedAt, '')
     assert.equal(saved.planConfirmStale, true)
     assert.equal(handshakeStateOf(saved).kind, 'stale')
+  })
+
+  // --- The bulletproofing: snapshot on confirm, read-time staleness ---
+
+  /** The facts as a couple's card would show them for this booking. */
+  async function shownFacts(slug: string) {
+    const loaded = await coupleBySlug(slug)
+    assert.ok(loaded)
+    return {
+      loaded,
+      facts: handshakeFacts(
+        loaded.planning,
+        loaded.eventDate,
+        loaded.venueName,
+      ),
+    }
+  }
+
+  function stateOf(loaded: {
+    planning: Planning
+    eventDate: string
+    venueName: string
+  }) {
+    return handshakeStateOf(loaded.planning, {
+      eventDate: loaded.eventDate,
+      venueName: loaded.venueName,
+    })
+  }
+
+  /**
+   * A write no store path ever sees: the stored plan (or booking)
+   * changed directly in the book, the way a bypassed or failed
+   * write-time lapse would leave it. Only the read can catch it.
+   */
+  async function rewriteStoredPlan(
+    slug: string,
+    shape: (plan: Planning) => Planning,
+  ) {
+    const loaded = await coupleBySlug(slug)
+    assert.ok(loaded)
+    await query('UPDATE bookings SET planning = $1 WHERE slug = $2', [
+      JSON.stringify(shape(loaded.planning)),
+      slug,
+    ])
+  }
+
+  it('a confirm carrying the shown facts records them as the snapshot', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    const confirmed = await confirmCouplePlan(booking.slug, facts)
+    assert.notEqual(confirmed.planConfirmedAt, '')
+    assert.deepEqual(confirmed.planConfirmedFacts, facts)
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    assert.deepEqual(loaded.planning.planConfirmedFacts, facts)
+    assert.equal(stateOf(loaded).kind, 'confirmed')
+  })
+
+  it('a confirm carrying stale facts is refused and records nothing', async () => {
+    const booking = await makeBooking()
+    const { loaded, facts } = await shownFacts(booking.slug)
+    // The day moves after the card was opened: a ceremony time
+    // appears that the shown facts do not have.
+    await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        timeline: loaded.planning.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, time: '3:00 PM' }
+            : row,
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    const refusal = await confirmCouplePlan(booking.slug, facts).then(
+      () => null,
+      (error: unknown) => error,
+    )
+    assert.ok(refusal instanceof HandshakeFactsChangedError)
+    // The refusal carries the refreshed facts — the ceremony time
+    // the tap never saw — and the stored plan, untouched.
+    assert.notEqual(refusal.facts.ceremonyTime, '')
+    assert.equal(refusal.planning.planConfirmedAt, '')
+    const after = await planOf(booking.slug)
+    assert.equal(after.planConfirmedAt, '')
+    assert.equal(after.planConfirmedFacts, null)
+    assert.equal(after.planConfirmStale, false)
+  })
+
+  it('the read path catches a plan change that bypassed every lapse', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    await confirmCouplePlan(booking.slug, facts)
+    await rewriteStoredPlan(booking.slug, (plan) => ({
+      ...plan,
+      timeline: plan.timeline.map((row) =>
+        row.presetKey === 'bride-processional'
+          ? { ...row, time: '4:00 PM' }
+          : row,
+      ),
+    }))
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    // The stored markers still claim a live confirmation — no
+    // write-time lapse ever ran. The read alone reads stale, on
+    // the couple's surface and in the Desk list alike.
+    assert.notEqual(loaded.planning.planConfirmedAt, '')
+    assert.equal(loaded.planning.planConfirmStale, false)
+    assert.equal(stateOf(loaded).kind, 'stale')
+    const { portals } = await listCouplePortals()
+    assert.equal(
+      portals.find((portal) => portal.slug === booking.slug)?.handshake.kind,
+      'stale',
+    )
+  })
+
+  it('the read path catches a booking change that bypassed the Desk hook', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    await confirmCouplePlan(booking.slug, facts)
+    await query('UPDATE bookings SET event_date = $1 WHERE slug = $2', [
+      '2028-08-19',
+      booking.slug,
+    ])
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    assert.notEqual(loaded.planning.planConfirmedAt, '')
+    assert.equal(stateOf(loaded).kind, 'stale')
+    const { portals } = await listCouplePortals()
+    assert.equal(
+      portals.find((portal) => portal.slug === booking.slug)?.handshake.kind,
+      'stale',
+    )
+  })
+
+  it('a legacy confirmation without a snapshot follows its stored flag', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    await confirmCouplePlan(booking.slug, facts)
+    // Strip the snapshot and move a fact, the shape of a
+    // confirmation recorded before snapshots existed.
+    await rewriteStoredPlan(booking.slug, (plan) => ({
+      ...plan,
+      planConfirmedFacts: null,
+      timeline: plan.timeline.map((row) =>
+        row.presetKey === 'bride-processional'
+          ? { ...row, time: '4:00 PM' }
+          : row,
+      ),
+    }))
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    assert.equal(loaded.planning.planConfirmedFacts, null)
+    assert.equal(stateOf(loaded).kind, 'confirmed')
+    const { portals } = await listCouplePortals()
+    assert.equal(
+      portals.find((portal) => portal.slug === booking.slug)?.handshake.kind,
+      'confirmed',
+    )
+  })
+
+  it('the snapshot survives saves, and a save cannot forge it', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    const confirmed = await confirmCouplePlan(booking.slug, facts)
+    const forged = { ...facts, ceremonyPlace: 'Forged Hall' }
+    const saved = await saveCouplePlanning(
+      booking.slug,
+      { ...confirmed, genres: 'New picks', planConfirmedFacts: forged },
+      { baseVersion: confirmed.planVersion },
+    )
+    assert.deepEqual(saved.planConfirmedFacts, facts)
+    assert.equal(saved.planConfirmedAt, confirmed.planConfirmedAt)
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    assert.equal(stateOf(loaded).kind, 'confirmed')
+  })
+
+  it('re-confirming after a lapse replaces the snapshot', async () => {
+    const booking = await makeBooking()
+    const first = await shownFacts(booking.slug)
+    await confirmCouplePlan(booking.slug, first.facts)
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    const lapsed = await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        timeline: loaded.planning.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, time: '3:00 PM' }
+            : row,
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    assert.equal(lapsed.planConfirmStale, true)
+    assert.equal(lapsed.planConfirmedFacts, null)
+    const second = await shownFacts(booking.slug)
+    assert.notDeepEqual(second.facts, first.facts)
+    const reconfirmed = await confirmCouplePlan(booking.slug, second.facts)
+    assert.deepEqual(reconfirmed.planConfirmedFacts, second.facts)
+    const after = await coupleBySlug(booking.slug)
+    assert.ok(after)
+    assert.equal(stateOf(after).kind, 'confirmed')
+  })
+
+  it('an unrelated booking edit runs the check and leaves a snapshotted confirmation standing', async () => {
+    const booking = await makeBooking()
+    const { facts } = await shownFacts(booking.slug)
+    const confirmed = await confirmCouplePlan(booking.slug, facts)
+    await edit(booking, { notes: 'A new note', phone: '555-0199' })
+    const plan = await planOf(booking.slug)
+    // The comparison ran (every booking update runs it now) and
+    // found nothing moved: no write, snapshot intact.
+    assert.equal(plan.planVersion, confirmed.planVersion)
+    assert.deepEqual(plan.planConfirmedFacts, facts)
+    assert.equal(plan.planConfirmedAt, confirmed.planConfirmedAt)
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    assert.equal(stateOf(loaded).kind, 'confirmed')
   })
 })

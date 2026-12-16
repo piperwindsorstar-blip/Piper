@@ -288,6 +288,20 @@ export type Planning = {
    */
   planConfirmedAt: string
   /**
+   * The facts the standing confirmation covers: the six derived
+   * card facts exactly as the server derived them at the moment
+   * the couple tapped "Looks right" (which only lands when the
+   * facts the couple was shown match that derivation — see
+   * confirmCouplePlan). Server-owned, like the other handshake
+   * fields: a snapshot can only echo it, never set it. Read-time
+   * staleness compares it against the current derivation, so a
+   * confirmation reads stale whenever the facts have moved —
+   * even if a write-time lapse was bypassed or failed. Null while
+   * no snapshot stands: confirmations recorded before snapshots
+   * existed carry none, and their stored stale flag governs.
+   */
+  planConfirmedFacts: HandshakeFacts | null
+  /**
    * The couple confirmed once, then changed the plan: the
    * confirmation lapsed and the handshake card asks them to look
    * again. Cleared by a fresh "Looks right".
@@ -388,6 +402,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     planVersion: 0,
     lastSaveId: '',
     planConfirmedAt: '',
+    planConfirmedFacts: null,
     planConfirmStale: false,
     planChangeFlaggedAt: '',
     planUpdatedAt: '',
@@ -583,6 +598,7 @@ export function planningFromUnknown(
     planVersion: planVersionOf(raw.planVersion),
     lastSaveId: saveIdOf(raw.lastSaveId),
     planConfirmedAt: isoTimeOf(raw.planConfirmedAt),
+    planConfirmedFacts: handshakeFactsFromUnknown(raw.planConfirmedFacts),
     planConfirmStale: raw.planConfirmStale === true,
     planChangeFlaggedAt: isoTimeOf(raw.planChangeFlaggedAt),
     planUpdatedAt: isoTimeOf(raw.planUpdatedAt),
@@ -664,6 +680,38 @@ function isoTimeOf(value: unknown): string {
   return Number.isFinite(Date.parse(next)) ? next : ''
 }
 
+const HANDSHAKE_FACT_KEYS = [
+  'dateLabel',
+  'ceremonyTime',
+  'ceremonyPlace',
+  'receptionTime',
+  'receptionPlace',
+  'firstDance',
+] as const
+
+/**
+ * A set of handshake facts read from untrusted data — a stored
+ * snapshot, or the facts a couple's browser says its card showed.
+ * All six fields must be present as strings (each clipped to a
+ * sane length); anything else is not a fact set at all and reads
+ * as null, so a malformed snapshot falls back to the stored-flag
+ * behaviour instead of comparing against half a set.
+ */
+export function handshakeFactsFromUnknown(
+  value: unknown,
+): HandshakeFacts | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+  const raw = value as Record<string, unknown>
+  const facts: Partial<HandshakeFacts> = {}
+  for (const key of HANDSHAKE_FACT_KEYS) {
+    if (typeof raw[key] !== 'string') return null
+    facts[key] = clip(raw[key], SHORT)
+  }
+  return facts as HandshakeFacts
+}
+
 /** The couple cannot change the DJ's fields or unlock a sent plan. */
 export function mergeCoupleSave(
   existing: Planning,
@@ -689,6 +737,7 @@ export function mergeCoupleSave(
     // ever echo them back, and the buttons that move them write
     // through their own store path.
     planConfirmedAt: existing.planConfirmedAt,
+    planConfirmedFacts: existing.planConfirmedFacts,
     planConfirmStale: existing.planConfirmStale,
     planChangeFlaggedAt: existing.planChangeFlaggedAt,
     planUpdatedAt: existing.planUpdatedAt,
@@ -708,6 +757,7 @@ export function mergeCoupleSave(
     handshakeFactsChanged(existing, merged, booking)
   ) {
     merged.planConfirmedAt = ''
+    merged.planConfirmedFacts = null
     merged.planConfirmStale = true
   }
   return merged
@@ -724,6 +774,7 @@ const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
   'lastSaveId',
   'planUpdatedAt',
   'planConfirmedAt',
+  'planConfirmedFacts',
   'planConfirmStale',
   'planChangeFlaggedAt',
 ])
@@ -855,7 +906,10 @@ export function handshakeFacts(
  * comparison.
  */
 /** Whether two readings of the card's facts differ at all. */
-function factsDiffer(before: HandshakeFacts, after: HandshakeFacts): boolean {
+export function handshakeFactsDiffer(
+  before: HandshakeFacts,
+  after: HandshakeFacts,
+): boolean {
   return (
     before.dateLabel !== after.dateLabel ||
     before.ceremonyTime !== after.ceremonyTime ||
@@ -874,7 +928,7 @@ export function handshakeFactsChanged(
     venueName: '',
   },
 ): boolean {
-  return factsDiffer(
+  return handshakeFactsDiffer(
     handshakeFacts(a, booking.eventDate, booking.venueName),
     handshakeFacts(b, booking.eventDate, booking.venueName),
   )
@@ -907,7 +961,7 @@ export function handshakeFactsChangedByBooking(
   beforeBooking: { eventDate: string; venueName: string },
   afterBooking: { eventDate: string; venueName: string },
 ): boolean {
-  return factsDiffer(
+  return handshakeFactsDiffer(
     handshakeFacts(before, beforeBooking.eventDate, beforeBooking.venueName),
     handshakeFacts(after, afterBooking.eventDate, afterBooking.venueName),
   )
@@ -924,12 +978,37 @@ export type HandshakeState =
  * card and the Desk: a standing flag outranks everything (the
  * couple is waiting on Martin), then a live confirmation, then a
  * lapsed one, then a plan nobody has confirmed yet.
+ *
+ * Staleness is judged HERE, at read time, whenever the caller can
+ * supply the booking: a confirmation carrying a facts snapshot
+ * (every confirmation recorded since snapshots existed) reads
+ * stale the moment the current derivation differs from the
+ * snapshot — whatever any write path did or failed to do. The
+ * write-time lapses (mergeCoupleSave, the booking-edit hook)
+ * still run and keep the stored markers tidy, but no surface
+ * that passes the booking can contradict this reading. A legacy
+ * confirmation with no snapshot falls back to the stored stale
+ * flag, exactly as before snapshots; so does any caller that
+ * cannot supply the booking.
  */
-export function handshakeStateOf(planning: Planning): HandshakeState {
+export function handshakeStateOf(
+  planning: Planning,
+  booking?: { eventDate: string; venueName: string },
+): HandshakeState {
   if (planning.planChangeFlaggedAt !== '') {
     return { kind: 'flagged', at: planning.planChangeFlaggedAt }
   }
   if (planning.planConfirmedAt !== '') {
+    if (planning.planConfirmedFacts && booking) {
+      const current = handshakeFacts(
+        planning,
+        booking.eventDate,
+        booking.venueName,
+      )
+      if (handshakeFactsDiffer(planning.planConfirmedFacts, current)) {
+        return { kind: 'stale' }
+      }
+    }
     return { kind: 'confirmed', at: planning.planConfirmedAt }
   }
   if (planning.planConfirmStale) return { kind: 'stale' }

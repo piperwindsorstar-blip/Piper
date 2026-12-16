@@ -4,6 +4,7 @@ import { emailLetter, emailOwner } from '../crm/mail.server.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
+  HandshakeFactsChangedError,
   PlanConflictError,
   PlanLockedError,
   cardContextBySlug,
@@ -34,7 +35,11 @@ import { portalPhase, rsvpLineFor } from './home-phase.ts'
 import type { PortalRsvpLine } from './home-phase.ts'
 import { cardQuoteForInvoice, startPortalCheckout } from '../crm/stripe.server.ts'
 import { buildPaymentsView } from './payments.ts'
-import { isCeremonyPackage, isPlanLocked } from '../crm/planning.ts'
+import {
+  handshakeFactsFromUnknown,
+  isCeremonyPackage,
+  isPlanLocked,
+} from '../crm/planning.ts'
 import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
 import {
@@ -309,21 +314,40 @@ export const savePortal = createServerFn({ method: 'POST' })
  * the returned plan is the server's own reading, and the client
  * adopts it whole. Allowed on a locked plan: confirming the facts
  * changes none of them.
+ *
+ * The tap carries the facts the card was showing. If a fact moved
+ * between the card opening and the tap, the store refuses and
+ * records nothing; the answer then carries the stored plan and
+ * the refreshed facts, so the card re-renders as it now stands
+ * with a plain note — never a confirmation of facts the couple
+ * did not see. A tap carrying no readable fact set confirms the
+ * old way (the snapshot still lands, from the server's own
+ * derivation).
  */
-export const confirmPortalHandshake = createServerFn({
-  method: 'POST',
-}).handler(async () => {
-  const slug = await coupleSlugFromCookie()
-  if (!slug)
-    return { ok: false as const, error: 'Open the link Piper sent you.' }
-  try {
-    const planning = await confirmCouplePlan(slug)
-    return { ok: true as const, planning }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Could not save.'
-    return { ok: false as const, error: message }
-  }
-})
+export const confirmPortalHandshake = createServerFn({ method: 'POST' })
+  .validator((data: { facts?: unknown }) => data)
+  .handler(async ({ data }) => {
+    const slug = await coupleSlugFromCookie()
+    if (!slug)
+      return { ok: false as const, error: 'Open the link Piper sent you.' }
+    try {
+      const shown = handshakeFactsFromUnknown(data?.facts)
+      const planning = await confirmCouplePlan(slug, shown ?? undefined)
+      return { ok: true as const, planning }
+    } catch (error) {
+      if (error instanceof HandshakeFactsChangedError) {
+        return {
+          ok: false as const,
+          factsChanged: true as const,
+          planning: error.planning,
+          facts: error.facts,
+        }
+      }
+      const message =
+        error instanceof Error ? error.message : 'Could not save.'
+      return { ok: false as const, error: message }
+    }
+  })
 
 /**
  * The handshake's other button: "Something's changed". Flags the

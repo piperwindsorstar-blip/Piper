@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { handshakeStateOf } from '../../lib/crm/planning.ts'
+import type { HandshakeFacts } from '../../lib/crm/planning.ts'
 import {
   handshakeFacts,
   planUpdatedLabel,
@@ -18,10 +19,13 @@ import { usePortal } from './portal-state.tsx'
  * The final-weeks handshake: the day as Martin has it, and one tap
  * to say it is right. The facts are the plan's own — nothing new is
  * asked — and the two buttons write markers on the plan through
- * the server, never answers. Confirming lapses on its own if one
- * of the facts below changes afterwards (mergeCoupleSave), so
- * what this card claims is always about the facts currently
- * stored; edits anywhere else in the plan leave it standing.
+ * the server, never answers. A confirmation covers the facts it
+ * was tapped on: the tap carries them, the server records them as
+ * the confirmation's snapshot only if they still match its own
+ * derivation, and the state read here holds that snapshot against
+ * the facts as they move — so what this card claims is always
+ * about the facts currently stored, and edits anywhere else in
+ * the plan leave it standing.
  */
 export function HandshakeCard() {
   const { page, planning, locked, ceremonyOnly, adoptPlanning } = usePortal()
@@ -29,15 +33,58 @@ export function HandshakeCard() {
   const flag = useServerFn(flagPortalHandshakeChange)
   const [busy, setBusy] = useState<'confirm' | 'flag' | null>(null)
   const [error, setError] = useState('')
-  const state = handshakeStateOf(planning)
-  const facts = handshakeFacts(planning, page.eventDate, page.venueName)
+  // The facts a refused tap sent back: what the day looks like
+  // NOW, from the server's own reading. They lead the card until
+  // the plan moves again (any save bumps its version and the
+  // card derives fresh) — the page's own booking values can lag
+  // a Desk edit until the next load, and the card must not fall
+  // back to showing the stale reading in the meantime.
+  const [fresh, setFresh] = useState<{
+    facts: HandshakeFacts
+    version: number
+  } | null>(null)
+  const state = handshakeStateOf(planning, {
+    eventDate: page.eventDate,
+    venueName: page.venueName,
+  })
+  const derived = handshakeFacts(planning, page.eventDate, page.venueName)
+  const freshShown = fresh !== null && fresh.version === planning.planVersion
+  const facts = freshShown ? fresh.facts : derived
   const updated = planUpdatedLabel(planning)
 
+  function runConfirm() {
+    setBusy('confirm')
+    setError('')
+    void confirm({ data: { facts } }).then((result) => {
+      setBusy(null)
+      if (!result.ok) {
+        if ('factsChanged' in result && result.factsChanged) {
+          // Nothing was recorded: the day moved under the open
+          // card. Adopt the server's plan, show its facts, and
+          // let the couple look again before they tap.
+          adoptPlanning(result.planning)
+          setFresh({
+            facts: result.facts,
+            version: result.planning.planVersion,
+          })
+          return
+        }
+        setError(result.error)
+        return
+      }
+      setFresh(null)
+      adoptPlanning(result.planning)
+    })
+  }
+
   function run(kind: 'confirm' | 'flag') {
+    if (kind === 'confirm') {
+      runConfirm()
+      return
+    }
     setBusy(kind)
     setError('')
-    const call = kind === 'confirm' ? confirm : flag
-    void call({ data: undefined }).then((result) => {
+    void flag({ data: undefined }).then((result) => {
       setBusy(null)
       if (!result.ok) {
         setError(result.error)
@@ -71,6 +118,12 @@ export function HandshakeCard() {
       </dl>
       {updated ? (
         <p className="mt-3 text-sm text-[var(--text-muted)]">{updated}</p>
+      ) : null}
+      {freshShown && state.kind !== 'confirmed' ? (
+        <p className="mt-3 font-bold">
+          Something just changed — here&rsquo;s your day as it stands now.
+          Tap Looks right if it looks right.
+        </p>
       ) : null}
       {state.kind === 'confirmed' ? (
         <p className="mt-3 font-bold">{`Plan confirmed ${stampDateLabel(state.at)}.`}</p>

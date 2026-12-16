@@ -24,7 +24,10 @@ import { usePortal } from './portal-state.tsx'
  */
 export function WeddingWeekHome() {
   const { page, planning } = usePortal()
-  const state = handshakeStateOf(planning)
+  const state = handshakeStateOf(planning, {
+    eventDate: page.eventDate,
+    venueName: page.venueName,
+  })
   return (
     <PortalColumns
       railTitle="Your day"
@@ -79,7 +82,10 @@ function WeddingRail() {
 
 function WeddingWeekLead() {
   const { page, planning, ceremonyOnly } = usePortal()
-  const state = handshakeStateOf(planning)
+  const state = handshakeStateOf(planning, {
+    eventDate: page.eventDate,
+    venueName: page.venueName,
+  })
   const facts = handshakeFacts(planning, page.eventDate, page.venueName)
   const updated = planUpdatedLabel(planning)
   return (

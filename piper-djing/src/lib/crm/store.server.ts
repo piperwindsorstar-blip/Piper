@@ -32,7 +32,9 @@ import { HOME_BASE } from './home-base.ts'
 import type { PackageOffer } from './packages.ts'
 import {
   djArrivalTime,
+  handshakeFacts,
   handshakeFactsChangedByBooking,
+  handshakeFactsDiffer,
   handshakeStateOf,
   isCeremonyPackage,
   isPlanLocked,
@@ -43,7 +45,12 @@ import {
   planContentChanged,
   planningFromUnknown,
 } from './planning.ts'
-import type { PlanAnomaly, Planning, PlanningSeed } from './planning.ts'
+import type {
+  HandshakeFacts,
+  PlanAnomaly,
+  Planning,
+  PlanningSeed,
+} from './planning.ts'
 import { addressKey, travelFromKm } from './travel.ts'
 import type { TravelSource, TravelTier } from './travel.ts'
 import { drivingKm } from './travel.server.ts'
@@ -2496,27 +2503,25 @@ export async function updateBooking(patch: BookingPatch): Promise<BookingView> {
     ],
   )
   await saveEmailTwo(current.id, patch.emailTwo)
-  // A new date or venue on the booking itself can move facts on
-  // the handshake card (see lapseHandshakeForBookingEdit); an
-  // edit touching neither runs no check at all. The booking is
+  // Facts on the handshake card can move with a booking edit
+  // (see lapseHandshakeForBookingEdit). The comparison runs on
+  // EVERY booking update, not behind a list of the fields that
+  // feed the card today: that list would be a second copy of
+  // the derivation, free to drift from it, and the check itself
+  // already writes nothing when no fact moved. The booking is
   // already saved at this point, so a lapse that fails to land
-  // is logged, never reported as the edit itself failing.
-  if (
-    next.eventDate !== current.event_date ||
-    next.venueName !== current.venue_name ||
-    next.venueStreet !== current.venue_street ||
-    next.venueTwoStreet !== current.venue_two_street
-  ) {
-    try {
-      await lapseHandshakeForBookingEdit(current, {
-        eventDate: next.eventDate,
-        venueName: next.venueName,
-        venueStreet: next.venueStreet,
-        venueTwoStreet: next.venueTwoStreet,
-      })
-    } catch (error) {
-      console.warn('[handshake] booking-edit lapse not applied:', error)
-    }
+  // is logged, never reported as the edit itself failing — and
+  // read-time staleness (handshakeStateOf) shows the couple and
+  // the Desk the truth either way.
+  try {
+    await lapseHandshakeForBookingEdit(current, {
+      eventDate: next.eventDate,
+      venueName: next.venueName,
+      venueStreet: next.venueStreet,
+      venueTwoStreet: next.venueTwoStreet,
+    })
+  } catch (error) {
+    console.warn('[handshake] booking-edit lapse not applied:', error)
   }
   // A new event year, or a sample made real, takes its next show number.
   if (
@@ -3967,6 +3972,27 @@ export class PlanLockedError extends Error {
   }
 }
 
+/**
+ * A "Looks right" refused because the facts on the card moved
+ * between the couple opening it and tapping: what they were shown
+ * no longer matches what the server derives now, so confirming
+ * would record agreement with facts they never saw. Nothing is
+ * written. The error carries the stored plan and the current
+ * facts, so the caller can hand the couple the refreshed card
+ * instead of an error message.
+ */
+export class HandshakeFactsChangedError extends Error {
+  readonly code = 'HANDSHAKE_FACTS_CHANGED'
+  readonly planning: Planning
+  readonly facts: HandshakeFacts
+  constructor(planning: Planning, facts: HandshakeFacts) {
+    super('The facts on the card changed before the tap landed.')
+    this.name = 'HandshakeFactsChangedError'
+    this.planning = planning
+    this.facts = facts
+  }
+}
+
 /** The stored planning text exactly as read, for the compare-and-swap. */
 function storedPlanningText(row: { planning?: string }): string {
   return typeof row.planning === 'string' ? row.planning : ''
@@ -4405,7 +4431,13 @@ export async function listCouplePortals() {
       answered: progress.answered,
       total: progress.total,
       locked: isPlanLocked(planning),
-      handshake: handshakeStateOf(planning),
+      // The booking rides along so a confirmation whose facts
+      // have moved reads stale here exactly as it does on the
+      // couple's card — read-time staleness, not the stored flag.
+      handshake: handshakeStateOf(planning, {
+        eventDate: row.event_date,
+        venueName: row.venue_name,
+      }),
     })
   }
   portals.sort(
@@ -4912,13 +4944,42 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
  */
 export async function confirmCouplePlan(
   slugValue: string,
+  shownFacts?: HandshakeFacts,
 ): Promise<Planning> {
-  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
-    ...existing,
-    planConfirmedAt: new Date().toISOString(),
-    planConfirmStale: false,
-    planChangeFlaggedAt: '',
-  }))
+  const { planning } = await writePlanning(
+    slugValue,
+    {},
+    (existing, seed) => {
+      // The facts as the server derives them now, from the stored
+      // plan and the booking on the row — the seed carries the
+      // booking's date (already through longDate) and venue name,
+      // so this is the card's own derivation on the server's own
+      // data. A tap that carries the facts the couple was shown
+      // lands only when the two still agree: if a fact moved
+      // between the card opening and the tap (a save on another
+      // phone, a booking edit in the Desk), the tap is refused
+      // with the refreshed facts and NOTHING is recorded — the
+      // couple confirms what they see, or they don't confirm.
+      const current = handshakeFacts(
+        existing,
+        seed.weddingDate,
+        seed.venueName,
+      )
+      if (shownFacts && handshakeFactsDiffer(shownFacts, current)) {
+        throw new HandshakeFactsChangedError(existing, current)
+      }
+      return {
+        ...existing,
+        planConfirmedAt: new Date().toISOString(),
+        planConfirmStale: false,
+        planChangeFlaggedAt: '',
+        // The snapshot is the server's derivation, never the
+        // client's echo: read-time staleness (handshakeStateOf)
+        // holds this copy against the facts as they move.
+        planConfirmedFacts: current,
+      }
+    },
+  )
   return planning
 }
 
@@ -4930,6 +4991,7 @@ export async function flagCouplePlanChange(
     ...existing,
     planChangeFlaggedAt: new Date().toISOString(),
     planConfirmedAt: '',
+    planConfirmedFacts: null,
     planConfirmStale: false,
   }))
   return planning
@@ -4995,7 +5057,12 @@ async function lapseHandshakeForBookingEdit(
   const confirmedAt = before.planConfirmedAt
   await writePlanning(row.slug, {}, (plan) =>
     plan.planConfirmedAt === confirmedAt
-      ? { ...plan, planConfirmedAt: '', planConfirmStale: true }
+      ? {
+          ...plan,
+          planConfirmedAt: '',
+          planConfirmedFacts: null,
+          planConfirmStale: true,
+        }
       : plan,
   )
 }

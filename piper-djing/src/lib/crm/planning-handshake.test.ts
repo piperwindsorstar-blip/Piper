@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   blankPlanning,
+  handshakeFacts,
   handshakeFactsChangedByBooking,
+  handshakeFactsFromUnknown,
   handshakeStateOf,
   mergeCoupleSave,
   planContentChanged,
@@ -71,6 +73,130 @@ describe('handshake state precedence', () => {
       }),
       { kind: 'flagged', at: '2026-12-11T15:00:00.000Z' },
     )
+  })
+})
+
+describe('the confirmed-facts snapshot on the record', () => {
+  const BOOKING = { eventDate: seed.weddingDate, venueName: seed.venueName }
+
+  it('starts null, survives a round trip, and drops malformed values', () => {
+    assert.equal(blankPlanning(seed).planConfirmedFacts, null)
+    const facts = handshakeFacts(confirmedPlan(), BOOKING.eventDate, BOOKING.venueName)
+    const parsed = planningFromUnknown(
+      JSON.parse(
+        JSON.stringify({ ...confirmedPlan(), planConfirmedFacts: facts }),
+      ),
+      seed,
+    )
+    assert.deepEqual(parsed.planConfirmedFacts, facts)
+    // A snapshot missing a field, or not an object at all, is no
+    // snapshot: the record falls back to the stored-flag reading.
+    const partial = planningFromUnknown(
+      { ...confirmedPlan(), planConfirmedFacts: { dateLabel: 'x' } },
+      seed,
+    )
+    assert.equal(partial.planConfirmedFacts, null)
+    assert.equal(
+      handshakeFactsFromUnknown('not facts'),
+      null,
+    )
+    assert.equal(handshakeFactsFromUnknown(facts)?.firstDance, facts.firstDance)
+  })
+
+  it('is bookkeeping: a snapshot difference alone is not a content change', () => {
+    const plan = confirmedPlan()
+    const facts = handshakeFacts(plan, BOOKING.eventDate, BOOKING.venueName)
+    assert.equal(
+      planContentChanged(plan, { ...plan, planConfirmedFacts: facts }),
+      false,
+    )
+  })
+
+  it('cannot be set by a couple snapshot, and a lapse clears it', () => {
+    const facts = handshakeFacts(confirmedPlan(), BOOKING.eventDate, BOOKING.venueName)
+    const existing: Planning = { ...confirmedPlan(), planConfirmedFacts: facts }
+    const forged: Planning = {
+      ...existing,
+      planConfirmedFacts: { ...facts, ceremonyPlace: 'Forged Hall' },
+    }
+    const merged = mergeCoupleSave(existing, forged)
+    assert.deepEqual(merged.planConfirmedFacts, facts)
+    const lapsed = mergeCoupleSave(existing, {
+      ...existing,
+      ceremonyAddress: 'A different church',
+    })
+    assert.equal(lapsed.planConfirmedAt, '')
+    assert.equal(lapsed.planConfirmedFacts, null)
+    assert.equal(lapsed.planConfirmStale, true)
+  })
+})
+
+describe('read-time staleness: the snapshot against the current facts', () => {
+  const BOOKING = { eventDate: seed.weddingDate, venueName: seed.venueName }
+
+  function snapshottedPlan(): Planning {
+    const plan = confirmedPlan()
+    return {
+      ...plan,
+      planConfirmedFacts: handshakeFacts(
+        plan,
+        BOOKING.eventDate,
+        BOOKING.venueName,
+      ),
+    }
+  }
+
+  it('reads confirmed while the facts still match the snapshot', () => {
+    assert.deepEqual(handshakeStateOf(snapshottedPlan(), BOOKING), {
+      kind: 'confirmed',
+      at: CONFIRMED_AT,
+    })
+  })
+
+  it('reads stale the moment a fact moves — no lapse write involved', () => {
+    const moved = { ...snapshottedPlan(), ceremonyAddress: 'Elsewhere' }
+    // The stored markers still claim a live confirmation; the
+    // read is what catches the move.
+    assert.equal(moved.planConfirmedAt, CONFIRMED_AT)
+    assert.equal(moved.planConfirmStale, false)
+    assert.deepEqual(handshakeStateOf(moved, BOOKING), { kind: 'stale' })
+  })
+
+  it('falls back to the stored reading when no booking is supplied', () => {
+    const moved = { ...snapshottedPlan(), ceremonyAddress: 'Elsewhere' }
+    assert.deepEqual(handshakeStateOf(moved), {
+      kind: 'confirmed',
+      at: CONFIRMED_AT,
+    })
+  })
+
+  it('a legacy confirmation without a snapshot follows its stored flag', () => {
+    // Facts moved, no snapshot: the stored flag says standing,
+    // so it stands — the pre-snapshot behaviour, kept.
+    const legacy = { ...confirmedPlan(), ceremonyAddress: 'Elsewhere' }
+    assert.equal(legacy.planConfirmedFacts, null)
+    assert.deepEqual(handshakeStateOf(legacy, BOOKING), {
+      kind: 'confirmed',
+      at: CONFIRMED_AT,
+    })
+    // And the other way: no confirmation, stale flag set.
+    assert.deepEqual(
+      handshakeStateOf(
+        { ...blankPlanning(seed), planConfirmStale: true },
+        BOOKING,
+      ),
+      { kind: 'stale' },
+    )
+  })
+
+  it('a snapshot without a standing confirmation is inert', () => {
+    const plan = snapshottedPlan()
+    const unconfirmed: Planning = {
+      ...plan,
+      planConfirmedAt: '',
+      ceremonyAddress: 'Elsewhere',
+    }
+    assert.deepEqual(handshakeStateOf(unconfirmed, BOOKING), { kind: 'open' })
   })
 })
 
