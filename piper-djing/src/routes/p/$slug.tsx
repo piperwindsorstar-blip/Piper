@@ -232,10 +232,11 @@ function InvoicePage() {
 
 /** What paying by card adds, in the invoice's own rules. */
 function cardTerms(quote: CardQuote): string {
-  const fee = quote.rules.feePercent
-  const hst = quote.rules.hst ? ` and ${HST_RATE_PERCENT}% HST on the amount past the deposit` : ''
-  if (!(fee > 0) && !hst) return ''
-  return `Card adds a ${fee}% card fee${hst}.`
+  const adds: string[] = []
+  if (quote.rules.feePercent > 0) adds.push(`a ${quote.rules.feePercent}% card fee`)
+  if (quote.rules.hst) adds.push(`${HST_RATE_PERCENT}% HST on the amount past the deposit`)
+  if (adds.length === 0) return ''
+  return `Card adds ${adds.join(' and ')}.`
 }
 
 function PayByCard({ slug, quote }: { slug: string; quote: CardQuote }) {

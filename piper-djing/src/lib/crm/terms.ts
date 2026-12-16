@@ -32,6 +32,10 @@ const SECOND_VENUE_PARAGRAPH =
   'If the ceremony is at a separate venue from the reception, a flat $75 second-venue fee applies. Two venues is the maximum; a third venue is not offered.'
 
 const PAYMENT_PARAGRAPH =
+  'You can pay by e-transfer to PiperPWeddingDJ@gmail.com, by cash, or by card. Card payments carry no extra fee.'
+
+/** The payment wording while card payments carried a 3% card fee (to Dec 2026). */
+const FEE_PAYMENT_PARAGRAPH =
   'You can pay by e-transfer to PiperPWeddingDJ@gmail.com, by cash, or by card. Card payments carry a 3% card fee on the amount paid by card. E-transfer and cash carry no fee.'
 
 /** The payment wording while invoice card payments carried HST (to Nov 2026). */
@@ -118,6 +122,7 @@ export function reviseTerms(body: string): string {
   // (one start inserted the new paragraph beside the old) keeps one copy.
   next = next.split(PREVIOUS_PAYMENT_PARAGRAPH).join(PAYMENT_PARAGRAPH)
   next = next.split(HST_PAYMENT_PARAGRAPH).join(PAYMENT_PARAGRAPH)
+  next = next.split(FEE_PAYMENT_PARAGRAPH).join(PAYMENT_PARAGRAPH)
   next = keepFirst(next, PAYMENT_PARAGRAPH)
   next = keepFirst(next, AGREEMENT_PARAGRAPH)
   if (next.includes(PREVIOUS_DEPOSIT) || next.includes(PREVIOUS_TRAVEL)) {

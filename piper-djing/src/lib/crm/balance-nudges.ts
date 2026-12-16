@@ -82,8 +82,8 @@ export function balanceLetter(input: {
       : `Your ${what} is about a month away. Your remaining balance is ${amount}, due before ${when}.`
   const ways = input.card
     ? input.cardHst
-      ? `You can pay by e-transfer to ${PUBLIC_EMAIL} or by cash, with no HST, or by card on your invoice page (card adds 13% HST and a 3% card fee on the amount paid by card).`
-      : `You can pay by e-transfer to ${PUBLIC_EMAIL} or by cash, or by card on your invoice page (card adds a 3% card fee on the amount paid by card).`
+      ? `You can pay by e-transfer to ${PUBLIC_EMAIL} or by cash, with no HST, or by card on your invoice page (card adds 13% HST on the amount paid by card, and no card fee).`
+      : `You can pay by e-transfer to ${PUBLIC_EMAIL} or by cash, or by card on your invoice page, with no extra fee.`
     : `You can pay by e-transfer to ${PUBLIC_EMAIL} or by cash.`
   const lines = [
     `Hello ${[input.partnerOne, input.nonWedding ? '' : input.partnerTwo].map((name) => name.trim()).filter(Boolean).join(' and ')},`,

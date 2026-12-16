@@ -133,17 +133,17 @@ async function signedEvent(input: {
 }
 
 describe('Stripe webhook', () => {
-  it('HST off: a card deposit records the 3% fee on top and books the date', async () => {
+  it('HST off: a card deposit records no fee and books the date', async () => {
     const invoice: InvoiceState = { status: 'sent', totalCents: 165000, depositCents: 50000, receivedCents: 0 }
     const { book, deps } = fakeBook(openBooking(), invoice)
     await processStripeWebhook(
-      await signedEvent({ sessionId: 'cs_fee', invoice, booking: book.booking, rules: { hst: false, feePercent: 3 } }),
+      await signedEvent({ sessionId: 'cs_fee', invoice, booking: book.booking, rules: { hst: false, feePercent: 0 } }),
       deps,
     )
     assert.equal(book.booking.status, 'booked')
     assert.equal(book.payments[0]?.cents, 50000)
     assert.equal(book.payments[0]?.hstCents, 0)
-    assert.deepEqual(book.fees, [1500])
+    assert.deepEqual(book.fees, [0])
     assert.equal(book.invoice.receivedCents, 50000)
     assert.equal(book.finished.get('cs_fee'), 'recorded')
   })

@@ -1025,7 +1025,7 @@ await step('/rsvp prices', async () => {
   const text = (await pub.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ')
   expect(/Free With a DJ Piper P booking/i.test(text), 'Free price missing')
   expect(/\$40 On its own/i.test(text), '$40 price missing')
-  expect(/Paying by card adds a 3% card fee\./.test(text) && !/13% HST/.test(text), 'Card fee note missing')
+  expect(/Paying by card adds no fee\./.test(text) && !/13% HST/.test(text), 'No-fee note missing')
 })
 
 await step('/rsvp price boxes are tappable and jump to the form', async () => {

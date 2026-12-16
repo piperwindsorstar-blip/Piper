@@ -233,7 +233,7 @@ function GuestListRescue() {
                 <strong className="text-[#1a1816]">$99</strong>.
               </div>
               <p className="mt-3 text-sm text-[#6f6a64]">
-                Prices in CAD. Paying by card adds a 3% card fee.
+                Prices in CAD. Paying by card adds no fee.
               </p>
             </section>
 

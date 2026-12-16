@@ -20,6 +20,9 @@ const PAYMENT =
 const FEE_PAYMENT =
   'You can pay by e-transfer to PiperPWeddingDJ@gmail.com, by cash, or by card. Card payments carry a 3% card fee on the amount paid by card. E-transfer and cash carry no fee.'
 
+const NO_FEE_PAYMENT =
+  'You can pay by e-transfer to PiperPWeddingDJ@gmail.com, by cash, or by card. Card payments carry no extra fee.'
+
 const AGREEMENT =
   '4.5 Sending the deposit, or paying Ceremony only in full, is agreement to these terms. A signature is extra proof of that agreement. A signature by itself does not hold and does not book a date.'
 
@@ -125,7 +128,7 @@ describe('terms', () => {
     const beforeChange = TERMS_BODY.replace(NEW, OLD)
     assert.equal(reviseTerms(beforeChange), TERMS_BODY)
     // What the live book held after one start: the old paragraph, then both again.
-    const doubled = PREVIOUS_NUMBERED.replace(FEE_PAYMENT, `${OLD}\n\n${AGREEMENT}\n\n${NEW}`)
+    const doubled = PREVIOUS_NUMBERED.replace(NO_FEE_PAYMENT, `${OLD}\n\n${AGREEMENT}\n\n${NEW}`)
     assert.equal(doubled.split('4.5 ').length - 1, 2)
     assert.equal(reviseTerms(doubled), TERMS_BODY)
     assert.equal(reviseTerms(TERMS_BODY), TERMS_BODY)
@@ -145,10 +148,20 @@ describe('non-wedding deposit sentence', () => {
 })
 
 describe('card fee wording', () => {
-  it('the HST payment sentence becomes the 3% card fee, once', () => {
-    assert.ok(TERMS_BODY.includes(FEE_PAYMENT))
+  it('the current terms state no extra fee on card payments', () => {
+    assert.ok(TERMS_BODY.includes(NO_FEE_PAYMENT))
+    assert.ok(!TERMS_BODY.includes('3% card fee'))
     assert.ok(!TERMS_BODY.includes('HST'))
-    const older = TERMS_BODY.replace(FEE_PAYMENT, PAYMENT)
+  })
+
+  it('the 3% card fee sentence becomes the no-fee sentence, once', () => {
+    const older = TERMS_BODY.replace(NO_FEE_PAYMENT, FEE_PAYMENT)
+    assert.equal(reviseTerms(older), TERMS_BODY)
+    assert.equal(reviseTerms(older).split(NO_FEE_PAYMENT).length, 2)
+  })
+
+  it('the HST payment sentence becomes the no-fee sentence, once', () => {
+    const older = TERMS_BODY.replace(NO_FEE_PAYMENT, PAYMENT)
     assert.equal(reviseTerms(older), TERMS_BODY)
   })
 })

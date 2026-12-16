@@ -43,7 +43,7 @@ export type PortalPaymentsFlags = {
   /** The card quote for what is due now, or null when card is off. */
   cardDueCents: number | null
   cardDueLabel: string
-  /** What the card is actually charged: due + card HST + card fee. */
+  /** What the card is actually charged: the amount due plus any card HST. No card fee. */
   cardChargeCents: number | null
   cardHstCents: number
   cardFeeCents: number

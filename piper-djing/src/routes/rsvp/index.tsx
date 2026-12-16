@@ -221,7 +221,7 @@ function RsvpProduct() {
                 )}
               </div>
               <p className="mt-3 text-sm text-[#6f6a64]">
-                Prices in CAD. Paying by card adds a 3% card fee.
+                Prices in CAD. Paying by card adds no fee.
               </p>
             </section>
           </div>
@@ -447,10 +447,12 @@ function BuyForm() {
             <dt className="text-[var(--text-muted)]">{price.label}</dt>
             <dd className="tabular-nums">{cad(price.baseCents)}</dd>
           </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-[var(--text-muted)]">{rsvpHstLabel(price.baseCents)}</dt>
-            <dd className="tabular-nums">{cad(price.hstCents)}</dd>
-          </div>
+          {price.hstCents > 0 ? (
+            <div className="flex justify-between gap-3">
+              <dt className="text-[var(--text-muted)]">{rsvpHstLabel(price.baseCents)}</dt>
+              <dd className="tabular-nums">{cad(price.hstCents)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between gap-3 border-t border-[var(--border)] pt-2 font-semibold">
             <dt>Total (CAD)</dt>
             <dd className="tabular-nums">{cad(price.chargeCents)}</dd>

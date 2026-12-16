@@ -80,7 +80,7 @@ describe('friendly automated line', () => {
         'This is a friendly automated email.',
         '',
         'Your remaining balance of $500.00 is due by 27 November 2026.',
-        'You can pay by e-transfer to PiperPWeddingDJ@gmail.com or by cash, or by card on your invoice page (card adds a 3% card fee on the amount paid by card).',
+        'You can pay by e-transfer to PiperPWeddingDJ@gmail.com or by cash, or by card on your invoice page, with no extra fee.',
         '',
         'Your invoice: https://piperpweddingdj.services/p/2KUVJ7XPwBHI',
         '',

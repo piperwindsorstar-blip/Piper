@@ -5,9 +5,10 @@ import type { PriceKind } from './model.ts'
 /**
  * Buying an RSVP page by card. Pure rules, so the page, the checkout and the
  * webhook agree: free for a couple whose Piper booking has its deposit in,
- * $79 for anyone else, plus a 3% card fee on the card payment. The price is
- * only ever worked out on the server. The card fee rides in `hstCents`, the
- * name the stored purchases and Stripe metadata already use.
+ * $79 for anyone else, and no card fee on top (dropped Dec 15, 2026).
+ * The price is only ever worked out on the server. Any on-top amount
+ * rides in `hstCents`, the name the stored purchases and Stripe metadata
+ * already use; it is always 0 now.
  */
 
 export type RsvpPurchase = {
@@ -23,7 +24,7 @@ export type RsvpQuote = {
   kind: PriceKind
   label: string
   baseCents: number
-  /** The card fee (3%), on top of the price. */
+  /** On top of the price: always 0, there is no card fee. */
   hstCents: number
   chargeCents: number
 }
@@ -127,9 +128,10 @@ export function rsvpHstLabel(baseCents: number): string {
   return `Card fee ${CARD_FEE_PERCENT}% on this card payment of ${dollars(baseCents)}`
 }
 
-/** "$79.00 + $2.37 card fee = $81.37" for receipts. */
+/** "$79.00" for receipts; a purchase made while a card fee existed keeps its breakdown. */
 export function paidLabel(quote: { baseCents: number; hstCents: number }): string {
   if (quote.baseCents + quote.hstCents === 0) return 'Free with your Piper booking'
+  if (quote.hstCents <= 0) return dollars(quote.baseCents)
   return `${dollars(quote.baseCents)} + ${dollars(quote.hstCents)} card fee = ${dollars(quote.baseCents + quote.hstCents)}`
 }
 

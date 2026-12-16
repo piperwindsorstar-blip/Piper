@@ -8,15 +8,17 @@
  * money and never lowers the remaining balance. E-transfer and cash never
  * carry HST.
  *
- * HST can be switched off for invoices in Desk → Settings. The card fee (3%)
- * is on every card payment, the deposit included; it is also on top and
- * never lowers the balance.
+ * HST can be switched off for invoices in Desk → Settings. There is no
+ * card fee: Martin dropped it on Dec 15, 2026 and absorbs Stripe's cost,
+ * so the card is charged the amount due (plus any card HST) and nothing
+ * more. The fee fields stay in the shapes because payments recorded
+ * before the drop carry one, and receipts still show it for those.
  */
 
 export const HST_RATE_PERCENT = 13
 
-/** The card processing fee on invoice payments by card. */
-export const CARD_FEE_PERCENT = 3
+/** The card processing fee on invoice payments by card: none, since Dec 15, 2026. */
+export const CARD_FEE_PERCENT = 0
 
 /** Whether invoice card payments carry HST, and the card fee percent. */
 export type CardRules = { hst: boolean; feePercent: number }
@@ -37,7 +39,7 @@ export type CardQuote = {
   baseCents: number
   /** Card HST: 13% of baseCents, or 0 for a deposit or with HST off. */
   hstCents: number
-  /** The card fee: CARD_FEE_PERCENT of baseCents. */
+  /** The card fee on top: always 0 now (CARD_FEE_PERCENT is 0). */
   feeCents: number
   /** What the card is charged: base + HST + fee. */
   chargeCents: number
