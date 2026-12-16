@@ -553,6 +553,7 @@ function householdPayload(
   wedding: RsvpWedding,
   token: string,
   day: ReturnType<typeof guestMoments> = [],
+  registryUrl = '',
 ) {
   const party = partyByToken(wedding, token)
   if (!party) return null
@@ -578,6 +579,11 @@ function householdPayload(
     // includes guest photos, a standalone RSVP does not.
     guestPhotos: guestPhotosIncluded(wedding),
     photoAlbumUrl: photoAlbumHref(wedding),
+    // The couple's gift registry link, from their portal plan via the
+    // matched booking — the opened invitation is where guests in every
+    // access mode end up, so the link rides this payload too ('' and
+    // no card until they paste a valid one).
+    registryUrl,
     party: {
       name: party.name,
       email: party.email,
@@ -637,6 +643,7 @@ export const getHousehold = createServerFn({ method: 'GET' })
       wedding,
       data.token,
       guestMoments(await readTimeline(wedding.slug), wedding.venue),
+      await coupleRegistryUrl(wedding),
     )
   })
 

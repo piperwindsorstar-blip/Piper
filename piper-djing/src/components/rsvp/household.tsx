@@ -22,7 +22,11 @@ import {
   rsvpGhost,
 } from './shell.tsx'
 import { TheDay } from './timeline.tsx'
-import { EnvelopeInvitation, InviteActions } from './invitation.tsx'
+import {
+  EnvelopeInvitation,
+  InviteActions,
+  RegistryCard,
+} from './invitation.tsx'
 
 export type HouseholdData = NonNullable<
   Awaited<ReturnType<typeof getHousehold>>
@@ -193,6 +197,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         rememberAs={`${data.slug}:${data.party.token}`}
       >
         <InviteActions view={data.invite} />
+        <RegistryCard couple={data.couple} url={data.registryUrl} />
         <div id="reply" className="mt-10 scroll-mt-6">
           <Steps step={2} total={2} />
           <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">

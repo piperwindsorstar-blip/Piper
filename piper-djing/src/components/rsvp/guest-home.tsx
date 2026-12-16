@@ -18,7 +18,11 @@ import {
   rsvpGhost,
 } from './shell.tsx'
 import { TheDay } from './timeline.tsx'
-import { EnvelopeInvitation, InviteActions } from './invitation.tsx'
+import {
+  EnvelopeInvitation,
+  InviteActions,
+  RegistryCard,
+} from './invitation.tsx'
 
 export type HomeData = Awaited<ReturnType<typeof getRsvpHome>>
 type ShownHome = Exclude<HomeData, { entry: 'missing' } | { entry: 'unpaid' }>
@@ -187,6 +191,7 @@ function CodeGate({
           Open invitation →
         </button>
       </form>
+      <RegistryCard couple={home.couple} url={home.registryUrl} />
       {home.showContact && home.contactPhone ? (
         <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
           {`Trouble getting in? Text ${home.contactName ?? ''} at ${home.contactPhone ?? ''}`}
@@ -238,22 +243,7 @@ function WeddingHome({ data }: { data: ShownHome }) {
             Find my invitation
           </Link>
         </section>
-        {data.registryUrl ? (
-          <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <p className="font-semibold">Gift registry</p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {`${data.couple} are registered here.`}
-            </p>
-            <a
-              href={data.registryUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={`${rsvpButton} mt-4`}
-            >
-              Gift registry
-            </a>
-          </section>
-        ) : null}
+        <RegistryCard couple={data.couple} url={data.registryUrl} />
         {data.day.length > 0 ? (
           <TheDay moments={data.day} />
         ) : data.schedule.length === 0 ? null : (

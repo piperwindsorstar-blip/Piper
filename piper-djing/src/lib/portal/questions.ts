@@ -27,6 +27,13 @@ export type Question = {
   type: QuestionType
   label: string
   helper?: string
+  /**
+   * A url question whose link is a music link: its input carries the
+   * platform note ("Paste a Spotify, YouTube… link") under the field.
+   * Url questions without it (the gift registry) show only their own
+   * helper — the note would name the wrong thing entirely.
+   */
+  musicLink?: boolean
   rail: string
   options?: ChoiceOption[]
   chips?: string[]

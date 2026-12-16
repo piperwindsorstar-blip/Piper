@@ -82,7 +82,9 @@ function Line({
           }}
         />
       </label>
-      {question.type === 'url' ? <Platform value={value} /> : null}
+      {question.type === 'url' && question.musicLink ? (
+        <Platform value={value} />
+      ) : null}
       <FromInquiry id={question.id} />
     </div>
   )

@@ -4,7 +4,7 @@ import { placedLines } from '../../lib/rsvp/invite-words.ts'
 import type { TextBox } from '../../lib/rsvp/invite-words.ts'
 import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { InviteView } from '../../lib/rsvp/invite.ts'
-import { rsvpButtonFit, rsvpGhostFit } from './shell.tsx'
+import { rsvpButton, rsvpButtonFit, rsvpGhostFit } from './shell.tsx'
 import { skinFor } from '../../lib/rsvp/templates.ts'
 import type { RsvpLook, RsvpTemplateId } from '../../lib/rsvp/templates.ts'
 
@@ -836,6 +836,39 @@ export function InviteActions({
         </a>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * The couple's gift registry link as a card: shown wherever a guest
+ * lands — the wedding home, the invite-code gate, the opened
+ * invitation — whenever the couple has pasted a valid link. The
+ * loaders pass '' for no link (or one that is not a web address), and
+ * the card then renders nothing.
+ */
+export function RegistryCard({
+  couple,
+  url,
+}: {
+  couple: string
+  url: string
+}) {
+  if (!url) return null
+  return (
+    <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <p className="font-semibold">Gift registry</p>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        {`${couple} are registered here.`}
+      </p>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className={`${rsvpButton} mt-4`}
+      >
+        Gift registry
+      </a>
+    </section>
   )
 }
 
