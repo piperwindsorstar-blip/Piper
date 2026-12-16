@@ -2088,6 +2088,7 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [showContact, setShow] = useState(data.wedding.showContact)
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
   const [photoAlbumUrl, setAlbumUrl] = useState(data.wedding.photoAlbumUrl)
+  const [registryUrl, setRegistryUrl] = useState(data.wedding.registryUrl)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save({ data: payload })
@@ -2116,10 +2117,11 @@ export function Settings({ data }: { data: ReadyManage }) {
       showContact,
       contactPhone,
       photoAlbumUrl,
+      registryUrl,
     })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessMode, inviteCode, showContact, contactPhone, photoAlbumUrl])
+  }, [accessMode, inviteCode, showContact, contactPhone, photoAlbumUrl, registryUrl])
   useEffect(() => () => autosave.flush(), [autosave.flush])
   return (
     <form
@@ -2247,6 +2249,20 @@ export function Settings({ data }: { data: ReadyManage }) {
           </span>
         </label>
       ) : null}
+      <label className="text-sm" htmlFor="gift-registry">
+        Gift registry
+        <input
+          id="gift-registry"
+          className={`${rsvpField} mt-1`}
+          type="url"
+          placeholder="https://…"
+          value={registryUrl}
+          onChange={(event) => setRegistryUrl(event.target.value)}
+        />
+        <span className="mt-1 block text-[var(--text-muted)]">
+          Paste the link and guests will find it on your RSVP page.
+        </span>
+      </label>
       <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
         Changes save on their own.
         <SaveStatus phase={autosave.phase} error={autosave.error} />

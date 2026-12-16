@@ -716,6 +716,34 @@ describe('rsvp registry link', () => {
     assert.equal(registryHref('https://example.com/a b'), '')
   })
 
+  it('the wedding record carries its own registry link (RSVP Manage)', () => {
+    // The registry moved from the planning portal to the wedding's
+    // own record (Dec 16, 2026): blank until the couple pastes one,
+    // and a stored record round-trips through parseWedding — the
+    // Manage settings save path spreads the form payload through it.
+    const wedding = sampleWedding()
+    assert.equal(wedding.registryUrl, '')
+    const saved = parseWedding(
+      {
+        ...wedding,
+        registryUrl: 'https://www.zola.com/registry/sarahandmichael',
+      },
+      wedding.slug,
+    )
+    assert.equal(
+      saved?.registryUrl,
+      'https://www.zola.com/registry/sarahandmichael',
+    )
+    // A record stored before the field existed reads it as blank.
+    const legacy = { ...wedding } as Record<string, unknown>
+    delete legacy.registryUrl
+    assert.equal(parseWedding(legacy, wedding.slug)?.registryUrl, '')
+    // Clearing the field in Manage stores blank again — the guest
+    // page then falls back to any portal-plan link, or shows none.
+    const cleared = parseWedding({ ...wedding, registryUrl: '' }, wedding.slug)
+    assert.equal(cleared?.registryUrl, '')
+  })
+
   it('matches a wedding to its booking by folded names and date', () => {
     const wedding = sampleWedding()
     const plan = (slug: string, sample = false) => ({

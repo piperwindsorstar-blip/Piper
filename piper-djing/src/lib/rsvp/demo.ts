@@ -28,6 +28,7 @@ const SAMPLE: RsvpWedding = {
   envelope: true,
   bookingSlug: '',
   photoAlbumUrl: '',
+  registryUrl: '',
   replyEmail: 'sarah.m@example.com',
   sample: true,
   notes: [

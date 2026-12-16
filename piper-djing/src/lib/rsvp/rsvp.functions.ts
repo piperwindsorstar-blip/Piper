@@ -455,9 +455,10 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
       // it in, the printed QR code otherwise.
       guestPhotos: guestPhotosIncluded(wedding),
       photoAlbumUrl: photoAlbumHref(wedding),
-      // The couple's gift registry link, from their portal plan via
-      // the matched booking (see coupleRegistryUrl). '' — and no
-      // registry section on the page — until they paste a valid one.
+      // The couple's gift registry link, from their RSVP Manage
+      // settings, with their old portal-plan link as the fallback
+      // (see coupleRegistryUrl). '' — and no registry section on the
+      // page — until they paste a valid one.
       registryUrl: await coupleRegistryUrl(wedding),
       caterer: shortMonthDay(wedding.catererDeadline),
       // Shown when the couple has no timeline yet. It comes from their
@@ -579,10 +580,10 @@ function householdPayload(
     // includes guest photos, a standalone RSVP does not.
     guestPhotos: guestPhotosIncluded(wedding),
     photoAlbumUrl: photoAlbumHref(wedding),
-    // The couple's gift registry link, from their portal plan via the
-    // matched booking — the opened invitation is where guests in every
-    // access mode end up, so the link rides this payload too ('' and
-    // no card until they paste a valid one).
+    // The couple's gift registry link, from their RSVP Manage
+    // settings (portal-plan link as fallback) — the opened invitation
+    // is where guests in every access mode end up, so the link rides
+    // this payload too ('' and no card until they paste a valid one).
     registryUrl,
     party: {
       name: party.name,

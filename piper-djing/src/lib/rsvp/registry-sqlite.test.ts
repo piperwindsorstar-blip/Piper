@@ -92,13 +92,53 @@ const wedding = {
   partnerOne: 'Vows',
   partnerTwo: 'Tester',
   eventDate: '2027-06-19',
+  registryUrl: '',
 }
 
 describe('couple registry link on the SQLite book (live dialect)', () => {
-  it('reads the link from the matched booking’s plan', async () => {
+  it('falls back to the matched booking’s plan when the wedding has none', async () => {
     assert.equal(
       await coupleRegistryUrl(wedding),
       'https://www.zola.com/registry/vowsandtester',
+    )
+  })
+
+  it('the wedding’s own link wins over the booking plan’s', async () => {
+    assert.equal(
+      await coupleRegistryUrl({
+        ...wedding,
+        registryUrl: 'https://www.amazon.ca/wedding/registry/OWN',
+      }),
+      'https://www.amazon.ca/wedding/registry/OWN',
+    )
+  })
+
+  it('the wedding’s own link shows with no booking behind it at all', async () => {
+    assert.equal(
+      await coupleRegistryUrl({
+        partnerOne: 'Solo',
+        partnerTwo: 'Standalone',
+        eventDate: '2027-10-02',
+        registryUrl: 'https://www.zola.com/registry/solo',
+      }),
+      'https://www.zola.com/registry/solo',
+    )
+  })
+
+  it('a wedding value that is not a web address renders nothing — no fallback resurrection', async () => {
+    assert.equal(
+      await coupleRegistryUrl({
+        ...wedding,
+        registryUrl: 'javascript:alert(1)',
+      }),
+      '',
+    )
+    assert.equal(
+      await coupleRegistryUrl({
+        ...wedding,
+        registryUrl: 'zola.com/registry/no-scheme',
+      }),
+      '',
     )
   })
 
@@ -108,17 +148,19 @@ describe('couple registry link on the SQLite book (live dialect)', () => {
         partnerOne: 'Sample',
         partnerTwo: 'Pair',
         eventDate: '2027-06-20',
+        registryUrl: '',
       }),
       '',
     )
   })
 
-  it('a stored value that is not a web address renders nothing', async () => {
+  it('a stored plan value that is not a web address renders nothing', async () => {
     assert.equal(
       await coupleRegistryUrl({
         partnerOne: 'Pat',
         partnerTwo: 'Sam',
         eventDate: '2027-07-01',
+        registryUrl: '',
       }),
       '',
     )
@@ -130,6 +172,7 @@ describe('couple registry link on the SQLite book (live dialect)', () => {
         partnerOne: 'Jo',
         partnerTwo: 'Alex',
         eventDate: '2027-08-01',
+        registryUrl: '',
       }),
       '',
     )
@@ -138,6 +181,7 @@ describe('couple registry link on the SQLite book (live dialect)', () => {
         partnerOne: 'Nobody',
         partnerTwo: 'Here',
         eventDate: '2027-09-01',
+        registryUrl: '',
       }),
       '',
     )

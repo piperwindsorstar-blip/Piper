@@ -30,7 +30,7 @@ export type Question = {
   /**
    * A url question whose link is a music link: its input carries the
    * platform note ("Paste a Spotify, YouTube… link") under the field.
-   * Url questions without it (the gift registry) show only their own
+   * Url questions without it show only their own
    * helper — the note would name the wrong thing entirely.
    */
   musicLink?: boolean
@@ -153,16 +153,6 @@ const DETAIL_QUESTIONS: Question[] = [
     label: 'How many guests are you expecting?',
     djNote: 'A rough number is fine — it helps me size the sound for the room.',
     rail: 'Guest count',
-  },
-  {
-    id: 'registryUrl',
-    section: 'details',
-    subsection: 'The basics',
-    group: 'The basics',
-    type: 'url',
-    label: 'Have a gift registry?',
-    helper: 'Paste the link and guests will find it on your RSVP page.',
-    rail: 'Gift registry',
   },
   {
     id: 'venueName',
@@ -449,7 +439,6 @@ export const QUESTIONS: Question[] = [
  * toward a couple's progress and Continue does not stop on them.
  */
 export const OPTIONAL_QUESTIONS = new Set([
-  'registryUrl',
   'plannerEmail',
   'uplightColours',
   'requests',

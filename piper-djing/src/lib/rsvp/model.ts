@@ -168,6 +168,14 @@ export type RsvpWedding = {
    * standalone RSVP (see guestPhotosIncluded).
    */
   photoAlbumUrl: string
+  /**
+   * The couple's gift registry link, pasted in RSVP Manage (Settings).
+   * Guests find it on the RSVP page. Empty until they paste one. It
+   * lives here, on the wedding's own record — the planning portal's
+   * copy of the link is only a fallback for couples who set it there
+   * before the move (Dec 16, 2026).
+   */
+  registryUrl: string
   /** Where a confirmed guest reply is emailed. The sign-in address stays on `email`. */
   replyEmail: string
   sample: boolean
@@ -1836,6 +1844,7 @@ export function blankWedding(input: {
     envelope: true,
     bookingSlug: '',
     photoAlbumUrl: '',
+    registryUrl: '',
     replyEmail: '',
     sample: false,
     notes: [],
@@ -1967,6 +1976,7 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.envelope = record.envelope === false ? false : true
   base.bookingSlug = asText(record.bookingSlug, 80)
   base.photoAlbumUrl = asText(record.photoAlbumUrl, 300)
+  base.registryUrl = asText(record.registryUrl, 300)
   base.replyEmail = asText(record.replyEmail, 120)
   base.sample = asFlag(record.sample)
   base.notes = Array.isArray(record.notes)

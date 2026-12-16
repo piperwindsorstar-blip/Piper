@@ -35,7 +35,6 @@ describe('portal progress', () => {
         'email',
         'phone',
         'guestCount',
-        'registryUrl',
         'venueName',
         'ceremonyAddress',
         'receptionSame',
@@ -129,21 +128,21 @@ describe('portal progress', () => {
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
     // Nice-to-haves a blank plan can see: requests, dedications, the
-    // one Playlists question, the anniversary playlist and the gift
-    // registry link (added Dec 16, 2026). The planner email waits
-    // behind its Yes/No gate and the uplight colours behind a booking
-    // with uplights. (Was 5 until Dec 15, 2026, when the two playlist
-    // boxes merged into the one Playlists question — the denominator
-    // drops by one because there is one question now, not two.)
-    assert.equal(extras.total, 5)
+    // one Playlists question and the anniversary playlist. The planner
+    // email waits behind its Yes/No gate and the uplight colours
+    // behind a booking with uplights. (Was 5 until Dec 15, 2026, when
+    // the two playlist boxes merged into the one Playlists question;
+    // was 5 again briefly on Dec 16, 2026, while the gift registry
+    // link was a portal question — it moved to RSVP Manage the same
+    // day and the count dropped back.)
+    assert.equal(extras.total, 4)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
-    // 20 detail questions, minus the three a blank plan cannot see (the
+    // 19 detail questions, minus the three a blank plan cannot see (the
     // reception address, the gated planner email, the uplight colours),
-    // minus the two optional ones (requests and the registry link),
-    // minus the couple's names and wedding date, which came over from
-    // the inquiry with values.
-    assert.equal(details.total, 20 - 3 - 2 - 2)
+    // minus the one optional one (requests), minus the couple's names
+    // and wedding date, which came over from the inquiry with values.
+    assert.equal(details.total, 19 - 3 - 1 - 2)
   })
   it('leaves inquiry answers out of the count only while they hold a value', () => {
     const filled = blankPlanning({

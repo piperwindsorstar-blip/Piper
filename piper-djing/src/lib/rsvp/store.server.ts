@@ -373,15 +373,25 @@ function ensureBookingsPlanColumn(): Promise<void> {
 }
 
 /**
- * The gift registry link the couple pasted into their portal plan,
- * for the guest invitation page: '' unless a booking matches this
- * wedding (bookingForWedding's folded name + date rule) and its plan
- * holds a valid web address. The plan is parsed with the CRM's own
- * parser, so the guest page reads exactly what the couple saved.
+ * The gift registry link for the guest invitation page. The wedding's
+ * own record is the couple's current word: a link pasted in RSVP
+ * Manage wins, and a value stored there that is not a web address
+ * shows nothing (it is what the couple last saved, not an absence).
+ * Only when the wedding record carries no value at all does this fall
+ * back to the link the couple pasted into their portal plan before
+ * the registry moved to RSVP Manage (Dec 16, 2026) — '' unless a
+ * booking matches this wedding (bookingForWedding's folded name +
+ * date rule) and its plan holds a valid web address. The plan is
+ * parsed with the CRM's own parser, so the guest page reads exactly
+ * what the couple saved.
  */
 export async function coupleRegistryUrl(
-  wedding: Pick<RsvpWedding, 'partnerOne' | 'partnerTwo' | 'eventDate'>,
+  wedding: Pick<
+    RsvpWedding,
+    'partnerOne' | 'partnerTwo' | 'eventDate' | 'registryUrl'
+  >,
 ): Promise<string> {
+  if (wedding.registryUrl.trim()) return registryHref(wedding.registryUrl)
   await ensureBookingsPlanColumn()
   const rows = await query<{
     slug: string

@@ -221,10 +221,13 @@ export type Planning = {
   guestCount: string
   /**
    * The couple's own gift registry link (Zola, Amazon, wherever they
-   * registered), pasted by the couple. The portal only stores it; the
-   * plan sheet shows it, and the RSVP guest page links out to it when
-   * it is a valid web address. No registry lives here — the link
-   * points outward, by design (Dec 16, 2026).
+   * registered), pasted by the couple into the planning portal on
+   * Dec 16, 2026 — the same day Martin moved the registry to RSVP
+   * Manage. No portal question asks for it and the plan sheet no
+   * longer shows it, but the stored value is kept: the RSVP guest
+   * page still falls back to it for a couple who set it here and has
+   * not set one on their wedding record yet. Never delete the field
+   * or its parsing — that fallback is the carry-over.
    */
   registryUrl: string
   uplightColours: string

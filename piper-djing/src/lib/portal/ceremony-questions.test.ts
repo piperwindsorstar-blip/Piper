@@ -35,9 +35,6 @@ const CEREMONY_KEPT_QUESTIONS = [
   'email',
   'phone',
   'guestCount',
-  // The couple's own gift registry link: not a reception question, so
-  // a ceremony couple keeps it (Dec 16, 2026).
-  'registryUrl',
   'venueName',
   'ceremonyAddress',
   'hasPlanner',
