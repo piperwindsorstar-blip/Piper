@@ -114,7 +114,7 @@ describe('the plan freshness line', () => {
       email: { by: 'couple', at: '2026-12-01T15:00:00.000Z' },
       phone: { by: 'couple', at: '2026-11-20T15:00:00.000Z' },
     }
-    assert.equal(planUpdatedLabel(planning), 'Last updated Dec 1, 2026')
+    assert.equal(planUpdatedLabel(planning), 'Last updated 1 December 2026')
   })
   it('prefers the store stamp when one exists', () => {
     const planning = blankPlanning(seed)
@@ -122,7 +122,11 @@ describe('the plan freshness line', () => {
     planning.answerMeta = {
       email: { by: 'couple', at: '2026-12-01T15:00:00.000Z' },
     }
-    assert.equal(planUpdatedLabel(planning), 'Last updated Dec 10, 2026')
+    assert.equal(planUpdatedLabel(planning), 'Last updated 10 December 2026')
+    assert.equal(
+      stampDateLabel('2026-12-16T15:00:00.000Z'),
+      '16 December 2026',
+    )
     assert.equal(stampDateLabel('not a date'), '')
   })
 })
