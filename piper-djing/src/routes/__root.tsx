@@ -2,7 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import appCss from '../styles.css?url'
 import { SITE_FONTS } from '../lib/site-fonts.ts'
-import { manifestHref } from '../lib/desk-head.ts'
+import { installMeta, manifestHref } from '../lib/desk-head.ts'
 import { GA_MEASUREMENT_ID } from '../lib/analytics.ts'
 import { businessJsonLd } from '../lib/seo.ts'
 
@@ -29,48 +29,61 @@ if(typeof structuredClone!=='function')window.structuredClone=function(v){return
 const GA_BOOTSTRAP = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_MEASUREMENT_ID}');`
 
 export const Route = createRootRoute({
-  head: ({ matches }) => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'apple-mobile-web-app-title', content: 'DJ Piper P' },
-      { name: 'theme-color', content: '#f4f1ec' },
-      { name: 'apple-mobile-web-app-status-bar-style', content: 'black' },
-      {
-        name: 'google-site-verification',
-        content: 'rC-19iyENoGxBTVddW7hMLMplqxu6KsJtb64zruLGWY',
-      },
-      { title: 'DJ Piper P' },
-    ],
-    links: [
-      { rel: 'stylesheet', href: appCss },
-      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      {
-        rel: 'preconnect',
-        href: 'https://fonts.gstatic.com',
-        crossOrigin: 'anonymous',
-      },
-      {
-        rel: 'stylesheet',
-        href: SITE_FONTS,
-      },
-      {
-        rel: 'manifest',
-        href: manifestHref(matches.map((match) => match.routeId)),
-      },
-      { rel: 'apple-touch-icon', href: '/icons/icon-180.png' },
-    ],
-    scripts: [
-      { type: 'application/ld+json', children: businessJsonLd() },
-      { children: OLD_BROWSER_FILLS },
-      {
-        src: `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`,
-        async: true,
-      },
-      { children: GA_BOOTSTRAP },
-    ],
-  }),
+  head: ({ matches }) => {
+    const routeIds = matches.map((match) => match.routeId)
+    const install = installMeta(routeIds)
+    return {
+      meta: [
+        { charSet: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: install.appTitle },
+        { name: 'theme-color', content: install.themeColor },
+        {
+          name: 'apple-mobile-web-app-status-bar-style',
+          content: install.statusBarStyle,
+        },
+        {
+          name: 'google-site-verification',
+          content: 'rC-19iyENoGxBTVddW7hMLMplqxu6KsJtb64zruLGWY',
+        },
+        { title: 'DJ Piper P' },
+      ],
+      links: [
+        { rel: 'stylesheet', href: appCss },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        {
+          rel: 'preconnect',
+          href: 'https://fonts.gstatic.com',
+          crossOrigin: 'anonymous',
+        },
+        {
+          rel: 'stylesheet',
+          href: SITE_FONTS,
+        },
+        {
+          rel: 'manifest',
+          href: manifestHref(routeIds),
+        },
+        {
+          rel: 'apple-touch-icon',
+          sizes: '180x180',
+          href: '/icons/icon-180.png',
+        },
+      ],
+      scripts: [
+        { type: 'application/ld+json', children: businessJsonLd() },
+        { children: OLD_BROWSER_FILLS },
+        {
+          src: `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`,
+          async: true,
+        },
+        { children: GA_BOOTSTRAP },
+      ],
+    }
+  },
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
 })
