@@ -126,6 +126,23 @@ export function PlanSheet({
             />
             <Pair label="Last name to be taken" value={planning.lastName} />
             <Pair label="Guest count" value={planning.guestCount} />
+            {safeHref(planning.registryUrl) ? (
+              <div className="border-b border-[#f0f0f3] pb-2">
+                <dt className="text-xs text-[#6b6b73]">Gift registry</dt>
+                <dd className="mt-0.5 text-sm">
+                  <a
+                    href={safeHref(planning.registryUrl)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="break-all underline"
+                  >
+                    {planning.registryUrl.trim()}
+                  </a>
+                </dd>
+              </div>
+            ) : (
+              <Pair label="Gift registry" value={planning.registryUrl} />
+            )}
             <Pair
               label="DJ arrival"
               value={djArrivalTime(planning) || '3 hours before the ceremony'}

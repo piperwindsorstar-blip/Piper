@@ -238,6 +238,22 @@ function WeddingHome({ data }: { data: ShownHome }) {
             Find my invitation
           </Link>
         </section>
+        {data.registryUrl ? (
+          <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <p className="font-semibold">Gift registry</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              {`${data.couple} are registered here.`}
+            </p>
+            <a
+              href={data.registryUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={`${rsvpButton} mt-4`}
+            >
+              Gift registry
+            </a>
+          </section>
+        ) : null}
         {data.day.length > 0 ? (
           <TheDay moments={data.day} />
         ) : data.schedule.length === 0 ? null : (

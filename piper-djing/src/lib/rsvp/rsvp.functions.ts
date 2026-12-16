@@ -107,6 +107,7 @@ import {
 } from './timeline.ts'
 import {
   coupleBookings,
+  coupleRegistryUrl,
   createRsvpWedding,
   deleteRsvp,
   ensureFixtureRsvp,
@@ -454,6 +455,10 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
       // it in, the printed QR code otherwise.
       guestPhotos: guestPhotosIncluded(wedding),
       photoAlbumUrl: photoAlbumHref(wedding),
+      // The couple's gift registry link, from their portal plan via
+      // the matched booking (see coupleRegistryUrl). '' — and no
+      // registry section on the page — until they paste a valid one.
+      registryUrl: await coupleRegistryUrl(wedding),
       caterer: shortMonthDay(wedding.catererDeadline),
       // Shown when the couple has no timeline yet. It comes from their
       // events, which they can edit, so guests never see a made-up time.

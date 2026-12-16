@@ -3,8 +3,16 @@ import { query, queryBatch } from '../db.server.ts'
 import { FIXTURE_SLUGS, fixtureWedding, sampleWedding } from './demo.ts'
 import type { RsvpFixtureKind } from './demo.ts'
 import { deletePlans } from './plans.server.ts'
-import { blankWedding, coupleSlug, parseWedding, quoteRsvp } from './model.ts'
+import {
+  blankWedding,
+  bookingForWedding,
+  coupleSlug,
+  parseWedding,
+  quoteRsvp,
+  registryHref,
+} from './model.ts'
 import type { CoupleBooking, PriceQuote, RsvpWedding } from './model.ts'
+import { parsePlanning } from '../crm/planning.ts'
 import { chunkBase64, decodeBase64, encodeBase64, joinBase64 } from './photo.ts'
 import type { RsvpPhoto } from './templates.ts'
 import type { CoupleQuestion } from './questions.ts'
@@ -346,6 +354,65 @@ export async function replyCoupleQuestion(
   )
   if (rows.length === 0) return null
   return questionFrom(rows[0])
+}
+
+let bookingsPlanColumn: Promise<void> | null = null
+
+/** The bookings.planning column, probed the way the CRM store probes it. */
+function ensureBookingsPlanColumn(): Promise<void> {
+  bookingsPlanColumn ??= (async () => {
+    try {
+      await query('SELECT planning FROM bookings LIMIT 0')
+    } catch {
+      await query(
+        `ALTER TABLE bookings ADD COLUMN planning text NOT NULL DEFAULT ''`,
+      )
+    }
+  })()
+  return bookingsPlanColumn
+}
+
+/**
+ * The gift registry link the couple pasted into their portal plan,
+ * for the guest invitation page: '' unless a booking matches this
+ * wedding (bookingForWedding's folded name + date rule) and its plan
+ * holds a valid web address. The plan is parsed with the CRM's own
+ * parser, so the guest page reads exactly what the couple saved.
+ */
+export async function coupleRegistryUrl(
+  wedding: Pick<RsvpWedding, 'partnerOne' | 'partnerTwo' | 'eventDate'>,
+): Promise<string> {
+  await ensureBookingsPlanColumn()
+  const rows = await query<{
+    slug: string
+    partner_one: string
+    partner_two: string
+    event_date: string
+    sample: unknown
+    planning?: string
+  }>(
+    'SELECT slug, partner_one, partner_two, event_date, sample, planning FROM bookings',
+  )
+  const booking = bookingForWedding(
+    wedding,
+    rows.map((row) => ({
+      slug: row.slug,
+      partnerOne: row.partner_one,
+      partnerTwo: row.partner_two,
+      eventDate: row.event_date,
+      sample: flag(row.sample),
+      planning: row.planning ?? '',
+    })),
+  )
+  if (!booking) return ''
+  const { planning } = parsePlanning(booking.planning, {
+    coupleNames: '',
+    email: '',
+    phone: '',
+    weddingDate: booking.eventDate,
+    venueName: '',
+  })
+  return registryHref(planning.registryUrl)
 }
 
 export async function coupleBookings(): Promise<CoupleBooking[]> {

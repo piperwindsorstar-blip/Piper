@@ -246,6 +246,55 @@ export type BookingForWedding = {
   sample: boolean
 }
 
+/** A CRM booking row carrying its stored plan, for wedding matching. */
+export type PlanBooking = BookingForWedding & {
+  slug: string
+  /** The bookings.planning JSON text, '' while the couple has no plan. */
+  planning: string
+}
+
+/**
+ * The CRM booking that belongs to an RSVP wedding, when there is one.
+ *
+ * The reverse of weddingForBooking, under the same rule the codebase
+ * already trusts (coupleReplyAddress above): no explicit link exists,
+ * so the match is the same wedding date and the same two partner
+ * names, folded, in either order. Sample bookings never match — this
+ * feeds a public guest page, so a test booking must stay invisible
+ * there, exactly as it stays silent for reply email. When more than
+ * one booking matches, the lowest slug wins, so the pick never
+ * depends on read order.
+ */
+export function bookingForWedding(
+  wedding: Pick<RsvpWedding, 'partnerOne' | 'partnerTwo' | 'eventDate'>,
+  bookings: PlanBooking[],
+): PlanBooking | null {
+  const one = foldName(wedding.partnerOne)
+  const two = foldName(wedding.partnerTwo)
+  if (!one || !two) return null
+  const matches = bookings.filter((booking) => {
+    if (booking.sample) return false
+    if (booking.eventDate !== wedding.eventDate) return false
+    const left = foldName(booking.partnerOne)
+    const right = foldName(booking.partnerTwo)
+    return (left === one && right === two) || (left === two && right === one)
+  })
+  matches.sort((a, b) => a.slug.localeCompare(b.slug))
+  return matches.at(0) ?? null
+}
+
+/**
+ * The couple's pasted registry link as a link the guest page may use,
+ * or '' when it is unset or not a web address at all — the page then
+ * shows no registry link. Same rule as photoAlbumHref: http/https
+ * only, no whitespace, checked again at render time no matter what
+ * was stored.
+ */
+export function registryHref(value: string): string {
+  const url = value.trim()
+  return /^https?:\/\/\S+$/i.test(url) ? url : ''
+}
+
 /**
  * The RSVP wedding that belongs to a CRM booking, when there is one.
  *

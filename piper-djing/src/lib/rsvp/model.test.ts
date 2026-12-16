@@ -7,6 +7,7 @@ import {
   PIPER_RSVP_CENTS,
   STANDALONE_RSVP_CENTS,
   applyHousehold,
+  bookingForWedding,
   autoRemindToggle,
   applyPartyDraft,
   calendarIcs,
@@ -27,6 +28,7 @@ import {
   parseWedding,
   photoAlbumHref,
   quoteRsvp,
+  registryHref,
   rsvpPath,
   songRows,
   splitSong,
@@ -694,5 +696,52 @@ describe('calendarIcs', () => {
     const ics = calendarIcs(wedding)
     assert.match(ics, /DTSTART:20270612T200000Z/)
     assert.match(ics, /DTEND:20270613T050000Z/)
+  })
+})
+
+describe('rsvp registry link', () => {
+  it('accepts only http/https addresses as a registry link', () => {
+    assert.equal(
+      registryHref('https://www.zola.com/registry/sarahandmichael'),
+      'https://www.zola.com/registry/sarahandmichael',
+    )
+    assert.equal(
+      registryHref('  http://www.amazon.ca/wedding/registry/ABC  '),
+      'http://www.amazon.ca/wedding/registry/ABC',
+    )
+    assert.equal(registryHref(''), '')
+    assert.equal(registryHref('zola.com/registry/us'), '')
+    assert.equal(registryHref('javascript:alert(1)'), '')
+    assert.equal(registryHref('ftp://example.com/list'), '')
+    assert.equal(registryHref('https://example.com/a b'), '')
+  })
+
+  it('matches a wedding to its booking by folded names and date', () => {
+    const wedding = sampleWedding()
+    const plan = (slug: string, sample = false) => ({
+      slug,
+      partnerOne: wedding.partnerTwo,
+      partnerTwo: wedding.partnerOne,
+      eventDate: wedding.eventDate,
+      sample,
+      planning: '{}',
+    })
+    // Partner order does not matter.
+    assert.equal(bookingForWedding(wedding, [plan('b-slug')])?.slug, 'b-slug')
+    // A sample booking never matches a public guest page.
+    assert.equal(bookingForWedding(wedding, [plan('b-slug', true)]), null)
+    // A different date never matches.
+    assert.equal(
+      bookingForWedding(wedding, [
+        { ...plan('b-slug'), eventDate: '2020-01-01' },
+      ]),
+      null,
+    )
+    // Two matches: the lowest slug wins, whatever the read order.
+    assert.equal(
+      bookingForWedding(wedding, [plan('z-slug'), plan('a-slug')])?.slug,
+      'a-slug',
+    )
+    assert.equal(bookingForWedding(wedding, []), null)
   })
 })

@@ -148,6 +148,16 @@ const DETAIL_QUESTIONS: Question[] = [
     rail: 'Guest count',
   },
   {
+    id: 'registryUrl',
+    section: 'details',
+    subsection: 'The basics',
+    group: 'The basics',
+    type: 'url',
+    label: 'Have a gift registry?',
+    helper: 'Paste the link and guests will find it on your RSVP page.',
+    rail: 'Gift registry',
+  },
+  {
     id: 'venueName',
     section: 'details',
     subsection: 'Venue',
@@ -432,6 +442,7 @@ export const QUESTIONS: Question[] = [
  * toward a couple's progress and Continue does not stop on them.
  */
 export const OPTIONAL_QUESTIONS = new Set([
+  'registryUrl',
   'plannerEmail',
   'uplightColours',
   'requests',

@@ -219,6 +219,14 @@ export type Planning = {
   mc: string
   requests: string
   guestCount: string
+  /**
+   * The couple's own gift registry link (Zola, Amazon, wherever they
+   * registered), pasted by the couple. The portal only stores it; the
+   * plan sheet shows it, and the RSVP guest page links out to it when
+   * it is a valid web address. No registry lives here — the link
+   * points outward, by design (Dec 16, 2026).
+   */
+  registryUrl: string
   uplightColours: string
   genres: string
   dedications: string
@@ -388,6 +396,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     mc: '',
     requests: '',
     guestCount: '',
+    registryUrl: '',
     uplightColours: '',
     genres: '',
     dedications: '',
@@ -584,6 +593,7 @@ export function planningFromUnknown(
     mc: clip(raw.mc, SHORT),
     requests: clip(raw.requests, LONG),
     guestCount: clip(raw.guestCount, 40),
+    registryUrl: clip(raw.registryUrl, LONG),
     uplightColours: clip(raw.uplightColours, SHORT),
     genres: vibe,
     dedications: clip(raw.dedications, LONG),
