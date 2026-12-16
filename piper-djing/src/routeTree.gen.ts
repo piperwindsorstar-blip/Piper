@@ -62,10 +62,12 @@ import { Route as DeskStudioRouteImport } from './routes/desk/studio'
 import { Route as DeskTermsRouteImport } from './routes/desk/terms'
 import { Route as DeskVendorsRouteImport } from './routes/desk/vendors'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
+import { Route as PayReturnRouteImport } from './routes/pay/return'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalAppearanceRouteImport } from './routes/portal/appearance'
 import { Route as PortalDetailsRouteImport } from './routes/portal/details'
 import { Route as PortalMusicRouteImport } from './routes/portal/music'
+import { Route as PortalPaymentsRouteImport } from './routes/portal/payments'
 import { Route as PortalPlanRouteImport } from './routes/portal/plan'
 import { Route as PortalReviewRouteImport } from './routes/portal/review'
 import { Route as PortalTimelineRouteImport } from './routes/portal/timeline'
@@ -364,6 +366,11 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PayReturnRoute = PayReturnRouteImport.update({
+  id: '/pay/return',
+  path: '/pay/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -382,6 +389,11 @@ const PortalDetailsRoute = PortalDetailsRouteImport.update({
 const PortalMusicRoute = PortalMusicRouteImport.update({
   id: '/music',
   path: '/music',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
+const PortalPaymentsRoute = PortalPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
   getParentRoute: () => PortalRouteRoute,
 } as any)
 const PortalPlanRoute = PortalPlanRouteImport.update({
@@ -599,9 +611,11 @@ export interface FileRoutesByFullPath {
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
+  '/portal/payments': typeof PortalPaymentsRoute
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
@@ -687,9 +701,11 @@ export interface FileRoutesByTo {
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
+  '/portal/payments': typeof PortalPaymentsRoute
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
@@ -779,9 +795,11 @@ export interface FileRoutesById {
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
   '/p/$slug': typeof PSlugRoute
+  '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
+  '/portal/payments': typeof PortalPaymentsRoute
   '/portal/plan': typeof PortalPlanRoute
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
@@ -872,9 +890,11 @@ export interface FileRouteTypes {
     | '/desk/terms'
     | '/desk/vendors'
     | '/p/$slug'
+    | '/pay/return'
     | '/portal/appearance'
     | '/portal/details'
     | '/portal/music'
+    | '/portal/payments'
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
@@ -960,9 +980,11 @@ export interface FileRouteTypes {
     | '/desk/terms'
     | '/desk/vendors'
     | '/p/$slug'
+    | '/pay/return'
     | '/portal/appearance'
     | '/portal/details'
     | '/portal/music'
+    | '/portal/payments'
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
@@ -1051,9 +1073,11 @@ export interface FileRouteTypes {
     | '/desk/terms'
     | '/desk/vendors'
     | '/p/$slug'
+    | '/pay/return'
     | '/portal/appearance'
     | '/portal/details'
     | '/portal/music'
+    | '/portal/payments'
     | '/portal/plan'
     | '/portal/review'
     | '/portal/timeline'
@@ -1122,6 +1146,7 @@ export interface RootRouteChildren {
   RsvpManageRouteRoute: typeof RsvpManageRouteRouteWithChildren
   CSlugRoute: typeof CSlugRoute
   PSlugRoute: typeof PSlugRoute
+  PayReturnRoute: typeof PayReturnRoute
   RsvpSignInRoute: typeof RsvpSignInRoute
   RsvpTutorialRoute: typeof RsvpTutorialRoute
   ShareTokenRoute: typeof ShareTokenRoute
@@ -1512,6 +1537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pay/return': {
+      id: '/pay/return'
+      path: '/pay/return'
+      fullPath: '/pay/return'
+      preLoaderRoute: typeof PayReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -1538,6 +1570,13 @@ declare module '@tanstack/react-router' {
       path: '/music'
       fullPath: '/portal/music'
       preLoaderRoute: typeof PortalMusicRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
+    '/portal/payments': {
+      id: '/portal/payments'
+      path: '/payments'
+      fullPath: '/portal/payments'
+      preLoaderRoute: typeof PortalPaymentsRouteImport
       parentRoute: typeof PortalRouteRoute
     }
     '/portal/plan': {
@@ -1831,6 +1870,7 @@ interface PortalRouteRouteChildren {
   PortalAppearanceRoute: typeof PortalAppearanceRoute
   PortalDetailsRoute: typeof PortalDetailsRoute
   PortalMusicRoute: typeof PortalMusicRoute
+  PortalPaymentsRoute: typeof PortalPaymentsRoute
   PortalPlanRoute: typeof PortalPlanRoute
   PortalReviewRoute: typeof PortalReviewRoute
   PortalTimelineRoute: typeof PortalTimelineRoute
@@ -1842,6 +1882,7 @@ const PortalRouteRouteChildren: PortalRouteRouteChildren = {
   PortalAppearanceRoute: PortalAppearanceRoute,
   PortalDetailsRoute: PortalDetailsRoute,
   PortalMusicRoute: PortalMusicRoute,
+  PortalPaymentsRoute: PortalPaymentsRoute,
   PortalPlanRoute: PortalPlanRoute,
   PortalReviewRoute: PortalReviewRoute,
   PortalTimelineRoute: PortalTimelineRoute,
@@ -1914,6 +1955,7 @@ const rootRouteChildren: RootRouteChildren = {
   RsvpManageRouteRoute: RsvpManageRouteRouteWithChildren,
   CSlugRoute: CSlugRoute,
   PSlugRoute: PSlugRoute,
+  PayReturnRoute: PayReturnRoute,
   RsvpSignInRoute: RsvpSignInRoute,
   RsvpTutorialRoute: RsvpTutorialRoute,
   ShareTokenRoute: ShareTokenRoute,
@@ -1933,13 +1975,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

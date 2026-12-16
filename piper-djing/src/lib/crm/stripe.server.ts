@@ -14,9 +14,13 @@ import { emailOwner, emailPayment } from './mail.server.ts'
 import { publicUrl } from './safe-origin.ts'
 import {
   addPayment,
+  bookingForStripePayment,
   cardContextBySlug,
   claimStripeSession,
+  coupleBySlug,
   finishStripeSession,
+  invoiceMoneyFlags,
+  noteOpenCheckoutSession,
   readSiteSetting,
   releaseStripeSession,
   writeSiteSetting,
@@ -131,7 +135,91 @@ export async function startCheckout(
     cancelUrl: publicUrl(`/p/${context.invoiceSlug}`),
     couple: context.couple,
   })
-  return createSession(keys.key, form)
+  const created = await createSessionFull(keys.key, form)
+  if (!created.ok) return created
+  // Registered so a portal checkout opened later can expire this
+  // one; the invoice page's own behaviour is unchanged.
+  await noteOpenCheckoutSession(context.bookingId, created.id).catch(
+    () => null,
+  )
+  return { ok: true, url: created.url }
+}
+
+/**
+ * The portal Payments page's checkout: the amount due NOW, worked
+ * out here from the live invoice at click time (the deposit while
+ * one is outstanding, else the whole remaining balance — the couple
+ * never types an amount; partial payments are e-transfer's job).
+ * The session carries the shortest life Stripe allows (30 minutes)
+ * and replaces any other open session for the same invoice, which
+ * is expired at Stripe so the balance can never be taken twice.
+ * Return URLs carry only the session id — never a portal token.
+ */
+export async function startPortalCheckout(
+  bookingSlug: string,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const status = await cardStatus()
+  const keys = secrets()
+  if (!status.enabled || !keys) {
+    return { ok: false, error: 'Card payment is not available right now.' }
+  }
+  const page = await coupleBySlug(bookingSlug)
+  if (!page?.invoiceSlug) {
+    return { ok: false, error: 'That invoice was not found.' }
+  }
+  const context = await cardContextBySlug(page.invoiceSlug)
+  if (!context) return { ok: false, error: 'That invoice was not found.' }
+  const flags = await invoiceMoneyFlags(context.bookingId)
+  if (flags.payLock) {
+    return {
+      ok: false,
+      error: 'Your balance is being updated — check back shortly.',
+    }
+  }
+  if (flags.etransferPendingCents > 0) {
+    return {
+      ok: false,
+      error:
+        'An e-transfer is already on its way. It will show here once Piper confirms it.',
+    }
+  }
+  const due = cardQuote(context.invoice, context, await invoiceCardRules())
+  if (!due) return { ok: false, error: 'Nothing is due on this invoice.' }
+  const form = checkoutForm({
+    quote: due,
+    bookingId: context.bookingId,
+    invoiceSlug: context.invoiceSlug,
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(context.email.trim())
+      ? context.email.trim()
+      : '',
+    successUrl: `${publicUrl('/pay/return')}?session_id={CHECKOUT_SESSION_ID}`,
+    cancelUrl: publicUrl('/portal/payments'),
+    couple: context.couple,
+  })
+  form.set('expires_at', String(Math.floor(Date.now() / 1000) + 30 * 60))
+  const created = await createSessionFull(keys.key, form)
+  if (!created.ok) return created
+  const previous = await noteOpenCheckoutSession(
+    context.bookingId,
+    created.id,
+  ).catch(() => null)
+  if (previous) await expireSession(keys.key, previous)
+  return { ok: true, url: created.url }
+}
+
+/** Expires an open Checkout session at Stripe. Best effort. */
+async function expireSession(key: string, sessionId: string): Promise<void> {
+  try {
+    await fetch(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}` },
+      },
+    )
+  } catch {
+    // The webhook's live-amount check and claim still guard the book.
+  }
 }
 
 /** POSTs a Checkout Session; the browser only ever gets Stripe's link. */
@@ -139,6 +227,19 @@ async function createSession(
   key: string,
   form: URLSearchParams,
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const created = await createSessionFull(key, form)
+  if (!created.ok) return created
+  return { ok: true, url: created.url }
+}
+
+/** createSession, also handing back the session's own id. */
+async function createSessionFull(
+  key: string,
+  form: URLSearchParams,
+): Promise<
+  | { ok: true; url: string; id: string }
+  | { ok: false; error: string }
+> {
   try {
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST',
@@ -149,6 +250,7 @@ async function createSession(
       body: form.toString(),
     })
     const body = (await response.json().catch(() => null)) as {
+      id?: string
       url?: string
       error?: { message?: string }
     } | null
@@ -159,7 +261,7 @@ async function createSession(
         error: 'Card payment could not start. Please try again, or pay by e-transfer.',
       }
     }
-    return { ok: true, url: body.url }
+    return { ok: true, url: body.url, id: body.id ?? '' }
   } catch {
     return {
       ok: false,
@@ -202,6 +304,18 @@ export async function handleStripeWebhook(request: Request): Promise<Response> {
     },
     emailReceipt: async (bookingId, paymentId) => {
       await emailPayment(bookingId, paymentId)
+    },
+    refundTarget: async (paymentIntentId) =>
+      bookingForStripePayment(paymentIntentId),
+    recordRefund: async (input) => {
+      const result = await addPayment(
+        input.bookingId,
+        -input.cents,
+        input.note,
+        input.paidOn,
+        'card',
+      )
+      return { paymentId: result.paymentId }
     },
     rsvpPurchase: fulfilRsvpPurchase,
   })

@@ -72,6 +72,8 @@ import {
   markSent,
   markVoid,
   recordPayment,
+  clearEtransferClaim,
+  saveInvoicePayLock,
   saveBooking,
   sendBookingMail,
   sendInvoiceMail,
@@ -773,7 +775,8 @@ function Fold({
 }
 
 function CouplePage({ booking }: { booking: BookingRow }) {
-  const { payments, packages, venues, plans } = deskRoute.useLoaderData()
+  const { payments, packages, venues, plans, moneyFlags } = deskRoute.useLoaderData()
+  const flags = (moneyFlags ?? []).find((row) => row.bookingId === booking.id)
   const today = todayInToronto()
   const [copied, setCopied] = useState('')
   const own = payments
@@ -1110,6 +1113,9 @@ function CouplePage({ booking }: { booking: BookingRow }) {
             )}
           </div>
         </div>
+        {flags ? (
+          <PortalMoneyFlags bookingId={booking.id} flags={flags} />
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <Link to="/desk/money" className={deskDark}>
             Record a payment
@@ -1158,6 +1164,106 @@ const METHOD_NAME: Record<string, string> = {
   card: 'Card',
   'e-transfer': 'E-transfer',
   cash: 'Cash',
+}
+
+/**
+ * The portal Payments page's state for this booking: a couple's
+ * "e-transfer sent" claim (cleared here, or by recording the
+ * payment), Stripe rows that need a look, and the switch that
+ * pauses portal card payments while the invoice is being updated.
+ */
+function PortalMoneyFlags({
+  bookingId,
+  flags,
+}: {
+  bookingId: number
+  flags: {
+    payLock: boolean
+    etransferPendingCents: number
+    etransferPendingAt: string
+    stripeFlags: string[]
+  }
+}) {
+  const clear = useServerFn(clearEtransferClaim)
+  const lock = useServerFn(saveInvoicePayLock)
+  const router = useRouter()
+  const [busy, setBusy] = useState('')
+  if (
+    flags.etransferPendingCents <= 0 &&
+    flags.stripeFlags.length === 0 &&
+    !flags.payLock
+  ) {
+    return (
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-plum-soft">
+        <input
+          type="checkbox"
+          checked={false}
+          disabled={busy !== ''}
+          onChange={(event) => {
+            setBusy('lock')
+            void lock({
+              data: { id: bookingId, on: event.target.checked },
+            }).then(async () => {
+              setBusy('')
+              await router.invalidate()
+            })
+          }}
+        />
+        Pause portal card payments while I update this invoice
+      </label>
+    )
+  }
+  return (
+    <div className="grid gap-2">
+      {flags.etransferPendingCents > 0 ? (
+        <p className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          <span>
+            {`The couple marked an e-transfer of ${cad(flags.etransferPendingCents)} as sent. Their card button is hidden until you record it or clear this.`}
+          </span>
+          <button
+            type="button"
+            className={deskGhost}
+            disabled={busy !== ''}
+            onClick={() => {
+              setBusy('clear')
+              void clear({ data: { id: bookingId } }).then(async () => {
+                setBusy('')
+                await router.invalidate()
+              })
+            }}
+          >
+            Clear
+          </button>
+        </p>
+      ) : null}
+      {flags.stripeFlags.map((flag, index) => (
+        <p
+          key={index}
+          className="rounded-xl bg-rose-50 px-3 py-2.5 text-sm text-rose-800"
+        >
+          {`Card payment: ${flag}`}
+        </p>
+      ))}
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-plum-soft">
+        <input
+          type="checkbox"
+          checked={flags.payLock}
+          disabled={busy !== ''}
+          onChange={(event) => {
+            setBusy('lock')
+            void lock({
+              data: { id: bookingId, on: event.target.checked },
+            }).then(async () => {
+              setBusy('')
+              await router.invalidate()
+            })
+          }}
+        />
+        Pause portal card payments while I update this invoice
+        {flags.payLock ? ' (on — their page says the balance is being updated)' : ''}
+      </label>
+    </div>
+  )
 }
 
 function shortDay(iso: string): string {

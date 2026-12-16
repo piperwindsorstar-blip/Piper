@@ -57,6 +57,7 @@ export async function coupleSlugFromCookie(): Promise<string> {
 
 export async function forgetCoupleSlug(): Promise<void> {
   deleteCookie(COOKIE, { path: '/' })
+  deleteCookie(PAY_COOKIE, { path: '/' })
 }
 
 const HINT_COOKIE = 'piper_couple_hint'
@@ -92,4 +93,78 @@ export async function rememberCoupleSlug(slug: string): Promise<void> {
     path: '/',
     maxAge: 60 * 60 * 24 * 180,
   })
+  markPaymentsVerified(slug, passcode, secure)
+}
+
+const PAY_COOKIE = 'piper_couple_pay'
+
+/**
+ * The Payments page's step-up marker. Signing in (passcode or the
+ * emailed link — both end in rememberCoupleSlug) also sets this
+ * second cookie, sealed the same way but living only 14 days
+ * against the session's 180. The plan link gets forwarded to
+ * parents and planners, and a plan left open on a family tablet
+ * stays open for months; the money page asks again once this
+ * marker lapses, while the rest of the portal never notices.
+ * Sealed with the passcode like the session, so rotating a
+ * passcode ends these too.
+ */
+function markPaymentsVerified(
+  slug: string,
+  passcode: string,
+  secure: boolean,
+): void {
+  setCookie(PAY_COOKIE, `${slug}.${seal(slug, passcode)}`, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/',
+    maxAge: 60 * 60 * 24 * 14,
+  })
+}
+
+/** Re-marks this browser as payments-verified after a step-up. */
+export async function renewPaymentsVerified(slug: string): Promise<void> {
+  const passcode = await passcodeFor(slug)
+  if (!passcode) throw new Error('This plan has no passcode yet.')
+  const secure = new URL(getRequest().url).protocol === 'https:'
+  markPaymentsVerified(slug, passcode, secure)
+}
+
+/**
+ * The session's slug when this browser is ALSO payments-verified
+ * for that same plan, else ''. A marker for another plan, a stale
+ * seal, or no marker at all all read as unverified.
+ */
+export async function paymentsVerifiedSlug(): Promise<string> {
+  const slug = await coupleSlugFromCookie()
+  if (!slug) return ''
+  const raw = getCookie(PAY_COOKIE)?.trim() ?? ''
+  const cut = raw.lastIndexOf('.')
+  if (cut <= 0 || raw.slice(0, cut) !== slug) return ''
+  try {
+    const passcode = await passcodeFor(slug)
+    if (!passcode) return ''
+    const want = Buffer.from(seal(slug, passcode))
+    const got = Buffer.from(raw.slice(cut + 1))
+    return want.length === got.length && timingSafeEqual(want, got) ? slug : ''
+  } catch {
+    return ''
+  }
+}
+
+/** Whether a typed passcode is THIS plan's passcode (the step-up check). */
+export async function passcodeMatchesSlug(
+  slug: string,
+  typed: string,
+): Promise<boolean> {
+  try {
+    const stored = await passcodeFor(slug)
+    if (!stored || !typed.trim()) return false
+    const want = Buffer.from(seal(slug, stored))
+    const got = Buffer.from(seal(slug, typed))
+    return want.length === got.length && timingSafeEqual(want, got)
+  } catch {
+    return false
+  }
 }

@@ -41,6 +41,9 @@ import {
   addMedia,
   addPayment,
   addQuestion,
+  clearEtransferPending,
+  listBookingMoneyFlags,
+  setInvoicePayLock,
   PlanConflictError,
   coupleBySlug,
   couplePortalForDesk,
@@ -199,6 +202,7 @@ export const getDesk = createServerFn({ method: 'GET' }).handler(async () => {
     listBlockedDates().catch(() => []),
   ])
   const plans = await listPlanProgress().catch(() => [])
+  const moneyFlags = await listBookingMoneyFlags().catch(() => [])
   // The hub's two mirror tiles: this week's Pynx hours from Financials,
   // and the latest Gig Day snapshot Vows pushed into the hub feed.
   const today = todayInToronto()
@@ -223,6 +227,7 @@ export const getDesk = createServerFn({ method: 'GET' }).handler(async () => {
   return {
     overview: overviewFrom(bookings, leads, externalDates),
     plans,
+    moneyFlags,
     pynxWeek,
     gigDay: gigFeed ? gigDaySnapshot(gigFeed.value) : null,
     bookings,
@@ -742,6 +747,35 @@ export const recordPayment = createServerFn({ method: 'POST' })
         data.method,
       )
       return { ok: true as const, newlyBooked: result.newlyBooked }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/** Clears a couple's "e-transfer sent" claim without recording a payment. */
+export const clearEtransferClaim = createServerFn({ method: 'POST' })
+  .validator((data: { id: number }) => data)
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await clearEtransferPending(data.id)
+      return { ok: true as const }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/** The "invoice being updated" switch: pauses portal card payments. */
+export const saveInvoicePayLock = createServerFn({ method: 'POST' })
+  .validator((data: { id: number; on?: unknown }) => ({
+    id: data.id,
+    on: data.on === true,
+  }))
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await setInvoicePayLock(data.id, data.on)
+      return { ok: true as const }
     } catch (error) {
       return fail(error)
     }

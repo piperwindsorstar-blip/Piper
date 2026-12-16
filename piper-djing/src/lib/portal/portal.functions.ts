@@ -6,20 +6,28 @@ import { torontoToday } from '../piper/rules.ts'
 import {
   PlanConflictError,
   PlanLockedError,
+  cardContextBySlug,
   coupleByPasscode,
   coupleBySlug,
   disableCoupleShare,
   enableCoupleShare,
   ensureCouplePasscode,
+  invoiceBySlug,
+  invoiceMoneyFlags,
   lockCouplePlan,
+  openCheckoutSession,
   openCoupleSignInToken,
+  paymentsForBooking,
   peekCoupleSignInToken,
   planByShareToken,
   readCoupleShare,
   readPortalMaster,
   saveCouplePlanningResult,
+  setEtransferPending,
   suggestionsForCouple,
 } from '../crm/store.server.ts'
+import { cardQuoteForInvoice, startPortalCheckout } from '../crm/stripe.server.ts'
+import { buildPaymentsView } from './payments.ts'
 import { isCeremonyPackage, isPlanLocked } from '../crm/planning.ts'
 import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
@@ -35,7 +43,10 @@ import {
   forgetCoupleSlug,
   intendedSlug,
   noteIntendedSlug,
+  passcodeMatchesSlug,
+  paymentsVerifiedSlug,
   rememberCoupleSlug,
+  renewPaymentsVerified,
 } from './session.server.ts'
 import { requestPortalSignInByEmail } from './signin-request.server.ts'
 import { lookupSongs, resolveSongLink } from './song-search.ts'
@@ -385,3 +396,178 @@ export const suggestSongs = createServerFn({ method: 'POST' })
       return []
     }
   })
+
+// --- Payments -----------------------------------------------------------------
+
+/**
+ * The Payments page's data — and ONLY the Payments page's. Money
+ * renders nowhere else in the portal, and this handler is the one
+ * door to it. The step-up comes first: a browser that holds the
+ * plan session but not a live payments marker (see session.server)
+ * gets back { verified: false } and not one money figure — plan
+ * links get forwarded, and a plan left open on a family tablet
+ * should not open the couple's money to whoever picks it up.
+ *
+ * Everything shown is read from the invoice itself: the lines are
+ * the invoice page's own lines, the totals are the invoice's
+ * stored totals, and the amount the card button pays is the card
+ * quote worked out from the live invoice. This handler arranges;
+ * it never calculates.
+ */
+export const getPortalPayments = createServerFn({ method: 'GET' }).handler(
+  async () => {
+    const slug = await coupleSlugFromCookie()
+    if (!slug) return null
+    if ((await paymentsVerifiedSlug()) !== slug) {
+      return { verified: false as const }
+    }
+    const page = await coupleBySlug(slug)
+    if (!page?.invoiceSlug) return { verified: true as const, view: null }
+    const [invoice, context] = await Promise.all([
+      invoiceBySlug(page.invoiceSlug),
+      cardContextBySlug(page.invoiceSlug),
+    ])
+    if (!invoice || !context) return { verified: true as const, view: null }
+    const [payments, flags, quote, open] = await Promise.all([
+      paymentsForBooking(context.bookingId),
+      invoiceMoneyFlags(context.bookingId),
+      cardQuoteForInvoice(page.invoiceSlug),
+      openCheckoutSession(context.bookingId),
+    ])
+    const processing =
+      open !== null &&
+      Number.isFinite(Date.parse(open.createdAt)) &&
+      Date.now() - Date.parse(open.createdAt) < 15 * 60 * 1000
+    const view = buildPaymentsView({
+      invoice: {
+        packageId: invoice.packageId,
+        packageName: invoice.packageName,
+        nonWedding: Boolean(invoice.nonWedding),
+        eventType: invoice.eventType ?? '',
+        lockedTotal: Boolean(invoice.lockedTotal),
+        withStag: Boolean(invoice.withStag),
+        totalCents: invoice.totalCents,
+        discountCents: invoice.discountCents,
+        uplights: invoice.uplights,
+        venueTwoName: invoice.nonWedding ? '' : (invoice.venueTwoName ?? ''),
+        travelFeeCents: invoice.travelFeeCents ?? 0,
+        distanceFeeCents: invoice.distanceFeeCents ?? 0,
+        lineItems: invoice.lineItems ?? [],
+        status: invoice.status,
+        depositCents: invoice.depositCents,
+        receivedCents: invoice.receivedCents,
+        balanceCents: invoice.balanceCents,
+        balanceDueOn: context.balanceDueOn ?? '',
+        eventDate: context.eventDate,
+      },
+      payments,
+      flags: {
+        payLock: flags.payLock,
+        etransferPendingCents: flags.etransferPendingCents,
+        processing,
+        cardDueCents: quote?.baseCents ?? null,
+        cardDueLabel: quote?.label ?? '',
+        cardChargeCents: quote?.chargeCents ?? null,
+        cardHstCents: quote?.hstCents ?? 0,
+        cardFeeCents: quote?.feeCents ?? 0,
+      },
+    })
+    return { verified: true as const, view }
+  },
+)
+
+/**
+ * The Payments step-up: the couple types the plan's passcode once
+ * more, on this page only. Shares the gate's try limit, so the two
+ * doors cannot be worked around each other.
+ */
+export const verifyPortalPaymentsPasscode = createServerFn({ method: 'POST' })
+  .validator((data: { passcode: string }) => ({
+    passcode: typeof data.passcode === 'string' ? data.passcode.slice(0, 80) : '',
+  }))
+  .handler(async ({ data }) => {
+    const slug = await coupleSlugFromCookie()
+    if (!slug) {
+      return { ok: false as const, error: 'Open the link Piper sent you.' }
+    }
+    if (await triesLocked('portal-passcode')) {
+      return {
+        ok: false as const,
+        error: 'Too many tries. Wait 15 minutes and try again.',
+      }
+    }
+    if (!(await passcodeMatchesSlug(slug, data.passcode))) {
+      await noteWrongTry('portal-passcode')
+      return {
+        ok: false as const,
+        error: 'That passcode does not match this plan.',
+      }
+    }
+    await clearTries('portal-passcode')
+    await renewPaymentsVerified(slug)
+    return { ok: true as const }
+  })
+
+/** Opens Stripe Checkout for what this couple's invoice is due now. */
+export const startPortalCardPayment = createServerFn({
+  method: 'POST',
+}).handler(async () => {
+  const slug = await coupleSlugFromCookie()
+  if (!slug) {
+    return { ok: false as const, error: 'Open the link Piper sent you.' }
+  }
+  if ((await paymentsVerifiedSlug()) !== slug) {
+    return {
+      ok: false as const,
+      error: 'Payments asks for your passcode first.',
+    }
+  }
+  try {
+    return await startPortalCheckout(slug)
+  } catch {
+    return {
+      ok: false as const,
+      error:
+        'Card payment could not start. Please try again, or pay by e-transfer.',
+    }
+  }
+})
+
+/**
+ * "I've sent an e-transfer": the couple marks the whole remaining
+ * balance as on its way. The card button hides until Martin records
+ * the payment the usual way (which clears this) or clears it
+ * himself in the Desk — so the other partner cannot pay the same
+ * balance by card in the gap.
+ */
+export const claimPortalEtransfer = createServerFn({
+  method: 'POST',
+}).handler(async () => {
+  const slug = await coupleSlugFromCookie()
+  if (!slug) {
+    return { ok: false as const, error: 'Open the link Piper sent you.' }
+  }
+  if ((await paymentsVerifiedSlug()) !== slug) {
+    return {
+      ok: false as const,
+      error: 'Payments asks for your passcode first.',
+    }
+  }
+  const page = await coupleBySlug(slug)
+  if (!page?.invoiceSlug) {
+    return { ok: false as const, error: 'That invoice was not found.' }
+  }
+  const context = await cardContextBySlug(page.invoiceSlug)
+  if (!context) {
+    return { ok: false as const, error: 'That invoice was not found.' }
+  }
+  const balance = Math.max(0, context.invoice.balanceCents)
+  if (balance <= 0) {
+    return { ok: false as const, error: 'Nothing is due right now.' }
+  }
+  const flags = await invoiceMoneyFlags(context.bookingId)
+  if (flags.etransferPendingCents <= 0) {
+    await setEtransferPending(context.bookingId, balance)
+  }
+  return { ok: true as const }
+})

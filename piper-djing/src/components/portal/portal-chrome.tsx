@@ -63,6 +63,9 @@ export function PortalChrome({ children }: { children: ReactNode }) {
           <Link to="/portal/tutorial" className="ml-4 underline">
             Tutorial
           </Link>
+          <Link to="/portal/payments" className="ml-4 underline">
+            Payments
+          </Link>
           <SignOutButton className="ml-4 underline" />
           <SaveNote
             state={saveState}
@@ -466,6 +469,15 @@ function SectionJump({ onNavigate }: { onNavigate: () => void }) {
             className={chipClass(false)}
           >
             Tutorial
+          </Link>
+        </li>
+        <li>
+          <Link
+            to="/portal/payments"
+            onClick={onNavigate}
+            className={chipClass(false)}
+          >
+            Payments
           </Link>
         </li>
         {page.invoiceSlug ? (

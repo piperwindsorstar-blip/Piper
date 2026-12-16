@@ -2700,6 +2700,12 @@ export async function addPayment(
     paymentId = inserted.at(0)?.id ?? null
   }
   await saveBooking(bookingId, transition.booking, transition.invoice)
+  // A recorded e-transfer settles any "we sent one" claim the couple
+  // left on their Payments page: the money is on the invoice now, so
+  // the pending note and the hidden card button both clear.
+  if ((method ?? '').trim().slice(0, 20) === 'e-transfer') {
+    await clearEtransferPending(bookingId).catch(() => undefined)
+  }
   return {
     view: await present(
       toView(await bookingRow(bookingId), await invoiceFor(bookingId)),
@@ -4913,6 +4919,8 @@ export async function cardContextBySlug(slugValue: string) {
     email: view.email,
     couple: `${pairNames(view.partnerOne, view.partnerTwo)}`,
     sample: view.sample,
+    eventDate: view.eventDate,
+    balanceDueOn: view.balanceDueOn,
     invoice: {
       status: view.invoice?.status ?? 'draft',
       totalCents: view.invoice?.totalCents ?? 0,
@@ -5002,9 +5010,218 @@ export async function finishStripeSession(
     'UPDATE stripe_payments SET status = $1, detail = $2 WHERE session_id = $3',
     [status, detail.slice(0, 500), sessionId],
   )
+  // The session is settled either way: it is no longer "on its way".
+  await clearOpenCheckoutSession(sessionId).catch(() => undefined)
 }
 
 /** Lets Stripe's retry record a session whose first attempt failed. */
 export async function releaseStripeSession(sessionId: string) {
   await query('DELETE FROM stripe_payments WHERE session_id = $1', [sessionId])
+}
+
+// --- portal payments ----------------------------------------------------------
+
+const CHECKOUT_OPENS = `CREATE TABLE IF NOT EXISTS checkout_opens (
+  booking_id integer PRIMARY KEY,
+  session_id text NOT NULL DEFAULT '',
+  created_at text NOT NULL DEFAULT ''
+)`
+
+/**
+ * Remembers the one open Checkout session for a booking, returning the
+ * session it replaced (or null). The portal's checkout expires the
+ * replaced session at Stripe, so two open doors can never both take
+ * the same balance; the registry row is also the Payments page's
+ * "a payment is on its way" signal until the webhook settles it.
+ */
+export async function noteOpenCheckoutSession(
+  bookingId: number,
+  sessionId: string,
+): Promise<string | null> {
+  await query(CHECKOUT_OPENS)
+  const rows = await query<{ session_id: string }>(
+    'SELECT session_id FROM checkout_opens WHERE booking_id = $1',
+    [bookingId],
+  )
+  const previous = rows.at(0)?.session_id || null
+  await query(
+    `INSERT INTO checkout_opens (booking_id, session_id, created_at)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (booking_id) DO UPDATE SET session_id = EXCLUDED.session_id, created_at = EXCLUDED.created_at`,
+    [bookingId, sessionId, new Date().toISOString()],
+  )
+  return previous === sessionId ? null : previous
+}
+
+/** The booking's open Checkout session, if one is registered. */
+export async function openCheckoutSession(
+  bookingId: number,
+): Promise<{ sessionId: string; createdAt: string } | null> {
+  await query(CHECKOUT_OPENS)
+  const rows = await query<{ session_id: string; created_at: string }>(
+    'SELECT session_id, created_at FROM checkout_opens WHERE booking_id = $1',
+    [bookingId],
+  )
+  const row = rows.at(0)
+  if (!row?.session_id) return null
+  return { sessionId: row.session_id, createdAt: row.created_at }
+}
+
+export async function clearOpenCheckoutSession(sessionId: string) {
+  await query(CHECKOUT_OPENS)
+  await query('DELETE FROM checkout_opens WHERE session_id = $1', [sessionId])
+}
+
+const ensureInvoiceMoneyColumns = once(ensureInvoiceMoneyColumnsStep)
+async function ensureInvoiceMoneyColumnsStep(): Promise<void> {
+  for (const [name, definition] of [
+    ['pay_lock', 'integer NOT NULL DEFAULT 0'],
+    ['etransfer_pending_cents', 'integer NOT NULL DEFAULT 0'],
+    ['etransfer_pending_at', "text NOT NULL DEFAULT ''"],
+  ] as const) {
+    try {
+      await query(`SELECT ${name} FROM invoices LIMIT 0`)
+    } catch {
+      try {
+        await query(`ALTER TABLE invoices ADD COLUMN ${name} ${definition}`)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (!/duplicate column|already exists/i.test(message)) throw error
+      }
+    }
+  }
+}
+
+export type InvoiceMoneyFlags = {
+  payLock: boolean
+  etransferPendingCents: number
+  etransferPendingAt: string
+}
+
+/** The portal-payments state on one booking's invoice. */
+export async function invoiceMoneyFlags(
+  bookingId: number,
+): Promise<InvoiceMoneyFlags> {
+  await ensureInvoiceMoneyColumns()
+  const rows = await query<{
+    pay_lock: unknown
+    etransfer_pending_cents: unknown
+    etransfer_pending_at: string
+  }>(
+    'SELECT pay_lock, etransfer_pending_cents, etransfer_pending_at FROM invoices WHERE booking_id = $1',
+    [bookingId],
+  )
+  const row = rows.at(0)
+  return {
+    payLock: Number(row?.pay_lock ?? 0) === 1,
+    etransferPendingCents: Math.max(
+      0,
+      Number(row?.etransfer_pending_cents ?? 0) || 0,
+    ),
+    etransferPendingAt: row?.etransfer_pending_at ?? '',
+  }
+}
+
+/** The couple says an e-transfer is on its way: hold the amount as pending. */
+export async function setEtransferPending(
+  bookingId: number,
+  cents: number,
+): Promise<void> {
+  await ensureInvoiceMoneyColumns()
+  await query(
+    'UPDATE invoices SET etransfer_pending_cents = $1, etransfer_pending_at = $2 WHERE booking_id = $3',
+    [Math.max(0, Math.round(cents)), new Date().toISOString(), bookingId],
+  )
+}
+
+export async function clearEtransferPending(bookingId: number): Promise<void> {
+  await ensureInvoiceMoneyColumns()
+  await query(
+    "UPDATE invoices SET etransfer_pending_cents = 0, etransfer_pending_at = '' WHERE booking_id = $1",
+    [bookingId],
+  )
+}
+
+/** Martin's "invoice being updated" switch for the portal Payments page. */
+export async function setInvoicePayLock(
+  bookingId: number,
+  on: boolean,
+): Promise<void> {
+  await ensureInvoiceMoneyColumns()
+  await query('UPDATE invoices SET pay_lock = $1 WHERE booking_id = $2', [
+    on ? 1 : 0,
+    bookingId,
+  ])
+}
+
+export type BookingMoneyFlags = InvoiceMoneyFlags & {
+  bookingId: number
+  /** Stripe rows Martin should look at (needs-attention, or a noted detail). */
+  stripeFlags: string[]
+}
+
+/** Every booking's portal-payments state, for the Desk bookings page. */
+export async function listBookingMoneyFlags(): Promise<BookingMoneyFlags[]> {
+  await ensureInvoiceMoneyColumns()
+  await query(STRIPE_PAYMENTS)
+  const invoiceRows = await query<{
+    booking_id: number
+    pay_lock: unknown
+    etransfer_pending_cents: unknown
+    etransfer_pending_at: string
+  }>(
+    'SELECT booking_id, pay_lock, etransfer_pending_cents, etransfer_pending_at FROM invoices',
+  )
+  const stripeRows = await query<{
+    booking_id: number
+    status: string
+    detail: string
+  }>(
+    `SELECT booking_id, status, detail FROM stripe_payments
+     WHERE booking_id > 0 AND (status = 'needs-attention' OR detail <> '')
+     ORDER BY recorded_at DESC`,
+  )
+  const byBooking = new Map<number, BookingMoneyFlags>()
+  for (const row of invoiceRows) {
+    byBooking.set(row.booking_id, {
+      bookingId: row.booking_id,
+      payLock: Number(row.pay_lock ?? 0) === 1,
+      etransferPendingCents: Math.max(
+        0,
+        Number(row.etransfer_pending_cents ?? 0) || 0,
+      ),
+      etransferPendingAt: row.etransfer_pending_at ?? '',
+      stripeFlags: [],
+    })
+  }
+  for (const row of stripeRows) {
+    const entry = byBooking.get(row.booking_id) ?? {
+      bookingId: row.booking_id,
+      payLock: false,
+      etransferPendingCents: 0,
+      etransferPendingAt: '',
+      stripeFlags: [],
+    }
+    entry.stripeFlags.push(
+      row.detail ||
+        (row.status === 'needs-attention'
+          ? 'A card payment needs a look.'
+          : row.status),
+    )
+    byBooking.set(row.booking_id, entry)
+  }
+  return [...byBooking.values()]
+}
+
+/** The booking a Stripe payment intent belongs to, for refund sync. */
+export async function bookingForStripePayment(
+  paymentIntentId: string,
+): Promise<number | null> {
+  await query(STRIPE_PAYMENTS)
+  const rows = await query<{ booking_id: number }>(
+    'SELECT booking_id FROM stripe_payments WHERE payment_id = $1 AND booking_id > 0 ORDER BY recorded_at DESC',
+    [paymentIntentId],
+  )
+  const id = Number(rows.at(0)?.booking_id ?? 0)
+  return Number.isInteger(id) && id > 0 ? id : null
 }

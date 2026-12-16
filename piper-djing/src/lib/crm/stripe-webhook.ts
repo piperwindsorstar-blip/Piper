@@ -53,6 +53,16 @@ export type WebhookDeps = {
   }>
   emailOwner: (letter: { subject: string; text: string }) => Promise<void>
   emailReceipt: (bookingId: number, paymentId: number) => Promise<void>
+  /** The booking a Stripe payment intent belongs to (refund sync). */
+  refundTarget?: (paymentIntentId: string) => Promise<number | null>
+  /** Records a refund as a negative payment, exactly as the desk does. */
+  recordRefund?: (input: {
+    bookingId: number
+    /** The refunded amount, positive cents; recorded negative. */
+    cents: number
+    note: string
+    paidOn: string
+  }) => Promise<{ paymentId: number | null }>
   /** Builds (or finds) the couple's RSVP site for a paid purchase. */
   rsvpPurchase?: (input: {
     sessionId: string
@@ -74,6 +84,16 @@ type CheckoutSession = {
   livemode?: boolean
   payment_intent?: string | { id?: string } | null
   metadata?: Record<string, string>
+}
+
+type ChargeObject = {
+  id?: string
+  payment_intent?: string | { id?: string } | null
+  currency?: string
+  livemode?: boolean
+  refunds?: {
+    data?: { id?: string; amount?: number; status?: string }[]
+  }
 }
 
 function text(value: unknown): string {
@@ -102,11 +122,14 @@ export async function processStripeWebhook(
   )
   if (!signed) return new Response('Bad signature', { status: 400 })
 
-  let event: { type?: string; data?: { object?: CheckoutSession } }
+  let event: { type?: string; data?: { object?: CheckoutSession & ChargeObject } }
   try {
     event = JSON.parse(payload) as typeof event
   } catch {
     return new Response('Bad body', { status: 400 })
+  }
+  if (event.type === 'charge.refunded') {
+    return refundCharge(event.data?.object ?? {}, deps)
   }
   if (
     event.type !== 'checkout.session.completed' &&
@@ -205,8 +228,17 @@ export async function processStripeWebhook(
     await deps.release(sessionId)
     return new Response('Try again', { status: 500 })
   }
-  await deps.finish(sessionId, 'recorded')
   const over = Math.max(0, recorded.receivedCents - recorded.totalCents)
+  // An overage is written on the session row as well as emailed, so
+  // the Desk surfaces it on the booking — an email alone is easy
+  // to miss. The payment itself is recorded in full either way.
+  await deps.finish(
+    sessionId,
+    'recorded',
+    over > 0
+      ? `Paid ${dollars(over)} over the balance — recorded in full. Refund the extra in Stripe if it is owed back.`
+      : '',
+  )
   if (over > 0) {
     await deps
       .emailOwner({
@@ -290,4 +322,81 @@ async function rsvpSession(
     `rsvp ${result.outcome} ${result.slug}`,
   )
   return Response.json({ received: true, rsvp: result })
+}
+
+/**
+ * A refund made in Stripe (dashboard or API) syncs back as a
+ * negative payment on the booking that took the original payment,
+ * so the couple's history and the invoice both show it. Each refund
+ * carries its own Stripe id, and that id is the claim key: the same
+ * charge.refunded event delivered twice (or a second event for a
+ * second refund on the same charge) records each refund once.
+ * Refunds on payments this book never recorded are ignored — there
+ * is nothing here for them to attach to.
+ */
+async function refundCharge(
+  charge: ChargeObject,
+  deps: WebhookDeps,
+): Promise<Response> {
+  if (!deps.refundTarget || !deps.recordRefund) {
+    return Response.json({ received: true, ignored: 'refunds not wired' })
+  }
+  const paymentIntent =
+    typeof charge.payment_intent === 'string'
+      ? charge.payment_intent
+      : text(charge.payment_intent?.id)
+  const refunds = (charge.refunds?.data ?? []).filter(
+    (refund) =>
+      refund.id &&
+      Number.isInteger(refund.amount) &&
+      (refund.amount ?? 0) > 0 &&
+      (refund.status === undefined || refund.status === 'succeeded'),
+  )
+  if (!paymentIntent || refunds.length === 0) {
+    return Response.json({ received: true, ignored: 'no refunds to record' })
+  }
+  const bookingId = await deps.refundTarget(paymentIntent)
+  if (bookingId === null) {
+    return Response.json({ received: true, ignored: 'not a Piper payment' })
+  }
+  const live = charge.livemode === true
+  let recordedCount = 0
+  for (const refund of refunds) {
+    const claimKey = `refund:${refund.id}`
+    const claimed = await deps.claim({
+      sessionId: claimKey,
+      bookingId,
+      paymentId: paymentIntent,
+      kind: 'refund',
+      baseCents: -(refund.amount ?? 0),
+      hstCents: 0,
+      live,
+    })
+    if (!claimed) continue
+    try {
+      await deps.recordRefund({
+        bookingId,
+        cents: refund.amount ?? 0,
+        note: `Stripe ${paymentIntent}${live ? '' : ' (test)'} · refund`,
+        paidOn: deps.today(),
+      })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Unknown error'
+      if (FINAL.test(reason)) {
+        await deps.finish(claimKey, 'needs-attention', reason)
+        await deps
+          .emailOwner({
+            subject: 'Card refund needs a look',
+            text: `A Stripe refund of ${dollars(refund.amount ?? 0)} on payment ${paymentIntent} (booking ${bookingId}) could not be recorded: ${reason} Record it by hand once sorted.`,
+          })
+          .catch(() => undefined)
+        continue
+      }
+      await deps.release(claimKey)
+      return new Response('Try again', { status: 500 })
+    }
+    await deps.finish(claimKey, 'recorded')
+    recordedCount += 1
+  }
+  return Response.json({ received: true, refunds: recordedCount })
 }
