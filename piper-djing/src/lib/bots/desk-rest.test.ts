@@ -41,6 +41,10 @@ describe('desk bot paths', () => {
       resource: 'money',
       id: '10',
     })
+    assert.deepEqual(deskBotTarget('/api/bots/v1/purchases'), {
+      resource: 'purchases',
+      id: null,
+    })
     assert.equal(deskBotTarget('/api/bots/v1'), null)
     assert.equal(deskBotTarget('/api/bots/v1/join'), null)
     assert.equal(deskBotTarget('/api/bots/v1/glance'), null)
@@ -411,6 +415,73 @@ describe('desk bot edits', { skip: liveBook }, () => {
     } finally {
       await deleteRsvp('bot-guest-list')
     }
+  })
+})
+
+describe('rsvp purchase ledger over the bot API', { skip: liveBook }, () => {
+  it('serves the recorded purchases read-only at /purchases', async () => {
+    const { query } = await import('../db.server.ts')
+    const { listRsvpPurchases } = await import('../rsvp/purchase.server.ts')
+    // Stands the ledger table up, then records one paid purchase in it.
+    await listRsvpPurchases()
+    await query(
+      `INSERT INTO rsvp_purchases
+         (session_id, slug, couple, email, price_kind, base_cents, hst_cents, payment_id, live, outcome, paid_on, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        'cs_live_botcheck',
+        'ava-and-noah',
+        'Ava & Noah',
+        'ava@example.com',
+        'standalone',
+        7900,
+        0,
+        'pi_botcheck',
+        1,
+        'created',
+        'Jun 30, 2026',
+        '2026-06-30T12:00:00.000Z',
+      ],
+    )
+    const reader = await inviteBot('Purchase Reader', 'reader')
+    const listed = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/purchases', {
+        headers: { authorization: `Bearer ${reader.token}` },
+      }),
+      async () => 'no',
+    )
+    assert.equal(listed.status, 200)
+    const body = (await listed.json()) as {
+      purchases: {
+        sessionId: string
+        slug: string
+        couple: string
+        baseCents: number
+        outcome: string
+      }[]
+    }
+    const mine = body.purchases.find(
+      (purchase) => purchase.sessionId === 'cs_live_botcheck',
+    )
+    assert.ok(mine)
+    assert.equal(mine.slug, 'ava-and-noah')
+    assert.equal(mine.couple, 'Ava & Noah')
+    assert.equal(mine.baseCents, 7900)
+    assert.equal(mine.outcome, 'created')
+
+    const writer = await inviteBot('Purchase Writer', 'writer')
+    const write = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/purchases', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${writer.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }),
+      async () => 'no',
+    )
+    assert.equal(write.status, 405)
   })
 })
 

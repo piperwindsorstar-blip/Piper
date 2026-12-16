@@ -81,6 +81,7 @@ import {
   writeRsvp,
 } from '../rsvp/store.server.ts'
 import { listRsvpEmails } from '../rsvp/mailer.server.ts'
+import { listRsvpPurchases } from '../rsvp/purchase.server.ts'
 import { notifyCouplePaid } from '../rsvp/notify.server.ts'
 import { legacyRole } from './desk-leads.server.ts'
 import { selectLeads, toBotLead } from './desk-leads.ts'
@@ -439,6 +440,8 @@ async function route(
       return invoices(method, target.id, body)
     case 'payments':
       return payments(method, target.id, body)
+    case 'purchases':
+      return purchasesResource(method)
     case 'money':
       return moneyResource(method, target.id)
     case 'packages':
@@ -480,6 +483,22 @@ async function route(
  * shifts and rates — read only, so backups can include it. Financials are
  * recorded in the Desk itself, never through the Bots API.
  */
+/**
+ * GET /api/bots/v1/purchases is the RSVP purchase ledger — one row per
+ * paid RSVP page, linking the Stripe session to the site it opened —
+ * read only, so backups can include it. Purchases are recorded by the
+ * Stripe webhook when a payment lands, never through the Bots API.
+ */
+async function purchasesResource(method: string): Promise<Response> {
+  if (method !== 'GET') {
+    return botJson(
+      { error: 'Purchases are read only here. They are recorded when a card payment lands.' },
+      405,
+    )
+  }
+  return botJson({ purchases: await listRsvpPurchases() })
+}
+
 async function financesResource(method: string): Promise<Response> {
   if (method !== 'GET') {
     return botJson(

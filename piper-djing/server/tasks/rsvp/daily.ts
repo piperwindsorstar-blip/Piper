@@ -8,6 +8,7 @@ import {
   deliverPlanNudges,
 } from '../../../src/lib/portal/nudges.server.ts'
 import { deliverBalanceNudges } from '../../../src/lib/crm/balance-nudges.server.ts'
+import { runRsvpOrphanCheck } from '../../../src/lib/rsvp/reconcile.server.ts'
 
 /**
  * Every morning: the 7-day guest reminder and the deadline-day summary for
@@ -60,6 +61,18 @@ export default defineTask({
     } catch (error) {
       plan += ' Anniversary playlists failed.'
       console.error('[anniversary]', error)
+    }
+    // Webhook-miss safety net: a paid RSVP purchase Stripe never told
+    // us about leaves a couple with no site and nobody alerted. The
+    // check emails the owner once per orphan; a clean run is silent.
+    try {
+      const orphans = await runRsvpOrphanCheck()
+      if (!orphans.off && orphans.alerted > 0) {
+        plan += ` RSVP purchase check: ${orphans.alerted} paid purchase${orphans.alerted === 1 ? '' : 's'} missing from the desk — owner emailed.`
+      }
+    } catch (error) {
+      plan += ' RSVP purchase check failed.'
+      console.error('[rsvp:orphan-check]', error)
     }
     // Sundays also email the weekly backup. A failure here must not stop the reminders.
     try {

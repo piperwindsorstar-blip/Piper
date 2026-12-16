@@ -3,6 +3,7 @@ const RESOURCES = [
   'bookings',
   'invoices',
   'payments',
+  'purchases',
   'money',
   'packages',
   'terms',
