@@ -259,12 +259,21 @@ export type BookingForWedding = {
  * When more than one wedding matches, the booking's own free RSVP
  * (priceKind 'piper') wins, then the lowest slug, so the pick never
  * depends on read order.
+ *
+ * The BOOKING's sample flag deliberately does not gate this match,
+ * unlike coupleReplyAddress: that function sends real email, so a
+ * test booking must stay silent, but this one only shapes a
+ * read-only line on the booking's own portal home — a page only
+ * Martin ever opens for a sample booking. Gating it there made the
+ * line untestable with the Desk's own test bookings and silently
+ * absent in exactly the setup used to verify it (Dec 15, 2026).
+ * The safety lives on the wedding side: a sample wedding or an
+ * unpaid checkout can never be picked, whichever booking asks.
  */
 export function weddingForBooking(
   booking: BookingForWedding,
   weddings: RsvpWedding[],
 ): RsvpWedding | null {
-  if (booking.sample) return null
   const one = foldName(booking.partnerOne)
   const two = foldName(booking.partnerTwo)
   if (!one || !two) return null

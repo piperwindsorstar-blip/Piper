@@ -251,13 +251,9 @@ describe('finding a booking’s RSVP wedding', () => {
     assert.equal(swapped?.slug, 'sam-and-jo')
   })
 
-  it('does not match another date, a sample, or an unpaid wedding', () => {
+  it('does not match another date, a sample wedding, or an unpaid wedding', () => {
     assert.equal(
       weddingForBooking({ ...booking, eventDate: '2027-06-20' }, [wedding([])]),
-      null,
-    )
-    assert.equal(
-      weddingForBooking({ ...booking, sample: true }, [wedding([])]),
       null,
     )
     assert.equal(
@@ -268,6 +264,39 @@ describe('finding a booking’s RSVP wedding', () => {
       weddingForBooking(booking, [wedding([], { sample: true })]),
       null,
     )
+  })
+
+  it('a sample booking still matches its real wedding (the Dec 15 fix)', () => {
+    // The booking-side sample flag marks Martin's own test bookings;
+    // the line is read-only on that booking's own portal, so the flag
+    // no longer hides it. The wedding-side gates still apply in full:
+    // a sample booking gets nothing from a sample or unpaid wedding.
+    const sampleBooking = { ...booking, sample: true }
+    assert.equal(weddingForBooking(sampleBooking, [wedding([])])?.slug, 'sam-and-jo')
+    assert.equal(
+      weddingForBooking(sampleBooking, [wedding([], { sample: true })]),
+      null,
+    )
+    assert.equal(
+      weddingForBooking(sampleBooking, [wedding([], { paid: false })]),
+      null,
+    )
+  })
+
+  it('matches the RSVP sites the Desk actually stores for booked couples', () => {
+    // Made by hand in the Desk for a couple whose email quotes the
+    // standalone price: createRsvpByHand stores paid with no charge,
+    // priceKind left 'standalone', priceCents zeroed.
+    const byHandComp = wedding([], {
+      slug: 'sam-and-jo-by-hand',
+      priceKind: 'standalone',
+      priceCents: 0,
+    })
+    assert.equal(weddingForBooking(booking, [byHandComp])?.slug, 'sam-and-jo-by-hand')
+    // Made by hand for a Piper couple (their quote is free): priceKind
+    // 'piper', paid, no charge — the shape in the Desk export.
+    const piperComp = wedding([], { slug: 'sam-and-jo-piper' })
+    assert.equal(weddingForBooking(booking, [piperComp])?.slug, 'sam-and-jo-piper')
   })
 
   it('prefers the booking’s own free RSVP over a standalone one', () => {
