@@ -2,6 +2,7 @@
  * Each couple's copy of the Default Planning form.
  * The shared Google sheet stays the blank original.
  */
+import { longDate } from './dates.ts'
 
 export const PLANNING_CHOICES = ['Yes', 'No', 'Not yet'] as const
 
@@ -667,6 +668,10 @@ function isoTimeOf(value: unknown): string {
 export function mergeCoupleSave(
   existing: Planning,
   incoming: Planning,
+  booking: { eventDate: string; venueName: string } = {
+    eventDate: '',
+    venueName: '',
+  },
 ): Planning {
   const merged: Planning = {
     ...incoming,
@@ -688,15 +693,19 @@ export function mergeCoupleSave(
     planChangeFlaggedAt: existing.planChangeFlaggedAt,
     planUpdatedAt: existing.planUpdatedAt,
   }
-  // A confirmation covers the facts as they stood when the couple
-  // tapped "Looks right". Any save — the couple's or the Desk
-  // editor's — whose content actually differs from those facts
-  // lapses it: the card comes back and asks them to look again. A
-  // save that changes nothing (an echo, a re-save of the same
-  // answers) leaves the confirmation standing.
+  // A confirmation covers the facts on the handshake card as
+  // they stood when the couple tapped "Looks right". A save —
+  // the couple's or the Desk editor's — lapses it only when one
+  // of those facts actually changes value (handshakeFactsChanged
+  // compares the derived facts, not the raw rows): fixing a typo
+  // in an unrelated answer, or reordering the day, leaves the
+  // couple confirmed, and a save that changes nothing never
+  // lapses it. planUpdatedAt still stamps on any real content
+  // change (see stampPlanSave) — the plan moved; the confirmed
+  // facts just didn't.
   if (
     existing.planConfirmedAt !== '' &&
-    planContentChanged(existing, merged)
+    handshakeFactsChanged(existing, merged, booking)
   ) {
     merged.planConfirmedAt = ''
     merged.planConfirmStale = true
@@ -733,6 +742,136 @@ export function planContentChanged(a: Planning, b: Planning): boolean {
     if (JSON.stringify(left[key]) !== JSON.stringify(right[key])) return true
   }
   return false
+}
+
+/**
+ * A moment's time as the couple reads it on their plan sheet, or
+ * '' when they never set one.
+ */
+function setTime(row: TimelineRow): string {
+  if (!row.time.trim()) return ''
+  const label = momentChipTime(row)
+  return label === 'add time' ? '' : label
+}
+
+export type HandshakeFacts = {
+  dateLabel: string
+  ceremonyTime: string
+  ceremonyPlace: string
+  receptionTime: string
+  receptionPlace: string
+  firstDance: string
+}
+
+/**
+ * The headline facts the handshake asks the couple to confirm —
+ * derived from the plan and booking as stored, nothing newly
+ * asked. A fact the couple never filled in reads '' and the card
+ * simply leaves that line off; a hidden moment ("Not part of our
+ * day") never contributes. Ceremony and reception times come from
+ * the day's own moments: the processional first for the ceremony,
+ * the couple's entrance first for the reception, then the
+ * chapter's earliest set time in the order of the day.
+ *
+ * The derivation lives here, beside the merge that lapses a
+ * confirmation, so the card and the lapse rule can never drift
+ * into reading two different sets of facts; the portal's phase
+ * module re-exports it for the card and the wedding-week home.
+ */
+export function handshakeFacts(
+  planning: Planning,
+  eventDate: string,
+  venueName: string,
+): HandshakeFacts {
+  const venue = planning.venueName.trim() || venueName.trim()
+  const ceremonyPlace = planning.ceremonyAddress.trim() || venue
+  const receptionPlace = planning.receptionSame
+    ? ceremonyPlace
+    : planning.receptionAddress.trim() || venue
+  const chapters = dayChapters(planning.timeline)
+  const visible = planning.timeline
+    .map((row, index) => ({ row, chapter: chapters[index] ?? '' }))
+    .filter(({ row }) => !row.hidden)
+  const chapterTime = (
+    chapter: string,
+    preferred: string[],
+  ): string => {
+    const rows = visible.filter((item) => item.chapter === chapter)
+    for (const key of preferred) {
+      const hit = rows.find((item) => item.row.presetKey === key)
+      if (hit) {
+        const time = setTime(hit.row)
+        if (time) return time
+      }
+    }
+    for (const item of rows) {
+      const time = setTime(item.row)
+      if (time) return time
+    }
+    return ''
+  }
+  const dance = visible.find((item) => item.row.presetKey === 'first-dance')
+  let firstDance = ''
+  if (dance) {
+    const title = dance.row.song.trim()
+    const artist = dance.row.artist.trim()
+    if (title && artist) firstDance = `${title} — ${artist}`
+    else firstDance = title || artist
+  }
+  return {
+    dateLabel: longDate(eventDate),
+    ceremonyTime: chapterTime('Ceremony', [
+      'bride-processional',
+      'guest-arrival',
+    ]),
+    ceremonyPlace,
+    receptionTime: chapterTime('Reception', [
+      'entrance-couple',
+      'entrance-party',
+      'dinner-anchor',
+    ]),
+    receptionPlace,
+    firstDance,
+  }
+}
+
+/**
+ * Whether a save moved any of the facts the handshake card shows —
+ * the only changes that lapse a confirmation. The comparison runs
+ * the card's own derivation on both sides, so it is the DERIVED
+ * facts that are compared, never the raw rows: a moment reordered,
+ * or a first dance re-entered in a shape that reads the same,
+ * leaves every fact identical and the confirmation standing.
+ *
+ * The booking arguments are the booking's own, threaded through
+ * by the store from the plan's seed, so both sides derive the
+ * card's facts exactly as the card renders them. (The seed's
+ * weddingDate is already the booking date run through longDate,
+ * and longDate passes its own output through unchanged, so the
+ * date label derives identically.) Callers without a booking on
+ * hand get the blank default: the plan's own fields still carry
+ * the facts, and only the booking's venue-name fallback — used
+ * when a plan's own venue name is blank — drops out of the
+ * comparison.
+ */
+export function handshakeFactsChanged(
+  a: Planning,
+  b: Planning,
+  booking: { eventDate: string; venueName: string } = {
+    eventDate: '',
+    venueName: '',
+  },
+): boolean {
+  const before = handshakeFacts(a, booking.eventDate, booking.venueName)
+  const after = handshakeFacts(b, booking.eventDate, booking.venueName)
+  return (
+    before.dateLabel !== after.dateLabel ||
+    before.ceremonyTime !== after.ceremonyTime ||
+    before.ceremonyPlace !== after.ceremonyPlace ||
+    before.receptionTime !== after.receptionTime ||
+    before.receptionPlace !== after.receptionPlace ||
+    before.firstDance !== after.firstDance
+  )
 }
 
 export type HandshakeState =

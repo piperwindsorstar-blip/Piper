@@ -10,6 +10,7 @@ import {
   listCouplePortals,
   lockCouplePlan,
   saveCouplePlanning,
+  saveDeskPlanning,
 } from './store.server.ts'
 
 const liveBook = Boolean(process.env.DATABASE_URL)
@@ -52,20 +53,50 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(confirmed.planUpdatedAt, '')
   })
 
-  it('a content save after confirming lapses it and stamps the change', async () => {
+  it('a save that moves a card fact lapses it and stamps the change', async () => {
     const booking = await makeBooking()
     await confirmCouplePlan(booking.slug)
     const loaded = await coupleBySlug(booking.slug)
     assert.ok(loaded)
     const saved = await saveCouplePlanning(
       booking.slug,
-      { ...loaded.planning, genres: 'New picks' },
+      { ...loaded.planning, ceremonyAddress: '99 Other Road' },
       { baseVersion: loaded.planning.planVersion },
     )
     assert.equal(saved.planConfirmedAt, '')
     assert.equal(saved.planConfirmStale, true)
     assert.notEqual(saved.planUpdatedAt, '')
     assert.equal(handshakeStateOf(saved).kind, 'stale')
+  })
+
+  it('an unrelated save keeps the confirmation and still stamps the change', async () => {
+    const booking = await makeBooking()
+    const confirmed = await confirmCouplePlan(booking.slug)
+    const saved = await saveCouplePlanning(
+      booking.slug,
+      { ...confirmed, genres: 'New picks' },
+      { baseVersion: confirmed.planVersion },
+    )
+    // The confirmation stands — genres is not a fact on the
+    // handshake card — but the freshness stamp still moves: the
+    // plan changed, the confirmed facts just didn't.
+    assert.equal(saved.planConfirmedAt, confirmed.planConfirmedAt)
+    assert.equal(saved.planConfirmStale, false)
+    assert.notEqual(saved.planUpdatedAt, '')
+    assert.equal(handshakeStateOf(saved).kind, 'confirmed')
+  })
+
+  it("a Desk save changing an unrelated field keeps the confirmation", async () => {
+    const booking = await makeBooking()
+    const confirmed = await confirmCouplePlan(booking.slug)
+    const saved = await saveDeskPlanning(
+      booking.slug,
+      { ...confirmed, dedications: 'One for Grandma' },
+      { baseVersion: confirmed.planVersion },
+    )
+    assert.equal(saved.planConfirmedAt, confirmed.planConfirmedAt)
+    assert.equal(saved.planConfirmStale, false)
+    assert.equal(handshakeStateOf(saved).kind, 'confirmed')
   })
 
   it('a save that changes nothing keeps the confirmation standing', async () => {

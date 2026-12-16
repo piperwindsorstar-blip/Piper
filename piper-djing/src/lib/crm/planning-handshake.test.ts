@@ -101,7 +101,15 @@ describe('a snapshot save against a confirmed plan', () => {
     assert.equal(merged.planConfirmStale, false)
   })
 
-  it('lapses the confirmation when an answer changes', () => {
+  // The Dec 15 rule lapsed the confirmation on ANY content
+  // change. Martin narrowed it the same evening (Claude's
+  // critique): only a change to one of the facts on the handshake
+  // card itself lapses it. The two pins below predate the
+  // narrowing — both fixtures happen to move a card fact (the
+  // ceremony place; the reception time, via the first dance's
+  // time becoming the reception's earliest set time) — so they
+  // still lapse, now for the stated reason.
+  it('lapses the confirmation when the ceremony place changes', () => {
     const existing = confirmedPlan()
     const merged = mergeCoupleSave(existing, {
       ...existing,
@@ -111,7 +119,7 @@ describe('a snapshot save against a confirmed plan', () => {
     assert.equal(merged.planConfirmStale, true)
   })
 
-  it('lapses it when a timeline moment moves', () => {
+  it('lapses it when a timeline change moves the reception time', () => {
     const existing = confirmedPlan()
     const incoming = {
       ...existing,
@@ -124,6 +132,18 @@ describe('a snapshot save against a confirmed plan', () => {
     const merged = mergeCoupleSave(existing, incoming)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
+  })
+
+  it('keeps the confirmation when an unrelated answer changes', () => {
+    const existing = confirmedPlan()
+    const merged = mergeCoupleSave(existing, {
+      ...existing,
+      dedications: 'One for Grandma',
+      guestCount: '140',
+      genres: 'New picks',
+    })
+    assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
+    assert.equal(merged.planConfirmStale, false)
   })
 
   it('never lets a snapshot set the handshake fields itself', () => {
@@ -149,5 +169,106 @@ describe('a snapshot save against a confirmed plan', () => {
       phone: '519-555-0100',
     })
     assert.equal(merged.planChangeFlaggedAt, '2026-12-11T15:00:00.000Z')
+  })
+})
+
+describe('the narrowed lapse rule: only the card facts count', () => {
+  /** A confirmed plan with the card's facts actually filled in. */
+  function confirmedRichPlan(): Planning {
+    const base = blankPlanning(seed)
+    return {
+      ...base,
+      ceremonyAddress: 'St Mary Church',
+      receptionAddress: 'The Barn Hall',
+      planConfirmedAt: CONFIRMED_AT,
+      timeline: base.timeline.map((row) => {
+        if (row.presetKey === 'bride-processional') {
+          return { ...row, time: '3:00 PM' }
+        }
+        if (row.presetKey === 'first-dance') {
+          return { ...row, song: 'At Last', artist: 'Etta James' }
+        }
+        return row
+      }),
+    }
+  }
+
+  function withRow(
+    plan: Planning,
+    presetKey: string,
+    patch: Partial<Planning['timeline'][number]>,
+  ): Planning {
+    return {
+      ...plan,
+      timeline: plan.timeline.map((row) =>
+        row.presetKey === presetKey ? { ...row, ...patch } : row,
+      ),
+    }
+  }
+
+  it('lapses when the ceremony time changes', () => {
+    const existing = confirmedRichPlan()
+    const merged = mergeCoupleSave(
+      existing,
+      withRow(existing, 'bride-processional', { time: '3:30 PM' }),
+    )
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, true)
+  })
+
+  it('lapses when the reception place changes', () => {
+    const existing = confirmedRichPlan()
+    const merged = mergeCoupleSave(existing, {
+      ...existing,
+      receptionAddress: 'A different hall',
+    })
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, true)
+  })
+
+  it('lapses when the first dance changes', () => {
+    const existing = confirmedRichPlan()
+    const merged = mergeCoupleSave(
+      existing,
+      withRow(existing, 'first-dance', { artist: 'Beyoncé' }),
+    )
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, true)
+  })
+
+  it('stands when the timeline is only reordered', () => {
+    const existing = confirmedRichPlan()
+    const merged = mergeCoupleSave(existing, {
+      ...existing,
+      timeline: [...existing.timeline].reverse(),
+    })
+    assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
+    assert.equal(merged.planConfirmStale, false)
+  })
+
+  it('stands when the first dance is re-entered so it reads the same', () => {
+    const existing = confirmedRichPlan()
+    // Two fields ("At Last" / "Etta James") become one field
+    // holding the whole line: the derived fact — the text the
+    // card shows — is identical, so the confirmation stands.
+    const merged = mergeCoupleSave(
+      existing,
+      withRow(existing, 'first-dance', {
+        song: 'At Last — Etta James',
+        artist: '',
+      }),
+    )
+    assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
+    assert.equal(merged.planConfirmStale, false)
+  })
+
+  it('a save on a plan nobody confirmed never goes stale', () => {
+    const existing = blankPlanning(seed)
+    const merged = mergeCoupleSave(existing, {
+      ...existing,
+      ceremonyAddress: 'A different church',
+    })
+    assert.equal(merged.planConfirmedAt, '')
+    assert.equal(merged.planConfirmStale, false)
   })
 })

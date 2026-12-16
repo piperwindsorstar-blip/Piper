@@ -18,9 +18,10 @@ import { usePortal } from './portal-state.tsx'
  * The final-weeks handshake: the day as Martin has it, and one tap
  * to say it is right. The facts are the plan's own — nothing new is
  * asked — and the two buttons write markers on the plan through
- * the server, never answers. Confirming lapses on its own if the
- * plan changes afterwards (mergeCoupleSave), so what this card
- * claims is always about the facts currently stored.
+ * the server, never answers. Confirming lapses on its own if one
+ * of the facts below changes afterwards (mergeCoupleSave), so
+ * what this card claims is always about the facts currently
+ * stored; edits anywhere else in the plan leave it standing.
  */
 export function HandshakeCard() {
   const { page, planning, locked, ceremonyOnly, adoptPlanning } = usePortal()

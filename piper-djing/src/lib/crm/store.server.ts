@@ -4094,7 +4094,13 @@ export async function saveCouplePlanningResult(
     (existing, seed) =>
       stampPlanSave(
         existing,
-        mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+        mergeCoupleSave(existing, planningFromUnknown(value, seed), {
+          // The seed carries the booking's date (already through
+          // longDate) and venue name, so the lapse check derives
+          // the handshake card's facts exactly as the card does.
+          eventDate: seed.weddingDate,
+          venueName: seed.venueName,
+        }),
       ),
   )
   if (adopted) return { planning, adopted }
@@ -4851,7 +4857,13 @@ export async function saveDeskPlanning(
     (existing, seed) =>
       stampPlanSave(
         existing,
-        mergeCoupleSave(existing, planningFromUnknown(value, seed)),
+        mergeCoupleSave(existing, planningFromUnknown(value, seed), {
+          // The seed carries the booking's date (already through
+          // longDate) and venue name, so the lapse check derives
+          // the handshake card's facts exactly as the card does.
+          eventDate: seed.weddingDate,
+          venueName: seed.venueName,
+        }),
       ),
   )
   return planning

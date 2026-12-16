@@ -1,6 +1,4 @@
-import { longDate } from '../crm/dates.ts'
-import { dayChapters, momentChipTime } from '../crm/planning.ts'
-import type { Planning, TimelineRow } from '../crm/planning.ts'
+import type { Planning } from '../crm/planning.ts'
 import { overviewStats, shortMonthDay } from '../rsvp/model.ts'
 import type { RsvpWedding } from '../rsvp/model.ts'
 import { daysToWedding } from './progress.ts'
@@ -35,90 +33,13 @@ export function portalPhase(today: string, eventDate: string): PortalPhase {
 }
 
 /**
- * A moment's time as the couple reads it on their plan sheet, or
- * '' when they never set one.
+ * The handshake card's facts live with the planning record (see
+ * handshakeFacts in crm/planning.ts), beside the merge that
+ * lapses a confirmation when one of them changes; re-exported
+ * here for the card and the wedding-week home.
  */
-function setTime(row: TimelineRow): string {
-  if (!row.time.trim()) return ''
-  const label = momentChipTime(row)
-  return label === 'add time' ? '' : label
-}
-
-export type HandshakeFacts = {
-  dateLabel: string
-  ceremonyTime: string
-  ceremonyPlace: string
-  receptionTime: string
-  receptionPlace: string
-  firstDance: string
-}
-
-/**
- * The headline facts the handshake asks the couple to confirm —
- * derived from the plan and booking as stored, nothing newly
- * asked. A fact the couple never filled in reads '' and the card
- * simply leaves that line off; a hidden moment ("Not part of our
- * day") never contributes. Ceremony and reception times come from
- * the day's own moments: the processional first for the ceremony,
- * the couple's entrance first for the reception, then the
- * chapter's earliest set time in the order of the day.
- */
-export function handshakeFacts(
-  planning: Planning,
-  eventDate: string,
-  venueName: string,
-): HandshakeFacts {
-  const venue = planning.venueName.trim() || venueName.trim()
-  const ceremonyPlace = planning.ceremonyAddress.trim() || venue
-  const receptionPlace = planning.receptionSame
-    ? ceremonyPlace
-    : planning.receptionAddress.trim() || venue
-  const chapters = dayChapters(planning.timeline)
-  const visible = planning.timeline
-    .map((row, index) => ({ row, chapter: chapters[index] ?? '' }))
-    .filter(({ row }) => !row.hidden)
-  const chapterTime = (
-    chapter: string,
-    preferred: string[],
-  ): string => {
-    const rows = visible.filter((item) => item.chapter === chapter)
-    for (const key of preferred) {
-      const hit = rows.find((item) => item.row.presetKey === key)
-      if (hit) {
-        const time = setTime(hit.row)
-        if (time) return time
-      }
-    }
-    for (const item of rows) {
-      const time = setTime(item.row)
-      if (time) return time
-    }
-    return ''
-  }
-  const dance = visible.find((item) => item.row.presetKey === 'first-dance')
-  let firstDance = ''
-  if (dance) {
-    const title = dance.row.song.trim()
-    const artist = dance.row.artist.trim()
-    if (title && artist) firstDance = `${title} — ${artist}`
-    else firstDance = title || artist
-  }
-  return {
-    dateLabel: longDate(eventDate),
-    ceremonyTime: chapterTime('Ceremony', [
-      'bride-processional',
-      'guest-arrival',
-    ]),
-    ceremonyPlace,
-    receptionTime: chapterTime('Reception', [
-      'entrance-couple',
-      'entrance-party',
-      'dinner-anchor',
-    ]),
-    receptionPlace,
-    firstDance,
-  }
-}
+export { handshakeFacts } from '../crm/planning.ts'
+export type { HandshakeFacts } from '../crm/planning.ts'
 
 /** A stored instant as a Toronto calendar date: "Dec 3, 2026". */
 export function stampDateLabel(iso: string): string {
