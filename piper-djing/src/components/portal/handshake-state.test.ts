@@ -21,6 +21,14 @@ describe('handshake state wiring on the portal surfaces', () => {
     new URL('./wedding-week.tsx', import.meta.url),
     'utf8',
   )
+  const state = readFileSync(
+    new URL('./portal-state.tsx', import.meta.url),
+    'utf8',
+  )
+  const planning = readFileSync(
+    new URL('../../lib/crm/planning.ts', import.meta.url),
+    'utf8',
+  )
 
   it('the card derives its state with the booking, so read-time staleness applies', () => {
     assert.ok(card.includes('handshakeStateOf(planning, {'))
@@ -40,5 +48,36 @@ describe('handshake state wiring on the portal surfaces', () => {
   it('a refused tap re-renders from the facts the server sent back', () => {
     assert.ok(card.includes('result.factsChanged'))
     assert.ok(card.includes('setFresh({'))
+  })
+
+  it('the refusal note is the neutral wording, and the old wording is gone', () => {
+    // The change may have been the other partner's edit, so the
+    // note names no culprit — and it no longer repeats itself.
+    assert.ok(card.includes('Your plan was just updated'))
+    assert.ok(card.includes('Check it over, then tap Looks right.'))
+    assert.ok(!card.includes('Something just changed'))
+    assert.ok(!card.includes('Tap Looks right if it looks right'))
+  })
+
+  it('a refusal hands the booking to the page, so the header agrees with the card', () => {
+    assert.ok(card.includes('noteFreshBooking(result.booking)'))
+    // The context lays the handed-back date and venue over the
+    // loaded page every surface renders from.
+    assert.ok(state.includes('noteFreshBooking'))
+    assert.ok(state.includes('eventDate: freshBooking.eventDate'))
+    assert.ok(state.includes('venueName: freshBooking.venueName'))
+  })
+
+  it('the booking is a required argument in the state function and its siblings', () => {
+    // No optional booking, no blank default to fall back on: a
+    // surface that forgets it does not compile. The only fallback
+    // left is a legacy confirmation with no snapshot.
+    assert.ok(
+      planning.includes(
+        'export function handshakeStateOf(\n  planning: Planning,\n  booking: { eventDate: string; venueName: string },',
+      ),
+    )
+    assert.ok(!planning.includes('booking?:'))
+    assert.ok(!planning.includes('venueName: string } = {'))
   })
 })

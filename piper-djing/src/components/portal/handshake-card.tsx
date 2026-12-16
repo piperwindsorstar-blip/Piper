@@ -28,7 +28,8 @@ import { usePortal } from './portal-state.tsx'
  * the plan leave it standing.
  */
 export function HandshakeCard() {
-  const { page, planning, locked, ceremonyOnly, adoptPlanning } = usePortal()
+  const { page, planning, locked, ceremonyOnly, adoptPlanning, noteFreshBooking } =
+    usePortal()
   const confirm = useServerFn(confirmPortalHandshake)
   const flag = useServerFn(flagPortalHandshakeChange)
   const [busy, setBusy] = useState<'confirm' | 'flag' | null>(null)
@@ -61,8 +62,13 @@ export function HandshakeCard() {
         if ('factsChanged' in result && result.factsChanged) {
           // Nothing was recorded: the day moved under the open
           // card. Adopt the server's plan, show its facts, and
-          // let the couple look again before they tap.
+          // let the couple look again before they tap. The
+          // booking the server just read goes to the page too,
+          // so the header line above the card re-reads the same
+          // date and venue the refreshed card shows — never the
+          // stale pair the page loaded with.
           adoptPlanning(result.planning)
+          if (result.booking) noteFreshBooking(result.booking)
           setFresh({
             facts: result.facts,
             version: result.planning.planVersion,
@@ -121,8 +127,8 @@ export function HandshakeCard() {
       ) : null}
       {freshShown && state.kind !== 'confirmed' ? (
         <p className="mt-3 font-bold">
-          Something just changed — here&rsquo;s your day as it stands now.
-          Tap Looks right if it looks right.
+          Your plan was just updated — here&rsquo;s your day as it stands
+          now. Check it over, then tap Looks right.
         </p>
       ) : null}
       {state.kind === 'confirmed' ? (

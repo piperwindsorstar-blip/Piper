@@ -317,12 +317,13 @@ export const savePortal = createServerFn({ method: 'POST' })
  *
  * The tap carries the facts the card was showing. If a fact moved
  * between the card opening and the tap, the store refuses and
- * records nothing; the answer then carries the stored plan and
- * the refreshed facts, so the card re-renders as it now stands
- * with a plain note — never a confirmation of facts the couple
- * did not see. A tap carrying no readable fact set confirms the
- * old way (the snapshot still lands, from the server's own
- * derivation).
+ * records nothing; the answer then carries the stored plan, the
+ * refreshed facts, and the booking as the server now reads it,
+ * so the card re-renders as it now stands with a plain note and
+ * the page's header line agrees with it — never a confirmation
+ * of facts the couple did not see. A tap carrying no readable
+ * fact set confirms the old way (the snapshot still lands, from
+ * the server's own derivation).
  */
 export const confirmPortalHandshake = createServerFn({ method: 'POST' })
   .validator((data: { facts?: unknown }) => data)
@@ -341,6 +342,11 @@ export const confirmPortalHandshake = createServerFn({ method: 'POST' })
           factsChanged: true as const,
           planning: error.planning,
           facts: error.facts,
+          // The booking as the server reads it now, so the page's
+          // header line can re-read the same date and venue the
+          // refreshed card shows — the page's loaded copy can lag
+          // the Desk edit that moved the facts.
+          booking: error.booking ?? null,
         }
       }
       const message =

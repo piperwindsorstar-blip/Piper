@@ -10,6 +10,7 @@ import {
   coupleBySlug,
   createBooking,
   flagCouplePlanChange,
+  handshakeRefusalNote,
   listCouplePortals,
   lockCouplePlan,
   saveCouplePlanning,
@@ -18,6 +19,9 @@ import {
 } from './store.server.ts'
 
 const liveBook = Boolean(process.env.DATABASE_URL)
+
+/** The booking the fixtures below all make, for state readings. */
+const BOOKING = { eventDate: '2028-08-12', venueName: 'The Hall' }
 
 describe('the portal handshake, end to end in the store', { skip: liveBook }, () => {
   async function makeBooking() {
@@ -45,7 +49,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const booking = await makeBooking()
     const confirmed = await confirmCouplePlan(booking.slug)
     assert.notEqual(confirmed.planConfirmedAt, '')
-    assert.deepEqual(handshakeStateOf(confirmed), {
+    assert.deepEqual(handshakeStateOf(confirmed, BOOKING), {
       kind: 'confirmed',
       at: confirmed.planConfirmedAt,
     })
@@ -70,7 +74,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(saved.planConfirmedAt, '')
     assert.equal(saved.planConfirmStale, true)
     assert.notEqual(saved.planUpdatedAt, '')
-    assert.equal(handshakeStateOf(saved).kind, 'stale')
+    assert.equal(handshakeStateOf(saved, BOOKING).kind, 'stale')
   })
 
   it('an unrelated save keeps the confirmation and still stamps the change', async () => {
@@ -87,7 +91,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(saved.planConfirmedAt, confirmed.planConfirmedAt)
     assert.equal(saved.planConfirmStale, false)
     assert.notEqual(saved.planUpdatedAt, '')
-    assert.equal(handshakeStateOf(saved).kind, 'confirmed')
+    assert.equal(handshakeStateOf(saved, BOOKING).kind, 'confirmed')
   })
 
   it("a Desk save changing an unrelated field keeps the confirmation", async () => {
@@ -100,7 +104,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     )
     assert.equal(saved.planConfirmedAt, confirmed.planConfirmedAt)
     assert.equal(saved.planConfirmStale, false)
-    assert.equal(handshakeStateOf(saved).kind, 'confirmed')
+    assert.equal(handshakeStateOf(saved, BOOKING).kind, 'confirmed')
   })
 
   it('a save that changes nothing keeps the confirmation standing', async () => {
@@ -120,7 +124,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const booking = await makeBooking()
     const flagged = await flagCouplePlanChange(booking.slug)
     assert.notEqual(flagged.planChangeFlaggedAt, '')
-    assert.equal(handshakeStateOf(flagged).kind, 'flagged')
+    assert.equal(handshakeStateOf(flagged, BOOKING).kind, 'flagged')
     const { portals } = await listCouplePortals()
     assert.equal(
       portals.find((portal) => portal.slug === booking.slug)?.handshake.kind,
@@ -128,11 +132,11 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     )
     const cleared = await clearCouplePlanChangeFlag(booking.slug)
     assert.equal(cleared.planChangeFlaggedAt, '')
-    assert.equal(handshakeStateOf(cleared).kind, 'open')
+    assert.equal(handshakeStateOf(cleared, BOOKING).kind, 'open')
     await flagCouplePlanChange(booking.slug)
     const reconfirmed = await confirmCouplePlan(booking.slug)
     assert.equal(reconfirmed.planChangeFlaggedAt, '')
-    assert.equal(handshakeStateOf(reconfirmed).kind, 'confirmed')
+    assert.equal(handshakeStateOf(reconfirmed, BOOKING).kind, 'confirmed')
   })
 
   it('the handshake writes ride the version machinery', async () => {
@@ -199,7 +203,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const plan = await planOf(booking.slug)
     assert.equal(plan.planConfirmedAt, '')
     assert.equal(plan.planConfirmStale, true)
-    assert.equal(handshakeStateOf(plan).kind, 'stale')
+    assert.equal(handshakeStateOf(plan, BOOKING).kind, 'stale')
     // A lapse is a marker write: the freshness stamp stays where
     // the confirmation left it (nothing here ever edited content).
     assert.equal(plan.planUpdatedAt, confirmed.planUpdatedAt)
@@ -229,7 +233,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const plan = await planOf(booking.slug)
     assert.equal(plan.planConfirmedAt, '')
     assert.equal(plan.planConfirmStale, true)
-    assert.equal(handshakeStateOf(plan).kind, 'stale')
+    assert.equal(handshakeStateOf(plan, BOOKING).kind, 'stale')
   })
 
   it('a booking venue street change lapses it while the places read from the booking', async () => {
@@ -251,7 +255,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const plan = await planOf(booking.slug)
     assert.equal(plan.planConfirmedAt, confirmed.planConfirmedAt)
     assert.equal(plan.planConfirmStale, false)
-    assert.equal(handshakeStateOf(plan).kind, 'confirmed')
+    assert.equal(handshakeStateOf(plan, BOOKING).kind, 'confirmed')
   })
 
   it('a booking edit touching neither date nor venue writes nothing', async () => {
@@ -272,7 +276,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     const plan = await planOf(booking.slug)
     assert.equal(plan.planConfirmedAt, '')
     assert.equal(plan.planConfirmStale, false)
-    assert.equal(handshakeStateOf(plan).kind, 'open')
+    assert.equal(handshakeStateOf(plan, BOOKING).kind, 'open')
   })
 
   it('hiding the ceremony moment lapses the confirmation, end to end', async () => {
@@ -306,7 +310,7 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     )
     assert.equal(saved.planConfirmedAt, '')
     assert.equal(saved.planConfirmStale, true)
-    assert.equal(handshakeStateOf(saved).kind, 'stale')
+    assert.equal(handshakeStateOf(saved, BOOKING).kind, 'stale')
   })
 
   // --- The bulletproofing: snapshot on confirm, read-time staleness ---
@@ -395,6 +399,54 @@ describe('the portal handshake, end to end in the store', { skip: liveBook }, ()
     assert.equal(after.planConfirmedAt, '')
     assert.equal(after.planConfirmedFacts, null)
     assert.equal(after.planConfirmStale, false)
+  })
+
+  it('a repeat refusal on identical shown facts is counted, and a landed confirm clears it', async () => {
+    const booking = await makeBooking()
+    const { loaded, facts } = await shownFacts(booking.slug)
+    // The day moves after the card was opened, so the shown set
+    // is stale and every tap carrying it is refused.
+    await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        timeline: loaded.planning.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, time: '3:00 PM' }
+            : row,
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    const refuse = (shown: typeof facts) =>
+      confirmCouplePlan(booking.slug, shown).then(
+        () => null,
+        (error: unknown) => error,
+      )
+    const first = await refuse(facts)
+    assert.ok(first instanceof HandshakeFactsChangedError)
+    // The refusal hands the booking back with it, so the portal's
+    // header can re-read the date and venue the card refreshed to.
+    assert.deepEqual(first.booking, {
+      eventDate: '2028-08-12',
+      venueName: 'The Hall',
+    })
+    // One refusal is a race; the note just starts the count.
+    assert.equal((await handshakeRefusalNote(booking.slug))?.refusals, 1)
+    // The SAME shown set refused again: the deterministic
+    // mismatch pattern, counted as such.
+    const second = await refuse(facts)
+    assert.ok(second instanceof HandshakeFactsChangedError)
+    assert.equal((await handshakeRefusalNote(booking.slug))?.refusals, 2)
+    // A refusal on a different stale set is a new race, not the
+    // same bug: the count restarts.
+    const other = await refuse({ ...facts, ceremonyTime: '5:00 pm' })
+    assert.ok(other instanceof HandshakeFactsChangedError)
+    assert.equal((await handshakeRefusalNote(booking.slug))?.refusals, 1)
+    // A landed confirmation clears the note entirely.
+    const { facts: current } = await shownFacts(booking.slug)
+    await confirmCouplePlan(booking.slug, current)
+    assert.equal(await handshakeRefusalNote(booking.slug), null)
   })
 
   it('the read path catches a plan change that bypassed every lapse', async () => {

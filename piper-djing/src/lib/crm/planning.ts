@@ -299,6 +299,17 @@ export type Planning = {
    * even if a write-time lapse was bypassed or failed. Null while
    * no snapshot stands: confirmations recorded before snapshots
    * existed carry none, and their stored stale flag governs.
+   *
+   * The snapshot stores the DISPLAY strings on purpose: a couple
+   * confirms the facts exactly as the card showed them, words
+   * and all, so the comparison is against what they saw — not a
+   * normalized value that might read differently on the card.
+   * The cost, chosen knowingly: changing any fact's display
+   * formatting (the date's shape, a time's casing, copy wording)
+   * makes every standing snapshot differ from the new derivation
+   * and re-asks every confirmed couple at once. It fails safe —
+   * nobody stays confirmed on words they never saw — but a
+   * formatting change must be made knowing it does this.
    */
   planConfirmedFacts: HandshakeFacts | null
   /**
@@ -716,10 +727,7 @@ export function handshakeFactsFromUnknown(
 export function mergeCoupleSave(
   existing: Planning,
   incoming: Planning,
-  booking: { eventDate: string; venueName: string } = {
-    eventDate: '',
-    venueName: '',
-  },
+  booking: { eventDate: string; venueName: string },
 ): Planning {
   const merged: Planning = {
     ...incoming,
@@ -828,6 +836,10 @@ export type HandshakeFacts = {
  * confirmation, so the card and the lapse rule can never drift
  * into reading two different sets of facts; the portal's phase
  * module re-exports it for the card and the wedding-week home.
+ * Its output is display text, and a confirmation's snapshot
+ * stores that text verbatim — see the note on planConfirmedFacts
+ * for why, and for what a formatting change here therefore does
+ * to every standing confirmation.
  */
 export function handshakeFacts(
   planning: Planning,
@@ -899,11 +911,12 @@ export function handshakeFacts(
  * card's facts exactly as the card renders them. (The seed's
  * weddingDate is already the booking date run through longDate,
  * and longDate passes its own output through unchanged, so the
- * date label derives identically.) Callers without a booking on
- * hand get the blank default: the plan's own fields still carry
- * the facts, and only the booking's venue-name fallback — used
- * when a plan's own venue name is blank — drops out of the
- * comparison.
+ * date label derives identically.) The booking is a required
+ * argument, here and in every sibling entry point: a comparison
+ * run without it silently drops the booking's venue-name
+ * fallback — used when a plan's own venue name is blank — and
+ * can read a moved fact as standing, so no caller gets to opt
+ * out by having none on hand.
  */
 /** Whether two readings of the card's facts differ at all. */
 export function handshakeFactsDiffer(
@@ -923,10 +936,7 @@ export function handshakeFactsDiffer(
 export function handshakeFactsChanged(
   a: Planning,
   b: Planning,
-  booking: { eventDate: string; venueName: string } = {
-    eventDate: '',
-    venueName: '',
-  },
+  booking: { eventDate: string; venueName: string },
 ): boolean {
   return handshakeFactsDiffer(
     handshakeFacts(a, booking.eventDate, booking.venueName),
@@ -979,27 +989,27 @@ export type HandshakeState =
  * couple is waiting on Martin), then a live confirmation, then a
  * lapsed one, then a plan nobody has confirmed yet.
  *
- * Staleness is judged HERE, at read time, whenever the caller can
- * supply the booking: a confirmation carrying a facts snapshot
- * (every confirmation recorded since snapshots existed) reads
- * stale the moment the current derivation differs from the
- * snapshot — whatever any write path did or failed to do. The
- * write-time lapses (mergeCoupleSave, the booking-edit hook)
- * still run and keep the stored markers tidy, but no surface
- * that passes the booking can contradict this reading. A legacy
- * confirmation with no snapshot falls back to the stored stale
- * flag, exactly as before snapshots; so does any caller that
- * cannot supply the booking.
+ * Staleness is judged HERE, at read time: a confirmation
+ * carrying a facts snapshot (every confirmation recorded since
+ * snapshots existed) reads stale the moment the current
+ * derivation differs from the snapshot — whatever any write path
+ * did or failed to do. The write-time lapses (mergeCoupleSave,
+ * the booking-edit hook) still run and keep the stored markers
+ * tidy, but no surface can contradict this reading. The booking
+ * is a required argument precisely so no surface can forget it
+ * and fall back to a marker-only reading by accident; the one
+ * fallback left is a legacy confirmation with no snapshot, whose
+ * stored stale flag governs, exactly as before snapshots.
  */
 export function handshakeStateOf(
   planning: Planning,
-  booking?: { eventDate: string; venueName: string },
+  booking: { eventDate: string; venueName: string },
 ): HandshakeState {
   if (planning.planChangeFlaggedAt !== '') {
     return { kind: 'flagged', at: planning.planChangeFlaggedAt }
   }
   if (planning.planConfirmedAt !== '') {
-    if (planning.planConfirmedFacts && booking) {
+    if (planning.planConfirmedFacts) {
       const current = handshakeFacts(
         planning,
         booking.eventDate,

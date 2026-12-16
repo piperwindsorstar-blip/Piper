@@ -46,7 +46,13 @@ describe('plan version parsing', () => {
   it('mergeCoupleSave never lets the client echo set the version', () => {
     const existing = { ...blankPlanning(SEED), planVersion: 5 }
     const incoming = { ...blankPlanning(SEED), planVersion: 999 }
-    assert.equal(mergeCoupleSave(existing, incoming).planVersion, 5)
+    assert.equal(
+      mergeCoupleSave(existing, incoming, {
+        eventDate: SEED.weddingDate,
+        venueName: SEED.venueName,
+      }).planVersion,
+      5,
+    )
   })
 })
 

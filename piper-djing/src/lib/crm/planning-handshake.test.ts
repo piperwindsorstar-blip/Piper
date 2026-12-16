@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { describe, it } from 'node:test'
+import { longDate } from './dates.ts'
 import {
   blankPlanning,
   handshakeFacts,
@@ -21,6 +23,9 @@ const seed = {
 }
 
 const CONFIRMED_AT = '2026-12-10T15:00:00.000Z'
+
+/** The booking every state reading in this file is made against. */
+const BOOKING = { eventDate: seed.weddingDate, venueName: seed.venueName }
 
 function confirmedPlan(): Planning {
   return { ...blankPlanning(seed), planConfirmedAt: CONFIRMED_AT }
@@ -57,20 +62,20 @@ describe('handshake fields on the planning record', () => {
 
 describe('handshake state precedence', () => {
   it('reads open, confirmed, stale and flagged', () => {
-    assert.deepEqual(handshakeStateOf(blankPlanning(seed)), { kind: 'open' })
-    assert.deepEqual(handshakeStateOf(confirmedPlan()), {
+    assert.deepEqual(handshakeStateOf(blankPlanning(seed), BOOKING), { kind: 'open' })
+    assert.deepEqual(handshakeStateOf(confirmedPlan(), BOOKING), {
       kind: 'confirmed',
       at: CONFIRMED_AT,
     })
     assert.deepEqual(
-      handshakeStateOf({ ...blankPlanning(seed), planConfirmStale: true }),
+      handshakeStateOf({ ...blankPlanning(seed), planConfirmStale: true }, BOOKING),
       { kind: 'stale' },
     )
     assert.deepEqual(
       handshakeStateOf({
         ...confirmedPlan(),
         planChangeFlaggedAt: '2026-12-11T15:00:00.000Z',
-      }),
+      }, BOOKING),
       { kind: 'flagged', at: '2026-12-11T15:00:00.000Z' },
     )
   })
@@ -119,12 +124,12 @@ describe('the confirmed-facts snapshot on the record', () => {
       ...existing,
       planConfirmedFacts: { ...facts, ceremonyPlace: 'Forged Hall' },
     }
-    const merged = mergeCoupleSave(existing, forged)
+    const merged = mergeCoupleSave(existing, forged, BOOKING)
     assert.deepEqual(merged.planConfirmedFacts, facts)
     const lapsed = mergeCoupleSave(existing, {
       ...existing,
       ceremonyAddress: 'A different church',
-    })
+    }, BOOKING)
     assert.equal(lapsed.planConfirmedAt, '')
     assert.equal(lapsed.planConfirmedFacts, null)
     assert.equal(lapsed.planConfirmStale, true)
@@ -162,12 +167,16 @@ describe('read-time staleness: the snapshot against the current facts', () => {
     assert.deepEqual(handshakeStateOf(moved, BOOKING), { kind: 'stale' })
   })
 
-  it('falls back to the stored reading when no booking is supplied', () => {
+  it('has no marker-only reading left: the booking is always supplied', () => {
+    // The state function once took the booking optionally, and a
+    // caller without one read the stored markers alone — a moved
+    // plan like this one read "confirmed". The argument is
+    // required now (the typecheck is the pin: no caller compiles
+    // without it), so the snapshot governs every reading, and
+    // the only fallback left is the legacy no-snapshot case
+    // pinned below.
     const moved = { ...snapshottedPlan(), ceremonyAddress: 'Elsewhere' }
-    assert.deepEqual(handshakeStateOf(moved), {
-      kind: 'confirmed',
-      at: CONFIRMED_AT,
-    })
+    assert.deepEqual(handshakeStateOf(moved, BOOKING), { kind: 'stale' })
   })
 
   it('a legacy confirmation without a snapshot follows its stored flag', () => {
@@ -223,7 +232,7 @@ describe('content comparison', () => {
 describe('a snapshot save against a confirmed plan', () => {
   it('keeps the confirmation when nothing changed', () => {
     const existing = confirmedPlan()
-    const merged = mergeCoupleSave(existing, { ...existing })
+    const merged = mergeCoupleSave(existing, { ...existing }, BOOKING)
     assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
     assert.equal(merged.planConfirmStale, false)
   })
@@ -241,7 +250,7 @@ describe('a snapshot save against a confirmed plan', () => {
     const merged = mergeCoupleSave(existing, {
       ...existing,
       ceremonyAddress: 'A different church',
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
   })
@@ -256,7 +265,7 @@ describe('a snapshot save against a confirmed plan', () => {
           : row,
       ),
     }
-    const merged = mergeCoupleSave(existing, incoming)
+    const merged = mergeCoupleSave(existing, incoming, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
   })
@@ -268,7 +277,7 @@ describe('a snapshot save against a confirmed plan', () => {
       dedications: 'One for Grandma',
       guestCount: '140',
       genres: 'New picks',
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
     assert.equal(merged.planConfirmStale, false)
   })
@@ -280,7 +289,7 @@ describe('a snapshot save against a confirmed plan', () => {
       planConfirmedAt: CONFIRMED_AT,
       planChangeFlaggedAt: CONFIRMED_AT,
       planUpdatedAt: CONFIRMED_AT,
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planChangeFlaggedAt, '')
     assert.equal(merged.planUpdatedAt, '')
@@ -294,7 +303,7 @@ describe('a snapshot save against a confirmed plan', () => {
     const merged = mergeCoupleSave(existing, {
       ...existing,
       phone: '519-555-0100',
-    })
+    }, BOOKING)
     assert.equal(merged.planChangeFlaggedAt, '2026-12-11T15:00:00.000Z')
   })
 })
@@ -338,6 +347,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(
       existing,
       withRow(existing, 'bride-processional', { time: '3:30 PM' }),
+      BOOKING,
     )
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
@@ -348,7 +358,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(existing, {
       ...existing,
       receptionAddress: 'A different hall',
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
   })
@@ -358,6 +368,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(
       existing,
       withRow(existing, 'first-dance', { artist: 'Beyoncé' }),
+      BOOKING,
     )
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
@@ -368,7 +379,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(existing, {
       ...existing,
       timeline: [...existing.timeline].reverse(),
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
     assert.equal(merged.planConfirmStale, false)
   })
@@ -384,6 +395,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
         song: 'At Last — Etta James',
         artist: '',
       }),
+      BOOKING,
     )
     assert.equal(merged.planConfirmedAt, CONFIRMED_AT)
     assert.equal(merged.planConfirmStale, false)
@@ -397,6 +409,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(
       existing,
       withRow(existing, 'bride-processional', { hidden: true }),
+      BOOKING,
     )
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
@@ -409,7 +422,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
       timeline: existing.timeline.filter(
         (row) => row.presetKey !== 'bride-processional',
       ),
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, true)
   })
@@ -419,7 +432,7 @@ describe('the narrowed lapse rule: only the card facts count', () => {
     const merged = mergeCoupleSave(existing, {
       ...existing,
       ceremonyAddress: 'A different church',
-    })
+    }, BOOKING)
     assert.equal(merged.planConfirmedAt, '')
     assert.equal(merged.planConfirmStale, false)
   })
@@ -510,6 +523,120 @@ describe('a booking edit against a standing confirmation', () => {
     assert.equal(
       handshakeFactsChangedByBooking(plan, plan, BEFORE, BEFORE),
       false,
+    )
+  })
+})
+
+describe('the derivation does not depend on the ambient timezone or locale', () => {
+  // A confirmation's snapshot is compared as strings: the
+  // server's derivation against the facts the card echoed back.
+  // If any step of the derivation read the process's own
+  // timezone or locale, the same plan would derive different
+  // strings on a differently-set machine, the two would never
+  // agree, and every "Looks right" would bounce forever. The
+  // children below run the REAL derivation (the stored-plan
+  // parse included) under other timezones and other default
+  // locales; each also reports the locale and offset it
+  // resolved, so the test proves the environment really moved
+  // and the facts really did not.
+  function richPlan(): Planning {
+    const base = blankPlanning(seed)
+    return {
+      ...base,
+      ceremonyAddress: 'St Mary Church',
+      receptionAddress: 'The Barn Hall',
+      timeline: base.timeline.map((row) => {
+        if (row.presetKey === 'bride-processional') {
+          return { ...row, time: '3:00 PM' }
+        }
+        if (row.presetKey === 'entrance-couple') {
+          return { ...row, time: '6:30 PM' }
+        }
+        if (row.presetKey === 'first-dance') {
+          return { ...row, song: 'At Last', artist: 'Etta James' }
+        }
+        return row
+      }),
+    }
+  }
+
+  const planningUrl = new URL('./planning.ts', import.meta.url).href
+
+  function deriveInChild(env: Record<string, string>) {
+    const script = `
+      const { planningFromUnknown, handshakeFacts } = await import(${JSON.stringify(planningUrl)})
+      const input = JSON.parse(process.env.HANDSHAKE_FACTS_INPUT)
+      const plan = planningFromUnknown(input.plan, input.seed)
+      process.stdout.write(JSON.stringify({
+        facts: handshakeFacts(plan, input.eventDate, input.venueName),
+        locale: Intl.DateTimeFormat().resolvedOptions().locale,
+        offset: new Date('2027-06-19T12:00:00Z').getTimezoneOffset(),
+      }))
+    `
+    const out = execFileSync(
+      process.execPath,
+      ['--input-type=module', '--eval', script],
+      {
+        env: {
+          ...process.env,
+          ...env,
+          HANDSHAKE_FACTS_INPUT: JSON.stringify({
+            plan: richPlan(),
+            seed,
+            eventDate: seed.weddingDate,
+            venueName: seed.venueName,
+          }),
+        },
+        encoding: 'utf8',
+      },
+    )
+    return JSON.parse(out) as {
+      facts: ReturnType<typeof handshakeFacts>
+      locale: string
+      offset: number
+    }
+  }
+
+  it('derives the identical facts under other timezones', () => {
+    const expected = handshakeFacts(
+      richPlan(),
+      seed.weddingDate,
+      seed.venueName,
+    )
+    const auckland = deriveInChild({ TZ: 'Pacific/Auckland' })
+    const newYork = deriveInChild({ TZ: 'America/New_York' })
+    // The environments really did move: June offsets on
+    // opposite sides of the date line.
+    assert.notEqual(auckland.offset, newYork.offset)
+    assert.deepEqual(auckland.facts, expected)
+    assert.deepEqual(newYork.facts, expected)
+  })
+
+  it('derives the identical facts under other default locales', () => {
+    const expected = handshakeFacts(
+      richPlan(),
+      seed.weddingDate,
+      seed.venueName,
+    )
+    const own = Intl.DateTimeFormat().resolvedOptions().locale
+    for (const lang of ['fr_FR.UTF-8', 'de_DE.UTF-8']) {
+      const child = deriveInChild({ LANG: lang, LC_ALL: lang })
+      assert.notEqual(child.locale, own)
+      assert.deepEqual(child.facts, expected)
+    }
+  })
+
+  it('the date fact is an absolute date, never a relative one', () => {
+    // A relative label ("in 11 days") would drift overnight and
+    // stale every snapshot by morning; the fact is the wedding's
+    // calendar date, spelled out in full.
+    const facts = handshakeFacts(richPlan(), seed.weddingDate, seed.venueName)
+    assert.equal(facts.dateLabel, longDate(seed.weddingDate))
+    assert.equal(facts.dateLabel, '19 June 2027')
+    assert.match(facts.dateLabel, /^\d{1,2} [A-Z][a-z]+ \d{4}$/)
+    assert.doesNotMatch(
+      facts.dateLabel,
+      /in \d+ days|today|tomorrow|yesterday/i,
     )
   })
 })

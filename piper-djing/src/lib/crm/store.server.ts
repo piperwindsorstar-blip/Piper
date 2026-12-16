@@ -3985,11 +3985,25 @@ export class HandshakeFactsChangedError extends Error {
   readonly code = 'HANDSHAKE_FACTS_CHANGED'
   readonly planning: Planning
   readonly facts: HandshakeFacts
-  constructor(planning: Planning, facts: HandshakeFacts) {
+  /**
+   * The booking's own date and venue as the server reads them
+   * now, attached by confirmCouplePlan on its way out: the
+   * portal's header line reads the booking off the page it
+   * loaded with, which can lag the same edit that moved the
+   * card's facts, and a refusal is exactly the moment the two
+   * must not disagree.
+   */
+  readonly booking?: { eventDate: string; venueName: string }
+  constructor(
+    planning: Planning,
+    facts: HandshakeFacts,
+    booking?: { eventDate: string; venueName: string },
+  ) {
     super('The facts on the card changed before the tap landed.')
     this.name = 'HandshakeFactsChangedError'
     this.planning = planning
     this.facts = facts
+    this.booking = booking
   }
 }
 
@@ -4942,44 +4956,171 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
  * still say "looks right", and can still flag that something
  * changed (the card then sends them to Martin directly).
  */
+const HANDSHAKE_REFUSALS = `CREATE TABLE IF NOT EXISTS handshake_refusals (
+  slug text PRIMARY KEY,
+  facts_hash text NOT NULL DEFAULT '',
+  refusals integer NOT NULL DEFAULT 0,
+  at text NOT NULL DEFAULT ''
+)`
+
+/** A stable fingerprint of one shown-facts set, for the count below. */
+function shownFactsHash(facts: HandshakeFacts): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        facts.dateLabel,
+        facts.ceremonyTime,
+        facts.ceremonyPlace,
+        facts.receptionTime,
+        facts.receptionPlace,
+        facts.firstDance,
+      ]),
+    )
+    .digest('hex')
+}
+
+/**
+ * A refused "Looks right" is usually a race — the facts moved
+ * between the card opening and the tap, and the refreshed card
+ * settles it. The same booking refused TWICE IN A ROW on the
+ * IDENTICAL shown facts is something else: the card's strings
+ * and the server's derivation disagree deterministically, so
+ * every tap that couple ever makes will bounce. That is a
+ * formatting bug, and it must not sit invisible — the count
+ * lives in the book (one row per booking: the last shown set's
+ * fingerprint and how many refusals in a row it has taken) and
+ * the repeat is warned about in the log, where a stuck couple
+ * would otherwise just look like a quiet one. A refusal on
+ * different facts restarts the count; a landed confirmation
+ * clears the row. The noting itself can never break the
+ * refusal it rides on: a failure here is a warning, nothing
+ * more.
+ */
+async function noteHandshakeRefusal(
+  slugValue: string,
+  shownFacts: HandshakeFacts,
+): Promise<void> {
+  try {
+    await query(HANDSHAKE_REFUSALS)
+    const hash = shownFactsHash(shownFacts)
+    const rows = await query<{ facts_hash: string; refusals: number }>(
+      'SELECT facts_hash, refusals FROM handshake_refusals WHERE slug = $1',
+      [slugValue],
+    )
+    const row = rows.at(0)
+    const refusals =
+      row && row.facts_hash === hash ? Number(row.refusals) + 1 : 1
+    await query(
+      `INSERT INTO handshake_refusals (slug, facts_hash, refusals, at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (slug) DO UPDATE SET facts_hash = EXCLUDED.facts_hash, refusals = EXCLUDED.refusals, at = EXCLUDED.at`,
+      [slugValue, hash, refusals, new Date().toISOString()],
+    )
+    if (refusals >= 2) {
+      console.warn(
+        '[handshake] a confirm was refused again on identical shown facts — that pattern is a formatting bug, not a race:',
+        slugValue,
+      )
+    }
+  } catch (error) {
+    console.warn('[handshake] refusal note failed:', error)
+  }
+}
+
+/** The booking's standing refusal note, if any — the repeat count above. */
+export async function handshakeRefusalNote(
+  slugValue: string,
+): Promise<{ refusals: number; factsHash: string } | null> {
+  await query(HANDSHAKE_REFUSALS)
+  const rows = await query<{ facts_hash: string; refusals: number }>(
+    'SELECT facts_hash, refusals FROM handshake_refusals WHERE slug = $1',
+    [slugValue],
+  )
+  const row = rows.at(0)
+  if (!row) return null
+  return { refusals: Number(row.refusals), factsHash: row.facts_hash }
+}
+
+/** A landed confirmation ends any run of refusals for the booking. */
+async function clearHandshakeRefusals(slugValue: string): Promise<void> {
+  try {
+    await query(HANDSHAKE_REFUSALS)
+    await query('DELETE FROM handshake_refusals WHERE slug = $1', [slugValue])
+  } catch {
+    // Nothing to clear if the book cannot be reached.
+  }
+}
+
 export async function confirmCouplePlan(
   slugValue: string,
   shownFacts?: HandshakeFacts,
 ): Promise<Planning> {
-  const { planning } = await writePlanning(
-    slugValue,
-    {},
-    (existing, seed) => {
-      // The facts as the server derives them now, from the stored
-      // plan and the booking on the row — the seed carries the
-      // booking's date (already through longDate) and venue name,
-      // so this is the card's own derivation on the server's own
-      // data. A tap that carries the facts the couple was shown
-      // lands only when the two still agree: if a fact moved
-      // between the card opening and the tap (a save on another
-      // phone, a booking edit in the Desk), the tap is refused
-      // with the refreshed facts and NOTHING is recorded — the
-      // couple confirms what they see, or they don't confirm.
-      const current = handshakeFacts(
-        existing,
-        seed.weddingDate,
-        seed.venueName,
-      )
-      if (shownFacts && handshakeFactsDiffer(shownFacts, current)) {
-        throw new HandshakeFactsChangedError(existing, current)
-      }
-      return {
-        ...existing,
-        planConfirmedAt: new Date().toISOString(),
-        planConfirmStale: false,
-        planChangeFlaggedAt: '',
-        // The snapshot is the server's derivation, never the
-        // client's echo: read-time staleness (handshakeStateOf)
-        // holds this copy against the facts as they move.
-        planConfirmedFacts: current,
-      }
-    },
+  // The booking as the server reads it now, read once up front:
+  // a refusal hands it back with the refreshed facts, so the
+  // portal's header line can re-read the same date and venue the
+  // card just refreshed to (the page's own copy can lag the Desk
+  // edit that moved the facts).
+  const bookingRows = await query<{ event_date: string; venue_name: string }>(
+    'SELECT event_date, venue_name FROM bookings WHERE slug = $1',
+    [slugValue],
   )
+  const bookingRow = bookingRows.at(0)
+  let planning: Planning
+  try {
+    const written = await writePlanning(
+      slugValue,
+      {},
+      (existing, seed) => {
+        // The facts as the server derives them now, from the stored
+        // plan and the booking on the row — the seed carries the
+        // booking's date (already through longDate) and venue name,
+        // so this is the card's own derivation on the server's own
+        // data. A tap that carries the facts the couple was shown
+        // lands only when the two still agree: if a fact moved
+        // between the card opening and the tap (a save on another
+        // phone, a booking edit in the Desk), the tap is refused
+        // with the refreshed facts and NOTHING is recorded — the
+        // couple confirms what they see, or they don't confirm.
+        const current = handshakeFacts(
+          existing,
+          seed.weddingDate,
+          seed.venueName,
+        )
+        if (shownFacts && handshakeFactsDiffer(shownFacts, current)) {
+          throw new HandshakeFactsChangedError(existing, current)
+        }
+        return {
+          ...existing,
+          planConfirmedAt: new Date().toISOString(),
+          planConfirmStale: false,
+          planChangeFlaggedAt: '',
+          // The snapshot is the server's derivation, never the
+          // client's echo: read-time staleness (handshakeStateOf)
+          // holds this copy against the facts as they move.
+          planConfirmedFacts: current,
+        }
+      },
+    )
+    planning = written.planning
+  } catch (error) {
+    if (error instanceof HandshakeFactsChangedError && shownFacts) {
+      // A refusal is counted before it is handed back: a second
+      // one in a row on the identical shown facts is the
+      // formatting-bug pattern the count exists to surface. The
+      // refusal itself then goes out with the booking attached,
+      // so the portal's header can agree with the refreshed card.
+      await noteHandshakeRefusal(slugValue, shownFacts)
+      throw new HandshakeFactsChangedError(
+        error.planning,
+        error.facts,
+        bookingRow
+          ? { eventDate: bookingRow.event_date, venueName: bookingRow.venue_name }
+          : undefined,
+      )
+    }
+    throw error
+  }
+  await clearHandshakeRefusals(slugValue)
   return planning
 }
 

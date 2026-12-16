@@ -98,6 +98,18 @@ type PortalState = {
   adoptPlanning: (planning: Planning) => void
   /** Marks a question as skipped for now. */
   skip: (id: string) => void
+  /**
+   * Hands the context the booking's date and venue as the server
+   * just read them, so the page every surface renders from —
+   * header line, home eyebrow, wedding-week lead — re-reads the
+   * current booking instead of the copy the page loaded with.
+   * Written only by the handshake card's refusal path: a refusal
+   * is the one moment the loaded copy is known to lag (the Desk
+   * edit that moved the facts is the same one that moved the
+   * booking), and it is the moment the header must agree with
+   * the refreshed card.
+   */
+  noteFreshBooking: (booking: { eventDate: string; venueName: string }) => void
   /** True for The Aisle bookings: the portal shows the ceremony only. */
   ceremonyOnly: boolean
   /** The partner name this browser is filling in as, when one is picked. */
@@ -135,6 +147,16 @@ export function PortalProvider({
   const lockedRef = useRef(page.locked)
   lockedRef.current = locked
   const [fillingInAs, setFillingInAsState] = useState('')
+  /**
+   * The booking's date and venue as last handed back by the
+   * server (a handshake refusal), laid over the loaded page for
+   * every surface that renders from it. Null until a refusal
+   * lands: the loaded page is the reading everywhere else.
+   */
+  const [freshBooking, setFreshBooking] = useState<{
+    eventDate: string
+    venueName: string
+  } | null>(null)
 
   useEffect(() => {
     if (!attribution) return
@@ -294,7 +316,14 @@ export function PortalProvider({
   }
 
   const value: PortalState = {
-    page,
+    page: freshBooking
+      ? {
+          ...page,
+          eventDate: freshBooking.eventDate,
+          venueName: freshBooking.venueName,
+        }
+      : page,
+    noteFreshBooking: (booking) => setFreshBooking(booking),
     ceremonyOnly: isCeremonyPackage(page.packageId),
     planning,
     locked,

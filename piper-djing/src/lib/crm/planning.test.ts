@@ -147,7 +147,10 @@ describe('planning values', () => {
       arrivalTime: '9:00',
       mustPlay: 'Stay',
     }
-    const merged = mergeCoupleSave(existing, incoming)
+    const merged = mergeCoupleSave(existing, incoming, {
+      eventDate: seed.weddingDate,
+      venueName: seed.venueName,
+    })
     assert.equal(merged.planLocked, false)
     assert.equal(merged.dueDate, '')
     assert.equal(merged.djName, '')
