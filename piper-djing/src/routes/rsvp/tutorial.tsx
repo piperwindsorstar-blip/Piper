@@ -25,7 +25,7 @@ const LESSONS: {
     n: 1,
     title: 'Getting in',
     blurb: 'Your email link is your key. No password, ever.',
-    length: '0:53',
+    length: '0:56',
     steps: [
       <>
         Open the <strong>sign-in link</strong> in your welcome email — it works
@@ -102,7 +102,7 @@ const LESSONS: {
     n: 5,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '1:19',
+    length: '1:20',
     steps: [
       <>
         The Overview shows <strong>who's coming</strong>, who's declined, and
@@ -142,8 +142,8 @@ const LESSONS: {
     length: '1:20',
     steps: [
       <>
-        <strong>Drag each name onto a table</strong> — on a phone, press and
-        drag.
+        On a phone: <strong>tap a guest, then tap a table</strong> to seat
+        them. On a computer, you can <strong>drag names</strong> instead.
       </>,
       <>
         Add or rename tables; upload a <strong>floor plan photo</strong> and
@@ -179,7 +179,7 @@ const LESSONS: {
     n: 9,
     title: 'What your guests see',
     blurb: "Find your name, tap your meal, send. Show them it's easy.",
-    length: '0:40',
+    length: '0:54',
     steps: [
       <>
         They tap your link and <strong>find their own name</strong> — no

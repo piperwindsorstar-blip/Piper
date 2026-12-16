@@ -78,7 +78,7 @@ export const PORTAL_LESSONS: {
     n: 4,
     title: 'Your music',
     blurb: 'The vibe, must-play and do-not-play lists, and pasting a song link.',
-    length: '0:31',
+    length: '0:47',
     steps: [
       <>
         Start with the <strong>vibe</strong>: tap the styles you like, then add
@@ -98,7 +98,7 @@ export const PORTAL_LESSONS: {
     n: 5,
     title: 'Your timeline',
     blurb: 'Every moment of the day, in order — drag, edit, or fold away.',
-    length: '0:32',
+    length: '0:39',
     steps: [
       <>
         Tap a moment to open it — set the <strong>time at the top</strong>,
@@ -118,7 +118,7 @@ export const PORTAL_LESSONS: {
     n: 6,
     title: 'Review & send',
     blurb: 'Check it over, send it to Martin — change things later if you need.',
-    length: '0:28',
+    length: '0:58',
     steps: [
       <>
         Review shows your <strong>whole plan</strong> the way Martin sees it —
@@ -138,19 +138,23 @@ export const PORTAL_LESSONS: {
     n: 7,
     title: 'Your plan & invoice',
     blurb: 'The sheet Martin works from on the day, and paying your balance.',
-    length: '0:25',
+    length: '0:56',
     steps: [
       <>
         <strong>Our plan</strong> is that same sheet, always up to date — print
         it for your planner or venue if you like.
       </>,
       <>
-        Your <strong>invoice</strong> shows what's paid, what's left, and when
-        the balance is due.
+        Money lives on <strong>Payments</strong>, in the menu. It asks for
+        your <strong>passcode once more</strong>, then shows what's paid,
+        what's left, and when the balance is due.
       </>,
       <>
-        Pay by <strong>e-transfer, cash, or card</strong>, right from the
-        invoice.
+        Pay by <strong>card</strong> right there — or send an{' '}
+        <strong>e-transfer</strong> and tap{' '}
+        <strong>“I've sent an e-transfer”</strong>. Your{' '}
+        <strong>invoice</strong> is under the menu's <strong>Invoice</strong>{' '}
+        link.
       </>,
     ],
   },
