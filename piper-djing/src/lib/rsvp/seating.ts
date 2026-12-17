@@ -14,9 +14,11 @@
 
 import {
   allergyParts,
+  countingDietaryNote,
   foldName,
   guestOutcome,
   invitedEvents,
+  pillKind,
   preferencePills,
   replyFor,
   toCsv,
@@ -163,6 +165,14 @@ export type SeatableGuest = {
   meal: string
   /** Dietary pills the guest picked — shown as their own mark, never merged into the meal. */
   dietary: string[]
+  /**
+   * The guest's preference pills, split by the wedding's configured
+   * pill kinds where seatableGuests built the record. Absent on
+   * hand-built records: consumers fall back to the name-rule split.
+   */
+  dietaryPrefs?: string[]
+  /** The guest's allergy pills, split the same way (the note is separate, below). */
+  dietaryAllergyPills?: string[]
   /** The guest's allergy text, shown with the allergy mark when it says something. */
   dietaryNote: string
   events: string[]
@@ -427,6 +437,10 @@ export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
         isPlusOne: guest.isPlusOne,
         meal: guest.meal,
         dietary: guest.dietary,
+        dietaryPrefs: preferencePills(guest, wedding),
+        dietaryAllergyPills: guest.dietary.filter(
+          (pill) => pillKind(wedding, pill) === 'allergy',
+        ),
         dietaryNote: guest.dietaryNote,
         events: invitedEvents(wedding, party)
           .filter((event) => replyFor(guest, event.id) === 'attending')
@@ -2064,13 +2078,20 @@ export function tableView(
   )
   const needs = tallyBy(
     coming.flatMap((guest) =>
-      preferencePills(guest)
+      (guest.dietaryPrefs ?? preferencePills(guest))
         .map((pill) => pill.trim())
         .filter(Boolean),
     ),
   )
   const allergies = coming.filter(
-    (guest) => allergyParts(guest).length > 0,
+    (guest) =>
+      (guest.dietaryAllergyPills
+        ? [
+            ...guest.dietaryAllergyPills,
+            countingDietaryNote(guest.dietaryNote),
+          ].filter(Boolean)
+        : allergyParts(guest)
+      ).length > 0,
   ).length
   return {
     table,

@@ -5,14 +5,14 @@ import { useServerFn } from '@tanstack/react-start'
 import { useWeddingSave } from './wedding-save.ts'
 import { useRef, useState } from 'react'
 import {
-  allergyParts,
+  countingDietaryNote,
+  defaultPillKind,
   dietaryNoteCounts,
   foldName,
   handMarkAttribution,
   handMarkOverwriteNotice,
-  isAllergyPill,
-  preferencePills,
 } from '../../lib/rsvp/model.ts'
+import type { PillKind } from '../../lib/rsvp/model.ts'
 import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
 import { partyLabel, splitPartyPaste } from '../../lib/rsvp/guest-list.ts'
 import {
@@ -60,6 +60,7 @@ export function GuestPaste({
   events,
   meals,
   diets,
+  allergyDiets,
   invited,
   visiblePartyIds,
   reminder,
@@ -70,6 +71,8 @@ export function GuestPaste({
   meals: string[]
   /** The couple's dietary pill set, for the hand-mark editor's two dietary fields. */
   diets: string[]
+  /** The allergy-classified subset of the pill set, by the couple's configured kinds. */
+  allergyDiets: string[]
   invited: Record<string, string>
   /** When given, only these saved parties render (search/filter on the Guests page). Draft parties always render. */
   visiblePartyIds?: string[] | null
@@ -502,7 +505,13 @@ export function GuestPaste({
                       </li>
                     ))}
                   </ul>
-                  {saved ? <PartyAnswers party={saved} /> : null}
+                  {saved ? (
+                    <PartyAnswers
+                      party={saved}
+                      diets={diets}
+                      allergyDiets={allergyDiets}
+                    />
+                  ) : null}
                   <div className="mt-3 flex flex-wrap items-center gap-x-5">
                     <button
                       type="button"
@@ -634,6 +643,7 @@ export function GuestPaste({
                       events={events}
                       meals={meals}
                       diets={diets}
+                      allergyDiets={allergyDiets}
                     />
                   ) : null}
                 </div>
@@ -719,7 +729,31 @@ export function GuestPaste({
  * party"; they print on the card now, as they always did in the
  * exports — nothing shown anywhere is dropped.
  */
-function PartyAnswers({ party }: { party: RsvpParty }) {
+/**
+ * A pill's kind on the couple's surfaces: the configured kind when
+ * the pill is in the couple's set, the default mapping for a pill a
+ * guest picked that has since been renamed or removed (the answer
+ * still renders, never weaker than it did).
+ */
+function kindFor(
+  diets: string[],
+  allergyDiets: string[],
+  label: string,
+): PillKind {
+  if (allergyDiets.includes(label)) return 'allergy'
+  if (diets.includes(label)) return 'preference'
+  return defaultPillKind(label)
+}
+
+function PartyAnswers({
+  party,
+  diets,
+  allergyDiets,
+}: {
+  party: RsvpParty
+  diets: string[]
+  allergyDiets: string[]
+}) {
   const answered = party.guests.filter(
     (guest) =>
       guest.meal.trim() !== '' ||
@@ -733,8 +767,15 @@ function PartyAnswers({ party }: { party: RsvpParty }) {
   return (
     <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-3">
       {answered.map((guest) => {
-        const prefs = preferencePills(guest)
-        const allergies = allergyParts(guest)
+        const prefs = guest.dietary.filter(
+          (pill) => kindFor(diets, allergyDiets, pill) === 'preference',
+        )
+        const allergies = [
+          ...guest.dietary.filter(
+            (pill) => kindFor(diets, allergyDiets, pill) === 'allergy',
+          ),
+          countingDietaryNote(guest.dietaryNote),
+        ].filter(Boolean)
         return (
           <div key={guest.id} className="grid gap-1">
             <p className="text-sm font-medium">
@@ -840,11 +881,13 @@ function MarkReply({
   events,
   meals,
   diets,
+  allergyDiets,
 }: {
   party: RsvpParty
   events: RsvpEvent[]
   meals: string[]
   diets: string[]
+  allergyDiets: string[]
 }) {
   const mark = useWeddingSave(useServerFn(markRsvpReply))
   const router = useRouter()
@@ -1016,17 +1059,17 @@ function MarkReply({
                       </legend>
                       {dietButtons(
                         index,
-                        diets.filter((diet) => !isAllergyPill(diet)),
+                        diets.filter((diet) => !allergyDiets.includes(diet)),
                       )}
                     </fieldset>
                     <fieldset>
                       <legend className="text-sm text-[var(--text-muted)]">
                         Allergies
                       </legend>
-                      {diets.some((diet) => isAllergyPill(diet))
+                      {allergyDiets.length > 0
                         ? dietButtons(
                             index,
-                            diets.filter((diet) => isAllergyPill(diet)),
+                            diets.filter((diet) => allergyDiets.includes(diet)),
                           )
                         : null}
                       <textarea

@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 import {
   autoRemindToggle,
   countsAreFinal,
+  dietaryOptionsByKind,
   partiesChangedSinceExport,
   priceLabel,
   repliesDueLine,
@@ -998,6 +999,10 @@ function dietsOf(data: ReadyManage): string[] {
   )
 }
 
+function allergyDietsOf(data: ReadyManage): string[] {
+  return dietaryOptionsByKind(data.wedding).allergies
+}
+
 function ReplyEmail({ data }: { data: ReadyManage }) {
   const save = useWeddingSave(useServerFn(saveRsvpReplyEmail))
   const router = useRouter()
@@ -1269,6 +1274,7 @@ export function Guests({ data }: { data: ReadyManage }) {
           events={data.wedding.events}
           meals={mealsOf(data)}
           diets={dietsOf(data)}
+          allergyDiets={allergyDietsOf(data)}
           invited={data.invited}
           visiblePartyIds={visible.map((party) => party.id)}
           reminder={

@@ -46,6 +46,7 @@ import type {
 } from '../../lib/rsvp/seating.ts'
 import {
   allergyParts,
+  countingDietaryNote,
   preferencePills,
 } from '../../lib/rsvp/model.ts'
 import {
@@ -124,10 +125,15 @@ function PlanConflictBanner() {
  * marks at all.
  */
 function AllergyMark({ guest }: { guest: SeatableGuest }) {
-  const prefs = preferencePills(guest)
+  const prefs = (guest.dietaryPrefs ?? preferencePills(guest))
     .map((pill) => pill.trim())
     .filter(Boolean)
-  const allergies = allergyParts(guest)
+  const allergies = guest.dietaryAllergyPills
+    ? [
+        ...guest.dietaryAllergyPills,
+        countingDietaryNote(guest.dietaryNote),
+      ].filter(Boolean)
+    : allergyParts(guest)
   return (
     <>
       {prefs.length > 0 ? (

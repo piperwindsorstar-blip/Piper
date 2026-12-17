@@ -187,7 +187,7 @@ function guestLine(
 ): string {
   const bits = [replyWord(wedding, party, guest)]
   if (guest.meal) bits.push(guest.meal)
-  const dietary = dietaryLine(guest, ', ')
+  const dietary = dietaryLine(guest, wedding, ', ')
   if (dietary) bits.push(dietary)
   return bits.join(' · ')
 }
@@ -751,7 +751,7 @@ export function deadlineSummaryEmail(
   const dietary: { name: string; note: string }[] = []
   for (const party of wedding.parties) {
     for (const guest of party.guests) {
-      const line = dietaryLine(guest, ', ')
+      const line = dietaryLine(guest, wedding, ', ')
       if (!line) continue
       dietary.push({ name: guestFullName(guest), note: line })
     }

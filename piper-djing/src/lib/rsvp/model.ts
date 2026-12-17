@@ -23,6 +23,12 @@ export type AccessMode = 'code' | 'checkin' | 'public'
 export type PriceKind = 'piper' | 'standalone'
 export type SongStatus = 'queued' | 'must' | 'no'
 export type QuestionType = 'yesno' | 'choice' | 'pills' | 'song' | 'text'
+/**
+ * What a dietary pill IS: a dietary preference, or an allergy. The
+ * kind is a property of the couple's pill configuration — never a
+ * guess from the pill's name (checkpoint-2 fix, Dec 17, 2026).
+ */
+export type PillKind = 'preference' | 'allergy'
 export type QuestionAudience =
   'everyone' | 'attending' | 'adults' | 'out-of-town'
 
@@ -145,6 +151,15 @@ export type RsvpQuestion = {
   audience: QuestionAudience
   required: boolean
   options: string[]
+  /**
+   * Pills questions only: the kind of each option, keyed by its
+   * label. Written by the couple's dietary editor (a pill is added
+   * under Dietary preference or under Allergies, so its kind is
+   * chosen, never inferred) and filled in by parseQuestions for
+   * records written before kinds existed, using the pinned default
+   * mapping (see defaultPillKind). Read through pillKind.
+   */
+  optionKinds?: Record<string, PillKind>
 }
 
 export type RsvpWedding = {
@@ -632,40 +647,110 @@ export function countingDietaryNote(note: string): string {
  * stored record still holds the combined model (a pill list plus a
  * free-text note), so the split is drawn at read time:
  *
- * - a pill is an ALLERGY pill when its label says so ("Nut allergy",
- *   "Peanut allergy") — in the old combined model an allergy-named
- *   pill was how a guest declared an allergy, and it must not drop
- *   to a mere preference now that the fields are split;
- * - every other pill is a dietary preference;
+ * - a pill is an ALLERGY when the couple's pill configuration says
+ *   so. Its kind is stored on the pills question (optionKinds),
+ *   chosen when the pill is added — under Dietary preference or
+ *   under Allergies in the couple's dietary editor. The pill's NAME
+ *   is never the classifier: "Celiac" does not contain "allerg",
+ *   and the name test that shipped with the split filed such pills
+ *   as mere preferences (checkpoint-2 fix, Dec 17, 2026);
+ * - every other configured pill is a dietary preference;
  * - the free-text note is the allergy field's text: it was collected
  *   inside the dietary section as "anything else the caterer should
  *   know", and new replies write it from the Allergies field itself.
  *
- * Nothing is rewritten in storage and nothing is dropped: a guest's
- * answer renders in full, with the allergy parts marked serious.
+ * Two fallbacks keep older data honest, and both are pinned by
+ * tests. A stored configuration written before kinds existed is
+ * classified by the default mapping (defaultPillKind): the shipped
+ * defaults as classified below, plus allergy-named labels as
+ * allergies — which is exactly how those records rendered before
+ * kinds existed, so no existing answer ever renders weaker than it
+ * did. And a guest answer naming a pill that is no longer in the
+ * couple's set resolves by that same default mapping.
+ *
+ * Nothing is rewritten in storage by the split itself and nothing is
+ * dropped: a guest's answer renders in full, with the allergy parts
+ * marked serious.
  */
+
+/**
+ * The shipped default dietary pill vocabulary — the full set every
+ * new wedding starts with — each pill classified on what it names:
+ * "Nut allergy" names an allergy and is one. The other three name
+ * dietary preferences as they are commonly offered; a guest whose
+ * gluten or dairy trouble is medical has the Allergies field, which
+ * is always treated as serious.
+ */
+export const DEFAULT_DIETARY_PILLS: readonly {
+  label: string
+  kind: PillKind
+}[] = [
+  { label: 'Gluten-free', kind: 'preference' },
+  { label: 'Vegetarian', kind: 'preference' },
+  { label: 'Nut allergy', kind: 'allergy' },
+  { label: 'Dairy-free', kind: 'preference' },
+]
+
+/** The old name test, kept as the fallback rule for unconfigured labels. */
 export function isAllergyPill(label: string): boolean {
   return /allerg/i.test(label.trim())
+}
+
+/**
+ * The pinned default mapping for a pill with no configured kind:
+ * the classified shipped defaults first, then the allergy-name
+ * rule, then preference. This is the classification every record
+ * written before kinds existed rendered with, so applying it to
+ * those records changes nothing on any surface.
+ */
+export function defaultPillKind(label: string): PillKind {
+  const name = label.trim()
+  const shipped = DEFAULT_DIETARY_PILLS.find((pill) => pill.label === name)
+  if (shipped) return shipped.kind
+  return isAllergyPill(name) ? 'allergy' : 'preference'
+}
+
+/**
+ * A pill's kind: the couple's configured kind when the pill is in
+ * their set, the default mapping otherwise (a pill removed from the
+ * set after a guest picked it, or a record built before kinds).
+ */
+export function pillKind(
+  wedding: Pick<RsvpWedding, 'questions'> | undefined,
+  label: string,
+): PillKind {
+  const name = label.trim()
+  if (!name) return 'preference'
+  const question = wedding?.questions.find((item) => item.type === 'pills')
+  if (question && question.options.some((option) => option.trim() === name)) {
+    const stored = question.optionKinds?.[name]
+    if (stored === 'allergy' || stored === 'preference') return stored
+  }
+  return defaultPillKind(name)
 }
 
 /** The guest's dietary-preference pills — render as they always have. */
 export function preferencePills(
   guest: Pick<RsvpGuest, 'dietary'>,
+  wedding?: Pick<RsvpWedding, 'questions'>,
 ): string[] {
-  return guest.dietary.filter((pill) => !isAllergyPill(pill))
+  return guest.dietary.filter(
+    (pill) => pillKind(wedding, pill) === 'preference',
+  )
 }
 
 /**
- * The guest's allergy answer: their allergy-named pills plus their
+ * The guest's allergy answer: their allergy pills plus their
  * allergy text when it says something. Every surface that renders
  * dietary information marks these parts serious and lists them
  * first — an allergy is never one more preference.
  */
 export function allergyParts(
   guest: Pick<RsvpGuest, 'dietary' | 'dietaryNote'>,
+  wedding?: Pick<RsvpWedding, 'questions'>,
 ): string[] {
   return [
-    ...guest.dietary.filter(isAllergyPill),
+    ...guest.dietary.filter((pill) => pillKind(wedding, pill) === 'allergy'),
     countingDietaryNote(guest.dietaryNote),
   ].filter(Boolean)
 }
@@ -680,16 +765,31 @@ export function allergyParts(
  */
 export function dietaryLine(
   guest: Pick<RsvpGuest, 'dietary' | 'dietaryNote'>,
+  wedding?: Pick<RsvpWedding, 'questions'>,
   joiner = '; ',
 ): string {
   const segments: string[] = []
-  const prefs = preferencePills(guest)
+  const prefs = preferencePills(guest, wedding)
   if (prefs.length > 0) segments.push(prefs.join(joiner))
-  const allergies = allergyParts(guest)
+  const allergies = allergyParts(guest, wedding)
   if (allergies.length > 0) {
     segments.push(`ALLERGIES: ${allergies.join(joiner)}`)
   }
   return segments.join(joiner)
+}
+
+/** The couple's pill set, split by configured kind — the two fields every dietary surface draws from. */
+export function dietaryOptionsByKind(wedding: RsvpWedding): {
+  preferences: string[]
+  allergies: string[]
+} {
+  const preferences: string[] = []
+  const allergies: string[] = []
+  for (const option of dietaryOptions(wedding)) {
+    if (pillKind(wedding, option) === 'allergy') allergies.push(option)
+    else preferences.push(option)
+  }
+  return { preferences, allergies }
 }
 
 export function asksSong(wedding: RsvpWedding): boolean {
@@ -1138,10 +1238,18 @@ export function applyHousehold(
   // back the party as it stands so the guest can see the reply on
   // file and choose. The post-wedding refusal lives in the handler
   // and runs before this, so it still wins over the conflict.
+  //
+  // The refusal protects a reply that is ON FILE. When nothing is on
+  // file — the couple marked the party and then cleared it back to
+  // waiting, which moves the revision without leaving a reply — a
+  // stale send is just a fresh reply landing, and it writes normally
+  // (checkpoint-2 fix, Dec 17, 2026: the guest was told "a reply is
+  // already in" when there was none).
   if (
     patch.final &&
     patch.baseRevision !== undefined &&
-    patch.baseRevision !== party.replyRevision
+    patch.baseRevision !== party.replyRevision &&
+    party.lastRepliedAt !== ''
   ) {
     return {
       ok: false,
@@ -1958,8 +2066,8 @@ export function catererCsv(wedding: RsvpWedding): string {
           guest.meal,
           // The two fields stay in their own columns, so the caterer
           // can tell a preference from an allergy at a glance.
-          preferencePills(guest).join('; '),
-          allergyParts(guest).join('; '),
+          preferencePills(guest, wedding).join('; '),
+          allergyParts(guest, wedding).join('; '),
           guest.isChild ? 'yes' : '',
           changed,
         ])
@@ -2298,7 +2406,10 @@ export function defaultQuestions(): RsvpQuestion[] {
       type: 'pills',
       audience: 'attending',
       required: false,
-      options: ['Gluten-free', 'Vegetarian', 'Nut allergy', 'Dairy-free'],
+      options: DEFAULT_DIETARY_PILLS.map((pill) => pill.label),
+      optionKinds: Object.fromEntries(
+        DEFAULT_DIETARY_PILLS.map((pill) => [pill.label, pill.kind]),
+      ),
     },
     {
       id: 'song',
@@ -2637,6 +2748,27 @@ function parseQuestions(
       record.audience === 'out-of-town'
         ? record.audience
         : 'everyone'
+    const options = Array.isArray(record.options)
+      ? record.options.map((option) => asText(option, 40)).filter(Boolean)
+      : []
+    // A pills question carries each option's kind. Records written
+    // before kinds existed have none stored: fill them from the
+    // pinned default mapping, which reproduces exactly the
+    // classification those records always rendered with — the
+    // migration can strengthen nothing and weaken nothing. A kind
+    // the couple's editor stored always wins over the mapping.
+    let optionKinds: Record<string, PillKind> | undefined
+    if (type === 'pills') {
+      const stored = asRecord(record.optionKinds)
+      optionKinds = {}
+      for (const option of options) {
+        const kind = stored?.[option]
+        optionKinds[option] =
+          kind === 'allergy' || kind === 'preference'
+            ? kind
+            : defaultPillKind(option)
+      }
+    }
     return [
       {
         id,
@@ -2645,9 +2777,8 @@ function parseQuestions(
         type,
         audience,
         required: asFlag(record.required),
-        options: Array.isArray(record.options)
-          ? record.options.map((option) => asText(option, 40)).filter(Boolean)
-          : [],
+        options,
+        ...(optionKinds ? { optionKinds } : {}),
       },
     ]
   })

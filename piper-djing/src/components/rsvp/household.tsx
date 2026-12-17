@@ -1,10 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
-import {
-  GETTING_HOME_OPTIONS,
-  isAllergyPill,
-} from '../../lib/rsvp/model.ts'
+import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
 import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
 import {
@@ -438,7 +435,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                         </legend>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {data.dietary
-                            .filter((diet) => !isAllergyPill(diet))
+                            .filter((diet) => !data.dietaryAllergies.includes(diet))
                             .map((diet) => {
                               const on = guest.dietary.includes(diet)
                               return (
@@ -474,10 +471,10 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                         <legend className="text-sm text-[var(--text-muted)]">
                           Allergies
                         </legend>
-                        {data.dietary.some((diet) => isAllergyPill(diet)) ? (
+                        {data.dietaryAllergies.length > 0 ? (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {data.dietary
-                              .filter((diet) => isAllergyPill(diet))
+                              .filter((diet) => data.dietaryAllergies.includes(diet))
                               .map((diet) => {
                                 const on = guest.dietary.includes(diet)
                                 return (

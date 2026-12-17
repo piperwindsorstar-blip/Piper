@@ -169,17 +169,29 @@ describe('seating summary', () => {
 })
 
 describe('dietary tally', () => {
-  it('counts pills for attending guests only', () => {
+  it('counts pills for attending guests only, split by kind', () => {
     const coming = repliedParty(['attending', 'attending'])
     coming.guests[0]!.dietary = ['Nut allergy']
     coming.guests[1]!.dietary = ['Nut allergy', 'Gluten-free']
     const declined = repliedParty(['declined'])
     declined.guests[0]!.dietary = ['Nut allergy']
     const w = wedding({ parties: [coming, declined] })
-    assert.deepEqual(dietaryTally(w), [
-      { label: 'Nut allergy', count: 2 },
-      { label: 'Gluten-free', count: 1 },
-    ])
+    assert.deepEqual(dietaryTally(w), {
+      preferences: [{ label: 'Gluten-free', count: 1 }],
+      allergies: [{ label: 'Nut allergy', count: 2 }],
+    })
+  })
+
+  it('counts allergy text as an allergy, and a stop-word note nowhere', () => {
+    const coming = repliedParty(['attending', 'attending', 'attending'])
+    coming.guests[0]!.dietaryNote = 'no shellfish'
+    coming.guests[1]!.dietaryNote = 'no shellfish'
+    coming.guests[2]!.dietaryNote = 'none'
+    const w = wedding({ parties: [coming] })
+    assert.deepEqual(dietaryTally(w), {
+      preferences: [],
+      allergies: [{ label: 'no shellfish', count: 2 }],
+    })
   })
 })
 

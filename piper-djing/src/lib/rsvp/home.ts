@@ -1,8 +1,10 @@
 import {
+  countingDietaryNote,
   countsAreFinal,
   daysUntil,
   dietaryNoteCounts,
   guestOutcome,
+  pillKind,
   songRows,
 } from './model.ts'
 import type { OverviewStats, RsvpParty, RsvpWedding } from './model.ts'
@@ -70,27 +72,43 @@ export function seatingSummary(
 }
 
 /**
- * Attending guests' dietary answers, counted pill by pill — the
- * "Allergies & needs" line under the meal totals. Only guests who are
- * coming count: the caterer never plates for anyone else.
+ * Attending guests' dietary answers, counted under the same two
+ * fields every other surface uses (checkpoint-2 fix, Dec 17, 2026):
+ * preference pills under Dietary preferences, and allergies under
+ * Allergies — allergy pills by their configured kind, plus each
+ * guest's allergy text, since the note is now the main way allergies
+ * are entered and the old single tally never counted it at all. A
+ * note that says nothing ("none") counts nowhere. Only guests who
+ * are coming count: the caterer never plates for anyone else.
  */
-export function dietaryTally(
-  wedding: RsvpWedding,
-): { label: string; count: number }[] {
-  const counts = new Map<string, number>()
+export function dietaryTally(wedding: RsvpWedding): {
+  preferences: { label: string; count: number }[]
+  allergies: { label: string; count: number }[]
+} {
+  const preferences = new Map<string, number>()
+  const allergies = new Map<string, number>()
+  const bump = (map: Map<string, number>, label: string) => {
+    const name = label.trim()
+    if (!name) return
+    map.set(name, (map.get(name) ?? 0) + 1)
+  }
   for (const party of wedding.parties) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       for (const pill of guest.dietary) {
-        const label = pill.trim()
-        if (!label) continue
-        counts.set(label, (counts.get(label) ?? 0) + 1)
+        bump(
+          pillKind(wedding, pill) === 'allergy' ? allergies : preferences,
+          pill,
+        )
       }
+      bump(allergies, countingDietaryNote(guest.dietaryNote))
     }
   }
-  return [...counts.entries()]
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  const list = (map: Map<string, number>) =>
+    [...map.entries()]
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  return { preferences: list(preferences), allergies: list(allergies) }
 }
 
 /**

@@ -11,7 +11,7 @@ import {
 } from '../action-confirm.ts'
 import {
   asksSong,
-  dietaryOptions,
+  dietaryOptionsByKind,
   eventReplyCount,
   mealOptions,
 } from '../../lib/rsvp/model.ts'
@@ -20,6 +20,7 @@ import { saveRsvpSetup } from '../../lib/rsvp/rsvp.functions.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
 import { useWeddingSave } from './wedding-save.ts'
 import { Design } from './design.tsx'
+import { DietaryOptions } from './dietary-options.tsx'
 import { MealOptions } from './meal-options.tsx'
 import { rsvpField, rsvpGhostFit } from './shell.tsx'
 import type { ReadyManage } from './manage.tsx'
@@ -42,6 +43,9 @@ export function YourPage({ data }: { data: ReadyManage }) {
   const template = templateFor(wedding.template)
   const tintName = template.tints[wedding.tint]?.name ?? ''
   const meals = mealOptions(wedding)
+  const dietarySplit = dietaryOptionsByKind(wedding)
+  const dietaryCount =
+    dietarySplit.preferences.length + dietarySplit.allergies.length
   const enabledEvents = wedding.events.filter((event) => event.enabled)
   const questions = guestQuestions(data)
   const deadlineSummary = data.deadlineLabel
@@ -115,6 +119,27 @@ export function YourPage({ data }: { data: ReadyManage }) {
         </p>
       </Row>
       <Row
+        id="dietary"
+        title="Dietary options"
+        summary={
+          dietaryCount > 0
+            ? `${dietaryCount} ${dietaryCount === 1 ? 'choice' : 'choices'} · ${dietarySplit.allergies.length} ${dietarySplit.allergies.length === 1 ? 'allergy' : 'allergies'}`
+            : 'No choices yet'
+        }
+        open={open === 'dietary'}
+        onToggle={() => toggle('dietary')}
+      >
+        <DietaryOptions
+          preferences={dietarySplit.preferences}
+          allergies={dietarySplit.allergies}
+        />
+        <p className="mt-3 text-sm text-[var(--text-muted)]">
+          Renaming or removing an option never changes an answer a guest
+          already gave — the caterer sheet still counts it under the name
+          they chose.
+        </p>
+      </Row>
+      <Row
         id="questions"
         title="Questions for guests"
         summary={`${questions.length} ${questions.length === 1 ? 'question' : 'questions'}`}
@@ -132,9 +157,10 @@ export function YourPage({ data }: { data: ReadyManage }) {
           ))}
         </ul>
         <p className="mt-4 text-sm text-[var(--text-muted)]">
-          Every couple&apos;s guest form asks this same set — there is nothing
-          to set up here. The dinner choices themselves are under Meal options,
-          and which events ask for one is set in Your events.
+          Every couple&apos;s guest form asks this same set of questions. The
+          dinner choices themselves are under Meal options, the dietary
+          choices under Dietary options, and which events ask for a meal is
+          set in Your events.
         </p>
       </Row>
       <Row
@@ -212,10 +238,11 @@ function Row({
 
 /**
  * The questions on the guest form, exactly as the wedding's real setup
- * produces them — there is no questions editor anywhere in Manage
- * today (the set is the standing one every couple gets), so this row
- * presents them truthfully instead of inventing controls. The dinner
- * question appears once per event that asks for a meal.
+ * produces them. The question SET is the standing one every couple
+ * gets — this row presents it, and the choices inside two of the
+ * questions are edited in their own rows (Meal options, Dietary
+ * options). The dinner question appears once per event that asks for
+ * a meal.
  */
 function guestQuestions(data: ReadyManage): {
   label: string
@@ -231,11 +258,18 @@ function guestQuestions(data: ReadyManage): {
         : 'Yes or no.',
     })
   }
-  const dietary = dietaryOptions(wedding)
-  if (dietary.length > 0) {
+  const dietary = dietaryOptionsByKind(wedding)
+  if (dietary.preferences.length + dietary.allergies.length > 0) {
+    const parts: string[] = []
+    if (dietary.preferences.length > 0) {
+      parts.push(`Preferences: ${dietary.preferences.join(', ')}`)
+    }
+    if (dietary.allergies.length > 0) {
+      parts.push(`Allergies: ${dietary.allergies.join(', ')}`)
+    }
     list.push({
       label: 'Dietary needs',
-      detail: `${dietary.join(', ')} — or their own note for the caterer.`,
+      detail: `${parts.join(' · ')} — or their own note for the caterer.`,
     })
   }
   const song = wedding.questions.find((item) => item.type === 'song')

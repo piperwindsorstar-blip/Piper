@@ -19,6 +19,7 @@ import {
   daysUntil,
   deleteParty,
   dietaryOptions,
+  dietaryOptionsByKind,
   codesMatch,
   emailSignsIntoAnotherWedding,
   findParty,
@@ -55,7 +56,9 @@ import type {
 } from './model.ts'
 import {
   cleanMealList,
+  cleanPillList,
   confirmGuestList,
+  setDietaryOptions,
   setMealOptions,
 } from './guest-list.ts'
 import type { GuestListRow } from './guest-list.ts'
@@ -718,6 +721,10 @@ function householdPayload(
     })),
     meals: mealOptions(wedding),
     dietary: dietaryOptions(wedding),
+    // The allergy-classified subset of the pill set, by the couple's
+    // configured kinds — the form draws its two fields from this,
+    // never from a pill's name.
+    dietaryAllergies: dietaryOptionsByKind(wedding).allergies,
     song: asksSong(wedding),
     venue: wedding.venue,
     address: wedding.address,
@@ -1435,6 +1442,83 @@ export const saveRsvpMeals = createServerFn({ method: 'POST' })
     return {
       ok: true as const,
       meals: mealOptions(saved.wedding),
+      version: saved.wedding.version,
+    }
+  })
+
+/**
+ * The dietary pill set guests pick from, kept as the two fields the
+ * guest form asks: dietary preferences and allergies. A pill's kind
+ * is chosen here, where the pill is added — it is stored on the
+ * question itself, so no surface ever classifies a pill by its name.
+ * Renaming or removing a pill never touches a guest's saved answers.
+ */
+export const saveRsvpDietary = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      preferences?: unknown
+      allergies?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
+      preferences: Array.isArray(data.preferences)
+        ? data.preferences
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, 60)
+            .map((item) => item.slice(0, 200))
+        : null,
+      allergies: Array.isArray(data.allergies)
+        ? data.allergies
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, 60)
+            .map((item) => item.slice(0, 200))
+        : null,
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
+    if (!data.preferences || !data.allergies) {
+      return { ok: false as const, error: 'Send the dietary options.' }
+    }
+    const preferences = cleanPillList(data.preferences)
+    if (!preferences.ok) return preferences
+    const allergies = cleanPillList(data.allergies)
+    if (!allergies.ok) return allergies
+    // A pill is one kind or the other — never both.
+    const allergyKeys = new Set(
+      allergies.pills.map((pill) => pill.toLowerCase()),
+    )
+    const both = preferences.pills.find((pill) =>
+      allergyKeys.has(pill.toLowerCase()),
+    )
+    if (both) {
+      return {
+        ok: false as const,
+        error: `"${both}" is listed as both a preference and an allergy. Remove one.`,
+      }
+    }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => {
+      const next = structuredClone(fresh)
+      setDietaryOptions(next, preferences.pills, allergies.pills)
+      return next
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    const split = dietaryOptionsByKind(saved.wedding)
+    return {
+      ok: true as const,
+      preferences: split.preferences,
+      allergies: split.allergies,
       version: saved.wedding.version,
     }
   })

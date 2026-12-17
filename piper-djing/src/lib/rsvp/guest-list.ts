@@ -5,7 +5,12 @@ import {
   guestOutcome,
   overviewStats,
 } from './model.ts'
-import type { RsvpGuest, RsvpParty, RsvpWedding } from './model.ts'
+import type {
+  PillKind,
+  RsvpGuest,
+  RsvpParty,
+  RsvpWedding,
+} from './model.ts'
 
 export type NamedGuest = {
   id: string
@@ -165,6 +170,111 @@ export function setMealOptions(wedding: RsvpWedding, raw: string[]): void {
     audience: 'everyone',
     required: true,
     options,
+  })
+}
+
+export const MAX_DIETARY_OPTIONS = 12
+export const DIETARY_OPTION_MAX_LENGTH = 40
+
+/**
+ * One list of the couple's dietary editor — the preference boxes or
+ * the allergy boxes — cleaned the way the meal boxes are: blanks drop
+ * out, spaces are trimmed, and the same option twice in one list is
+ * refused rather than merged. (The same option in BOTH lists is the
+ * save handler's own refusal: a pill is one kind or the other.)
+ */
+export function cleanPillList(
+  raw: string[],
+): { ok: true; pills: string[] } | { ok: false; error: string } {
+  const pills: string[] = []
+  const seen = new Map<string, string>()
+  for (const item of raw) {
+    const name = item.trim().replace(/\s+/g, ' ')
+    if (!name) continue
+    if (name.length > DIETARY_OPTION_MAX_LENGTH) {
+      return {
+        ok: false,
+        error: `Keep each dietary option to ${DIETARY_OPTION_MAX_LENGTH} characters. "${name.slice(0, 24)}…" is longer.`,
+      }
+    }
+    const key = name.toLowerCase()
+    if (seen.has(key)) {
+      return { ok: false, error: `"${name}" is listed twice. Remove one.` }
+    }
+    seen.set(key, name)
+    pills.push(name)
+  }
+  if (pills.length > MAX_DIETARY_OPTIONS) {
+    return {
+      ok: false,
+      error: `Up to ${MAX_DIETARY_OPTIONS} dietary options can be offered in each list.`,
+    }
+  }
+  return { ok: true, pills }
+}
+
+/**
+ * The couple's dietary pill set, rewritten from the editor's two
+ * lists: the preference pills and the allergy pills, each carrying
+ * its kind on the question itself (see optionKinds) so no surface
+ * ever classifies a pill by its name again. A label listed in both
+ * is kept as an allergy only — the editor refuses that save before
+ * it gets here, and serious wins if one ever slips through. Guest
+ * answers are never touched: a pill renamed or removed here leaves
+ * the answers that name it exactly as they were, resolving by the
+ * default mapping (see pillKind).
+ */
+export function setDietaryOptions(
+  wedding: RsvpWedding,
+  preferences: string[],
+  allergies: string[],
+): void {
+  // Kinds are settled before order: a label in both lists is an
+  // allergy (the editor refuses that save; serious wins regardless),
+  // while the options themselves keep preference-then-allergy order.
+  const kinds = new Map<string, PillKind>()
+  const settle = (raw: string[], kind: PillKind) => {
+    for (const item of raw) {
+      const name = item.trim().replace(/\s+/g, ' ')
+      if (name) kinds.set(name.toLowerCase(), kind)
+    }
+  }
+  settle(preferences, 'preference')
+  settle(allergies, 'allergy')
+  const options: string[] = []
+  const seen = new Set<string>()
+  const add = (raw: string[]) => {
+    for (const item of raw) {
+      const name = item.trim().replace(/\s+/g, ' ').slice(0, 40)
+      const key = name.toLowerCase()
+      if (!name || seen.has(key)) continue
+      seen.add(key)
+      options.push(name)
+      if (options.length >= 24) return
+    }
+  }
+  add(preferences)
+  add(allergies)
+  const optionKinds: Record<string, PillKind> = {}
+  for (const option of options) {
+    optionKinds[option] = kinds.get(option.toLowerCase()) ?? 'preference'
+  }
+  const question = wedding.questions.find((item) => item.type === 'pills')
+  if (question) {
+    question.options = options
+    question.optionKinds = optionKinds
+    return
+  }
+  if (options.length === 0) return
+  wedding.questions.push({
+    id: 'dietary',
+    eventId: wedding.events[0]?.id ?? 'ceremony',
+    label: 'Dietary needs',
+    type: 'pills',
+    audience: 'attending',
+    required: false,
+    options,
+    optionKinds,
   })
 }
 
@@ -418,7 +528,7 @@ export function toBotGuests(wedding: RsvpWedding): BotGuestRecord[] {
               ? 'no'
               : 'no reply',
         meal: guest.meal,
-        dietaryNote: dietaryLine(guest, ', '),
+        dietaryNote: dietaryLine(guest, wedding, ', '),
         isPlusOne: guest.isPlusOne,
         plusOneOf: guest.plusOneOf || null,
       })

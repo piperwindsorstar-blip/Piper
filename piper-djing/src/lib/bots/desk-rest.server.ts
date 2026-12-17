@@ -1287,7 +1287,7 @@ function dietaryNotes(wedding: RsvpWedding): { guest: string; note: string }[] {
   const notes: { guest: string; note: string }[] = []
   for (const party of wedding.parties) {
     for (const guest of party.guests) {
-      const line = dietaryLine(guest, ', ')
+      const line = dietaryLine(guest, wedding, ', ')
       if (!line) continue
       notes.push({
         guest: `${guest.firstName} ${guest.lastName}`.trim(),

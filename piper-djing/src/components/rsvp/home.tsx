@@ -431,10 +431,21 @@ function FinalHome({ data, after }: { data: ReadyManage; after: boolean }) {
             {`Meals: ${stats.meals.map((meal) => `${meal.count} ${meal.label}`).join(' · ')}`}
           </p>
         ) : null}
-        {dietaryTally(data.wedding).length > 0 ? (
+        {dietaryTally(data.wedding).preferences.length > 0 ? (
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            {`Allergies & needs: ${dietaryTally(data.wedding)
-              .map((item) => `${item.count} ${item.label.toLowerCase()}`)
+            {`Dietary preferences: ${dietaryTally(data.wedding)
+              .preferences.map(
+                (item) => `${item.count} ${item.label.toLowerCase()}`,
+              )
+              .join(' · ')}`}
+          </p>
+        ) : null}
+        {dietaryTally(data.wedding).allergies.length > 0 ? (
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            {`Allergies: ${dietaryTally(data.wedding)
+              .allergies.map(
+                (item) => `${item.count} ${item.label.toLowerCase()}`,
+              )
               .join(' · ')}`}
           </p>
         ) : null}
