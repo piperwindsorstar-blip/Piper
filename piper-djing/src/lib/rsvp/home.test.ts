@@ -8,9 +8,10 @@ import {
   partyHasDietary,
   partyHasNotes,
   seatingSummary,
+  songHandoffLine,
   unseatedPartyIds,
 } from './home.ts'
-import { blankWedding, overviewStats } from './model.ts'
+import { blankWedding, overviewStats, songKey } from './model.ts'
 import type { RsvpGuest, RsvpParty, RsvpWedding } from './model.ts'
 import { emptySeating } from './seating.ts'
 import type { SeatingPlan } from './seating.ts'
@@ -244,6 +245,53 @@ describe('handoff badges', () => {
     const badges = handoffBadges(w, statsOf(w), { tables: 1, seated: 1 }, '2027-06-15')
     assert.equal(badges.songs.label, 'FINAL')
     assert.equal(badges.caption, 'Final for 1 coming · 1 not included')
+  })
+})
+
+describe('song hand-off line', () => {
+  function songParty(titles: string[]): RsvpParty {
+    const guests = titles.map((title) =>
+      guest({
+        replies: { ceremony: 'attending' },
+        songTitle: title,
+        songArtist: 'The Band',
+      }),
+    )
+    return party(guests, { lastRepliedAt: '2027-05-01T00:00:00Z' })
+  }
+
+  it('no requests yet says so', () => {
+    const w = wedding({ parties: [repliedParty(['attending'])] })
+    assert.equal(
+      songHandoffLine(w),
+      'No guest requests yet — they land here as replies come in.',
+    )
+  })
+
+  it('unmarked requests point at the marking screen', () => {
+    const w = wedding({ parties: [songParty(['One', 'Two'])] })
+    assert.equal(
+      songHandoffLine(w),
+      '2 guest requests — mark the must-plays and no-plays on Song requests',
+    )
+  })
+
+  it('both mark kinds read as the mockup line', () => {
+    const w = wedding({ parties: [songParty(['One', 'Two'])] })
+    w.songStatus = {
+      [songKey('One', 'The Band')]: 'must',
+      [songKey('Two', 'The Band')]: 'no',
+    }
+    assert.equal(
+      songHandoffLine(w),
+      '2 guest requests, with must-play and no-play marks',
+    )
+  })
+
+  it('a single mark kind is counted on its own', () => {
+    const w = wedding({ parties: [songParty(['One', 'Two', 'Three'])] })
+    w.songStatus = { [songKey('Two', 'The Band')]: 'must' }
+    assert.equal(songHandoffLine(w), '3 guest requests, with 1 marked must-play')
   })
 })
 

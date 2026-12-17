@@ -15,8 +15,15 @@ import {
   countsAreFinal,
   priceLabel,
   rsvpPhase,
+  shortMonthDay,
 } from '../../lib/rsvp/model.ts'
-import { partyHasDietary, partyHasNotes } from '../../lib/rsvp/home.ts'
+import {
+  handoffBadges,
+  partyHasDietary,
+  partyHasNotes,
+  songHandoffLine,
+} from '../../lib/rsvp/home.ts'
+import type { HandoffBadge } from '../../lib/rsvp/home.ts'
 import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
   askRsvpQuestion,
@@ -552,7 +559,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
           : ''}
         .
         {after
-          ? ' This portal is read-only now; the exports below still work.'
+          ? ' This portal is read-only now; the downloads on Hand-offs still work.'
           : !final
             ? ' Mark replies on the Guests page, move the deadline on Your page, or lock the count as it stands.'
             : ''}
@@ -1131,7 +1138,7 @@ export function Guests({ data }: { data: ReadyManage }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-            GUESTS & PARTIES
+            GUESTS
           </p>
           <h1 className="portal-display text-4xl">
             {`${data.stats.guests ?? ''} ${data.stats.guests === 1 ? 'guest' : 'guests'} in ${data.stats.parties ?? ''} ${data.stats.parties === 1 ? 'party' : 'parties'}`}
@@ -1507,6 +1514,13 @@ export function Exports({
   const [testKind, setTestKind] = useState<string>('invitation')
   const [testNote, setTestNote] = useState('')
   const today = data.wedding.eventDate || 'rsvp'
+  // The Draft/Final labels come from the same derivation Home uses —
+  // one rule, two screens (reorganization stage 5). The labels live on
+  // this screen only; the downloads are the exports as they always were.
+  const badges = handoffBadges(data.wedding, data.stats, data.seating, data.today)
+  const catererDue = data.wedding.catererDeadline
+    ? shortMonthDay(data.wedding.catererDeadline)
+    : ''
   async function grab(
     kind: 'caterer' | 'songs' | 'guests' | 'seating' | 'escort' | 'timeline',
     name: string,
@@ -1549,25 +1563,60 @@ export function Exports({
       ) : null}
       <div className="print:hidden">
         <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-          EXPORTS
+          HAND-OFFS
         </p>
-        <h1 className="portal-display text-4xl">Send the numbers</h1>
+        <h1 className="portal-display text-4xl">Hand-offs</h1>
         <p className="mt-2 text-[var(--text-muted)]">
-          Every file opens in Excel or Google Sheets. Accents and commas are
-          handled.
+          The files everyone else needs from you. Every file opens in Excel
+          or Google Sheets, and downloads work any time.
         </p>
-        <div className="mt-6 grid gap-3 md:grid-cols-2">
-          <ExportCard
-            title="Caterer report"
-            body="Attending guests per event: name, party, meal, dietary needs, child"
-            onClick={() => void grab('caterer', 'caterer-report')}
-            onPrint={sheets.caterer ? () => setCatererPrint(true) : undefined}
-          />
-          <ExportCard
-            title="DJ song list"
-            body="Unique songs, artist, request count, who asked, do-not-play"
-            onClick={() => void grab('songs', 'dj-song-requests')}
-          />
+        <section
+          aria-label="The hand-offs"
+          className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+        >
+          <div className="grid gap-5">
+            <HandoffRow
+              title="Caterer sheet"
+              badge={badges.caterer}
+              body={`Every coming guest, their meal and dietary needs, table by table.${catererDue ? ` Counts due ${catererDue} — set on Your page.` : ''}`}
+              onDownload={() => void grab('caterer', 'caterer-report')}
+              onPrint={
+                sheets.caterer ? () => setCatererPrint(true) : undefined
+              }
+            />
+            <HandoffRow
+              title="Escort cards"
+              badge={badges.escort}
+              body="Each guest's name and table, ready to print."
+              onDownload={() => void grab('escort', 'escort-cards')}
+            />
+            <HandoffRow
+              title="Song list"
+              badge={badges.songs}
+              body={songHandoffLine(data.wedding)}
+              onDownload={() => void grab('songs', 'dj-song-requests')}
+            />
+          </div>
+          {badges.caption ? (
+            <p className="mt-4 text-sm text-[var(--text-muted)]">
+              {badges.caption}
+            </p>
+          ) : null}
+        </section>
+        <section className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <h2 className="font-semibold">When is the caterer sheet final?</h2>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Downloads work any time. While anyone coming is still unseated,
+            this screen calls the sheet a Draft; it turns Final once every
+            coming guest has a seat. Mark a party that never replied as
+            coming and it goes back to Draft — they have no seat yet. The
+            file itself is the same either way.
+          </p>
+        </section>
+        <h2 className="mt-8 text-xs font-semibold tracking-[0.14em] text-[var(--text-muted)]">
+          MORE DOWNLOADS
+        </h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
           <ExportCard
             title="Full guest list"
             body="Every guest, every event, status, contact email"
@@ -1578,11 +1627,6 @@ export function Exports({
             body="Table, seat, party, guest, child, meal, event. Unseated attending guests are listed last."
             onClick={() => void grab('seating', 'seating-chart')}
             onPrint={sheets.seating ? () => setSeatingPrint(true) : undefined}
-          />
-          <ExportCard
-            title="Escort cards list"
-            body="Every confirmed guest A–Z with their table and seat — for escort cards and the door."
-            onClick={() => void grab('escort', 'escort-cards')}
           />
           <ExportCard
             title="Timeline"
@@ -1598,12 +1642,12 @@ export function Exports({
         ) : null}
         {rsvpPhase(data.wedding, data.today) === 'open' ? (
           <p className="mt-4 text-sm text-[var(--text-muted)]">
-            {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — the reminder button is on `}
-            <Link to="/rsvp/manage/guests" className="underline">
-              Guests &amp; parties
+            {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — send a reminder round from `}
+            <Link to="/rsvp/manage/replies" className="underline">
+              Replies
             </Link>
             {
-              ", on each waiting party's card. The automatic note goes out 7 days before the deadline."
+              ', or mark a reply by hand on Guests. The automatic note goes out 7 days before the deadline.'
             }
           </p>
         ) : (
@@ -1712,6 +1756,64 @@ export function Exports({
             </ul>
           )}
         </section>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * One headline hand-off (stage 5): the file's name, its Draft/Final
+ * badge (the pill Home's download rows wear), one plain line about
+ * what it is, and a Download that is always enabled — downloads have
+ * never waited on anything. The caterer row keeps its print view.
+ */
+function HandoffRow({
+  title,
+  badge,
+  body,
+  onDownload,
+  onPrint,
+}: {
+  title: string
+  badge: HandoffBadge
+  body: string
+  onDownload: () => void
+  onPrint?: () => void
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">{title}</h2>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ${
+            badge.state === 'final'
+              ? 'bg-emerald-400/20 text-emerald-300 [.light_&]:text-emerald-700'
+              : badge.state === 'draft'
+                ? 'bg-amber-400/20 text-amber-300 [.light_&]:text-amber-700'
+                : 'bg-[var(--field)] text-[var(--text-muted)]'
+          }`}
+        >
+          {badge.label}
+        </span>
+      </div>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">{body}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+          onClick={onDownload}
+        >
+          Download
+        </button>
+        {onPrint ? (
+          <button
+            type="button"
+            className="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-sm"
+            onClick={onPrint}
+          >
+            Print / PDF
+          </button>
+        ) : null}
       </div>
     </div>
   )

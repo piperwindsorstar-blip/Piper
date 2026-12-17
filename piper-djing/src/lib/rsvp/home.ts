@@ -2,6 +2,7 @@ import {
   countsAreFinal,
   daysUntil,
   guestOutcome,
+  songRows,
 } from './model.ts'
 import type { OverviewStats, RsvpParty, RsvpWedding } from './model.ts'
 import type { SeatingPlan } from './seating.ts'
@@ -278,4 +279,25 @@ export function handoffBadges(
       : { state: 'ready', label: 'READY' },
     caption,
   }
+}
+
+/**
+ * The Hand-offs song row's one line (stage 5): the real request
+ * counts, from the same aggregation the song CSV exports — unique
+ * songs asked for by coming guests, with the couple's must-play and
+ * no-play marks counted as they stand. Words stay truthful at zero:
+ * no requests yet, or requests nobody has marked.
+ */
+export function songHandoffLine(wedding: RsvpWedding): string {
+  const rows = songRows(wedding)
+  if (rows.length === 0) {
+    return 'No guest requests yet — they land here as replies come in.'
+  }
+  const total = `${rows.length} guest ${plural(rows.length, 'request', 'requests')}`
+  const must = rows.filter((row) => row.status === 'must').length
+  const no = rows.filter((row) => row.status === 'no').length
+  if (must > 0 && no > 0) return `${total}, with must-play and no-play marks`
+  if (must > 0) return `${total}, with ${must} marked must-play`
+  if (no > 0) return `${total}, with ${no} marked no-play`
+  return `${total} — mark the must-plays and no-plays on Song requests`
 }
