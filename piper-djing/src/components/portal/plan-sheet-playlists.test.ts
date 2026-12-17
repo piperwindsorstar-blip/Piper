@@ -58,3 +58,33 @@ describe('plan sheet playlists: the combined model, one per line', () => {
     assert.ok(songs.includes('<p>Playlists:</p>'))
   })
 })
+
+/**
+ * Martin's ruling (Dec 17, 2026, from the Jessica & Brett test
+ * portal): the sheet prints each playlist's VALUE beside its label,
+ * the way Music → Playlists shows it. Before this, a link printed
+ * as the bare label (the address lived only in the href, invisible
+ * on paper) and a typed value — "See shared apple music playlist" —
+ * printed nothing at all. An empty row keeps its bare "Label —".
+ */
+describe('plan sheet playlists: the value prints beside the label', () => {
+  const source = readFileSync(
+    new URL('./plan-sheet.tsx', import.meta.url),
+    'utf8',
+  )
+  const playlist = source.slice(source.indexOf('function Playlist('))
+
+  it('renders the stored value next to the label', () => {
+    assert.ok(playlist.includes('`${label} — ${value}`'))
+    assert.ok(playlist.includes('{value}'))
+  })
+
+  it('keeps the empty row exactly as it was', () => {
+    assert.ok(playlist.includes('if (!value) return <span>{label} —</span>'))
+  })
+
+  it('no longer swaps the value for a platform name', () => {
+    assert.ok(!playlist.includes('linkPlatform'))
+    assert.ok(!playlist.includes('(${platform})'))
+  })
+})

@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react'
 import { dayChapters, djArrivalTime } from '../../lib/crm/planning.ts'
 import type { Planning, TimelineRow } from '../../lib/crm/planning.ts'
-import {
-  boothSpaceAnswer,
-  linkPlatform,
-  songsOf,
-} from '../../lib/portal/questions.ts'
+import { boothSpaceAnswer, songsOf } from '../../lib/portal/questions.ts'
 import { pairNames } from '../../lib/crm/names.ts'
 import {
   playlistModel,
@@ -413,16 +409,23 @@ function SongColumn({
 }
 
 function Playlist({ label, href }: { label: string; href: string }) {
-  const link = href.trim()
-  if (!link) return <span>{label} —</span>
-  const platform = linkPlatform(link)
-  const safe = /^https?:\/\//i.test(link) ? link : ''
-  const text = platform ? `${label} (${platform})` : label
-  if (!safe) return <span>{text}</span>
+  const value = href.trim()
+  if (!value) return <span>{label} —</span>
+  // The value itself prints beside the label — the link a couple
+  // pasted, or the words they typed ("See shared apple music
+  // playlist") — exactly what the Playlists question shows them, so
+  // the sheet Martin runs the night from carries the playlist, not
+  // just its name (Dec 17, 2026, from the Jessica & Brett test
+  // portal, where text values vanished off the sheet entirely).
+  const safe = /^https?:\/\//i.test(value) ? value : ''
+  if (!safe) return <span>{`${label} — ${value}`}</span>
   return (
-    <a href={safe} className="text-[#C2185B] underline">
-      {text}
-    </a>
+    <span>
+      {`${label} — `}
+      <a href={safe} className="text-[#C2185B] underline">
+        {value}
+      </a>
+    </span>
   )
 }
 
