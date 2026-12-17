@@ -402,6 +402,11 @@ export function tableLabel(name: string): string {
 /**
  * Everyone who can take a seat: guests whose RSVP is confirmed attending,
  * named plus-ones included. Waiting and declined guests are left out.
+ * A plus-one nobody has named yet still needs a chair: the caterer
+ * sheet and the couple's own mark editor already print them as
+ * "Guest", so the chart seats them under that same name instead of
+ * leaving them out entirely. A blank entry that is not a plus-one is
+ * a leftover row, not a person, and stays out.
  */
 export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
   const guests: SeatableGuest[] = []
@@ -409,10 +414,10 @@ export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       const name = `${guest.firstName} ${guest.lastName}`.trim()
-      if (!name) continue
+      if (!name && !guest.isPlusOne) continue
       guests.push({
         id: guest.id,
-        name,
+        name: name || 'Guest',
         firstName: guest.firstName,
         partyId: party.id,
         partyName: party.name,

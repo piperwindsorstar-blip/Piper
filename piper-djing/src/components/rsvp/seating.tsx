@@ -153,6 +153,8 @@ export function SeatingChart({ data }: { data: SeatingData }) {
   /** The table-first screen is the front door; the floor plan lives behind Arrange room. */
   const [view, setView] = useState<'tables' | 'room'>('tables')
   const [openTableId, setOpenTableId] = useState('')
+  /** The waiting party whose per-guest split list is open, if any. */
+  const [splitPartyId, setSplitPartyId] = useState('')
   const [removeImageArmed, setRemoveImageArmed] = useState(false)
   const [arranged, setArranged] = useState(false)
   const [enlarge, setEnlarge] = useState(0)
@@ -757,6 +759,27 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                   {waitingParties.slice(0, 4).map((party) => {
                     const fits =
                       openView !== null && party.guests.length <= openView.free
+                    // The open table can't hold them — can another one?
+                    // Naming it beats sending the couple hunting.
+                    const roomyTable =
+                      !fits && openView
+                        ? plan.tables.find(
+                            (table) =>
+                              table.id !== openView.table.id &&
+                              table.seats -
+                                guestsAt(plan, table.id).length >=
+                                party.guests.length,
+                          )
+                        : undefined
+                    // Growing the open table to hold the whole party:
+                    // the seats it already holds plus the party, capped
+                    // by the plan's seat limit.
+                    const needed = openView
+                      ? openView.guests.length + party.guests.length
+                      : 0
+                    const canGrow =
+                      openView !== null && !roomyTable && needed <= MAX_SEATS
+                    const splitting = splitPartyId === party.partyId
                     return (
                       <li
                         key={party.partyId}
@@ -769,7 +792,14 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                           </span>
                           {!fits && openView ? (
                             <span className="mt-1 block text-[var(--text-muted)]">
-                              {`Won't fit here — only ${openView.free} seat${openView.free === 1 ? '' : 's'} free here. Pick a table with room.`}
+                              {roomyTable
+                                ? `Won't fit here — only ${openView.free} seat${openView.free === 1 ? '' : 's'} free here. ${tableLabel(roomyTable.name)} has room.`
+                                : `Won't fit here — only ${openView.free} seat${openView.free === 1 ? '' : 's'} free here.`}
+                            </span>
+                          ) : null}
+                          {!fits && openView && !roomyTable && !canGrow ? (
+                            <span className="mt-1 block text-[var(--text-muted)]">
+                              {`Even at its biggest — ${MAX_SEATS} seats — this table can't hold them all.`}
                             </span>
                           ) : null}
                         </span>
@@ -789,11 +819,80 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                           >
                             {`Add to ${tableLabel(openView.table.name)}`}
                           </button>
+                        ) : openView && !roomyTable ? (
+                          <span className="flex flex-wrap items-center gap-2">
+                            {canGrow ? (
+                              <button
+                                type="button"
+                                className={`${rsvpButtonFit}`}
+                                onClick={() =>
+                                  change(
+                                    resizeTable(
+                                      planRef.current,
+                                      openView.table.id,
+                                      needed,
+                                    ),
+                                  )
+                                }
+                              >
+                                {`Make ${tableLabel(openView.table.name)} hold ${needed}`}
+                              </button>
+                            ) : null}
+                            {openView.free > 0 || splitting ? (
+                              <button
+                                type="button"
+                                className={`${rsvpGhostFit}`}
+                                onClick={() =>
+                                  setSplitPartyId(
+                                    splitting ? '' : party.partyId,
+                                  )
+                                }
+                              >
+                                {splitting
+                                  ? 'Hide the list'
+                                  : 'Seat some of them now'}
+                              </button>
+                            ) : null}
+                          </span>
                         ) : (
                           <span className="text-sm font-semibold text-[var(--text-muted)]">
                             Won&apos;t fit here
                           </span>
                         )}
+                        {splitting && openView && !fits ? (
+                          <ul className="mt-1 grid basis-full gap-1">
+                            {party.guests.map((guest) => (
+                              <li
+                                key={guest.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-1 text-sm"
+                              >
+                                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                                  <span>{guest.name}</span>
+                                  {guest.isPlusOne ? (
+                                    <span className="text-[var(--text-faint)]">
+                                      {' · plus-one'}
+                                    </span>
+                                  ) : null}
+                                  <MealTag
+                                    meal={guest.meal}
+                                    child={guest.isChild}
+                                  />
+                                  <AllergyMark guest={guest} />
+                                </span>
+                                <button
+                                  type="button"
+                                  className={`${rsvpGhostFit}`}
+                                  disabled={openView.free === 0}
+                                  onClick={() =>
+                                    seatGuest(guest.id, openView.table.id)
+                                  }
+                                >
+                                  {`Seat at ${tableLabel(openView.table.name)}`}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
                       </li>
                     )
                   })}
@@ -806,9 +905,9 @@ export function SeatingChart({ data }: { data: SeatingData }) {
               </>
             )}
             <p className="mt-3 text-sm text-[var(--text-muted)]">
-              Parties stay together. To split one, open its table and move a
-              guest at a time. The floor plan — dragging tables, the room
-              itself — lives under{' '}
+              Parties stay together. To split one, seat some of them from
+              the list above, or open its table and move a guest at a time.
+              The floor plan — dragging tables, the room itself — lives under{' '}
               <button
                 type="button"
                 className="font-semibold text-[var(--pink-soft)] underline underline-offset-4"
