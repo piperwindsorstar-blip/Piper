@@ -168,11 +168,13 @@ describe('addTestParty', () => {
   it('the flag survives a store round trip; older records read as real', () => {
     const { wedding: w } = addTestParty(wedding(), fresh)
     const stored = JSON.parse(JSON.stringify(w)) as Record<string, unknown>
-    const back = parseWedding(stored)
+    const back = parseWedding(stored, 'pass-h')
+    assert.ok(back)
     assert.equal(testPartyOf(back)?.isTest, true)
     const parties = stored.parties as Record<string, unknown>[]
     delete parties[0].isTest
-    const legacy = parseWedding(stored)
+    const legacy = parseWedding(stored, 'pass-h')
+    assert.ok(legacy)
     assert.equal(legacy.parties[0].isTest, false)
   })
 })

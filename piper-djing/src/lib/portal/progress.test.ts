@@ -295,6 +295,51 @@ describe('portal clean-up', () => {
     assert.equal(sectionStarted(viaCeremony, 'music', {}, true), true)
   })
 
+  it('counts timed-moment songs as timeline activity, never as an answer', () => {
+    // Fix batch 3 seam (Dec 17, 2026): guest arrival and cocktail
+    // hour are answered by their time alone (their songs are a
+    // wishlist extra — see arrival-songs.test.ts), but a couple who
+    // saved only cocktail songs has still STARTED their timeline,
+    // the same distinction the Playlists ruling drew for Music.
+    const base = blankPlanning(seed)
+    const cocktail = base.timeline.findIndex(
+      (item) => item.presetKey === 'cocktail-hour',
+    )
+    assert.ok(cocktail >= 0)
+    const withSongs = {
+      ...base,
+      timeline: base.timeline.map((row, index) =>
+        index === cocktail
+          ? {
+              ...row,
+              entries: [
+                {
+                  id: 'x1',
+                  name: '',
+                  time: '',
+                  song: 'Blue in Green',
+                  artist: 'Miles Davis',
+                  link: '',
+                },
+              ],
+            }
+          : row,
+      ),
+    }
+    assert.equal(sectionStarted(withSongs, 'timeline'), true)
+    assert.equal(
+      sectionProgress(withSongs, 'timeline').answered,
+      sectionProgress(base, 'timeline').answered,
+    )
+    const withNotes = {
+      ...base,
+      timeline: base.timeline.map((row, index) =>
+        index === cocktail ? { ...row, notes: 'classy, tasteful music' } : row,
+      ),
+    }
+    assert.equal(sectionStarted(withNotes, 'timeline'), true)
+  })
+
   it('for The Aisle, the Playlists question counts only the groups shown', () => {
     // Martin's ruling (Dec 15, 2026): a ceremony-only couple sees
     // Pre-ceremony + Ceremony + Special. A link stored in a hidden

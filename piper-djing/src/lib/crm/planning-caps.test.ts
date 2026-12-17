@@ -170,22 +170,31 @@ describe('the editors enforce the same caps, loudly', () => {
   it('the song lists stop at SONG_LIST_MAX with the reason showing', () => {
     assert.ok(controls.includes('SONG_LIST_MAX'))
     assert.ok(controls.includes('items.length >= SONG_LIST_MAX'))
-    assert.ok(controls.includes("that's the most this list holds"))
+    assert.ok(controls.includes('songs, the most this list holds'))
     assert.ok(controls.includes('disabled={disabled || full}'))
   })
 
   it('the moment editors stop at ENTRY_MAX, pairs at PAIR_MAX', () => {
     assert.ok(moments.includes('entries.length >= ENTRY_MAX'))
-    assert.ok(moments.includes("that's the most one moment holds"))
+    assert.ok(moments.includes('songs, the most one moment holds'))
     assert.ok(moments.includes('max={PAIR_MAX}'))
-    assert.ok(moments.includes("that's the most the entrance holds"))
+    assert.ok(moments.includes('pairs, the most the entrance holds'))
   })
 
   it('every add-a-moment surface stops at CUSTOM_MOMENT_MAX with wording', () => {
     for (const source of [moments, ordered, dayline]) {
       assert.ok(source.includes('CUSTOM_MOMENT_MAX'))
-      assert.ok(source.includes("that's the most the day holds"))
+      assert.ok(source.includes('moments of your own, the most the day holds'))
     }
+  })
+
+  it('no at-cap message says "that\'s" twice (fix batch 3 wording)', () => {
+    for (const source of [controls, moments, ordered, dayline, playlists]) {
+      assert.ok(!source.includes("that's the most"))
+    }
+    assert.ok(
+      playlists.includes('Your special playlists are full, the most this list'),
+    )
   })
 
   it('the Playlists editor refuses growth past SPECIAL_PLAYLISTS_MAX', () => {

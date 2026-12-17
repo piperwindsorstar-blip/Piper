@@ -264,6 +264,24 @@ function sameSong(a: AnniversarySong, b: AnniversarySong): boolean {
   )
 }
 
+/**
+ * The moments whose songs are a WISHLIST, not a record of the day:
+ * guest arrival and cocktail hour ask "Any songs you'd love to
+ * hear?" — requests Martin may or may not have played, on parts of
+ * the day with no single remembered moment. They stay out of the
+ * anniversary playlist: an anniversary email naming a song that may
+ * never have played would sound made up (Claude's call, adopted by
+ * Martin, Dec 17, 2026). The exclusion keys on these being wishlist
+ * questions — NOT on their moment kind. They happen to be the two
+ * timed moments today, but a future timed moment with real songs of
+ * the day must still count, so the timed kinds are deliberately not
+ * skipped below.
+ */
+const WISHLIST_PRESET_KEYS: ReadonlySet<string> = new Set([
+  'guest-arrival',
+  'cocktail-hour',
+])
+
 /** The songs worth sending back, pulled from the couple's own plan. */
 export function anniversarySongs(planning: Planning): AnniversarySongs {
   let firstDance: AnniversarySong | null = null
@@ -282,12 +300,8 @@ export function anniversarySongs(planning: Planning): AnniversarySongs {
       if (entryHasSong(row)) dance.push(songOf(row))
       continue
     }
-    if (
-      kind === 'time' ||
-      kind === 'time-notes' ||
-      kind === 'speakers' ||
-      kind === 'anchor'
-    ) {
+    if (WISHLIST_PRESET_KEYS.has(row.presetKey)) continue
+    if (kind === 'speakers' || kind === 'anchor') {
       continue
     }
     if (kind === 'party' || kind === 'entrance-party') {

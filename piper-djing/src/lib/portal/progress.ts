@@ -145,8 +145,37 @@ export function sectionStarted(
   ceremonyOnly = false,
 ): boolean {
   return visibleQuestions(planning, section, master, ceremonyOnly).some(
-    (question) => questionAnswered(planning, question, ceremonyOnly),
+    (question) => questionStarted(planning, question, ceremonyOnly),
   )
+}
+
+/**
+ * Started is a weaker bar than answered, and the two are kept apart
+ * on purpose: a timed moment (guest arrival, cocktail hour) is only
+ * ANSWERED by its time — its songs are a wishlist extra and never
+ * move the essentials count (fix batch, Dec 17, 2026). But a couple
+ * who saved songs or notes on that moment HAS started their
+ * timeline, exactly as a playlists-only couple has started their
+ * music; reading "Not started" over saved work would be wrong.
+ */
+function questionStarted(
+  planning: Planning,
+  question: Question,
+  ceremonyOnly = false,
+): boolean {
+  if (questionAnswered(planning, question, ceremonyOnly)) return true
+  if (question.type === 'song' && question.timelineIndex !== undefined) {
+    const row = itemAt(planning.timeline, question.timelineIndex)
+    if (!row || row.hidden) return false
+    const kind = momentKind(row.presetKey)
+    if (kind !== 'time' && kind !== 'time-notes') return false
+    return (
+      entryHasSong(row) ||
+      row.entries.some(entryHasSong) ||
+      row.notes.trim() !== ''
+    )
+  }
+  return false
 }
 
 export function overallProgress(

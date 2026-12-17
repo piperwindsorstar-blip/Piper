@@ -269,7 +269,7 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
       )}
       {specialFull ? (
         <p className="text-sm text-[var(--text-muted)]" role="status">
-          Your special playlists are full — that&apos;s the most this list
+          Your special playlists are full, the most this list
           holds. Take one off to add another.
         </p>
       ) : null}

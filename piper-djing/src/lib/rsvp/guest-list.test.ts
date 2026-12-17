@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { sampleWedding } from './demo.ts'
 import {
-  GUEST_PASTE_MAX,
+  GUEST_LIST_MAX,
   cleanMealList,
   confirmGuestList,
   partyLabel,
@@ -240,23 +241,23 @@ describe('guest list size limit (Dec 17, 2026)', () => {
 
   it('a paste past the limit keeps the first 500 parties and says so', () => {
     const raw = Array.from(
-      { length: GUEST_PASTE_MAX + 25 },
+      { length: GUEST_LIST_MAX + 25 },
       (_, index) => `Guest ${index + 1}`,
     ).join('\n')
     const result = splitPartyPasteDetailed(raw)
-    assert.equal(result.parties.length, GUEST_PASTE_MAX)
+    assert.equal(result.parties.length, GUEST_LIST_MAX)
     assert.equal(result.truncated, true)
     // The plain wrapper still returns just the parties.
-    assert.equal(splitPartyPaste(raw).length, GUEST_PASTE_MAX)
+    assert.equal(splitPartyPaste(raw).length, GUEST_LIST_MAX)
   })
 
   it('a paste of exactly the limit is not truncation', () => {
     const raw = Array.from(
-      { length: GUEST_PASTE_MAX },
+      { length: GUEST_LIST_MAX },
       (_, index) => `Guest ${index + 1}`,
     ).join('\n')
     const result = splitPartyPasteDetailed(raw)
-    assert.equal(result.parties.length, GUEST_PASTE_MAX)
+    assert.equal(result.parties.length, GUEST_LIST_MAX)
     assert.equal(result.truncated, false)
   })
 
@@ -266,7 +267,7 @@ describe('guest list size limit (Dec 17, 2026)', () => {
       n += 1
       return `id-${n}`
     }
-    const rows = Array.from({ length: GUEST_PASTE_MAX }, (_, index) => ({
+    const rows = Array.from({ length: GUEST_LIST_MAX }, (_, index) => ({
       id: '',
       name: `Guest ${index + 1}`,
       partyId: `party-${index + 1}`,
@@ -291,6 +292,35 @@ describe('guest list size limit (Dec 17, 2026)', () => {
       fresh,
     )
     assert.equal(over.ok, false)
-    if (!over.ok) assert.match(over.error, /500 guests/)
+    if (!over.ok) {
+      // The wording tells the truth about the TOTAL (Martin's ruling,
+      // Dec 17, 2026): the list itself holds 500, so there is no
+      // "paste the rest" promise a later save would refuse.
+      assert.equal(
+        over.error,
+        "That's more than 500 guests, the most the guest list holds. Take some names off and save again.",
+      )
+    }
+  })
+
+  it('the editor stops hand adds at the total, with the wording showing', () => {
+    const source = readFileSync(
+      new URL('../../components/rsvp/guest-paste.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.ok(source.includes('GUEST_LIST_MAX'))
+    assert.ok(source.includes('function listFull()'))
+    assert.ok(
+      source.includes(
+        "names, the most the guest list holds. Take one off to add another.",
+      ),
+    )
+    assert.ok(
+      source.includes(
+        "names, the most the guest list holds. The rest weren't added.",
+      ),
+    )
+    assert.ok(!source.includes('paste the rest'))
+    assert.ok(!source.includes('holds at once'))
   })
 })

@@ -367,6 +367,50 @@ describe('anniversary playlist', () => {
     assert.equal(hasAnniversarySongs(anniversarySongs(blankPlanning(seed))), false)
   })
 
+  it('wishlist songs (guest arrival, cocktail hour) stay out', () => {
+    const planning = blankPlanning(seed)
+    const row = (key: string) =>
+      planning.timeline.find((item) => item.presetKey === key)!
+    row('guest-arrival').song = "You're Still the One"
+    row('guest-arrival').artist = 'Shania Twain'
+    row('cocktail-hour').song = 'Blue in Green'
+    row('cocktail-hour').artist = 'Miles Davis'
+    row('first-dance').song = 'At Last'
+    row('first-dance').artist = 'Etta James'
+    const songs = anniversarySongs(planning)
+    assert.deepEqual(songs.moments, [])
+    assert.deepEqual(songs.dance, [])
+    assert.deepEqual(songs.firstDance, {
+      song: 'At Last',
+      artist: 'Etta James',
+    })
+  })
+
+  it("parent dances print under First/Second with no dancers' names", () => {
+    const planning = blankPlanning(seed)
+    const row = (key: string) =>
+      planning.timeline.find((item) => item.presetKey === key)!
+    row('mother-son').song = 'My Wish'
+    row('mother-son').artist = 'Rascal Flatts'
+    row('mother-son').people = 'Bride & Dad'
+    row('father-daughter').song = 'Have I Told You Lately'
+    row('father-daughter').artist = 'Rod Stewart'
+    row('father-daughter').people = 'Groom & Mum'
+    const songs = anniversarySongs(planning)
+    assert.deepEqual(
+      songs.moments.map((moment) => moment.label),
+      ['First parent dance', 'Second parent dance'],
+    )
+    const letter = anniversaryLetter({
+      partnerOne: 'Pat',
+      partnerTwo: 'Sam',
+      eventDate: '2026-06-05',
+      songs,
+    })
+    assert.doesNotMatch(letter.text, /Bride & Dad|Groom & Mum/)
+    assert.doesNotMatch(letter.text, /mother\/son|father\/daughter/i)
+  })
+
   it('the letter is the keepsake: their songs, no prices, no pitch', () => {
     const letter = anniversaryLetter({
       partnerOne: 'Pat',

@@ -46,12 +46,24 @@ export type BotGuestRecord = {
 }
 
 /**
- * The guest list's size limit, shared by the paste parsers and the
- * save path. A paste that runs into it says so (see
- * splitPartyPasteDetailed) and a save that runs into it refuses —
- * names are never dropped without a word.
+ * The guest list's size limit: 500 is the TOTAL, not a per-paste
+ * chunk (Martin's ruling, Dec 17, 2026, closing Claude's final-check
+ * fix list — the old paste wording promised "save these, then paste
+ * the rest" while the save refused past 500, which could not both be
+ * true). The cap counts NAMED guests: every person the couple names
+ * on the list, across every party — exactly the rows the guest editor
+ * holds and confirmGuestList cleans. Two things do NOT count toward
+ * it: plus-ones (a plus-one is a slot granted on a named guest, not a
+ * list entry; the person only joins the record by replying, through
+ * the reply path, and the save carries those records through outside
+ * the row count) and the couple's test party (it never counts
+ * anywhere, and the save carries it through untouched). The paste
+ * parsers use the same number as their safety bound — one paste can
+ * never legitimately hold more than the whole list — a paste that
+ * runs into it says so (see splitPartyPasteDetailed), and a save that
+ * runs into it refuses. Names are never dropped without a word.
  */
-export const GUEST_PASTE_MAX = 500
+export const GUEST_LIST_MAX = 500
 
 /** One guest per line. Commas also split. Blanks and duplicate names drop. */
 export function splitGuestPaste(raw: string): string[] {
@@ -67,7 +79,7 @@ export function splitPartyPaste(raw: string): string[][] {
 }
 
 /**
- * splitPartyPaste, plus whether the paste ran into GUEST_PASTE_MAX
+ * splitPartyPaste, plus whether the paste ran into GUEST_LIST_MAX
  * and left parties (or names, on one very long line) behind — so the
  * paste's result can say so instead of quietly keeping the first 500.
  */
@@ -82,11 +94,11 @@ export function splitPartyPasteDetailed(raw: string): {
     const names = tidyGuestNames(parts)
     if (names.length === 0) continue
     if (
-      names.length >= GUEST_PASTE_MAX &&
-      parts.filter((part) => part.trim() !== '').length > GUEST_PASTE_MAX
+      names.length >= GUEST_LIST_MAX &&
+      parts.filter((part) => part.trim() !== '').length > GUEST_LIST_MAX
     )
       truncated = true
-    if (parties.length >= GUEST_PASTE_MAX) {
+    if (parties.length >= GUEST_LIST_MAX) {
       truncated = true
       break
     }
@@ -106,7 +118,7 @@ export function tidyGuestNames(names: string[]): string[] {
     if (!key || seen.has(key)) continue
     seen.add(key)
     next.push(name)
-    if (next.length >= GUEST_PASTE_MAX) break
+    if (next.length >= GUEST_LIST_MAX) break
   }
   return next
 }
@@ -327,12 +339,12 @@ export function confirmGuestList(
     if (!name) continue
     const key = foldName(name)
     if (!key || seen.has(key)) continue
-    if (cleaned.length >= GUEST_PASTE_MAX) {
+    if (cleaned.length >= GUEST_LIST_MAX) {
       // A real guest past the limit: refuse the save with the reason
       // rather than keep the first 500 and drop the rest silently.
       return {
         ok: false,
-        error: `That's more than ${GUEST_PASTE_MAX} guests — the list holds ${GUEST_PASTE_MAX} at a time. Take some names off and save again.`,
+        error: `That's more than ${GUEST_LIST_MAX} guests, the most the guest list holds. Take some names off and save again.`,
       }
     }
     seen.add(key)

@@ -467,7 +467,7 @@ function DayAdd({ items }: { items: Item[] }) {
           className="min-w-0 flex-1 pt-3 text-sm text-[var(--text-muted)]"
           role="status"
         >
-          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own, the most the day holds. Take one off to add another.`}
         </p>
       </div>
     )

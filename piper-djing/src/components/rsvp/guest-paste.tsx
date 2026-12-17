@@ -15,7 +15,7 @@ import {
 import type { PillKind } from '../../lib/rsvp/model.ts'
 import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
 import {
-  GUEST_PASTE_MAX,
+  GUEST_LIST_MAX,
   partyLabel,
   splitPartyPasteDetailed,
 } from '../../lib/rsvp/guest-list.ts'
@@ -159,6 +159,9 @@ export function GuestPaste({
     const newKeys: string[] = []
     let skipped = 0
     let partiesAdded = 0
+    // The cap counts named guests — the same rows the save counts —
+    // so blank draft rows never trip it early.
+    const namedCount = rows.filter((row) => row.name.trim() !== '').length
     // The paste or the list itself ran into the size limit: the
     // notice below says so, so nobody thinks every name landed.
     let capped = truncated
@@ -171,7 +174,7 @@ export function GuestPaste({
           skipped += 1
           continue
         }
-        if (rows.length + added.length >= GUEST_PASTE_MAX) {
+        if (namedCount + added.length >= GUEST_LIST_MAX) {
           capped = true
           break
         }
@@ -202,7 +205,7 @@ export function GuestPaste({
           : 'Those names are already on the list.',
         skipped ? `${skipped} already listed, left out.` : '',
         capped
-          ? `That's ${GUEST_PASTE_MAX} names — the most the list holds at once. The rest weren't added; save these, then paste the rest.`
+          ? `That's ${GUEST_LIST_MAX} names, the most the guest list holds. The rest weren't added.`
           : '',
       ]
         .filter(Boolean)
@@ -210,7 +213,18 @@ export function GuestPaste({
     )
   }
 
+  /** The list's total, reached: adding by hand stops here, out loud. */
+  function listFull(): boolean {
+    if (rows.filter((row) => row.name.trim() !== '').length < GUEST_LIST_MAX)
+      return false
+    setNotice(
+      `That's ${GUEST_LIST_MAX} names, the most the guest list holds. Take one off to add another.`,
+    )
+    return true
+  }
+
   function addBlankParty() {
+    if (listFull()) return
     const partyKey = nextKey('group')
     openDraft(partyKey)
     setRows((current) => [
@@ -228,6 +242,7 @@ export function GuestPaste({
   }
 
   function addNameTo(partyKey: string) {
+    if (listFull()) return
     setRows((current) => [
       ...current,
       {

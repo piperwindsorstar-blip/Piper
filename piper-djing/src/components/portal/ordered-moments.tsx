@@ -127,7 +127,7 @@ export function OrderedMoments({
       )}
       {customs >= CUSTOM_MOMENT_MAX ? (
         <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own, the most the day holds. Take one off to add another.`}
         </p>
       ) : null}
     </>

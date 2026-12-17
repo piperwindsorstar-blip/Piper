@@ -496,7 +496,7 @@ function SongList({
       </button>
       {full ? (
         <p className="text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${SONG_LIST_MAX} songs — that's the most this list holds. Take one off to add another.`}
+          {`That's ${SONG_LIST_MAX} songs, the most this list holds. Take one off to add another.`}
         </p>
       ) : null}
     </div>

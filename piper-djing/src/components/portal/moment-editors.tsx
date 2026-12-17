@@ -395,7 +395,7 @@ function Speakers({
       </button>
       {entries.length >= ENTRY_MAX ? (
         <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${ENTRY_MAX} speeches — that's the most this list holds. Take one off to add another.`}
+          {`That's ${ENTRY_MAX} speeches, the most this list holds. Take one off to add another.`}
         </p>
       ) : null}
       <PeopleNotes row={row} patch={patch} disabled={disabled} />
@@ -539,7 +539,7 @@ function WholePartyEntrance({
           </label>
           {pairs >= PAIR_MAX ? (
             <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
-              {`That's ${PAIR_MAX} pairs — that's the most the entrance holds.`}
+              {`That's ${PAIR_MAX} pairs, the most the entrance holds. Take one off to add another.`}
             </p>
           ) : null}
         </div>
@@ -753,7 +753,7 @@ function EntryList({
       </button>
       {entries.length >= ENTRY_MAX ? (
         <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${ENTRY_MAX} people — that's the most this moment holds. Take one off to add another.`}
+          {`That's ${ENTRY_MAX} people, the most this moment holds. Take one off to add another.`}
         </p>
       ) : null}
     </div>
@@ -962,7 +962,7 @@ function ExtraSongs({
       </button>
       {entries.length >= ENTRY_MAX ? (
         <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${ENTRY_MAX} songs — that's the most one moment holds. Take one off to add another.`}
+          {`That's ${ENTRY_MAX} songs, the most one moment holds. Take one off to add another.`}
         </p>
       ) : null}
     </div>
@@ -1153,7 +1153,7 @@ function AddYourOwn({ disabled }: { disabled: boolean }) {
       )}
       {customs >= CUSTOM_MOMENT_MAX ? (
         <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
-          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own, the most the day holds. Take one off to add another.`}
         </p>
       ) : null}
       {added ? (
