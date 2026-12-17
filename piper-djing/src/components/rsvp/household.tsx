@@ -1,7 +1,10 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
-import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
+import {
+  GETTING_HOME_OPTIONS,
+  isAllergyPill,
+} from '../../lib/rsvp/model.ts'
 import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
 import {
@@ -428,62 +431,110 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                     </fieldset>
                   ) : null}
                   {coming ? (
-                    <fieldset className="mt-4">
-                      <legend className="text-sm text-[var(--text-muted)]">
-                        Dietary needs
-                      </legend>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {data.dietary.map((diet) => {
-                          const on = guest.dietary.includes(diet)
-                          return (
-                            <button
-                              key={diet}
-                              type="button"
-                              aria-pressed={on}
-                              className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
-                              onClick={() =>
-                                setGuests((current) =>
-                                  current.map((item) =>
-                                    item.id === guest.id
-                                      ? {
-                                          ...item,
-                                          dietary: on
-                                            ? item.dietary.filter(
-                                                (name) => name !== diet,
-                                              )
-                                            : [...item.dietary, diet],
-                                        }
-                                      : item,
-                                  ),
+                    <>
+                      <fieldset className="mt-4">
+                        <legend className="text-sm text-[var(--text-muted)]">
+                          Dietary preference
+                        </legend>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {data.dietary
+                            .filter((diet) => !isAllergyPill(diet))
+                            .map((diet) => {
+                              const on = guest.dietary.includes(diet)
+                              return (
+                                <button
+                                  key={diet}
+                                  type="button"
+                                  aria-pressed={on}
+                                  className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                                  onClick={() =>
+                                    setGuests((current) =>
+                                      current.map((item) =>
+                                        item.id === guest.id
+                                          ? {
+                                              ...item,
+                                              dietary: on
+                                                ? item.dietary.filter(
+                                                    (name) => name !== diet,
+                                                  )
+                                                : [...item.dietary, diet],
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  {diet}
+                                </button>
+                              )
+                            })}
+                        </div>
+                      </fieldset>
+                      <fieldset className="mt-4">
+                        <legend className="text-sm text-[var(--text-muted)]">
+                          Allergies
+                        </legend>
+                        {data.dietary.some((diet) => isAllergyPill(diet)) ? (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {data.dietary
+                              .filter((diet) => isAllergyPill(diet))
+                              .map((diet) => {
+                                const on = guest.dietary.includes(diet)
+                                return (
+                                  <button
+                                    key={diet}
+                                    type="button"
+                                    aria-pressed={on}
+                                    className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                                    onClick={() =>
+                                      setGuests((current) =>
+                                        current.map((item) =>
+                                          item.id === guest.id
+                                            ? {
+                                                ...item,
+                                                dietary: on
+                                                  ? item.dietary.filter(
+                                                      (name) => name !== diet,
+                                                    )
+                                                  : [...item.dietary, diet],
+                                              }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    {diet}
+                                  </button>
                                 )
-                              }
-                            >
-                              {diet}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      <label
-                        className="mt-3 block text-sm text-[var(--text-muted)]"
-                        htmlFor={`${guest.id}-note`}
-                      >
-                        Anything else the caterer should know?
-                      </label>
-                      <textarea
-                        id={`${guest.id}-note`}
-                        className={`${rsvpField} mt-2 min-h-20 py-3`}
-                        value={guest.dietaryNote}
-                        onChange={(event) =>
-                          setGuests((current) =>
-                            current.map((item) =>
-                              item.id === guest.id
-                                ? { ...item, dietaryNote: event.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                    </fieldset>
+                              })}
+                          </div>
+                        ) : null}
+                        <label
+                          className="mt-3 block text-sm text-[var(--text-muted)]"
+                          htmlFor={`${guest.id}-note`}
+                        >
+                          Tell the caterer about any allergies — every
+                          allergy is treated as serious.
+                        </label>
+                        <textarea
+                          id={`${guest.id}-note`}
+                          className={`${rsvpField} mt-2 min-h-20 py-3`}
+                          value={guest.dietaryNote}
+                          onChange={(event) =>
+                            setGuests((current) =>
+                              current.map((item) =>
+                                item.id === guest.id
+                                  ? {
+                                      ...item,
+                                      dietaryNote: event.target.value,
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      </fieldset>
+                    </>
                   ) : null}
                   {coming && data.song ? (
                     <div className="mt-4">
@@ -849,7 +900,7 @@ function PlusOneFields({
             className="text-sm text-[var(--text-muted)]"
             htmlFor={`${hostId}-plus-note`}
           >
-            Dietary or allergy note
+            Allergies — every allergy is treated as serious
           </label>
           <textarea
             id={`${hostId}-plus-note`}

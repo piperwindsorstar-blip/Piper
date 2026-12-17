@@ -991,6 +991,13 @@ function mealsOf(data: ReadyManage): string[] {
   )
 }
 
+function dietsOf(data: ReadyManage): string[] {
+  return (
+    data.wedding.questions.find((question) => question.type === 'pills')
+      ?.options ?? []
+  )
+}
+
 function ReplyEmail({ data }: { data: ReadyManage }) {
   const save = useWeddingSave(useServerFn(saveRsvpReplyEmail))
   const router = useRouter()
@@ -1261,6 +1268,7 @@ export function Guests({ data }: { data: ReadyManage }) {
           publicLink={data.publicLink}
           events={data.wedding.events}
           meals={mealsOf(data)}
+          diets={dietsOf(data)}
           invited={data.invited}
           visiblePartyIds={visible.map((party) => party.id)}
           reminder={

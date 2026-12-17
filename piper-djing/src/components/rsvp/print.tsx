@@ -543,7 +543,8 @@ export function CatererPrint({
                 <th style={head}>Guest</th>
                 <th style={head}>Table</th>
                 <th style={head}>Meal</th>
-                <th style={head}>Dietary / allergy</th>
+                <th style={head}>Dietary preference</th>
+                <th style={head}>Allergies</th>
               </tr>
             </thead>
             <tbody>
@@ -556,7 +557,10 @@ export function CatererPrint({
                   <td style={cell}>
                     <MealMark code={guest.code} />{` ${guest.meal || (guest.child ? "Kids' meal" : 'Not chosen')}`}
                   </td>
-                  <td style={{ ...cell, fontWeight: 700 }}>{guest.dietary}</td>
+                  <td style={cell}>{guest.dietary}</td>
+                  <td style={{ ...cell, fontWeight: 700 }}>
+                    {guest.allergy ? `⚠ ${guest.allergy}` : ''}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -614,6 +618,12 @@ export function CatererPrint({
                       </td>
                       <td style={{ padding: '3px 0', fontWeight: 700 }}>
                         {guest.dietary}
+                        {guest.allergy ? (
+                          <>
+                            {guest.dietary ? <br /> : null}
+                            {`⚠ ALLERGY: ${guest.allergy}`}
+                          </>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

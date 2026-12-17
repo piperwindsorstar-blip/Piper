@@ -45,6 +45,10 @@ import type {
   SeatingPlan,
 } from '../../lib/rsvp/seating.ts'
 import {
+  allergyParts,
+  preferencePills,
+} from '../../lib/rsvp/model.ts'
+import {
   dismissSeatingNotices,
   saveRsvpSeating,
   saveSeatingImage,
@@ -112,15 +116,31 @@ function PlanConflictBanner() {
   )
 }
 
-/** A guest's dietary pills and note as their own mark — never merged into the meal tag. */
+/**
+ * A guest's dietary answers as their own marks — never merged into
+ * the meal tag. Preferences get the soft mark they have always had;
+ * an allergy gets a filled mark that leads with ALLERGY, because
+ * every allergy is serious. A note that says nothing ("none") never
+ * marks at all.
+ */
 function AllergyMark({ guest }: { guest: SeatableGuest }) {
-  const pills = guest.dietary.map((pill) => pill.trim()).filter(Boolean)
-  const note = guest.dietaryNote.trim()
-  if (pills.length === 0 && !note) return null
+  const prefs = preferencePills(guest)
+    .map((pill) => pill.trim())
+    .filter(Boolean)
+  const allergies = allergyParts(guest)
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-xs font-semibold text-rose-300 [.light_&]:text-rose-700">
-      {`⚠ ${[...pills, note].filter(Boolean).join(' · ')}`}
-    </span>
+    <>
+      {prefs.length > 0 ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-xs font-semibold text-rose-300 [.light_&]:text-rose-700">
+          {`⚠ ${prefs.join(' · ')}`}
+        </span>
+      ) : null}
+      {allergies.length > 0 ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">
+          {`⚠ ALLERGY · ${allergies.join(' · ')}`}
+        </span>
+      ) : null}
+    </>
   )
 }
 
@@ -721,6 +741,11 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                         .join(' · ')
                     : 'none'}
                 </p>
+                {openView.allergies > 0 ? (
+                  <p className="mt-1 font-semibold text-rose-300 [.light_&]:text-rose-700">
+                    {`⚠ ${openView.allergies} ${openView.allergies === 1 ? 'allergy' : 'allergies'} at this table — marked ALLERGY above`}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 

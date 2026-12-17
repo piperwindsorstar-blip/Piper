@@ -1,4 +1,10 @@
-import { foldName, emptyGuest, guestOutcome, overviewStats } from './model.ts'
+import {
+  dietaryLine,
+  foldName,
+  emptyGuest,
+  guestOutcome,
+  overviewStats,
+} from './model.ts'
 import type { RsvpGuest, RsvpParty, RsvpWedding } from './model.ts'
 
 export type NamedGuest = {
@@ -412,10 +418,7 @@ export function toBotGuests(wedding: RsvpWedding): BotGuestRecord[] {
               ? 'no'
               : 'no reply',
         meal: guest.meal,
-        dietaryNote: [...guest.dietary, guest.dietaryNote]
-          .map((item) => item.trim())
-          .filter((item) => item !== '')
-          .join(', '),
+        dietaryNote: dietaryLine(guest, ', '),
         isPlusOne: guest.isPlusOne,
         plusOneOf: guest.plusOneOf || null,
       })

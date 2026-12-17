@@ -9,7 +9,7 @@
 
 import type { LetterAttachment } from '../crm/mail-copy.ts'
 import { PUBLIC_EMAIL } from '../crm/defaults.ts'
-import { coupleTitle, invitedEvents, priceLabel, replyFor, shortMonthDay } from './model.ts'
+import { coupleTitle, dietaryLine, invitedEvents, priceLabel, replyFor, shortMonthDay } from './model.ts'
 import type {
   OverviewStats,
   RsvpGuest,
@@ -187,10 +187,8 @@ function guestLine(
 ): string {
   const bits = [replyWord(wedding, party, guest)]
   if (guest.meal) bits.push(guest.meal)
-  const dietary = [...guest.dietary, guest.dietaryNote]
-    .map((item) => item.trim())
-    .filter((item) => item !== '')
-  if (dietary.length > 0) bits.push(dietary.join(', '))
+  const dietary = dietaryLine(guest, ', ')
+  if (dietary) bits.push(dietary)
   return bits.join(' · ')
 }
 
@@ -753,11 +751,9 @@ export function deadlineSummaryEmail(
   const dietary: { name: string; note: string }[] = []
   for (const party of wedding.parties) {
     for (const guest of party.guests) {
-      const parts = [...guest.dietary, guest.dietaryNote]
-        .map((item) => item.trim())
-        .filter((item) => item !== '')
-      if (parts.length === 0) continue
-      dietary.push({ name: guestFullName(guest), note: parts.join(', ') })
+      const line = dietaryLine(guest, ', ')
+      if (!line) continue
+      dietary.push({ name: guestFullName(guest), note: line })
     }
   }
   const meals = stats.meals

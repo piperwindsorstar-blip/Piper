@@ -5,10 +5,12 @@
  */
 
 import {
+  allergyParts,
   coupleTitle,
   guestOutcome,
   longWeddingDate,
   mealOptions,
+  preferencePills,
   shortMonthDay,
 } from './model.ts'
 import type { RsvpWedding } from './model.ts'
@@ -23,7 +25,14 @@ export type CatererGuest = {
   meal: string
   /** "A", "B"… for the meal; "K" for a kids' meal with no choice; "–" for none yet. */
   code: string
+  /** Dietary preferences only — the pills that are not allergies. */
   dietary: string
+  /**
+   * The guest's allergy answer, in its own field: the allergy-named
+   * pills plus their allergy text. Guests with one list first on the
+   * dietary page — every allergy is serious.
+   */
+  allergy: string
   table: string
   seat: number
 }
@@ -90,9 +99,8 @@ export function catererSheet(
         party: party.name,
         child: guest.isChild,
         meal: guest.meal.trim(),
-        dietary: [...guest.dietary, guest.dietaryNote.trim()]
-          .filter(Boolean)
-          .join('; '),
+        dietary: preferencePills(guest).join('; '),
+        allergy: allergyParts(guest).join('; '),
         table: table ? tableLabel(table.name) : '',
         tableId: table ? table.id : '',
         seat: spot && table ? spot.seat + 1 : 0,
@@ -187,8 +195,14 @@ export function catererSheet(
     kids,
     meals,
     dietary: guests
-      .filter((guest) => guest.dietary)
-      .sort(byTable)
+      .filter((guest) => guest.dietary || guest.allergy)
+      // Guests with an allergy list first — the sort is stable, so
+      // the table order underneath is untouched for everyone else.
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.allergy)) - Number(Boolean(a.allergy)) ||
+          byTable(a, b),
+      )
       .map(strip),
     tables: tableGroups,
     unseated: guests

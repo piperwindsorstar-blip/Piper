@@ -5,9 +5,13 @@ import { useServerFn } from '@tanstack/react-start'
 import { useWeddingSave } from './wedding-save.ts'
 import { useRef, useState } from 'react'
 import {
+  allergyParts,
+  dietaryNoteCounts,
   foldName,
   handMarkAttribution,
   handMarkOverwriteNotice,
+  isAllergyPill,
+  preferencePills,
 } from '../../lib/rsvp/model.ts'
 import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
 import { partyLabel, splitPartyPaste } from '../../lib/rsvp/guest-list.ts'
@@ -55,6 +59,7 @@ export function GuestPaste({
   publicLink,
   events,
   meals,
+  diets,
   invited,
   visiblePartyIds,
   reminder,
@@ -63,6 +68,8 @@ export function GuestPaste({
   publicLink: string
   events: RsvpEvent[]
   meals: string[]
+  /** The couple's dietary pill set, for the hand-mark editor's two dietary fields. */
+  diets: string[]
   invited: Record<string, string>
   /** When given, only these saved parties render (search/filter on the Guests page). Draft parties always render. */
   visiblePartyIds?: string[] | null
@@ -622,7 +629,12 @@ export function GuestPaste({
                     </>
                   ) : null}
                   {saved ? (
-                    <MarkReply party={saved} events={events} meals={meals} />
+                    <MarkReply
+                      party={saved}
+                      events={events}
+                      meals={meals}
+                      diets={diets}
+                    />
                   ) : null}
                 </div>
               ) : null}
@@ -712,7 +724,7 @@ function PartyAnswers({ party }: { party: RsvpParty }) {
     (guest) =>
       guest.meal.trim() !== '' ||
       guest.dietary.length > 0 ||
-      guest.dietaryNote.trim() !== '' ||
+      dietaryNoteCounts(guest.dietaryNote) ||
       guest.songTitle.trim() !== '',
   )
   if (answered.length === 0 && !party.gettingHome && !party.seatingNote) {
@@ -720,40 +732,47 @@ function PartyAnswers({ party }: { party: RsvpParty }) {
   }
   return (
     <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-3">
-      {answered.map((guest) => (
-        <div key={guest.id} className="grid gap-1">
-          <p className="text-sm font-medium">
-            {`${guest.firstName} ${guest.lastName}`.trim() || 'Plus-one'}
-          </p>
-          {guest.meal || guest.dietary.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {guest.meal ? (
-                <span className="rounded-full bg-[var(--field)] px-2.5 py-0.5 text-xs font-semibold">
-                  {guest.meal}
-                </span>
-              ) : null}
-              {guest.dietary.map((pill) => (
-                <span
-                  key={pill}
-                  className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 [.light_&]:text-amber-700"
-                >
-                  {`⚠ ${pill}`}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {guest.dietaryNote ? (
-            <p className="text-sm text-[var(--text-muted)]">
-              {guest.dietaryNote}
+      {answered.map((guest) => {
+        const prefs = preferencePills(guest)
+        const allergies = allergyParts(guest)
+        return (
+          <div key={guest.id} className="grid gap-1">
+            <p className="text-sm font-medium">
+              {`${guest.firstName} ${guest.lastName}`.trim() || 'Plus-one'}
             </p>
-          ) : null}
-          {guest.songTitle ? (
-            <p className="text-sm text-[var(--text-muted)]">
-              {`♪ Song: ${guest.songTitle}${guest.songArtist ? ` · ${guest.songArtist}` : ''}`}
-            </p>
-          ) : null}
-        </div>
-      ))}
+            {guest.meal || prefs.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {guest.meal ? (
+                  <span className="rounded-full bg-[var(--field)] px-2.5 py-0.5 text-xs font-semibold">
+                    {guest.meal}
+                  </span>
+                ) : null}
+                {prefs.map((pill) => (
+                  <span
+                    key={pill}
+                    className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 [.light_&]:text-amber-700"
+                  >
+                    {`⚠ ${pill}`}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {allergies.length > 0 ? (
+              <p className="flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="rounded-full bg-rose-500 px-2.5 py-0.5 text-xs font-bold text-white">
+                  ⚠ ALLERGY
+                </span>
+                <span className="font-semibold">{allergies.join(' · ')}</span>
+              </p>
+            ) : null}
+            {guest.songTitle ? (
+              <p className="text-sm text-[var(--text-muted)]">
+                {`♪ Song: ${guest.songTitle}${guest.songArtist ? ` · ${guest.songArtist}` : ''}`}
+              </p>
+            ) : null}
+          </div>
+        )
+      })}
       {party.seatingNote || party.gettingHome ? (
         <div className="grid gap-1 text-sm">
           {party.seatingNote ? (
@@ -812,16 +831,20 @@ type Reply = 'attending' | 'declined' | 'pending'
 
 /**
  * For a phone call or a paper card: the couple marks each guest's reply
- * (and dinner) themselves. Saves straight to the list; no email is sent.
+ * (and dinner) themselves, dietary answers included — edited as the
+ * guest form's two fields, preference pills and the allergy text.
+ * Saves straight to the list; no email is sent.
  */
 function MarkReply({
   party,
   events,
   meals,
+  diets,
 }: {
   party: RsvpParty
   events: RsvpEvent[]
   meals: string[]
+  diets: string[]
 }) {
   const mark = useWeddingSave(useServerFn(markRsvpReply))
   const router = useRouter()
@@ -834,6 +857,8 @@ function MarkReply({
       name: `${guest.firstName} ${guest.lastName}`.trim() || 'Guest',
       isChild: guest.isChild,
       meal: guest.meal,
+      dietary: [...guest.dietary],
+      dietaryNote: guest.dietaryNote,
       replies: Object.fromEntries(
         invited.map((event) => {
           const value = guest.replies[event.id]
@@ -856,6 +881,37 @@ function MarkReply({
           : guest,
       ),
     )
+  const toggleDiet = (index: number, diet: string) =>
+    setGuests((current) =>
+      current.map((guest, at) =>
+        at === index
+          ? {
+              ...guest,
+              dietary: guest.dietary.includes(diet)
+                ? guest.dietary.filter((name) => name !== diet)
+                : [...guest.dietary, diet],
+            }
+          : guest,
+      ),
+    )
+  const dietButtons = (index: number, options: string[]) => (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {options.map((diet) => {
+        const on = guests[index]?.dietary.includes(diet) ?? false
+        return (
+          <button
+            key={diet}
+            type="button"
+            aria-pressed={on}
+            className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+            onClick={() => toggleDiet(index, diet)}
+          >
+            {diet}
+          </button>
+        )
+      })}
+    </div>
+  )
   return (
     <section className="mt-5 rounded-2xl border border-[var(--border)] p-3">
       <div className="flex items-center justify-between gap-2">
@@ -883,6 +939,9 @@ function MarkReply({
                 (event) =>
                   event.asksMeal && guest.replies[event.id] === 'attending',
               )
+            const coming = invited.some(
+              (event) => guest.replies[event.id] === 'attending',
+            )
             return (
               <div
                 key={guest.id}
@@ -949,6 +1008,47 @@ function MarkReply({
                     </div>
                   </fieldset>
                 ) : null}
+                {coming ? (
+                  <>
+                    <fieldset>
+                      <legend className="text-sm text-[var(--text-muted)]">
+                        Dietary preference
+                      </legend>
+                      {dietButtons(
+                        index,
+                        diets.filter((diet) => !isAllergyPill(diet)),
+                      )}
+                    </fieldset>
+                    <fieldset>
+                      <legend className="text-sm text-[var(--text-muted)]">
+                        Allergies
+                      </legend>
+                      {diets.some((diet) => isAllergyPill(diet))
+                        ? dietButtons(
+                            index,
+                            diets.filter((diet) => isAllergyPill(diet)),
+                          )
+                        : null}
+                      <textarea
+                        aria-label={`Allergies for ${guest.name}`}
+                        className={`${rsvpField} mt-2 min-h-20 py-3`}
+                        value={guest.dietaryNote}
+                        onChange={(event) =>
+                          setGuests((current) =>
+                            current.map((item, at) =>
+                              at === index
+                                ? {
+                                    ...item,
+                                    dietaryNote: event.target.value,
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </fieldset>
+                  </>
+                ) : null}
               </div>
             )
           })}
@@ -965,6 +1065,8 @@ function MarkReply({
                   id: guest.id,
                   replies: guest.replies,
                   meal: guest.meal,
+                  dietary: guest.dietary,
+                  dietaryNote: guest.dietaryNote,
                 })),
               })
               if (!result.ok) {

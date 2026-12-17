@@ -39,7 +39,14 @@ export type RsvpGuest = {
   plusOneOf: string
   replies: Record<string, RsvpStatus>
   meal: string
+  /** Dietary-preference pills the guest picked from the couple's set. */
   dietary: string[]
+  /**
+   * The guest's allergy text, from the reply form's Allergies field.
+   * (Records written before the form split dietary into two fields
+   * hold whatever the guest typed in the old combined note box; it
+   * reads as allergy text now — see allergyParts.)
+   */
   dietaryNote: string
   songTitle: string
   songArtist: string
@@ -581,6 +588,108 @@ export function mealOptions(wedding: RsvpWedding): string[] {
 export function dietaryOptions(wedding: RsvpWedding): string[] {
   const question = wedding.questions.find((item) => item.type === 'pills')
   return question ? uniqueOptions(question.options) : []
+}
+
+/**
+ * Notes that say there is nothing to say. A guest who types "none"
+ * in the dietary box has answered — they have no dietary need — so
+ * the note must not flag them, tally them, or print on the caterer
+ * sheet as "⚠ none". The match is exact (after trimming, folding
+ * case, and dropping trailing punctuation): "no nuts" is a real
+ * answer and counts, "none of the above, but…" counts too. Read-time
+ * only — the stored note is never rewritten.
+ */
+const DIETARY_NOTE_NON_ANSWERS = new Set([
+  'none',
+  'n/a',
+  'na',
+  'no',
+  'no allergies',
+  'no dietary requirements',
+  'nil',
+  '-',
+])
+
+export function dietaryNoteCounts(note: string): boolean {
+  const text = note
+    .trim()
+    .toLowerCase()
+    .replace(/[.!]+$/, '')
+    .trim()
+  if (!text) return false
+  return !DIETARY_NOTE_NON_ANSWERS.has(text)
+}
+
+/** The note as it prints: the guest's own words, or '' when the note is a non-answer. */
+export function countingDietaryNote(note: string): string {
+  return dietaryNoteCounts(note) ? note.trim() : ''
+}
+
+/**
+ * The two-field split (Martin's ruling, Dec 17, 2026): the reply form
+ * asks dietary preference and allergies as separate fields, and every
+ * allergy is treated as serious — there is no severity flag. The
+ * stored record still holds the combined model (a pill list plus a
+ * free-text note), so the split is drawn at read time:
+ *
+ * - a pill is an ALLERGY pill when its label says so ("Nut allergy",
+ *   "Peanut allergy") — in the old combined model an allergy-named
+ *   pill was how a guest declared an allergy, and it must not drop
+ *   to a mere preference now that the fields are split;
+ * - every other pill is a dietary preference;
+ * - the free-text note is the allergy field's text: it was collected
+ *   inside the dietary section as "anything else the caterer should
+ *   know", and new replies write it from the Allergies field itself.
+ *
+ * Nothing is rewritten in storage and nothing is dropped: a guest's
+ * answer renders in full, with the allergy parts marked serious.
+ */
+export function isAllergyPill(label: string): boolean {
+  return /allerg/i.test(label.trim())
+}
+
+/** The guest's dietary-preference pills — render as they always have. */
+export function preferencePills(
+  guest: Pick<RsvpGuest, 'dietary'>,
+): string[] {
+  return guest.dietary.filter((pill) => !isAllergyPill(pill))
+}
+
+/**
+ * The guest's allergy answer: their allergy-named pills plus their
+ * allergy text when it says something. Every surface that renders
+ * dietary information marks these parts serious and lists them
+ * first — an allergy is never one more preference.
+ */
+export function allergyParts(
+  guest: Pick<RsvpGuest, 'dietary' | 'dietaryNote'>,
+): string[] {
+  return [
+    ...guest.dietary.filter(isAllergyPill),
+    countingDietaryNote(guest.dietaryNote),
+  ].filter(Boolean)
+}
+
+/**
+ * A guest's dietary answer as one line for the surfaces that carry a
+ * single dietary string (the emails, the bots' guest records):
+ * preferences first, then the allergies under their own label —
+ * "Gluten-free; ALLERGIES: Nut allergy; no nuts" — so the two fields
+ * stay distinguishable even in one line. A guest with preferences
+ * only renders exactly as they always did.
+ */
+export function dietaryLine(
+  guest: Pick<RsvpGuest, 'dietary' | 'dietaryNote'>,
+  joiner = '; ',
+): string {
+  const segments: string[] = []
+  const prefs = preferencePills(guest)
+  if (prefs.length > 0) segments.push(prefs.join(joiner))
+  const allergies = allergyParts(guest)
+  if (allergies.length > 0) {
+    segments.push(`ALLERGIES: ${allergies.join(joiner)}`)
+  }
+  return segments.join(joiner)
 }
 
 export function asksSong(wedding: RsvpWedding): boolean {
@@ -1168,13 +1277,22 @@ export type CoupleReplyGuest = {
   /** By event id; anything else counts as no reply yet. */
   replies: Record<string, unknown>
   meal: string
+  /**
+   * The guest's dietary answers as the couple's editor sends them —
+   * the preference pills and the allergy text, edited as the two
+   * separate fields the guest form asks. Left undefined by older
+   * clients: the saved answers are kept.
+   */
+  dietary?: string[]
+  dietaryNote?: string
 }
 
 /**
  * The couple marks a party's reply themselves (a phone call or a paper
  * card). No confirmation email and no deadline: it is their own list. Meals
  * are kept only for adults coming to an event that asks for one, and must be
- * one of the wedding's meal options when it has any.
+ * one of the wedding's meal options when it has any. The dietary answers
+ * ride along when the editor sends them, as the guest form's two fields.
  */
 export function applyCoupleReply(
   wedding: RsvpWedding,
@@ -1188,6 +1306,7 @@ export function applyCoupleReply(
   const party = next.parties.find((item) => item.id === partyId)
   if (!party) return { ok: false, error: 'That party is not on your list.' }
   const meals = new Set(mealOptions(next))
+  const diets = new Set(dietaryOptions(next))
   for (const incoming of guests) {
     const guest = party.guests.find((item) => item.id === incoming.id)
     if (!guest) continue
@@ -1198,6 +1317,14 @@ export function applyCoupleReply(
         value === 'attending' || value === 'declined' ? value : 'pending'
     }
     guest.replies = replies
+    if (incoming.dietary !== undefined) {
+      guest.dietary = incoming.dietary
+        .filter((item) => diets.has(item))
+        .slice(0, 8)
+    }
+    if (incoming.dietaryNote !== undefined) {
+      guest.dietaryNote = incoming.dietaryNote.trim().slice(0, 240)
+    }
     const mealEvent = party.eventIds.some((id) => {
       const event = next.events.find((item) => item.id === id)
       return Boolean(event?.asksMeal) && replies[id] === 'attending'
@@ -1778,7 +1905,10 @@ export function toCsv(rows: string[][]): string {
 /**
  * True when a party's latest reply landed after the caterer CSV was last
  * downloaded, so the caterer can spot what moved since the copy they hold.
- * With no earlier export there is nothing to compare against: no marker.
+ * A couple's dietary edit rides the hand-mark save, which stamps the
+ * reply time too — so an allergy corrected after an export counts as
+ * changed here exactly like a fresh reply does. With no earlier export
+ * there is nothing to compare against: no marker.
  */
 export function partyChangedSinceExport(
   wedding: Pick<RsvpWedding, 'lastCatererExportAt'>,
@@ -1810,6 +1940,7 @@ export function catererCsv(wedding: RsvpWedding): string {
       'Event',
       'Meal',
       'Dietary',
+      'Allergies',
       'Child',
       'Changed since last export',
     ],
@@ -1825,7 +1956,10 @@ export function catererCsv(wedding: RsvpWedding): string {
           party.name,
           event.name,
           guest.meal,
-          [...guest.dietary, guest.dietaryNote].filter(Boolean).join('; '),
+          // The two fields stay in their own columns, so the caterer
+          // can tell a preference from an allergy at a glance.
+          preferencePills(guest).join('; '),
+          allergyParts(guest).join('; '),
           guest.isChild ? 'yes' : '',
           changed,
         ])

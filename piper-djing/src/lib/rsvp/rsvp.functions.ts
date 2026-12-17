@@ -1556,7 +1556,20 @@ export const markRsvpReply = createServerFn({ method: 'POST' })
           replies[key.slice(0, 40)] = value
         }
       }
-      return [{ id: text(guest.id, 40), replies, meal: text(guest.meal, 80) }]
+      return [
+        {
+          id: text(guest.id, 40),
+          replies,
+          meal: text(guest.meal, 80),
+          dietary: Array.isArray(guest.dietary)
+            ? guest.dietary.map((diet) => text(diet, 40)).filter(Boolean)
+            : undefined,
+          dietaryNote:
+            typeof guest.dietaryNote === 'string'
+              ? text(guest.dietaryNote, 240)
+              : undefined,
+        },
+      ]
     })
     const partyId = text(data.partyId, 40)
     const now = new Date().toISOString()

@@ -1,6 +1,7 @@
 import {
   countsAreFinal,
   daysUntil,
+  dietaryNoteCounts,
   guestOutcome,
   songRows,
 } from './model.ts'
@@ -98,10 +99,10 @@ export function dietaryTally(
  * record — the chips filter, they never read or write anything new.
  */
 
-/** Dietary chip: any guest in the party carries a dietary pill or a free-text dietary note. */
+/** Dietary chip: any guest in the party carries a dietary pill or a dietary note that says something (see dietaryNoteCounts — "none" is not a need). */
 export function partyHasDietary(party: RsvpParty): boolean {
   return party.guests.some(
-    (guest) => guest.dietary.length > 0 || guest.dietaryNote.trim() !== '',
+    (guest) => guest.dietary.length > 0 || dietaryNoteCounts(guest.dietaryNote),
   )
 }
 
@@ -114,7 +115,7 @@ export function partyHasNotes(party: RsvpParty): boolean {
   if (party.seatingNote.trim() !== '' || party.gettingHome.trim() !== '') {
     return true
   }
-  return party.guests.some((guest) => guest.dietaryNote.trim() !== '')
+  return party.guests.some((guest) => dietaryNoteCounts(guest.dietaryNote))
 }
 
 /**

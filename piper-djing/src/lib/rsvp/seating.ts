@@ -13,9 +13,11 @@
  */
 
 import {
+  allergyParts,
   foldName,
   guestOutcome,
   invitedEvents,
+  preferencePills,
   replyFor,
   toCsv,
 } from './model.ts'
@@ -161,7 +163,7 @@ export type SeatableGuest = {
   meal: string
   /** Dietary pills the guest picked — shown as their own mark, never merged into the meal. */
   dietary: string[]
-  /** Free-text dietary note, shown beside the pills when present. */
+  /** The guest's allergy text, shown with the allergy mark when it says something. */
   dietaryNote: string
   events: string[]
   /** True only for a guest who declined after being seated (seat kept). */
@@ -2020,6 +2022,8 @@ export type TableView = {
    * two different marks and are never merged into one count.
    */
   needs: TableTally[]
+  /** Coming guests at the table with an allergy — the screen calls them out on their own line. */
+  allergies: number
 }
 
 function tallyBy(labels: string[]): TableTally[] {
@@ -2060,10 +2064,22 @@ export function tableView(
   )
   const needs = tallyBy(
     coming.flatMap((guest) =>
-      guest.dietary.map((pill) => pill.trim()).filter(Boolean),
+      preferencePills(guest)
+        .map((pill) => pill.trim())
+        .filter(Boolean),
     ),
   )
-  return { table, guests: seated, free: table.seats - seated.length, meals, needs }
+  const allergies = coming.filter(
+    (guest) => allergyParts(guest).length > 0,
+  ).length
+  return {
+    table,
+    guests: seated,
+    free: table.seats - seated.length,
+    meals,
+    needs,
+    allergies,
+  }
 }
 
 /** Every table on the plan, opened the table-first way, in plan order. */

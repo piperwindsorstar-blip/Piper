@@ -230,12 +230,15 @@ describe('the open table', () => {
     const plan = planWith()
     const view = tableView(chartGuests(wedding, plan), plan, 't1')
     assert.ok(view)
-    // h1 Nut allergy · h3 Gluten-free. The declined m2's Dairy pill is
-    // not counted, and no meal label ever appears on this line.
-    assert.deepEqual(view.needs, [
-      { label: 'Gluten-free', count: 1 },
-      { label: 'Nut allergy', count: 1 },
-    ])
+    // h1 Nut allergy · h3 Gluten-free with the note "No bread at
+    // all". Since the two-field split (Pass F, Dec 17, 2026) the
+    // allergy-named pill is an allergy, not a preference, and the
+    // free-text note is the allergy field — so the needs line
+    // tallies preferences only, and both h1 and h3 count on the
+    // allergy line. The declined m2's Dairy pill is not counted
+    // either way, and no meal label ever appears here.
+    assert.deepEqual(view.needs, [{ label: 'Gluten-free', count: 1 }])
+    assert.equal(view.allergies, 2)
     assert.ok(
       view.meals.every((tally) => tally.label !== 'Nut allergy'),
       'an allergy is never a meal count',
