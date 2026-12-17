@@ -12,7 +12,7 @@ import {
 } from './model.ts'
 import type { RsvpParty, RsvpWedding } from './model.ts'
 import { sendKey, sendRsvpEmail } from './mailer.server.ts'
-import { coupleBookings, writeRsvp } from './store.server.ts'
+import { coupleBookings, updateRsvpWedding } from './store.server.ts'
 
 /** The one invitation link a party replies on. */
 export function partyUrl(wedding: RsvpWedding, party: RsvpParty): string {
@@ -58,26 +58,40 @@ export async function deliverDueReminders(wedding: RsvpWedding): Promise<void> {
   const today = torontoToday()
   await deliverDeadlineSummary(wedding, today)
 
-  const due = partiesToRemind(wedding, today).filter(
-    (party) => !wedding.remindedIds.includes(party.id),
-  )
-  if (due.length === 0) return
+  // Reserve the due parties on the fresh record, through the guard:
+  // a couple save landing at the same moment can no longer be
+  // overwritten by this stamp, nor overwrite the reservation.
+  let dueIds: string[] = []
+  const reserved = await updateRsvpWedding(wedding.slug, (fresh) => {
+    const due = partiesToRemind(fresh, today).filter(
+      (party) => !fresh.remindedIds.includes(party.id),
+    )
+    if (due.length === 0) return null
+    dueIds = due.map((party) => party.id)
+    return {
+      ...fresh,
+      remindedIds: [...fresh.remindedIds, ...dueIds],
+      remindedOn: today,
+    }
+  })
+  if (!reserved.wrote) return
+  const landed = reserved.wedding
+  const due = landed.parties.filter((party) => dueIds.includes(party.id))
 
-  wedding.remindedIds = [
-    ...wedding.remindedIds,
-    ...due.map((party) => party.id),
-  ]
-  wedding.remindedOn = today
-  await writeRsvp(wedding)
-
+  const failed: string[] = []
   for (const party of due) {
-    const result = await mailPartyReminder(wedding, party)
+    const result = await mailPartyReminder(landed, party)
     if (!result.delivered && !result.duplicate) {
       // Let a later run try again for the parties that did not go out.
-      wedding.remindedIds = wedding.remindedIds.filter((id) => id !== party.id)
+      failed.push(party.id)
     }
   }
-  await writeRsvp(wedding)
+  if (failed.length > 0) {
+    await updateRsvpWedding(wedding.slug, (fresh) => ({
+      ...fresh,
+      remindedIds: fresh.remindedIds.filter((id) => !failed.includes(id)),
+    }))
+  }
 }
 
 /** The final counts on the deadline day, with the caterer CSV attached. */
@@ -92,16 +106,23 @@ export async function deliverDeadlineSummary(
   if (wedding.deadlineSummaryOn >= wedding.deadline) return
   const to = coupleReplyAddress(wedding, await coupleBookings())
   if (!to.includes('@')) return
-  wedding.deadlineSummaryOn = today
-  await writeRsvp(wedding)
+  // Stamp first, through the guard, so a racing run cannot send the
+  // summary twice — and the stamp itself can never overwrite a
+  // couple save that landed while this page was loading.
+  const stamped = await updateRsvpWedding(wedding.slug, (fresh) => {
+    if (fresh.deadlineSummaryOn >= fresh.deadline) return null
+    return { ...fresh, deadlineSummaryOn: today }
+  })
+  if (!stamped.wrote) return
+  const landed = stamped.wedding
   await sendRsvpEmail({
-    slug: wedding.slug,
+    slug: landed.slug,
     kind: 'deadline-summary',
     to,
     email: deadlineSummaryEmail(
-      wedding,
-      overviewStats(wedding, Date.now()),
-      catererCsv(wedding),
+      landed,
+      overviewStats(landed, Date.now()),
+      catererCsv(landed),
     ),
   })
 }

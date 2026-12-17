@@ -1,6 +1,6 @@
 import { noteTryKey, triesLockedKey } from '../auth/session.server.ts'
 import type { RsvpWedding } from './model.ts'
-import { listRsvps, newToken, writeRsvp } from './store.server.ts'
+import { listRsvps, newToken, updateRsvpWedding } from './store.server.ts'
 
 /**
  * The decision behind "email me a sign-in link" — who gets a link,
@@ -53,8 +53,14 @@ export async function requestRsvpSignInLink(
   if (!wedding) return { answer: 'miss' }
 
   const token = newToken()
-  wedding.signInToken = token
-  wedding.signInExpires = new Date(Date.now() + 7 * 86_400_000).toISOString()
-  await writeRsvp(wedding)
-  return { answer: 'issued', wedding, token, own }
+  const expires = new Date(Date.now() + 7 * 86_400_000).toISOString()
+  // Issue the token on the fresh record, through the guard — the
+  // list scan above may be a beat old, and a plain write here could
+  // erase a guest reply that landed in between.
+  const issued = await updateRsvpWedding(wedding.slug, (fresh) => ({
+    ...fresh,
+    signInToken: token,
+    signInExpires: expires,
+  }))
+  return { answer: 'issued', wedding: issued.wedding, token, own }
 }

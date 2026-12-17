@@ -15,6 +15,7 @@ import {
   newInviteCode,
   newToken,
   readRsvp,
+  updateRsvpWedding,
   writeRsvp,
 } from './store.server.ts'
 
@@ -119,11 +120,21 @@ export async function fulfilRsvpPurchase(input: {
   const free = input.baseCents + input.hstCents === 0
   let result: RsvpOutcome
   if (byEmail) {
-    const wasPaid = byEmail.paid
-    byEmail.paid = true
-    const link = signIn(byEmail)
-    await writeRsvp(byEmail)
-    await welcome(byEmail, input.sessionId, amount, link)
+    // Mark the existing site paid on its fresh record, through the
+    // guard — the couple may be using it while the webhook lands,
+    // and their work must survive the fulfil.
+    let wasPaid = byEmail.paid
+    const attached = await updateRsvpWedding(byEmail.slug, (fresh) => {
+      // The landed build is the last one in, so this reads the paid
+      // flag as it stood just before the fulfil's own write.
+      wasPaid = fresh.paid
+      const next = { ...fresh, paid: true }
+      signIn(next)
+      return next
+    })
+    const landed = attached.wedding
+    const link = publicUrl(`/rsvp/open/${landed.signInToken}`)
+    await welcome(landed, input.sessionId, amount, link)
     if (!free) await emailOwner({
       subject: 'RSVP purchase · please check',
       text: `${couple} (${purchase.email}) paid ${amount} for an RSVP page, and that email already has one: /rsvp/${byEmail.slug} (${wasPaid ? 'already paid before' : 'now marked paid'}). No new site was made. Check whether a refund is owed.`,

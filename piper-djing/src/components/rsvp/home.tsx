@@ -1,5 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
+import { useWeddingSave } from './wedding-save.ts'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { ActionButton } from '../action-button.tsx'
@@ -202,7 +203,7 @@ function StepsHome({
 
 /** One waiting party's row on the final-week home: mark it by hand. */
 function MarkPartyRow({ party }: { party: RsvpParty }) {
-  const mark = useServerFn(markRsvpReply)
+  const mark = useWeddingSave(useServerFn(markRsvpReply))
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -210,14 +211,12 @@ function MarkPartyRow({ party }: { party: RsvpParty }) {
     setBusy(true)
     setError('')
     const result = await mark({
-      data: {
-        partyId: party.id,
-        guests: party.guests.map((guest) => ({
-          id: guest.id,
-          replies: Object.fromEntries(party.eventIds.map((id) => [id, status])),
-          meal: guest.meal,
-        })),
-      },
+      partyId: party.id,
+      guests: party.guests.map((guest) => ({
+        id: guest.id,
+        replies: Object.fromEntries(party.eventIds.map((id) => [id, status])),
+        meal: guest.meal,
+      })),
     })
     setBusy(false)
     if (result.ok) {

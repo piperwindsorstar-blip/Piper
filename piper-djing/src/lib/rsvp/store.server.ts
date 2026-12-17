@@ -117,6 +117,13 @@ export async function readRsvp(slug: string): Promise<RsvpWedding | null> {
   }
 }
 
+/**
+ * Creation only: a brand-new record (a fresh slug from
+ * createRsvpWedding, a purchase fulfil, a fixture) landing for the
+ * first time. Every write to a record that already exists goes
+ * through saveRsvpWedding below, so no save can silently overwrite
+ * another writer's work.
+ */
 export async function writeRsvp(wedding: RsvpWedding): Promise<void> {
   await ensureRsvp()
   await query(
@@ -137,6 +144,173 @@ export async function writeRsvp(wedding: RsvpWedding): Promise<void> {
       JSON.stringify(wedding),
     ],
   )
+}
+
+/**
+ * A couple save whose base version is stale: another phone, tab, or
+ * the desk saved first. A distinct error, not a generic failure, so
+ * the couple's page can stop and show the calm conflict state instead
+ * of silently overwriting the newer save — the planning portal's
+ * PlanConflictError, mirrored.
+ */
+export class RsvpConflictError extends Error {
+  readonly code = 'RSVP_CONFLICT'
+  constructor() {
+    super('This RSVP was just changed on another phone.')
+    this.name = 'RsvpConflictError'
+  }
+}
+
+/** The stored record exactly as read, for the compare-and-swap. */
+async function readRsvpRow(
+  slug: string,
+): Promise<{ wedding: RsvpWedding; text: string } | null> {
+  const clean = slug.trim().toLowerCase()
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(clean)) return null
+  await ensureRsvp()
+  const rows = await query<{ body: string }>(
+    'SELECT body FROM rsvp_weddings WHERE slug = $1',
+    [clean],
+  )
+  if (rows.length === 0) return null
+  try {
+    const wedding = parseWedding(JSON.parse(rows[0].body) as unknown, clean)
+    return wedding ? { wedding, text: rows[0].body } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * One wedding write as a single Book call: a compare-and-swap on the
+ * stored body text (write only if the record is still byte-for-byte
+ * what was read) plus a read-back of what landed, batched together.
+ * The Book runs a batch inside one Durable Object call with no
+ * awaits between its statements, so no other save can slip between
+ * the swap and the read-back — the same shape as the plan store's
+ * casWritePlanning, for the same reason.
+ */
+async function casWriteRsvp(
+  slug: string,
+  oldText: string,
+  next: RsvpWedding,
+): Promise<boolean> {
+  const newText = JSON.stringify(next)
+  const [, after] = await queryBatch<{ body: string }>([
+    {
+      sql: `UPDATE rsvp_weddings SET
+              email = $1, paid = $2, sample = $3, price_cents = $4, body = $5
+            WHERE slug = $6 AND body = $7`,
+      params: [
+        next.email,
+        next.paid ? 1 : 0,
+        next.sample ? 1 : 0,
+        next.priceCents,
+        newText,
+        slug,
+        oldText,
+      ],
+    },
+    { sql: 'SELECT body FROM rsvp_weddings WHERE slug = $1', params: [slug] },
+  ])
+  return after?.at(0)?.body === newText
+}
+
+export type RsvpSaveResult = {
+  wedding: RsvpWedding
+  /** This save had already landed once; only its response was lost. */
+  adopted: boolean
+  /** False when the builder declined (nothing needed writing). */
+  wrote: boolean
+}
+
+/**
+ * The one road every write to an existing wedding record travels —
+ * the plan store's writePlanning, adapted to the RSVP record.
+ *
+ * A save that carries the version it was edited from (baseVersion —
+ * the couple's saves, stamped by their browser) gets exactly one
+ * attempt: if the stored record has moved past that version, in the
+ * read or in the swap, the save is refused with RsvpConflictError
+ * and nothing is overwritten. If the write that moved it was this
+ * very save landing earlier (its response never reached the couple,
+ * so their browser retried under the same save id), the retry is
+ * adopted instead of refused.
+ *
+ * A save without a base version (a guest reply, a reminder stamp,
+ * the desk's narrow edits) re-reads and re-applies its change to the
+ * fresh record until it lands, so writers who touch different parts
+ * of the record never overwrite each other either — and a guest
+ * reply can never be eaten by a couple's stale save, nor eat one.
+ *
+ * The builder receives the fresh record and returns the next one, or
+ * null to decline (nothing to write). The store owns `version` and
+ * `lastSaveId`: whatever the builder sets there is replaced.
+ */
+export async function saveRsvpWedding(
+  slug: string,
+  opts: { baseVersion?: number; saveId?: string },
+  build: (existing: RsvpWedding) => RsvpWedding | null,
+): Promise<RsvpSaveResult> {
+  await ensureRsvp()
+  const clean = slug.trim().toLowerCase()
+  const attempts = opts.baseVersion !== undefined ? 1 : 5
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const row = await readRsvpRow(clean)
+    if (!row) throw new Error('That RSVP is not on the desk.')
+    const existing = row.wedding
+    if (
+      opts.baseVersion !== undefined &&
+      opts.baseVersion !== existing.version
+    ) {
+      if (opts.saveId && existing.lastSaveId === opts.saveId) {
+        return { wedding: existing, adopted: true, wrote: false }
+      }
+      throw new RsvpConflictError()
+    }
+    const built = build(existing)
+    if (!built) {
+      return { wedding: existing, adopted: false, wrote: false }
+    }
+    const next: RsvpWedding = {
+      ...built,
+      slug: existing.slug,
+      version: existing.version + 1,
+      lastSaveId: opts.saveId ?? '',
+    }
+    if (await casWriteRsvp(clean, row.text, next)) {
+      return { wedding: next, adopted: false, wrote: true }
+    }
+    if (opts.baseVersion !== undefined) {
+      // The swap lost a race. If the write that beat it was this same
+      // save arriving twice at once, its id is now the stored one:
+      // adopt that landing rather than refusing the twin.
+      const again = await readRsvpRow(clean)
+      if (
+        again &&
+        opts.saveId &&
+        again.wedding.lastSaveId === opts.saveId &&
+        again.wedding.version !== existing.version
+      ) {
+        return { wedding: again.wedding, adopted: true, wrote: false }
+      }
+      throw new RsvpConflictError()
+    }
+  }
+  throw new Error('That did not save — the RSVP kept changing. Try again.')
+}
+
+/**
+ * A system write (guest reply, reminder stamp, desk edit, token
+ * spend): re-read, re-apply, and land through the compare-and-swap
+ * until it sticks. The builder returns null when the fresh record
+ * needs no change.
+ */
+export async function updateRsvpWedding(
+  slug: string,
+  build: (existing: RsvpWedding) => RsvpWedding | null,
+): Promise<RsvpSaveResult> {
+  return saveRsvpWedding(slug, {}, build)
 }
 
 export async function listRsvps(): Promise<RsvpWedding[]> {
@@ -188,10 +362,14 @@ export async function openRsvpSignInToken(
 ): Promise<string | null> {
   const wedding = await rsvpSignInWedding(token)
   if (!wedding) return null
-  wedding.signInToken = ''
-  wedding.signInExpires = ''
-  await writeRsvp(wedding)
-  return wedding.slug
+  // Spend the token through the guard: if a fresher link was issued
+  // while this one was being opened, the stored token no longer
+  // matches and nothing is cleared — the new link stays live.
+  const spent = await updateRsvpWedding(wedding.slug, (fresh) => {
+    if (fresh.signInToken !== token) return null
+    return { ...fresh, signInToken: '', signInExpires: '' }
+  })
+  return spent.wrote ? wedding.slug : null
 }
 
 export async function deleteRsvp(slug: string): Promise<void> {

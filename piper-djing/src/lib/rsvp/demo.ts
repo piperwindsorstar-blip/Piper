@@ -331,6 +331,8 @@ const SAMPLE: RsvpWedding = {
   lastCatererExportAt: '',
   countsLockedAt: '',
   deadlineSummaryOn: '',
+  version: 1,
+  lastSaveId: '',
 }
 
 export function sampleWedding(): RsvpWedding {

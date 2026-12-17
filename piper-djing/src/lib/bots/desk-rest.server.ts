@@ -78,7 +78,7 @@ import {
   readRsvp,
   replyCoupleQuestion,
   rsvpFooterClicks,
-  writeRsvp,
+  updateRsvpWedding,
 } from '../rsvp/store.server.ts'
 import { listRsvpEmails } from '../rsvp/mailer.server.ts'
 import { listRsvpPurchases } from '../rsvp/purchase.server.ts'
@@ -1245,11 +1245,13 @@ async function rsvps(
         400,
       )
     }
-    const wasPaid = wedding.paid
-    wedding.paid = open
-    await writeRsvp(wedding)
-    if (wedding.paid && !wasPaid) await notifyCouplePaid(wedding)
-    return botJson({ rsvp: toBotRsvp(wedding) })
+    let wasPaid = wedding.paid
+    const saved = await updateRsvpWedding(wedding.slug, (fresh) => {
+      wasPaid = fresh.paid
+      return { ...fresh, paid: open }
+    })
+    if (saved.wedding.paid && !wasPaid) await notifyCouplePaid(saved.wedding)
+    return botJson({ rsvp: toBotRsvp(saved.wedding) })
   }
   return botJson({ error: 'That action is not on the desk.' }, 405)
 }
@@ -1348,28 +1350,39 @@ async function rsvpNested(
     if (!names) {
       return botJson({ error: 'Send names as a list of guest names.' }, 400)
     }
-    const saved = addGuestNames(wedding, names, newToken)
-    await writeRsvp(saved)
-    return botJson({ guests: toBotGuests(saved) })
+    const saved = await updateRsvpWedding(wedding.slug, (fresh) =>
+      addGuestNames(fresh, names, newToken),
+    )
+    return botJson({ guests: toBotGuests(saved.wedding) })
   }
   if (method === 'PATCH') {
     const partyId = str(body, 'partyId').trim()
     if (!partyId)
       return botJson({ error: 'Send partyId to move a guest.' }, 400)
-    const moved = moveGuest(wedding, action.guestId, partyId)
-    if (!moved.ok) return botJson({ error: moved.error }, 404)
-    await writeRsvp(moved.wedding)
+    let moveError = ''
+    const moved = await updateRsvpWedding(wedding.slug, (fresh) => {
+      const result = moveGuest(fresh, action.guestId, partyId)
+      if (!result.ok) {
+        moveError = result.error
+        return null
+      }
+      return result.wedding
+    })
+    if (!moved.wrote) return botJson({ error: moveError }, 404)
     return botJson({ guests: toBotGuests(moved.wedding) })
   }
   if (method !== 'DELETE') {
     return botJson({ error: 'That action is not on the desk.' }, 405)
   }
-  const removed = removeGuest(wedding, action.guestId)
-  if (!removed) return botJson({ error: 'That guest is not on the desk.' }, 404)
-  await writeRsvp(removed)
+  const removed = await updateRsvpWedding(wedding.slug, (fresh) =>
+    removeGuest(fresh, action.guestId),
+  )
+  if (!removed.wrote) {
+    return botJson({ error: 'That guest is not on the desk.' }, 404)
+  }
   return botJson({
     removed: action.guestId,
-    guests: toBotGuests(removed),
+    guests: toBotGuests(removed.wedding),
   })
 }
 

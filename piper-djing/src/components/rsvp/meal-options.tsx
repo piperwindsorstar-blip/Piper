@@ -1,6 +1,7 @@
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
 import { SaveStatus, useAutosave } from './autosave.tsx'
+import { useWeddingSave } from './wedding-save.ts'
 import {
   MAX_MEALS,
   MEAL_MAX_LENGTH,
@@ -25,7 +26,7 @@ export function MealOptions({
   meals: string[]
   title?: string
 }) {
-  const save = useServerFn(saveRsvpMeals)
+  const save = useWeddingSave(useServerFn(saveRsvpMeals))
   const counter = useRef(0)
   const next = () => {
     counter.current += 1
@@ -53,8 +54,15 @@ export function MealOptions({
     const cleaned = cleanMealList(values)
     if (!cleaned.ok) return { ok: false, error: cleaned.error }
     try {
-      const result = await save({ data: { meals: cleaned.meals } })
-      return result.ok ? { ok: true } : { ok: false, error: result.error }
+      const result = await save({ meals: cleaned.meals })
+      return result.ok
+        ? { ok: true }
+        : {
+            ok: false,
+            error: result.error,
+            conflict:
+              'conflict' in result ? Boolean(result.conflict) : undefined,
+          }
     } catch {
       return { ok: false, error: 'The meals did not save.' }
     }

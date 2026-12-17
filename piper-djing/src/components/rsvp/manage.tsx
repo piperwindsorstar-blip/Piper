@@ -43,6 +43,11 @@ import {
 } from './sign-in-link.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
 import {
+  seedWeddingVersion,
+  useWeddingConflict,
+  useWeddingSave,
+} from './wedding-save.ts'
+import {
   CatererPrintDialog,
   PrintTimeline,
   SeatingPrintDialog,
@@ -174,6 +179,40 @@ function SignOutButton() {
   )
 }
 
+/**
+ * The overwrite guard's one banner: a save from this page lost the
+ * race to another phone or tab, so nothing here overwrote anything —
+ * the page refreshes to the newest version and asks the couple to
+ * check it over, the planning portal's handshake in RSVP words.
+ */
+function WeddingConflictBanner() {
+  const router = useRouter()
+  const conflicted = useWeddingConflict()
+  if (!conflicted) return null
+  return (
+    <div
+      role="alert"
+      className="mb-5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4"
+    >
+      <p className="font-semibold">Changed on another phone or tab</p>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        This RSVP was just changed on another phone or tab, so the change
+        you just made was not saved over it. You&apos;re looking at the
+        newest version now — check it over, then make your change again.
+      </p>
+      <button
+        type="button"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+        onClick={() => {
+          void router.invalidate().then(() => window.location.reload())
+        }}
+      >
+        Reload the newest version
+      </button>
+    </div>
+  )
+}
+
 export function ManageShell({
   data,
   children,
@@ -181,6 +220,11 @@ export function ManageShell({
   data: ReadyManage
   children: ReactNode
 }) {
+  // Every load (and refresh) of Manage names the record version the
+  // couple's saves are edited from — the guard's seed.
+  useEffect(() => {
+    seedWeddingVersion(data.wedding.version)
+  }, [data.wedding.version])
   const theme = data.wedding.theme
   const couple = `${data.wedding.partnerOne} & ${data.wedding.partnerTwo}`
   const days =
@@ -263,6 +307,7 @@ export function ManageShell({
           </p>
         </aside>
         <div className="min-w-0 p-4 pb-28 print:p-0 md:p-8 md:pb-8">
+          <WeddingConflictBanner />
           {children}
           <footer className="mt-10 border-t border-[var(--border)] pt-4 text-sm text-[var(--text-muted)] print:hidden">
             {`Signed in as ${couple}. `}
@@ -322,18 +367,18 @@ function headerDate(iso: string): string {
 }
 
 function ThemeToggle({ theme }: { theme: 'dark' | 'light' }) {
-  const save = useServerFn(setRsvpTheme)
+  const save = useWeddingSave(useServerFn(setRsvpTheme))
   const router = useRouter()
   return (
     <button
       type="button"
       className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border-strong)] px-3 text-sm font-semibold text-[var(--text)]"
       onClick={() => {
-        void save({
-          data: { theme: theme === 'light' ? 'dark' : 'light' },
-        }).then(async () => {
-          await router.invalidate()
-        })
+        void save({ theme: theme === 'light' ? 'dark' : 'light' }).then(
+          async () => {
+            await router.invalidate()
+          },
+        )
       }}
     >
       {theme === 'light' ? 'Switch to dark' : 'Switch to light'}
@@ -480,7 +525,7 @@ function invitedLabel(iso: string): string {
  */
 function FinalActions({ data }: { data: ReadyManage }) {
   const { stats } = data
-  const lock = useServerFn(lockRsvpFinalCount)
+  const lock = useWeddingSave(useServerFn(lockRsvpFinalCount))
   const router = useRouter()
   const surface = useSurface()
   const phase = rsvpPhase(data.wedding, data.today)
@@ -538,7 +583,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
             confirmLabel="Lock the count"
             confirmNote="Not locked."
             onRun={async (): Promise<RunResult> => {
-              const result = await lock()
+              const result = await lock({})
               if (result.ok) await router.invalidate()
               return {
                 ok: result.ok,
@@ -741,7 +786,7 @@ export function Replies({ data }: { data: ReadyManage }) {
  * renders unticked and disabled, because no reminder can go out then.
  */
 function AutoReminder({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveRsvpSetup)
+  const save = useWeddingSave(useServerFn(saveRsvpSetup))
   const router = useRouter()
   const [autoRemind, setRemind] = useState(data.wedding.autoRemind)
   const toggle = autoRemindToggle(
@@ -753,11 +798,12 @@ function AutoReminder({ data }: { data: ReadyManage }) {
     data.today,
   )
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
-    const result = await save({ data: payload })
+    const result = await save(payload)
     if (!result.ok) {
       return {
         ok: false,
         error: 'error' in result ? result.error : 'Could not save.',
+        conflict: 'conflict' in result ? result.conflict : undefined,
       }
     }
     await router.invalidate()
@@ -909,7 +955,7 @@ function mealsOf(data: ReadyManage): string[] {
 }
 
 function ReplyEmail({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveRsvpReplyEmail)
+  const save = useWeddingSave(useServerFn(saveRsvpReplyEmail))
   const router = useRouter()
   const [email, setEmail] = useState(data.wedding.replyEmail)
   const surface = useSurface()
@@ -948,7 +994,7 @@ function ReplyEmail({ data }: { data: ReadyManage }) {
         done="Saved"
         surface={surface}
         onRun={async () => {
-          const result = await save({ data: { email } })
+          const result = await save({ email })
           if (result.ok) await router.invalidate()
           return {
             ok: result.ok,
@@ -1323,7 +1369,7 @@ const SONG_CHOICES = [
 type SongStatus = (typeof SONG_CHOICES)[number]['value']
 
 export function Songs({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveSongStatus)
+  const save = useWeddingSave(useServerFn(saveSongStatus))
   const router = useRouter()
   /** Choices shown straight away while the save is on its way. */
   const [picked, setPicked] = useState<Record<string, SongStatus>>({})
@@ -1405,11 +1451,9 @@ export function Songs({ data }: { data: ReadyManage }) {
                           [key]: choice.value,
                         }))
                         void save({
-                          data: {
-                            title: song.title,
-                            artist: song.artist,
-                            status: choice.value,
-                          },
+                          title: song.title,
+                          artist: song.artist,
+                          status: choice.value,
                         })
                           .then((result) => {
                             if (!result.ok) throw new Error('not saved')
@@ -1715,7 +1759,7 @@ function ExportCard({
 }
 
 export function Settings({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveRsvpSetup)
+  const save = useWeddingSave(useServerFn(saveRsvpSetup))
   const router = useRouter()
   const [accessMode, setMode] = useState(data.wedding.accessMode)
   const [inviteCode, setCode] = useState(data.wedding.inviteCode)
@@ -1723,11 +1767,12 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
-    const result = await save({ data: payload })
+    const result = await save(payload)
     if (!result.ok) {
       return {
         ok: false,
         error: 'error' in result ? result.error : 'Could not save.',
+        conflict: 'conflict' in result ? result.conflict : undefined,
       }
     }
     await router.invalidate()

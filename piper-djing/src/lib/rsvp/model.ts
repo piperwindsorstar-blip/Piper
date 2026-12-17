@@ -204,6 +204,24 @@ export type RsvpWedding = {
    * '' while the count is still open. Moving the deadline clears it.
    */
   countsLockedAt: string
+  /**
+   * The overwrite guard's counter, the planning portal's planVersion
+   * in RSVP dress. Every guarded write bumps it, and a couple save
+   * must name the version it was edited from or be refused. Records
+   * written before the guard existed carry 0; a newly made site
+   * starts at 1 (blankWedding). The store owns this field — builders
+   * of the next record never set it themselves.
+   */
+  version: number
+  /**
+   * The save id of the couple save that wrote the current version,
+   * '' for every other write. A couple save whose response never
+   * arrived is retried by the couple's browser under the same id;
+   * when the stored id is the retry's own, the store adopts the
+   * retry instead of refusing it as a conflict. Any other writer
+   * clears it, so another session's stale save can never adopt.
+   */
+  lastSaveId: string
 }
 
 export type PaidCouple = {
@@ -1887,6 +1905,10 @@ export function blankWedding(input: {
     invitedAllAt: '',
     lastCatererExportAt: '',
     countsLockedAt: '',
+    // A site is born at version 1. parseWedding overrides this with
+    // the stored counter (0 for records written before the guard).
+    version: 1,
+    lastSaveId: '',
   }
 }
 
@@ -2000,6 +2022,17 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.invitedAllAt = asText(record.invitedAllAt, 40)
   base.lastCatererExportAt = asText(record.lastCatererExportAt, 40)
   base.countsLockedAt = asText(record.countsLockedAt, 40)
+  // The guard's counter. A record written before the guard existed
+  // has no counter stored: it reads as the base version 0, and its
+  // first guarded write lands as version 1 — no migration, nothing
+  // rewritten until someone actually saves.
+  base.version =
+    typeof record.version === 'number' &&
+    Number.isInteger(record.version) &&
+    record.version >= 0
+      ? record.version
+      : 0
+  base.lastSaveId = asText(record.lastSaveId, 80)
   base.slug = slug
   return base
 }

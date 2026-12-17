@@ -18,6 +18,7 @@ import {
 import { templateFor } from '../../lib/rsvp/templates.ts'
 import { saveRsvpSetup } from '../../lib/rsvp/rsvp.functions.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
+import { useWeddingSave } from './wedding-save.ts'
 import { Design } from './design.tsx'
 import { MealOptions } from './meal-options.tsx'
 import { rsvpField, rsvpGhostFit } from './shell.tsx'
@@ -263,14 +264,15 @@ function guestQuestions(data: ReadyManage): {
 
 /** The shared saveRsvpSetup autosave every Your page field uses. */
 function useSetupAutosave() {
-  const save = useServerFn(saveRsvpSetup)
+  const save = useWeddingSave(useServerFn(saveRsvpSetup))
   const router = useRouter()
   return useAutosave<Record<string, unknown>>(async (payload) => {
-    const result = await save({ data: payload })
+    const result = await save(payload)
     if (!result.ok) {
       return {
         ok: false,
         error: 'error' in result ? result.error : 'Could not save.',
+        conflict: 'conflict' in result ? result.conflict : undefined,
       }
     }
     await router.invalidate()

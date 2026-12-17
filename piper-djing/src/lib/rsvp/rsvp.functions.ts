@@ -107,6 +107,7 @@ import {
   validateTimeline,
 } from './timeline.ts'
 import {
+  RsvpConflictError,
   coupleBookings,
   coupleRegistryUrl,
   createRsvpWedding,
@@ -123,8 +124,10 @@ import {
   readRsvp,
   removeRsvpPhoto as dropRsvpPhoto,
   saveRsvpPhoto as storeRsvpPhoto,
-  writeRsvp,
+  saveRsvpWedding,
+  updateRsvpWedding,
 } from './store.server.ts'
+import type { RsvpSaveResult } from './store.server.ts'
 import {
   forgetRsvpSlug,
   gateOpen,
@@ -246,6 +249,63 @@ async function ownedWedding(): Promise<RsvpWedding | null> {
   const slug = rsvpSlugFromCookie()
   if (!slug) return null
   return readRsvp(slug)
+}
+
+/**
+ * The overwrite guard's fields, as the couple's browser sends them:
+ * the version the page was loaded at, and the id of this one save.
+ * An older open tab sends neither — its saves take the store's
+ * re-read-and-re-apply road instead of the strict guard, exactly as
+ * the older meals payload is still accepted below.
+ */
+function guardFields(data: Record<string, unknown> | undefined): {
+  baseVersion?: number
+  saveId?: string
+} {
+  const version = data?.baseVersion
+  return {
+    baseVersion:
+      typeof version === 'number' &&
+      Number.isInteger(version) &&
+      version >= 0
+        ? version
+        : undefined,
+    saveId: data ? text(data.saveId, 80) || undefined : undefined,
+  }
+}
+
+/** The plain answer a couple save gets when it loses the race. */
+const RSVP_CONFLICT_MESSAGE =
+  'This RSVP was just changed on another phone or tab.'
+
+function conflictAnswer() {
+  return {
+    ok: false as const,
+    conflict: true as const,
+    error: RSVP_CONFLICT_MESSAGE,
+  }
+}
+
+/**
+ * A couple save through the guard. The build runs against the fresh
+ * record inside the store; a lost race comes back as the conflict
+ * answer, never as an overwrite and never as a plain failure.
+ */
+async function coupleSave(
+  slug: string,
+  data: { baseVersion?: number; saveId?: string },
+  build: (fresh: RsvpWedding) => RsvpWedding | null,
+): Promise<RsvpSaveResult | { conflict: true }> {
+  try {
+    return await saveRsvpWedding(
+      slug,
+      { baseVersion: data.baseVersion, saveId: data.saveId },
+      build,
+    )
+  } catch (error) {
+    if (error instanceof RsvpConflictError) return { conflict: true }
+    throw error
+  }
 }
 
 export const READ_ONLY_AFTER_WEDDING =
@@ -389,17 +449,20 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
         error: `That email already has an RSVP site: /rsvp/${existing.slug}.`,
       }
     }
-    const wedding = await createRsvpWedding(data)
-    wedding.paid = true
-    wedding.priceCents = 0
+    const created = await createRsvpWedding(data)
+    const token = data.sendLink ? newToken() : ''
+    const expires = new Date(Date.now() + 7 * 86_400_000).toISOString()
+    // The site is brand new, but its second write still goes through
+    // the guard like every other write to an existing record.
+    const saved = await updateRsvpWedding(created.slug, (fresh) => ({
+      ...fresh,
+      paid: true,
+      priceCents: 0,
+      ...(token ? { signInToken: token, signInExpires: expires } : {}),
+    }))
+    const wedding = saved.wedding
     let mailed = false
     if (data.sendLink) {
-      const token = newToken()
-      wedding.signInToken = token
-      wedding.signInExpires = new Date(
-        Date.now() + 7 * 86_400_000,
-      ).toISOString()
-      await writeRsvp(wedding)
       const sent = await sendRsvpEmail({
         slug: wedding.slug,
         kind: 'welcome',
@@ -411,8 +474,6 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
         }),
       })
       mailed = sent.delivered
-    } else {
-      await writeRsvp(wedding)
     }
     return { ok: true as const, slug: wedding.slug, mailed }
   })
@@ -700,7 +761,7 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
       data.addPlusOne && typeof data.addPlusOne === 'object'
         ? (data.addPlusOne as Record<string, unknown>)
         : null
-    const result = applyHousehold(wedding, token, {
+    const patch = {
       email: text(data.email, 120),
       note: text(data.note, 400),
       seatingNote:
@@ -720,9 +781,26 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
         : [],
       addPlusOne: add ? { id: newToken(), name: text(add.name, 80) } : null,
       plusOnes: plusOneDrafts(data.plusOnes),
+    }
+    // A guest write goes through the guard's re-apply road: if the
+    // couple saved while this reply was in flight, the reply is
+    // applied again to their fresh record — never overwritten by
+    // it, never overwriting it. The emails below read the attempt
+    // that actually landed.
+    const landed: { value: ReturnType<typeof applyHousehold> | null } = {
+      value: null,
+    }
+    await saveRsvpWedding(wedding.slug, {}, (fresh) => {
+      const applied = applyHousehold(fresh, token, patch)
+      landed.value = applied
+      return applied.ok ? applied.wedding : null
     })
-    if (!result.ok) return result
-    await writeRsvp(result.wedding)
+    if (!landed.value || !landed.value.ok) {
+      return (
+        landed.value ?? { ok: false as const, error: 'That RSVP is not open.' }
+      )
+    }
+    const result = landed.value
     if (data.final !== true) return { ok: true as const, mailed: true }
     if (!result.party.email.includes('@')) {
       return {
@@ -906,6 +984,8 @@ async function manageView(
   const copy = structuredClone(wedding)
   copy.signInToken = ''
   copy.signInExpires = ''
+  // The save id is the browser's own business, like the token.
+  copy.lastSaveId = ''
   const questions = await listCoupleQuestions(copy.slug)
   const emails = await listRsvpEmails(copy.slug)
   const sends = lastSends(emails)
@@ -943,8 +1023,9 @@ async function manageView(
 }
 
 export const setRsvpTheme = createServerFn({ method: 'POST' })
-  .validator((data: { theme?: string }) => ({
+  .validator((data: { theme?: string; baseVersion?: unknown; saveId?: unknown }) => ({
     theme: data.theme === 'light' ? ('light' as const) : ('dark' as const),
+    ...guardFields(data as Record<string, unknown>),
   }))
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
@@ -957,16 +1038,26 @@ export const setRsvpTheme = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    wedding.theme = data.theme
-    await writeRsvp(wedding)
-    return { ok: true as const, theme: wedding.theme }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      theme: data.theme,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return {
+      ok: true as const,
+      theme: saved.wedding.theme,
+      version: saved.wedding.version,
+    }
   })
 
 /** The couple picks one of the five invitation templates. */
 export const saveRsvpTemplate = createServerFn({ method: 'POST' })
-  .validator((data: { template?: string }) => ({
-    template: parseTemplateId(data.template),
-  }))
+  .validator(
+    (data: { template?: string; baseVersion?: unknown; saveId?: unknown }) => ({
+      template: parseTemplateId(data.template),
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
@@ -979,9 +1070,16 @@ export const saveRsvpTemplate = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    wedding.template = data.template
-    await writeRsvp(wedding)
-    return { ok: true as const, template: wedding.template }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      template: data.template,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return {
+      ok: true as const,
+      template: saved.wedding.template,
+      version: saved.wedding.version,
+    }
   })
 
 /**
@@ -997,12 +1095,15 @@ export const saveRsvpInvite = createServerFn({ method: 'POST' })
       wording?: unknown
       monogram?: unknown
       envelope?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
     }) => ({
       template: parseTemplateId(data.template),
       tint: parseTint(data.tint),
       wording: parseWording(data.wording),
       monogram: data.monogram !== false,
       envelope: data.envelope !== false,
+      ...guardFields(data as Record<string, unknown>),
     }),
   )
   .handler(async ({ data }) => {
@@ -1017,13 +1118,16 @@ export const saveRsvpInvite = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    wedding.template = data.template
-    wedding.tint = data.tint
-    wedding.wording = data.wording
-    wedding.monogram = data.monogram
-    wedding.envelope = data.envelope
-    await writeRsvp(wedding)
-    return { ok: true as const }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      template: data.template,
+      tint: data.tint,
+      wording: data.wording,
+      monogram: data.monogram,
+      envelope: data.envelope,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 /**
@@ -1035,10 +1139,17 @@ export const saveRsvpInvite = createServerFn({ method: 'POST' })
  */
 export const saveRsvpPhoto = createServerFn({ method: 'POST' })
   .validator(
-    (data: { dataUrl?: unknown; width?: unknown; height?: unknown }) => ({
+    (data: {
+      dataUrl?: unknown
+      width?: unknown
+      height?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
       dataUrl: typeof data.dataUrl === 'string' ? data.dataUrl : '',
       width: data.width,
       height: data.height,
+      ...guardFields(data as Record<string, unknown>),
     }),
   )
   .handler(async ({ data }) => {
@@ -1062,14 +1173,20 @@ export const saveRsvpPhoto = createServerFn({ method: 'POST' })
       width: parsed.photo.width,
       height: parsed.photo.height,
     })
-    wedding.photo = photo
-    await writeRsvp(wedding)
-    return { ok: true as const, photo }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      photo,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, photo, version: saved.wedding.version }
   })
 
 /** "Remove photo" puts the invitation back to its template without one. */
-export const clearRsvpPhoto = createServerFn({ method: 'POST' }).handler(
-  async () => {
+export const clearRsvpPhoto = createServerFn({ method: 'POST' })
+  .validator((data: Record<string, unknown> | undefined) =>
+    guardFields(data),
+  )
+  .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) {
@@ -1082,11 +1199,13 @@ export const clearRsvpPhoto = createServerFn({ method: 'POST' }).handler(
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     await dropRsvpPhoto(wedding.slug)
-    wedding.photo = null
-    await writeRsvp(wedding)
-    return { ok: true as const }
-  },
-)
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      photo: null,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
+  })
 
 export const getRsvpManage = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -1094,21 +1213,26 @@ export const getRsvpManage = createServerFn({ method: 'GET' }).handler(
     if (!wedding) return null
     const { deliverDueReminders } = await import('./reminders.server.ts')
     await deliverDueReminders(wedding)
+    // The reminder run writes through the guard now, so the copy in
+    // hand is behind the stored record — read it back, so the page
+    // (and the version the couple's next save is based on) is the
+    // record as it stands.
+    const current = (await readRsvp(wedding.slug)) ?? wedding
     const desk = await isDesk()
-    if (!wedding.paid && !desk) {
+    if (!current.paid && !desk) {
       return {
         mode: 'pay' as const,
-        slug: wedding.slug,
-        couple: coupleTitle(wedding),
-        cents: wedding.priceCents,
-        kind: wedding.priceKind satisfies PriceKind,
-        path: rsvpPath(wedding.slug),
+        slug: current.slug,
+        couple: coupleTitle(current),
+        cents: current.priceCents,
+        kind: current.priceKind satisfies PriceKind,
+        path: rsvpPath(current.slug),
       }
     }
     return manageView(
-      wedding,
+      current,
       desk,
-      coupleReplyAddress(wedding, await coupleBookings()),
+      coupleReplyAddress(current, await coupleBookings()),
     )
   },
 )
@@ -1147,7 +1271,13 @@ export const askRsvpQuestion = createServerFn({ method: 'POST' })
 
 export const saveRsvpGuestList = createServerFn({ method: 'POST' })
   .validator(
-    (data: { guests?: unknown; meals?: unknown; parties?: unknown }) => ({
+    (data: {
+      guests?: unknown
+      meals?: unknown
+      parties?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
       guests: guestRows(data.guests),
       parties: partyEdits(data.parties),
       // The meals have their own boxes and their own save now. A list that
@@ -1160,6 +1290,7 @@ export const saveRsvpGuestList = createServerFn({ method: 'POST' })
                 (item): item is string => typeof item === 'string',
               )
             : null,
+      ...guardFields(data as Record<string, unknown>),
     }),
   )
   .handler(async ({ data }) => {
@@ -1177,16 +1308,25 @@ export const saveRsvpGuestList = createServerFn({ method: 'POST' })
     if (!data.guests) {
       return { ok: false as const, error: 'Send the guest list.' }
     }
-    const saved = confirmGuestList(
-      wedding,
-      data.guests,
-      data.meals,
-      newToken,
-      data.parties,
-    )
-    if (!saved.ok) return saved
-    await writeRsvp(saved.wedding)
-    return { ok: true as const }
+    const guests = data.guests
+    let failure: { ok: false; error: string } | null = null
+    const saved = await coupleSave(wedding.slug, data, (fresh) => {
+      const result = confirmGuestList(
+        fresh,
+        guests,
+        data.meals,
+        newToken,
+        data.parties,
+      )
+      if (!result.ok) {
+        failure = result
+        return null
+      }
+      return result.wedding
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    if (failure) return failure
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 /**
@@ -1194,14 +1334,17 @@ export const saveRsvpGuestList = createServerFn({ method: 'POST' })
  * the guest dinner dropdown reads, so guests see exactly these options.
  */
 export const saveRsvpMeals = createServerFn({ method: 'POST' })
-  .validator((data: { meals?: unknown }) => ({
-    meals: Array.isArray(data.meals)
-      ? data.meals
-          .filter((item): item is string => typeof item === 'string')
-          .slice(0, 60)
-          .map((item) => item.slice(0, 200))
-      : null,
-  }))
+  .validator(
+    (data: { meals?: unknown; baseVersion?: unknown; saveId?: unknown }) => ({
+      meals: Array.isArray(data.meals)
+        ? data.meals
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, 60)
+            .map((item) => item.slice(0, 200))
+        : null,
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
@@ -1217,13 +1360,27 @@ export const saveRsvpMeals = createServerFn({ method: 'POST' })
     if (!data.meals) return { ok: false as const, error: 'Send the meals.' }
     const cleaned = cleanMealList(data.meals)
     if (!cleaned.ok) return cleaned
-    setMealOptions(wedding, cleaned.meals)
-    await writeRsvp(wedding)
-    return { ok: true as const, meals: mealOptions(wedding) }
+    const meals = cleaned.meals
+    const saved = await coupleSave(wedding.slug, data, (fresh) => {
+      const next = structuredClone(fresh)
+      setMealOptions(next, meals)
+      return next
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    return {
+      ok: true as const,
+      meals: mealOptions(saved.wedding),
+      version: saved.wedding.version,
+    }
   })
 
 export const saveRsvpReplyEmail = createServerFn({ method: 'POST' })
-  .validator((data: { email?: string }) => ({ email: text(data.email, 120) }))
+  .validator(
+    (data: { email?: string; baseVersion?: unknown; saveId?: unknown }) => ({
+      email: text(data.email, 120),
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
@@ -1239,9 +1396,12 @@ export const saveRsvpReplyEmail = createServerFn({ method: 'POST' })
     if (data.email && !data.email.includes('@')) {
       return { ok: false as const, error: "Enter the couple's email." }
     }
-    wedding.replyEmail = data.email
-    await writeRsvp(wedding)
-    return { ok: true as const }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      replyEmail: data.email,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const saveRsvpParty = createServerFn({ method: 'POST' })
@@ -1259,40 +1419,46 @@ export const saveRsvpParty = createServerFn({ method: 'POST' })
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     const guests = Array.isArray(data.guests) ? data.guests : []
-    const result = applyPartyDraft(
-      wedding,
-      {
-        id: text(data.id, 40) || newToken(),
-        name: text(data.name, 80),
-        email: text(data.email, 120),
-        plusOneAllowed: data.plusOneAllowed === true,
-        eventIds: Array.isArray(data.eventIds)
-          ? data.eventIds.map((id) => text(id, 40)).filter(Boolean)
-          : [],
-        guests: guests.flatMap((item) => {
-          if (!item || typeof item !== 'object') return []
-          const guest = item as Record<string, unknown>
-          return [
-            {
-              id: text(guest.id, 40) || newToken(),
-              firstName: text(guest.firstName, 40),
-              lastName: text(guest.lastName, 40),
-              altNames: text(guest.altNames, 200)
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean),
-              isChild: guest.isChild === true,
-              isPlusOne: guest.isPlusOne === true,
-              plusOneAllowed: guest.plusOneAllowed === true,
-            },
-          ]
-        }),
-      },
-      newToken(),
-    )
-    if (!result.ok) return result
-    await writeRsvp(result.wedding)
-    return { ok: true as const }
+    const draft = {
+      id: text(data.id, 40) || newToken(),
+      name: text(data.name, 80),
+      email: text(data.email, 120),
+      plusOneAllowed: data.plusOneAllowed === true,
+      eventIds: Array.isArray(data.eventIds)
+        ? data.eventIds.map((id) => text(id, 40)).filter(Boolean)
+        : [],
+      guests: guests.flatMap((item) => {
+        if (!item || typeof item !== 'object') return []
+        const guest = item as Record<string, unknown>
+        return [
+          {
+            id: text(guest.id, 40) || newToken(),
+            firstName: text(guest.firstName, 40),
+            lastName: text(guest.lastName, 40),
+            altNames: text(guest.altNames, 200)
+              .split(',')
+              .map((name) => name.trim())
+              .filter(Boolean),
+            isChild: guest.isChild === true,
+            isPlusOne: guest.isPlusOne === true,
+            plusOneAllowed: guest.plusOneAllowed === true,
+          },
+        ]
+      }),
+    }
+    const stamp = newToken()
+    let failure: { ok: false; error: string } | null = null
+    const saved = await coupleSave(wedding.slug, guardFields(data), (fresh) => {
+      const result = applyPartyDraft(fresh, draft, stamp)
+      if (!result.ok) {
+        failure = result
+        return null
+      }
+      return result.wedding
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    if (failure) return failure
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 /**
@@ -1314,38 +1480,52 @@ export const markRsvpReply = createServerFn({ method: 'POST' })
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
     const guests = Array.isArray(data.guests) ? data.guests : []
-    const result = applyCoupleReply(
-      wedding,
-      text(data.partyId, 40),
-      guests.flatMap((item) => {
-        if (!item || typeof item !== 'object') return []
-        const guest = item as Record<string, unknown>
-        const replies: Record<string, unknown> = {}
-        if (guest.replies && typeof guest.replies === 'object') {
-          for (const [key, value] of Object.entries(
-            guest.replies as Record<string, unknown>,
-          )) {
-            replies[key.slice(0, 40)] = value
-          }
+    const marks = guests.flatMap((item) => {
+      if (!item || typeof item !== 'object') return []
+      const guest = item as Record<string, unknown>
+      const replies: Record<string, unknown> = {}
+      if (guest.replies && typeof guest.replies === 'object') {
+        for (const [key, value] of Object.entries(
+          guest.replies as Record<string, unknown>,
+        )) {
+          replies[key.slice(0, 40)] = value
         }
-        return [{ id: text(guest.id, 40), replies, meal: text(guest.meal, 80) }]
-      }),
-      new Date().toISOString(),
-    )
-    if (!result.ok) return result
-    await writeRsvp(result.wedding)
-    return { ok: true as const }
+      }
+      return [{ id: text(guest.id, 40), replies, meal: text(guest.meal, 80) }]
+    })
+    const partyId = text(data.partyId, 40)
+    const now = new Date().toISOString()
+    let failure: { ok: false; error: string } | null = null
+    const saved = await coupleSave(wedding.slug, guardFields(data), (fresh) => {
+      const result = applyCoupleReply(fresh, partyId, marks, now)
+      if (!result.ok) {
+        failure = result
+        return null
+      }
+      return result.wedding
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    if (failure) return failure
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const removeRsvpParty = createServerFn({ method: 'POST' })
-  .validator((data: { id?: string }) => ({ id: text(data.id, 40) }))
+  .validator(
+    (data: { id?: string; baseVersion?: unknown; saveId?: unknown }) => ({
+      id: text(data.id, 40),
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) return { ok: false as const }
     if (await readOnlyAfterWedding(wedding)) return { ok: false as const }
-    await writeRsvp(deleteParty(wedding, data.id))
-    return { ok: true as const }
+    const saved = await coupleSave(wedding.slug, data, (fresh) =>
+      deleteParty(fresh, data.id),
+    )
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const saveRsvpSetup = createServerFn({ method: 'POST' })
@@ -1362,80 +1542,99 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    // Each page sends only its own fields; anything left out keeps its saved
-    // value, so the events page can never reset the access setting.
-    const accessMode: AccessMode =
-      data.accessMode === undefined
-        ? wedding.accessMode
-        : data.accessMode === 'checkin' || data.accessMode === 'public'
-          ? data.accessMode
-          : 'code'
-    const parsed = parseWedding(
-      {
-        ...wedding,
-        ...data,
-        accessMode,
-        parties: wedding.parties,
-        songStatus: wedding.songStatus,
-        paid: wedding.paid,
-        priceCents: wedding.priceCents,
-        priceKind: wedding.priceKind,
-        sample: wedding.sample,
-        email: wedding.email,
-        signInToken: '',
-      },
-      wedding.slug,
-    )
-    if (!parsed) {
+    // The guard's own fields ride along in the payload; they are not
+    // settings and never reach the record.
+    const { baseVersion: _base, saveId: _save, ...fields } = data
+    const guard = guardFields(data)
+    let unparseable = false
+    const saved = await coupleSave(wedding.slug, guard, (fresh) => {
+      // Each page sends only its own fields; anything left out keeps its
+      // saved value, so the events page can never reset the access setting.
+      // The parse runs against the record as it stands in the store, so a
+      // guest reply that landed while this page was open survives the save.
+      const accessMode: AccessMode =
+        fields.accessMode === undefined
+          ? fresh.accessMode
+          : fields.accessMode === 'checkin' || fields.accessMode === 'public'
+            ? fields.accessMode
+            : 'code'
+      const parsed = parseWedding(
+        {
+          ...fresh,
+          ...fields,
+          accessMode,
+          parties: fresh.parties,
+          songStatus: fresh.songStatus,
+          paid: fresh.paid,
+          priceCents: fresh.priceCents,
+          priceKind: fresh.priceKind,
+          sample: fresh.sample,
+          email: fresh.email,
+          signInToken: '',
+        },
+        fresh.slug,
+      )
+      if (!parsed) {
+        unparseable = true
+        return null
+      }
+      parsed.paid = fresh.paid
+      parsed.priceCents = fresh.priceCents
+      parsed.priceKind = fresh.priceKind
+      parsed.sample = fresh.sample
+      parsed.email = fresh.email
+      parsed.partnerOne = fresh.partnerOne
+      parsed.partnerTwo = fresh.partnerTwo
+      parsed.eventDate = fresh.eventDate
+      const ids = new Set(parsed.events.map((event) => event.id))
+      // An event the couple just added starts with everyone already invited;
+      // they can untick it for a party in the guest list.
+      const before = new Set(fresh.events.map((event) => event.id))
+      const added = parsed.events
+        .map((event) => event.id)
+        .filter((id) => !before.has(id))
+      for (const party of parsed.parties) {
+        const kept = party.eventIds.filter((id) => ids.has(id))
+        party.eventIds = [...kept, ...added.filter((id) => !kept.includes(id))]
+      }
+      // Moving the deadline reverses the post-deadline state cleanly: a
+      // locked final count unlocks, and the phase follows the new date.
+      if (parsed.deadline !== fresh.deadline) parsed.countsLockedAt = ''
+      return parsed
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    if (unparseable) {
       return { ok: false as const, error: 'Those settings could not be saved.' }
     }
-    parsed.paid = wedding.paid
-    parsed.priceCents = wedding.priceCents
-    parsed.priceKind = wedding.priceKind
-    parsed.sample = wedding.sample
-    parsed.email = wedding.email
-    parsed.partnerOne = wedding.partnerOne
-    parsed.partnerTwo = wedding.partnerTwo
-    parsed.eventDate = wedding.eventDate
-    const ids = new Set(parsed.events.map((event) => event.id))
-    // An event the couple just added starts with everyone already invited;
-    // they can untick it for a party in the guest list.
-    const before = new Set(wedding.events.map((event) => event.id))
-    const added = parsed.events
-      .map((event) => event.id)
-      .filter((id) => !before.has(id))
-    for (const party of parsed.parties) {
-      const kept = party.eventIds.filter((id) => ids.has(id))
-      party.eventIds = [...kept, ...added.filter((id) => !kept.includes(id))]
-    }
-    // Moving the deadline reverses the post-deadline state cleanly: a
-    // locked final count unlocks, and the phase follows the new date.
-    if (parsed.deadline !== wedding.deadline) parsed.countsLockedAt = ''
-    await writeRsvp(parsed)
-    return { ok: true as const }
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const saveSongStatus = createServerFn({ method: 'POST' })
-  .validator((data: { title?: string; artist?: string; status?: string }) => ({
-    title: text(data.title, 120),
-    artist: text(data.artist, 120),
-    status:
-      data.status === 'must' || data.status === 'no' ? data.status : 'queued',
-  }))
+  .validator(
+    (data: {
+      title?: string
+      artist?: string
+      status?: string
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
+      title: text(data.title, 120),
+      artist: text(data.artist, 120),
+      status:
+        data.status === 'must' || data.status === 'no' ? data.status : 'queued',
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) return { ok: false as const }
     if (await readOnlyAfterWedding(wedding)) return { ok: false as const }
-    await writeRsvp(
-      setSongStatus(
-        wedding,
-        data.title,
-        data.artist,
-        data.status as SongStatus,
-      ),
+    const saved = await coupleSave(wedding.slug, data, (fresh) =>
+      setSongStatus(fresh, data.title, data.artist, data.status as SongStatus),
     )
-    return { ok: true as const }
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const downloadRsvpCsv = createServerFn({ method: 'GET' })
@@ -1466,10 +1665,14 @@ export const downloadRsvpCsv = createServerFn({ method: 'GET' })
     if (data.kind === 'caterer') {
       // Build the file against the previous export time first — its
       // "Changed since last export" column compares against that — then
-      // stamp this download as the new last export.
+      // stamp this download as the new last export, through the guard
+      // so the stamp can never carry a stale record over a fresh save.
       const body = csvFor(wedding, 'caterer')
-      wedding.lastCatererExportAt = new Date().toISOString()
-      await writeRsvp(wedding)
+      const stamp = new Date().toISOString()
+      await updateRsvpWedding(wedding.slug, (fresh) => ({
+        ...fresh,
+        lastCatererExportAt: stamp,
+      }))
       return body
     }
     return csvFor(wedding, data.kind as CsvKind)
@@ -1520,8 +1723,11 @@ export const sendRsvpReminders = createServerFn({ method: 'POST' })
     const { mailParties } = await import('./reminders.server.ts')
     const result = await mailParties(wedding, parties)
     if (result.sent > 0) {
-      wedding.remindedManualAt = new Date().toISOString()
-      await writeRsvp(wedding)
+      const stamp = new Date().toISOString()
+      await updateRsvpWedding(wedding.slug, (fresh) => ({
+        ...fresh,
+        remindedManualAt: stamp,
+      }))
     }
     return {
       ok: result.sent > 0,
@@ -1580,10 +1786,12 @@ export const markRsvpPaid = createServerFn({ method: 'POST' })
     if (!(await isDesk())) return { ok: false as const }
     const wedding = await readRsvp(data.slug)
     if (!wedding) return { ok: false as const }
-    const wasPaid = wedding.paid
-    wedding.paid = data.paid
-    await writeRsvp(wedding)
-    if (wedding.paid && !wasPaid) await notifyCouplePaid(wedding)
+    let wasPaid = wedding.paid
+    const saved = await updateRsvpWedding(wedding.slug, (fresh) => {
+      wasPaid = fresh.paid
+      return { ...fresh, paid: data.paid }
+    })
+    if (saved.wedding.paid && !wasPaid) await notifyCouplePaid(saved.wedding)
     return { ok: true as const }
   })
 
@@ -1694,10 +1902,12 @@ export const emailRsvpInvitations = createServerFn({ method: 'POST' })
     }
     const sentAt = sent > 0 ? new Date().toISOString() : ''
     if (data.all && sent > 0) {
-      // Read again so a guest reply saved during the sends is kept.
-      const fresh = (await readRsvp(wedding.slug)) ?? wedding
-      fresh.invitedAllAt = sentAt
-      await writeRsvp(fresh)
+      // Stamp through the guard, so a guest reply saved during the
+      // sends is kept — the stamp lands on the record as it stands.
+      await updateRsvpWedding(wedding.slug, (fresh) => ({
+        ...fresh,
+        invitedAllAt: sentAt,
+      }))
     }
     if (sent === 0) {
       return {
@@ -1815,9 +2025,12 @@ export const makeRsvpSignInLink = createServerFn({ method: 'POST' })
     const wedding = await readRsvp(data.slug)
     if (!wedding) return { ok: false as const, url: '' }
     const token = newToken()
-    wedding.signInToken = token
-    wedding.signInExpires = new Date(Date.now() + 7 * 86_400_000).toISOString()
-    await writeRsvp(wedding)
+    const expires = new Date(Date.now() + 7 * 86_400_000).toISOString()
+    await updateRsvpWedding(wedding.slug, (fresh) => ({
+      ...fresh,
+      signInToken: token,
+      signInExpires: expires,
+    }))
     return { ok: true as const, url: publicUrl(`/rsvp/open/${token}`) }
   })
 
@@ -1852,8 +2065,11 @@ export const createRsvpFixture = createServerFn({ method: 'POST' })
  * they stand — anyone still waiting counts as not coming. Moving the
  * deadline (saveRsvpSetup) clears the lock, so the state reverses cleanly.
  */
-export const lockRsvpFinalCount = createServerFn({ method: 'POST' }).handler(
-  async () => {
+export const lockRsvpFinalCount = createServerFn({ method: 'POST' })
+  .validator((data: Record<string, unknown> | undefined) =>
+    guardFields(data),
+  )
+  .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
     if (!wedding || (!wedding.paid && !desk)) {
@@ -1868,17 +2084,23 @@ export const lockRsvpFinalCount = createServerFn({ method: 'POST' }).handler(
         error: 'The count locks once the reply deadline has passed.',
       }
     }
-    wedding.countsLockedAt = new Date().toISOString()
-    await writeRsvp(wedding)
-    return { ok: true as const }
-  },
-)
+    const stamp = new Date().toISOString()
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      countsLockedAt: stamp,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.wedding.version }
+  })
 
 /** "Keep mine": put the couple's hand-marked answers back for one party. */
 export const restoreRsvpHandMark = createServerFn({ method: 'POST' })
-  .validator((data: { partyId?: string }) => ({
-    partyId: text(data.partyId, 40),
-  }))
+  .validator(
+    (data: { partyId?: string; baseVersion?: unknown; saveId?: unknown }) => ({
+      partyId: text(data.partyId, 40),
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await ownedWedding()
     const desk = await isDesk()
@@ -1891,10 +2113,18 @@ export const restoreRsvpHandMark = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    const result = restoreHandMark(wedding, data.partyId)
-    if (!result.ok) return result
-    await writeRsvp(result.wedding)
-    return { ok: true as const }
+    let failure: { ok: false; error: string } | null = null
+    const saved = await coupleSave(wedding.slug, data, (fresh) => {
+      const result = restoreHandMark(fresh, data.partyId)
+      if (!result.ok) {
+        failure = result
+        return null
+      }
+      return result.wedding
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    if (failure) return failure
+    return { ok: true as const, version: saved.wedding.version }
   })
 
 export const removeRsvpDesk = createServerFn({ method: 'POST' })

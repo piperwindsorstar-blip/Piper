@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useMemo, useState } from 'react'
+import { useWeddingSave } from './wedding-save.ts'
 import { inviteView } from '../../lib/rsvp/invite.ts'
 import {
   AFTER_CHOICES,
@@ -83,9 +84,9 @@ export function Design({
   embedded?: boolean
 }) {
   const surface = useRsvpTheme()
-  const saveInvite = useServerFn(saveRsvpInvite)
-  const upload = useServerFn(saveRsvpPhoto)
-  const dropPhoto = useServerFn(clearRsvpPhoto)
+  const saveInvite = useWeddingSave(useServerFn(saveRsvpInvite))
+  const upload = useWeddingSave(useServerFn(saveRsvpPhoto))
+  const dropPhoto = useWeddingSave(useServerFn(clearRsvpPhoto))
   const router = useRouter()
   const wedding = data.wedding
   const [invite, setInvite] = useState<InviteDraft>(() => ({
@@ -101,8 +102,14 @@ export function Design({
   const [previewMode, setPreviewMode] = useState<'card' | 'envelope'>('card')
   const [replay, setReplay] = useState(0)
   const autosave = useAutosave<InviteDraft>(async (next) => {
-    const result = await saveInvite({ data: next })
-    return result.ok ? { ok: true } : { ok: false, error: result.error }
+    const result = await saveInvite(next)
+    return result.ok
+      ? { ok: true }
+      : {
+          ok: false,
+          error: result.error,
+          conflict: 'conflict' in result ? result.conflict : undefined,
+        }
   }, 600)
 
   function change(patch: Partial<InviteDraft>) {
@@ -603,13 +610,11 @@ export function Design({
                         }
                       }
                       const result = await upload({
-                        data: {
-                          dataUrl: whole.dataUrl,
-                          // The whole photo's own size: a portrait and a
-                          // landscape both keep their proportions.
-                          width: whole.width,
-                          height: whole.height,
-                        },
+                        dataUrl: whole.dataUrl,
+                        // The whole photo's own size: a portrait and a
+                        // landscape both keep their proportions.
+                        width: whole.width,
+                        height: whole.height,
                       })
                       if (!result.ok)
                         return { ok: false, message: result.error }
@@ -632,7 +637,7 @@ export function Design({
                     done="Removed"
                     surface={surface}
                     onRun={async (): Promise<RunResult> => {
-                      const result = await dropPhoto()
+                      const result = await dropPhoto({})
                       if (result.ok) await router.invalidate()
                       return {
                         ok: result.ok,

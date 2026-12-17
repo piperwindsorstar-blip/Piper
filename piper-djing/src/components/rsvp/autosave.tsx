@@ -2,14 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Spinner } from '../action-button.tsx'
 import { useRsvpTheme } from './shell.tsx'
 
-export type SavePhase = 'idle' | 'saving' | 'saved' | 'error'
+export type SavePhase = 'idle' | 'saving' | 'saved' | 'error' | 'conflict'
 
 /**
  * Saves a draft a moment after the couple stops changing it. Only the latest
  * draft's answer counts, so a slow earlier save can never overwrite a newer one.
+ *
+ * A conflict — the RSVP changed on another phone or tab first — is
+ * its own phase, never folded into a plain error: the save did not
+ * land, it is never retried from here, and the shell's banner asks
+ * for a reload at the newest version.
  */
 export function useAutosave<T>(
-  save: (draft: T) => Promise<{ ok: true } | { ok: false; error: string }>,
+  save: (
+    draft: T,
+  ) => Promise<
+    { ok: true } | { ok: false; error: string; conflict?: boolean }
+  >,
   delay = 700,
 ) {
   const [phase, setPhase] = useState<SavePhase>('idle')
@@ -34,7 +43,7 @@ export function useAutosave<T>(
           setPhase('saved')
           return
         }
-        setPhase('error')
+        setPhase(result.conflict ? 'conflict' : 'error')
         setError(result.error)
       })
       .catch(() => {
@@ -84,6 +93,18 @@ export function useAutosave<T>(
     }
   }, [])
 
+  // While a save is waiting or in flight, closing the tab would lose
+  // it — the browser's own "leave?" prompt stands guard, the way the
+  // portal's autosaver guards a plan save.
+  useEffect(() => {
+    if (phase !== 'saving') return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [phase])
+
   return { phase, error, schedule, flush, hold }
 }
 
@@ -121,6 +142,13 @@ export function SaveStatus({
     return (
       <span className={`text-sm ${bad}`} role="alert">
         {error || 'That did not save.'}
+      </span>
+    )
+  }
+  if (phase === 'conflict') {
+    return (
+      <span className={`text-sm ${bad}`} role="alert">
+        {error || 'Changed on another phone or tab — reload to see the newest version.'}
       </span>
     )
   }

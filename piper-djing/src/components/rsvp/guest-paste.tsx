@@ -2,6 +2,7 @@ import { ActionButton } from '../action-button.tsx'
 import type { RunResult } from '../action-button.tsx'
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
+import { useWeddingSave } from './wedding-save.ts'
 import { useRef, useState } from 'react'
 import {
   foldName,
@@ -69,8 +70,8 @@ export function GuestPaste({
   /** When given, waiting parties carry the manual reminder button (Guests page only). */
   reminder?: { allowed: boolean; lastAt: string; waitingCount: number }
 }) {
-  const save = useServerFn(saveRsvpGuestList)
-  const removeParty = useServerFn(removeRsvpParty)
+  const save = useWeddingSave(useServerFn(saveRsvpGuestList))
+  const removeParty = useWeddingSave(useServerFn(removeRsvpParty))
   const router = useRouter()
   const surface = useRsvpTheme()
   const draft = useRef(0)
@@ -238,7 +239,7 @@ export function GuestPaste({
     if (removeTimer.current) clearTimeout(removeTimer.current)
     setRemoveArmed('')
     setRemoving(partyKey)
-    void removeParty({ data: { id: partyKey } }).then(async () => {
+    void removeParty({ id: partyKey }).then(async () => {
       setRemoving('')
       await router.invalidate()
     })
@@ -669,20 +670,18 @@ export function GuestPaste({
               eventIds: partyDraft.eventIds,
             }))
           const result = await save({
-            data: {
-              guests: rows.map((row) => ({
-                id: row.id,
-                name: row.name,
-                partyId: row.partyKey,
-                plusOneAllowed: row.plusOneAllowed,
-                isChild: row.isChild,
-                altNames: row.altNames
-                  .split(',')
-                  .map((name) => name.trim())
-                  .filter(Boolean),
-              })),
-              parties: partyPayload,
-            },
+            guests: rows.map((row) => ({
+              id: row.id,
+              name: row.name,
+              partyId: row.partyKey,
+              plusOneAllowed: row.plusOneAllowed,
+              isChild: row.isChild,
+              altNames: row.altNames
+                .split(',')
+                .map((name) => name.trim())
+                .filter(Boolean),
+            })),
+            parties: partyPayload,
           })
           if (!result.ok) {
             const message =
@@ -754,7 +753,7 @@ function MarkReply({
   events: RsvpEvent[]
   meals: string[]
 }) {
-  const mark = useServerFn(markRsvpReply)
+  const mark = useWeddingSave(useServerFn(markRsvpReply))
   const router = useRouter()
   const surface = useRsvpTheme()
   const invited = events.filter((event) => party.eventIds.includes(event.id))
@@ -891,14 +890,12 @@ function MarkReply({
             surface={surface}
             onRun={async (): Promise<RunResult> => {
               const result = await mark({
-                data: {
-                  partyId: party.id,
-                  guests: guests.map((guest) => ({
-                    id: guest.id,
-                    replies: guest.replies,
-                    meal: guest.meal,
-                  })),
-                },
+                partyId: party.id,
+                guests: guests.map((guest) => ({
+                  id: guest.id,
+                  replies: guest.replies,
+                  meal: guest.meal,
+                })),
               })
               if (!result.ok) {
                 return {
@@ -944,7 +941,7 @@ function nextTimeLabel(iso: string): string {
 
 /** "Keep mine": one tap puts the couple's hand-marked answers back. */
 function KeepMineButton({ partyId }: { partyId: string }) {
-  const restore = useServerFn(restoreRsvpHandMark)
+  const restore = useWeddingSave(useServerFn(restoreRsvpHandMark))
   const router = useRouter()
   const surface = useRsvpTheme()
   return (
@@ -954,7 +951,7 @@ function KeepMineButton({ partyId }: { partyId: string }) {
       done="Restored"
       surface={surface}
       onRun={async (): Promise<RunResult> => {
-        const result = await restore({ data: { partyId } })
+        const result = await restore({ partyId })
         if (result.ok) await router.invalidate()
         return {
           ok: result.ok,
