@@ -72,7 +72,7 @@ import { listRsvpEmails, sendKey, sendRsvpEmail } from './mailer.server.ts'
 import { requestRsvpSignInLink } from './signin-request.server.ts'
 import { parsePhotoUpload } from './photo.ts'
 import { photoPath, parseTemplateId, parseTint } from './templates.ts'
-import { seatingSummary } from './home.ts'
+import { seatingSummary, unseatedPartyIds } from './home.ts'
 import { inviteView } from './invite.ts'
 import { parseWording } from './invite-words.ts'
 import { notifyCouplePaid, notifyPiperSignup } from './notify.server.ts'
@@ -991,8 +991,11 @@ async function manageView(
   const sends = lastSends(emails)
   // The Manage home's read of the seating chart: the raw stored plan,
   // counted read-only (loadSeating would prune and write — a home page
-  // load must never save anything).
-  const seating = seatingSummary(copy, await readSeating(copy.slug))
+  // load must never save anything). The Guests screen's Unseated chip
+  // reads the same plan, the same way.
+  const rawPlan = await readSeating(copy.slug)
+  const seating = seatingSummary(copy, rawPlan)
+  const unseatedParties = unseatedPartyIds(copy, rawPlan)
   return {
     photo: photoView(copy),
     invited: sends.invited,
@@ -1004,6 +1007,7 @@ async function manageView(
     wedding: copy,
     stats: overviewStats(copy, Date.now()),
     seating,
+    unseatedPartyIds: unseatedParties,
     songs: songRows(copy),
     greeting: greeting(copy.partnerOne, torontoHour()),
     today: torontoToday(),

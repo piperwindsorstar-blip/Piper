@@ -3,7 +3,7 @@ import {
   daysUntil,
   guestOutcome,
 } from './model.ts'
-import type { OverviewStats, RsvpWedding } from './model.ts'
+import type { OverviewStats, RsvpParty, RsvpWedding } from './model.ts'
 import type { SeatingPlan } from './seating.ts'
 
 /**
@@ -89,6 +89,53 @@ export function dietaryTally(
   return [...counts.entries()]
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+}
+
+/**
+ * The Guests screen's answer filters (Dec 16, 2026 reorganization,
+ * stage 3): new ways to slice answers that already live on the party
+ * record — the chips filter, they never read or write anything new.
+ */
+
+/** Dietary chip: any guest in the party carries a dietary pill or a free-text dietary note. */
+export function partyHasDietary(party: RsvpParty): boolean {
+  return party.guests.some(
+    (guest) => guest.dietary.length > 0 || guest.dietaryNote.trim() !== '',
+  )
+}
+
+/**
+ * Notes chip: the party left words behind — its seating note, its
+ * getting-home answer, or any guest's dietary note. (Song picks and
+ * meal choices are answers too, but they are not notes.)
+ */
+export function partyHasNotes(party: RsvpParty): boolean {
+  if (party.seatingNote.trim() !== '' || party.gettingHome.trim() !== '') {
+    return true
+  }
+  return party.guests.some((guest) => guest.dietaryNote.trim() !== '')
+}
+
+/**
+ * Unseated chip: parties with at least one attending guest holding no
+ * seat, read from the RAW stored plan (the manageView rule — a read
+ * never prunes or writes). No plan at all means nobody is seated, so
+ * every party with a coming guest matches; a party still waiting or
+ * fully declined never does, however many empty chairs it has.
+ */
+export function unseatedPartyIds(
+  wedding: RsvpWedding,
+  plan: SeatingPlan | null,
+): string[] {
+  const ids: string[] = []
+  for (const party of wedding.parties) {
+    const hasUnseated = party.guests.some(
+      (guest) =>
+        guestOutcome(guest, party) === 'attending' && !plan?.seats[guest.id],
+    )
+    if (hasUnseated) ids.push(party.id)
+  }
+  return ids
 }
 
 export type HomeStepId = 'your-page' | 'guests' | 'replies' | 'seating' | 'handoffs'

@@ -16,6 +16,7 @@ import {
   priceLabel,
   rsvpPhase,
 } from '../../lib/rsvp/model.ts'
+import { partyHasDietary, partyHasNotes } from '../../lib/rsvp/home.ts'
 import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
   askRsvpQuestion,
@@ -340,16 +341,6 @@ export function ManageShell({
         </nav>
       </div>
     </RsvpThemeProvider>
-  )
-}
-
-/** A party that has a plus-one, or a guest allowed to bring one. */
-function mayBringSomeone(
-  party: ReadyManage['wedding']['parties'][number],
-): boolean {
-  return (
-    party.plusOneAllowed ||
-    party.guests.some((guest) => guest.isPlusOne || guest.plusOneAllowed)
   )
 }
 
@@ -1102,29 +1093,37 @@ function askedWhen(iso: string): string {
 
 /**
  * The Guests page is the one guest editor (GuestPaste) with a search and
- * reply-state filters on top. The old party drawer is gone: everything it
- * did — names, nicknames, reminder email, invited-to, marking a reply,
- * emailing the invitation, deleting the party — lives in each party's card.
+ * filters on top. The old party drawer is gone: everything it did —
+ * names, nicknames, reminder email, invited-to, marking a reply,
+ * emailing the invitation, deleting the party — lives in each party's
+ * card, and the answers the party sent (meals, dietary needs, songs,
+ * seating note, getting home) print on the card too. The chips slice
+ * those answers: Not replied is the chase, and Dietary, Notes and
+ * Unseated (stage 3 of the reorganization) filter answers and seats
+ * that already exist — they change nothing stored.
  */
 export function Guests({ data }: { data: ReadyManage }) {
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'waiting' | 'replied' | 'plus'>(
-    'all',
-  )
+  const [filter, setFilter] = useState<
+    'all' | 'waiting' | 'dietary' | 'notes' | 'unseated'
+  >('all')
   const everyone = data.wedding.parties
+  const unseated = new Set(data.unseatedPartyIds)
   const counts = {
     all: everyone.length,
     waiting: everyone.filter((party) => !party.lastRepliedAt).length,
-    replied: everyone.filter((party) => party.lastRepliedAt).length,
-    plus: everyone.filter(mayBringSomeone).length,
+    dietary: everyone.filter(partyHasDietary).length,
+    notes: everyone.filter(partyHasNotes).length,
+    unseated: everyone.filter((party) => unseated.has(party.id)).length,
   }
   const visible = everyone.filter((party) => {
     const blob =
       `${party.name} ${party.guests.map((guest) => `${guest.firstName} ${guest.lastName} ${guest.altNames.join(' ')}`).join(' ')}`.toLowerCase()
     if (query && !blob.includes(query.toLowerCase())) return false
     if (filter === 'waiting') return !party.lastRepliedAt
-    if (filter === 'replied') return Boolean(party.lastRepliedAt)
-    if (filter === 'plus') return mayBringSomeone(party)
+    if (filter === 'dietary') return partyHasDietary(party)
+    if (filter === 'notes') return partyHasNotes(party)
+    if (filter === 'unseated') return unseated.has(party.id)
     return true
   })
   return (
@@ -1157,7 +1156,7 @@ export function Guests({ data }: { data: ReadyManage }) {
           <>
             <strong>{`${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still to reply.`}</strong>
             {
-              ' A reminder email is one tap on their card — it goes only to the parties still waiting, and only once a day.'
+              ' A reminder email is one tap on their card — it goes to every party still waiting, and only once every 24 hours.'
             }
           </>
         ) : (
@@ -1180,9 +1179,10 @@ export function Guests({ data }: { data: ReadyManage }) {
         {(
           [
             ['all', 'All'],
-            ['waiting', 'Still waiting'],
-            ['replied', 'Replied'],
-            ['plus', 'Plus-ones'],
+            ['waiting', 'Not replied'],
+            ['dietary', 'Dietary'],
+            ['notes', 'Notes'],
+            ['unseated', 'Unseated'],
           ] as const
         ).map(([id, label]) => (
           <button

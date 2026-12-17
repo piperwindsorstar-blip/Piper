@@ -1,6 +1,6 @@
 import { ActionButton } from '../action-button.tsx'
 import type { RunResult } from '../action-button.tsx'
-import { useRouter } from '@tanstack/react-router'
+import { useRouter, Link } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useWeddingSave } from './wedding-save.ts'
 import { useRef, useState } from 'react'
@@ -27,7 +27,6 @@ import {
   rsvpGhostFit,
   useRsvpTheme,
 } from './shell.tsx'
-import { MealOptions } from './meal-options.tsx'
 
 type Row = {
   key: string
@@ -489,6 +488,7 @@ export function GuestPaste({
                       </li>
                     ))}
                   </ul>
+                  {saved ? <PartyAnswers party={saved} /> : null}
                   <div className="mt-3 flex flex-wrap items-center gap-x-5">
                     <button
                       type="button"
@@ -605,26 +605,6 @@ export function GuestPaste({
                           </button>
                         )}
                       </div>
-                      {saved && (saved.gettingHome || saved.seatingNote) ? (
-                        <div className="mt-3 grid gap-1 text-sm">
-                          {saved.gettingHome ? (
-                            <p>
-                              <span className="text-[var(--text-muted)]">
-                                Getting home:{' '}
-                              </span>
-                              {saved.gettingHome}
-                            </p>
-                          ) : null}
-                          {saved.seatingNote ? (
-                            <p>
-                              <span className="text-[var(--text-muted)]">
-                                Seating:{' '}
-                              </span>
-                              {saved.seatingNote}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
                       {saved ? (
                         <EmailPartyButton
                           partyId={saved.id}
@@ -647,12 +627,18 @@ export function GuestPaste({
         ) : null}
       </div>
       <div className="mt-5">
-        <MealOptions meals={meals} />
+        <p className="text-sm text-[var(--text-muted)]">
+          Meal choices live on{' '}
+          <Link
+            to="/rsvp/manage/design"
+            className="font-semibold text-[var(--pink-soft)] underline"
+          >
+            Your page
+          </Link>{' '}
+          now — that&apos;s where you add or rename them. Each guest who says
+          yes picks their own meal; a party does not share one meal.
+        </p>
       </div>
-      <p className="mt-4 text-sm text-[var(--text-muted)]">
-        Each guest who says yes picks their own meal. A party does not share one
-        meal.
-      </p>
       <ActionButton
         className={`${rsvpButtonFit} mt-4`}
         wrapperClassName="inline-grid w-auto"
@@ -701,6 +687,83 @@ export function GuestPaste({
         Save guest list
       </ActionButton>
     </section>
+  )
+}
+
+/**
+ * What the party told the couple, printed on the open card (stage 3 of
+ * the reorganization — the mockup's Guests screen): each guest's meal,
+ * dietary needs and song pick, then the party's seating note and
+ * getting-home answer. Read-only: these are the guests' own answers,
+ * and the couple changes them only by marking a reply. The seating
+ * note and getting-home lines used to sit behind "More for this
+ * party"; they print on the card now, as they always did in the
+ * exports — nothing shown anywhere is dropped.
+ */
+function PartyAnswers({ party }: { party: RsvpParty }) {
+  const answered = party.guests.filter(
+    (guest) =>
+      guest.meal.trim() !== '' ||
+      guest.dietary.length > 0 ||
+      guest.dietaryNote.trim() !== '' ||
+      guest.songTitle.trim() !== '',
+  )
+  if (answered.length === 0 && !party.gettingHome && !party.seatingNote) {
+    return null
+  }
+  return (
+    <div className="mt-4 grid gap-3 border-t border-[var(--border)] pt-3">
+      {answered.map((guest) => (
+        <div key={guest.id} className="grid gap-1">
+          <p className="text-sm font-medium">
+            {`${guest.firstName} ${guest.lastName}`.trim() || 'Plus-one'}
+          </p>
+          {guest.meal || guest.dietary.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {guest.meal ? (
+                <span className="rounded-full bg-[var(--field)] px-2.5 py-0.5 text-xs font-semibold">
+                  {guest.meal}
+                </span>
+              ) : null}
+              {guest.dietary.map((pill) => (
+                <span
+                  key={pill}
+                  className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 [.light_&]:text-amber-700"
+                >
+                  {`⚠ ${pill}`}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {guest.dietaryNote ? (
+            <p className="text-sm text-[var(--text-muted)]">
+              {guest.dietaryNote}
+            </p>
+          ) : null}
+          {guest.songTitle ? (
+            <p className="text-sm text-[var(--text-muted)]">
+              {`♪ Song: ${guest.songTitle}${guest.songArtist ? ` · ${guest.songArtist}` : ''}`}
+            </p>
+          ) : null}
+        </div>
+      ))}
+      {party.seatingNote || party.gettingHome ? (
+        <div className="grid gap-1 text-sm">
+          {party.seatingNote ? (
+            <p>
+              <span className="text-[var(--text-muted)]">Seating: </span>
+              {party.seatingNote}
+            </p>
+          ) : null}
+          {party.gettingHome ? (
+            <p>
+              <span className="text-[var(--text-muted)]">Getting home: </span>
+              {party.gettingHome}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -966,8 +1029,9 @@ function KeepMineButton({ partyId }: { partyId: string }) {
 
 /**
  * The manual reminder, on each waiting party's card: one send covers every
- * party still waiting, at most once a day — the limit is per wedding, held
- * by the server, so every waiting card enables and disables together.
+ * party still waiting, one round every 24 hours at most — the limit is
+ * per wedding, held by the server, so every waiting card enables and
+ * disables together.
  * A party with no email gets no dead button: the honest reason, and their
  * own link to send by text instead.
  */
@@ -1041,7 +1105,7 @@ function ReminderButton({
         Email a reminder
       </ActionButton>
       <span className="text-xs text-[var(--text-faint)]">
-        Goes to every party still waiting — once a day at most.
+        Goes to every party still waiting — one round every 24 hours.
       </span>
     </div>
   )

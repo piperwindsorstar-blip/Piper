@@ -5,7 +5,10 @@ import {
   handoffBadges,
   homeSteps,
   manageHomePhase,
+  partyHasDietary,
+  partyHasNotes,
   seatingSummary,
+  unseatedPartyIds,
 } from './home.ts'
 import { blankWedding, overviewStats } from './model.ts'
 import type { RsvpGuest, RsvpParty, RsvpWedding } from './model.ts'
@@ -241,5 +244,70 @@ describe('handoff badges', () => {
     const badges = handoffBadges(w, statsOf(w), { tables: 1, seated: 1 }, '2027-06-15')
     assert.equal(badges.songs.label, 'FINAL')
     assert.equal(badges.caption, 'Final for 1 coming · 1 not included')
+  })
+})
+
+describe('guests screen answer filters', () => {
+  it('dietary matches a pill or a free-text note on any guest in the party', () => {
+    const pill = repliedParty(['attending'])
+    pill.guests[0]!.dietary = ['Nut allergy']
+    assert.equal(partyHasDietary(pill), true)
+    const noteOnly = repliedParty(['attending'])
+    noteOnly.guests[0]!.dietaryNote = 'No cilantro, please'
+    assert.equal(partyHasDietary(noteOnly), true)
+    const plain = repliedParty(['attending'])
+    plain.guests[0]!.meal = 'Prime rib'
+    assert.equal(partyHasDietary(plain), false)
+    const waiting = party([guest({ dietary: ['Vegan'] })])
+    assert.equal(partyHasDietary(waiting), true)
+  })
+
+  it('notes matches the seating note, getting home, or a dietary note — not meals or songs', () => {
+    const seating = repliedParty(['attending'], {
+      seatingNote: 'Near the dance floor, please',
+    })
+    assert.equal(partyHasNotes(seating), true)
+    const home = repliedParty(['attending'], { gettingHome: 'Shuttle' })
+    assert.equal(partyHasNotes(home), true)
+    const dietaryNote = repliedParty(['attending'])
+    dietaryNote.guests[0]!.dietaryNote = 'Allergic to peanuts'
+    assert.equal(partyHasNotes(dietaryNote), true)
+    const answersOnly = repliedParty(['attending'])
+    answersOnly.guests[0]!.meal = 'Wild salmon'
+    answersOnly.guests[0]!.songTitle = 'Dancing Queen'
+    answersOnly.guests[0]!.songArtist = 'ABBA'
+    answersOnly.guests[0]!.dietary = ['Nut allergy']
+    assert.equal(partyHasNotes(answersOnly), false)
+    assert.equal(partyHasNotes(repliedParty(['attending'])), false)
+  })
+
+  it('unseated matches a party with a coming guest holding no seat, and only that party', () => {
+    const seated = repliedParty(['attending', 'attending'])
+    const partial = repliedParty(['attending', 'attending'])
+    const untouched = repliedParty(['attending'])
+    const declined = repliedParty(['declined'])
+    const waiting = party([guest(), guest()])
+    const w = wedding({
+      parties: [seated, partial, untouched, declined, waiting],
+    })
+    const plan: SeatingPlan = emptySeating()
+    plan.seats = {
+      [seated.guests[0]!.id]: { tableId: 't1', seat: 0 },
+      [seated.guests[1]!.id]: { tableId: 't1', seat: 1 },
+      [partial.guests[0]!.id]: { tableId: 't1', seat: 2 },
+      // A seat kept after a decline, and one for a guest still waiting,
+      // never put their parties on the chip.
+      [declined.guests[0]!.id]: { tableId: 't1', seat: 3 },
+    }
+    assert.deepEqual(unseatedPartyIds(w, plan), [partial.id, untouched.id])
+  })
+
+  it('unseated with no plan yet matches every party with a coming guest', () => {
+    const coming = repliedParty(['attending'])
+    const declined = repliedParty(['declined'])
+    const waiting = party([guest()])
+    const w = wedding({ parties: [coming, declined, waiting] })
+    assert.deepEqual(unseatedPartyIds(w, null), [coming.id])
+    assert.deepEqual(unseatedPartyIds(w, emptySeating()), [coming.id])
   })
 })
