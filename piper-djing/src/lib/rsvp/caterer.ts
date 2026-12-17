@@ -5,10 +5,12 @@
  */
 
 import {
+  KIDS_MEAL_LABEL,
   allergyParts,
   countedParties,
   coupleTitle,
   guestOutcome,
+  isKidsMeal,
   longWeddingDate,
   mealOptions,
   preferencePills,
@@ -24,7 +26,7 @@ export type CatererGuest = {
   party: string
   child: boolean
   meal: string
-  /** "A", "B"… for the meal; "K" for a kids' meal with no choice; "–" for none yet. */
+  /** "A", "B"… for the meal; "K" for a kids' meal, chosen or automatic; "–" for none yet. */
   code: string
   /** Dietary preferences only — the pills that are not allergies. */
   dietary: string
@@ -99,7 +101,10 @@ export function catererSheet(
         name: `${guest.firstName} ${guest.lastName}`.trim() || 'Guest',
         party: party.name,
         child: guest.isChild,
-        meal: guest.meal.trim(),
+        // The kids' meal reads under its one name from here on, so a
+        // guest who picked "Kids" and a child (whose meal is automatic)
+        // are the same plate on every line of the sheet.
+        meal: isKidsMeal(guest.meal) ? KIDS_MEAL_LABEL : guest.meal.trim(),
         dietary: preferencePills(guest, wedding).join('; '),
         allergy: allergyParts(guest, wedding).join('; '),
         table: table ? tableLabel(table.name) : '',
@@ -108,15 +113,19 @@ export function catererSheet(
       })
     }
   }
+  // The kids' meal takes no letter — it is K, whether a guest picked
+  // the couple's "Kids" option or a child got it automatically.
   const letters = mealLetters(
-    mealOptions(wedding),
-    people.map((person) => person.meal),
+    mealOptions(wedding).filter((meal) => !isKidsMeal(meal)),
+    people.map((person) => person.meal).filter((meal) => !isKidsMeal(meal)),
   )
   const guests: (CatererGuest & { tableId: string })[] = people.map(
     (person) => ({
       ...person,
       code: person.meal
-        ? (letters.get(person.meal) ?? '?')
+        ? isKidsMeal(person.meal)
+          ? KIDS_CODE
+          : (letters.get(person.meal) ?? '?')
         : person.child
           ? KIDS_CODE
           : NO_MEAL_CODE,
@@ -135,14 +144,20 @@ export function catererSheet(
       total: eating.length,
     })
   }
-  const kidsMeals = guests.filter((guest) => !guest.meal && guest.child).length
-  if (kidsMeals > 0) {
+  // ONE kids' count: children, whose kids' meal is automatic, plus
+  // anyone who picked the couple's "Kids" option — the same plate, so
+  // the caterer never has to add two kids categories together.
+  const kidsEaters = guests.filter(
+    (guest) => isKidsMeal(guest.meal) || (!guest.meal && guest.child),
+  )
+  if (kidsEaters.length > 0) {
+    const kids = kidsEaters.filter((guest) => guest.child).length
     meals.push({
       code: KIDS_CODE,
-      meal: "Kids' meal",
-      adults: 0,
-      kids: kidsMeals,
-      total: kidsMeals,
+      meal: KIDS_MEAL_LABEL,
+      adults: kidsEaters.length - kids,
+      kids,
+      total: kidsEaters.length,
     })
   }
   const notChosen = guests.filter((guest) => !guest.meal && !guest.child).length

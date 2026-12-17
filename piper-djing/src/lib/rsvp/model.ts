@@ -743,6 +743,34 @@ export function mealOptions(wedding: RsvpWedding): string[] {
   return question ? uniqueOptions(question.options) : []
 }
 
+/** The one name every kids'-meal surface uses, however the couple spelled their option. */
+export const KIDS_MEAL_LABEL = "Kids' meal"
+
+/**
+ * A meal option that IS the kids' meal ("Kids", "Kids' meal", …). The
+ * couple names their own options, so the name is the only signal — and
+ * a guest who picks it gets the same plate as a child, whose kids' meal
+ * is automatic. Every caterer surface counts the two together, as one
+ * kids' count, so the caterer never sees two kids categories.
+ */
+export function isKidsMeal(meal: string): boolean {
+  const name = meal
+    .trim()
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, ' ')
+  return name === 'kids' || name === 'kids meal' || name === "kids' meal"
+}
+
+/** What the caterer reads for this guest's plate: the kids' meal under its one name. */
+export function catererMealLabel(
+  guest: Pick<RsvpGuest, 'meal' | 'isChild'>,
+): string {
+  if (isKidsMeal(guest.meal)) return KIDS_MEAL_LABEL
+  if (!guest.meal.trim() && guest.isChild) return KIDS_MEAL_LABEL
+  return guest.meal
+}
+
 export function dietaryOptions(wedding: RsvpWedding): string[] {
   const question = wedding.questions.find((item) => item.type === 'pills')
   return question ? uniqueOptions(question.options) : []
@@ -1822,6 +1850,31 @@ export type OverviewStats = {
     label: string
     tone: 'ok' | 'no'
     ago: string
+    /**
+     * Everyone in the party by name — plus-ones included and marked,
+     * so a reply row never hides a person behind the lead guest.
+     */
+    people: { name: string; plusOne: boolean; child: boolean }[]
+    /** Every allergy in the party, "Name: text" — the row shows these with ⚠. */
+    allergies: string[]
+    /** The full reply, for the row's expanded view. */
+    detail: {
+      /** "Dec 17 · 5:41 p.m." (Toronto) — when this reply landed. */
+      repliedAt: string
+      people: {
+        name: string
+        plusOne: boolean
+        child: boolean
+        status: string
+        meal: string
+        dietary: string
+        allergy: string
+      }[]
+      songs: { label: string; by: string }[]
+      note: string
+      seatingNote: string
+      gettingHome: string
+    }
   }[]
 }
 
@@ -1897,12 +1950,67 @@ export function overviewStats(
     .slice(0, 6)
     .map((party) => {
       const summary = partySummary(party)
+      const people = party.guests.map((guest) => {
+        const outcome = guestOutcome(guest, party)
+        return {
+          name: `${guest.firstName} ${guest.lastName}`.trim() || 'Guest',
+          plusOne: guest.isPlusOne,
+          child: guest.isChild,
+          outcome,
+          dietary: preferencePills(guest, wedding).join('; '),
+          allergy: allergyParts(guest, wedding).join('; '),
+          meal: guest.meal,
+          song:
+            outcome === 'attending' && guest.songTitle.trim()
+              ? guest.songArtist.trim()
+                ? `${guest.songTitle.trim()} – ${guest.songArtist.trim()}`
+                : guest.songTitle.trim()
+              : '',
+        }
+      })
       return {
         partyId: party.id,
         name: party.name,
         label: summary.label,
         tone: summary.tone,
         ago: ago(party.lastRepliedAt, now),
+        people: people.map((person) => ({
+          name: person.name,
+          plusOne: person.plusOne,
+          child: person.child,
+        })),
+        allergies: people
+          .filter((person) => person.allergy)
+          .map((person) => `${person.name}: ${person.allergy}`),
+        detail: {
+          repliedAt: replyTimeLabel(party.lastRepliedAt),
+          people: people.map((person) => ({
+            name: person.name,
+            plusOne: person.plusOne,
+            child: person.child,
+            status:
+              person.outcome === 'attending'
+                ? 'Attending'
+                : person.outcome === 'declined'
+                  ? "Can't make it"
+                  : 'No reply yet',
+            meal:
+              person.outcome === 'attending'
+                ? catererMealLabel({
+                    meal: person.meal,
+                    isChild: person.child,
+                  }) || 'Not chosen yet'
+                : '',
+            dietary: person.dietary,
+            allergy: person.allergy,
+          })),
+          songs: people
+            .filter((person) => person.song)
+            .map((person) => ({ label: person.song, by: person.name })),
+          note: party.note.trim(),
+          seatingNote: party.seatingNote.trim(),
+          gettingHome: party.gettingHome,
+        },
       }
     })
   return {
@@ -2026,6 +2134,26 @@ export function ago(iso: string, now: number): string {
   const days = Math.round(hours / 24)
   if (days === 1) return 'Yesterday'
   return `${days} days ago`
+}
+
+const replyDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto',
+  month: 'short',
+  day: 'numeric',
+})
+
+const replyTimeFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+})
+
+/** "Dec 17 · 5:41 p.m." — when a reply landed, Toronto time, for the Replies detail. */
+export function replyTimeLabel(iso: string): string {
+  const then = new Date(iso)
+  if (Number.isNaN(then.getTime())) return ''
+  return `${replyDateFormat.format(then)} · ${replyTimeFormat.format(then)}`
 }
 
 export type SongRow = {
@@ -2210,7 +2338,10 @@ export function catererCsv(wedding: RsvpWedding): string {
           `${guest.firstName} ${guest.lastName}`.trim(),
           party.name,
           event.name,
-          guest.meal,
+          // The kids' meal reads under its one name here too, so a
+          // count down this column matches the caterer sheet exactly:
+          // children (automatic) and "Kids" pickers are the same plate.
+          catererMealLabel(guest),
           // The two fields stay in their own columns, so the caterer
           // can tell a preference from an allergy at a glance.
           preferencePills(guest, wedding).join('; '),

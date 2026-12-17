@@ -673,6 +673,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
  */
 export function Replies({ data }: { data: ReadyManage }) {
   const { stats } = data
+  const [openReplyId, setOpenReplyId] = useState<string | null>(null)
   const replied = stats.attending + stats.declined
   const phase = rsvpPhase(data.wedding, data.today)
   const waiting = data.wedding.parties.filter(
@@ -791,26 +792,132 @@ export function Replies({ data }: { data: ReadyManage }) {
                 </p>
               ) : (
                 <ul className="mt-3 grid gap-3">
-                  {stats.latest.map((party) => (
-                    <li
-                      key={party.partyId}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-sm"
-                    >
-                      <span className="truncate font-medium">{party.name}</span>
-                      <span className="text-[var(--text-faint)]">
-                        {party.ago}
-                      </span>
-                      <span
-                        className={
-                          party.tone === 'no'
-                            ? 'text-rose-300 [.light_&]:text-rose-700'
-                            : 'text-emerald-300 [.light_&]:text-emerald-700'
-                        }
-                      >
-                        {party.label}
-                      </span>
-                    </li>
-                  ))}
+                  {stats.latest.map((party) => {
+                    const open = openReplyId === party.partyId
+                    return (
+                      <li key={party.partyId} className="text-sm">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() =>
+                            setOpenReplyId(open ? null : party.partyId)
+                          }
+                          className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-left"
+                        >
+                          <span className="truncate font-medium">
+                            {party.name}
+                          </span>
+                          <span className="text-[var(--text-faint)]">
+                            {party.ago}
+                          </span>
+                          <span
+                            className={
+                              party.tone === 'no'
+                                ? 'text-rose-300 [.light_&]:text-rose-700'
+                                : 'text-emerald-300 [.light_&]:text-emerald-700'
+                            }
+                          >
+                            {party.label}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--text-faint)]"
+                          >
+                            {open ? '▴' : '▾'}
+                          </span>
+                        </button>
+                        <p className="mt-1 text-[var(--text-muted)]">
+                          {party.people.map((person, index) => (
+                            <span key={index}>
+                              {index > 0 ? ' · ' : ''}
+                              {person.name}
+                              {person.plusOne ? (
+                                <span className="text-[var(--text-faint)]">
+                                  {' · plus-one'}
+                                </span>
+                              ) : null}
+                              {person.child ? (
+                                <span className="text-[var(--text-faint)]">
+                                  {' · child'}
+                                </span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </p>
+                        {party.allergies.length > 0 ? (
+                          <p className="mt-1 font-semibold">
+                            {`⚠ ${party.allergies.join(' · ')}`}
+                          </p>
+                        ) : null}
+                        {open ? (
+                          <div className="mt-2 border-t border-[var(--border)] pt-2">
+                            <p className="text-[var(--text-faint)]">
+                              {`Replied ${party.detail.repliedAt}`}
+                            </p>
+                            <ul className="mt-2 grid gap-2">
+                              {party.detail.people.map((person, index) => (
+                                <li key={index}>
+                                  <p>
+                                    <span className="font-medium">
+                                      {person.name}
+                                    </span>
+                                    {person.plusOne ? (
+                                      <span className="text-[var(--text-faint)]">
+                                        {' · plus-one'}
+                                      </span>
+                                    ) : null}
+                                    {person.child ? (
+                                      <span className="text-[var(--text-faint)]">
+                                        {' · child'}
+                                      </span>
+                                    ) : null}
+                                    {` — ${person.status}`}
+                                  </p>
+                                  {person.meal || person.dietary ? (
+                                    <p className="text-[var(--text-muted)]">
+                                      {[person.meal, person.dietary]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </p>
+                                  ) : null}
+                                  {person.allergy ? (
+                                    <p className="font-semibold">
+                                      {`⚠ ${person.allergy}`}
+                                    </p>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                            {party.detail.songs.length > 0 ? (
+                              <p className="mt-2 text-[var(--text-muted)]">
+                                {party.detail.songs
+                                  .map(
+                                    (song) =>
+                                      `Song: ${song.label} (${song.by})`,
+                                  )
+                                  .join(' · ')}
+                              </p>
+                            ) : null}
+                            {party.detail.note ? (
+                              <p className="mt-2 text-[var(--text-muted)]">
+                                {`Note to the couple: ${party.detail.note}`}
+                              </p>
+                            ) : null}
+                            {party.detail.seatingNote ? (
+                              <p className="mt-2 text-[var(--text-muted)]">
+                                {`Seating: ${party.detail.seatingNote}`}
+                              </p>
+                            ) : null}
+                            {party.detail.gettingHome ? (
+                              <p className="mt-2 text-[var(--text-muted)]">
+                                {`Getting home: ${party.detail.gettingHome}`}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </section>
