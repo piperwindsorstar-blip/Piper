@@ -516,10 +516,13 @@ function invitedLabel(iso: string): string {
 }
 
 /**
- * The post-deadline Overview: no more chasing. The counts lead — called
- * "final" only once nobody is waiting or the couple locks them — and the
- * two main actions are the caterer report and the seating chart. After
- * the wedding the portal is read-only and this just says so, calmly.
+ * The post-deadline Overview: the counts lead — called "final" only
+ * once nobody is waiting or the couple locks them — and the main
+ * actions are the caterer report and the seating chart. Chasing does
+ * NOT stop here (Pass B, Dec 16, 2026): while parties are still to
+ * reply, the reminder round is offered with the same 24-hour rule.
+ * After the wedding the portal is read-only and this just says so,
+ * calmly.
  */
 function FinalActions({ data }: { data: ReadyManage }) {
   const { stats } = data
@@ -593,6 +596,29 @@ function FinalActions({ data }: { data: ReadyManage }) {
           </ActionButton>
         ) : null}
       </div>
+      {!after && stats.waitingParties > 0 ? (
+        <div className="mt-4 border-t border-[var(--border)] pt-4">
+          <p className="text-sm text-[var(--text-muted)]">
+            Still chasing? A reminder round still works after the deadline —
+            one round every 24 hours, to every waiting party with an email.
+            {stats.waitingNoEmailParties > 0
+              ? ` ${stats.waitingNoEmailParties} ${stats.waitingNoEmailParties === 1 ? 'has' : 'have'} no email — a reminder can't reach them. Their Guests cards carry their link to send by text.`
+              : ''}
+          </p>
+          <div className="mt-3">
+            <ReminderRoundButton
+              data={data}
+              label={
+                stats.waitingEmailParties > 0
+                  ? `Send a reminder to all ${stats.waitingEmailParties} ${stats.waitingEmailParties === 1 ? 'party' : 'parties'}`
+                  : 'Send a reminder'
+              }
+              disabled={stats.waitingEmailParties === 0}
+              disabledHint="Nobody still waiting has an email on file — send their link by text from their Guests cards."
+            />
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -696,10 +722,21 @@ export function Replies({ data }: { data: ReadyManage }) {
                 One round every 24 hours — it only ever goes to parties still
                 waiting.
               </p>
+              {stats.waitingNoEmailParties > 0 ? (
+                <p className="mt-2 text-sm text-[var(--text-muted)]">
+                  {`${stats.waitingParties} waiting · ${stats.waitingNoEmailParties} ${stats.waitingNoEmailParties === 1 ? 'has' : 'have'} no email — a reminder can't reach them. Their Guests cards carry their link to send by text.`}
+                </p>
+              ) : null}
               <div className="mt-3">
                 <ReminderRoundButton
                   data={data}
-                  label={`Send a reminder to all ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+                  label={
+                    stats.waitingEmailParties > 0
+                      ? `Send a reminder to all ${stats.waitingEmailParties} ${stats.waitingEmailParties === 1 ? 'party' : 'parties'}`
+                      : 'Send a reminder'
+                  }
+                  disabled={stats.waitingEmailParties === 0}
+                  disabledHint="Nobody still waiting has an email on file — send their link by text from their Guests cards."
                 />
               </div>
             </section>
@@ -781,7 +818,9 @@ export function Replies({ data }: { data: ReadyManage }) {
  * questions until the reorganization). It sends only its own field —
  * saveRsvpSetup keeps every other field's saved value, the same
  * contract the settings pages rely on — and past the deadline it
- * renders unticked and disabled, because no reminder can go out then.
+ * renders unticked and disabled, because the automatic reminder can
+ * no longer go out then (manual rounds still can; they live on
+ * Replies and Guests).
  */
 function AutoReminder({ data }: { data: ReadyManage }) {
   const save = useWeddingSave(useServerFn(saveRsvpSetup))
@@ -1156,14 +1195,14 @@ export function Guests({ data }: { data: ReadyManage }) {
           <>
             <strong>The reply deadline has passed.</strong>
             {counts.waiting > 0
-              ? ` ${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still haven't replied — mark their replies on their cards, or leave them out. Reminders are off now.`
+              ? ` ${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still haven't replied — mark their replies on their cards, or leave them out. A reminder round still works — one tap on a waiting party's card, once every 24 hours.`
               : " Everyone's in — nothing left to chase."}
           </>
         ) : counts.waiting > 0 ? (
           <>
             <strong>{`${counts.waiting} ${counts.waiting === 1 ? 'party' : 'parties'} still to reply.`}</strong>
             {
-              ' A reminder email is one tap on their card — it goes to every party still waiting, and only once every 24 hours.'
+              ' A reminder email is one tap on their card — it goes to every waiting party with an email, and only once every 24 hours.'
             }
           </>
         ) : (
@@ -1225,11 +1264,13 @@ export function Guests({ data }: { data: ReadyManage }) {
           invited={data.invited}
           visiblePartyIds={visible.map((party) => party.id)}
           reminder={
-            rsvpPhase(data.wedding, data.today) === 'open'
+            rsvpPhase(data.wedding, data.today) !== 'after'
               ? {
                   allowed: data.reminderManual.allowed,
                   lastAt: data.reminderManual.lastAt,
                   waitingCount: counts.waiting,
+                  reachableCount:
+                    data.stats.waitingEmailParties,
                 }
               : undefined
           }
@@ -1659,21 +1700,18 @@ export function Exports({
             {`Caterer report last downloaded ${shortWhen(data.wedding.lastCatererExportAt)}. In the next download, any party that replied since then is marked "Changed since last export: Yes" — and the mark clears on the download after that.`}
           </p>
         ) : null}
-        {rsvpPhase(data.wedding, data.today) === 'open' ? (
+        {rsvpPhase(data.wedding, data.today) !== 'after' &&
+        data.stats.waitingParties > 0 ? (
           <p className="mt-4 text-sm text-[var(--text-muted)]">
             {`Still waiting on ${data.stats.waitingParties ?? ''} ${data.stats.waitingParties === 1 ? 'party' : 'parties'} — send a reminder round from `}
             <Link to="/rsvp/manage/replies" className="underline">
               Replies
             </Link>
-            {
-              ', or mark a reply by hand on Guests. The automatic note goes out 7 days before the deadline.'
-            }
+            {rsvpPhase(data.wedding, data.today) === 'open'
+              ? ', or mark a reply by hand on Guests. The automatic note goes out 7 days before the deadline.'
+              : ', or mark a reply by hand on Guests. Rounds keep working after the deadline.'}
           </p>
-        ) : (
-          <p className="mt-4 text-sm text-[var(--text-muted)]">
-            The reply deadline has passed, so reminders are off.
-          </p>
-        )}
+        ) : null}
         <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <h2 className="font-semibold">Send me a test</h2>
           <p className="mt-1 text-sm text-[var(--text-muted)]">

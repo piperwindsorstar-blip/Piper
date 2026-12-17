@@ -1273,6 +1273,10 @@ export type OverviewStats = {
   declined: number
   waitingGuests: number
   waitingParties: number
+  /** Waiting parties a reminder round can reach: an email is on file. */
+  waitingEmailParties: number
+  /** Waiting parties with no email — a round cannot reach them. */
+  waitingNoEmailParties: number
   repliedGuests: number
   byEvent: { id: string; name: string; attending: number }[]
   meals: { label: string; count: number }[]
@@ -1295,10 +1299,14 @@ export function overviewStats(
   let declined = 0
   let waitingGuests = 0
   let waitingParties = 0
+  let waitingEmailParties = 0
   let repliedGuests = 0
   let guests = 0
   for (const party of wedding.parties) {
-    if (!party.lastRepliedAt) waitingParties += 1
+    if (!party.lastRepliedAt) {
+      waitingParties += 1
+      if (party.email.includes('@')) waitingEmailParties += 1
+    }
     for (const guest of party.guests) {
       guests += 1
       const outcome = guestOutcome(guest, party)
@@ -1367,6 +1375,8 @@ export function overviewStats(
     declined,
     waitingGuests,
     waitingParties,
+    waitingEmailParties,
+    waitingNoEmailParties: waitingParties - waitingEmailParties,
     repliedGuests,
     byEvent,
     meals,

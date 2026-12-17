@@ -173,9 +173,16 @@ describe('the wiring in the components', () => {
   })
 
   it('the reminder button still asks, in the page, before sending', () => {
+    // Pass B: the question now counts who the round can reach — all
+    // the waiting parties when every one has an email, the reachable
+    // subset (named as such) when some do not.
     assert.match(
       guestPaste,
-      /confirmMessage={`Email the reminder to \$\{waitingCount\}/,
+      /`Email the reminder to \$\{waitingCount\}/,
+    )
+    assert.match(
+      guestPaste,
+      /`Email the reminder to \$\{reachableCount\} of the \$\{waitingCount\} parties still waiting/,
     )
     assert.match(guestPaste, /confirmLabel="Send reminder"/)
   })

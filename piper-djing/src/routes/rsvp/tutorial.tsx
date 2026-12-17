@@ -107,7 +107,7 @@ const LESSONS: {
     n: 5,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '2:23',
+    length: '2:33',
     steps: [
       <>
         The <strong>Replies</strong> step shows the counts,{' '}
@@ -115,7 +115,8 @@ const LESSONS: {
       </>,
       <>
         Tap <strong>Send a reminder to all</strong> — one round every 24 hours,
-        to every party still waiting.
+        to every waiting party with an email. Rounds keep working{' '}
+        <strong>after the deadline</strong>.
       </>,
       <>
         The <strong>automatic reminder</strong> emails each waiting party{' '}

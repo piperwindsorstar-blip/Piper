@@ -422,7 +422,8 @@ function DeadlineFields({ data }: { data: ReadyManage }) {
         this date: the automatic reminder goes out once per party in the
         last 7 days before it, so moving the deadline closer can send it
         sooner — and moving it later never sends anyone a second one.
-        Manual reminder rounds stop at the deadline. Moving it also unlocks
+        Manual reminder rounds don&apos;t stop at the deadline — they keep
+        working after it, one round every 24 hours. Moving it also unlocks
         a locked final count.
       </p>
       <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">

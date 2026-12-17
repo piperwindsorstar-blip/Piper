@@ -69,10 +69,19 @@ function nextRoundLabel(lastAt: string): string {
 export function ReminderRoundButton({
   data,
   label = 'Send a reminder',
+  disabled = false,
+  disabledHint = '',
 }: {
   data: ReadyManage
   /** The button's words; the Replies step names the whole waiting list. */
   label?: string
+  /**
+   * An extra disable on top of the 24-hour gate — e.g. nobody waiting
+   * has an email, so a round would reach nobody. The gate's own hint
+   * wins while it applies; this hint shows otherwise.
+   */
+  disabled?: boolean
+  disabledHint?: string
 }) {
   const remind = useServerFn(sendRsvpReminders)
   const router = useRouter()
@@ -84,11 +93,13 @@ export function ReminderRoundButton({
       busy="Sending…"
       done="Sent"
       surface={surface}
-      disabled={!allowed}
+      disabled={!allowed || disabled}
       disabledHint={
-        data.reminderManual.lastAt
-          ? `One already went out — you can send another ${nextRoundLabel(data.reminderManual.lastAt)}.`
-          : 'A manual reminder already went out in the last 24 hours.'
+        !allowed
+          ? data.reminderManual.lastAt
+            ? `One already went out — you can send another ${nextRoundLabel(data.reminderManual.lastAt)}.`
+            : 'A manual reminder already went out in the last 24 hours.'
+          : disabledHint
       }
       onRun={async (): Promise<RunResult> => {
         const result = await remind({ data: { now: true } })
@@ -146,8 +157,17 @@ function StepsHome({
               : ''}
           </h2>
           <div className="mt-3">
-            <ReminderRoundButton data={data} />
+            <ReminderRoundButton
+              data={data}
+              disabled={stats.waitingEmailParties === 0}
+              disabledHint="Nobody still waiting has an email on file — send their link by text from their Guests cards."
+            />
           </div>
+          {stats.waitingNoEmailParties > 0 ? (
+            <p className="mt-3 text-sm text-[var(--text-muted)]">
+              {`${stats.waitingNoEmailParties} ${plural(stats.waitingNoEmailParties, 'party has', 'parties have')} no email — a reminder can't reach them. Their Guests cards carry their link to send by text.`}
+            </p>
+          ) : null}
         </section>
       ) : null}
       <ol className="mt-6 grid gap-3">

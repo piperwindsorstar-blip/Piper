@@ -67,7 +67,13 @@ export function GuestPaste({
   /** When given, only these saved parties render (search/filter on the Guests page). Draft parties always render. */
   visiblePartyIds?: string[] | null
   /** When given, waiting parties carry the manual reminder button (Guests page only). */
-  reminder?: { allowed: boolean; lastAt: string; waitingCount: number }
+  reminder?: {
+    allowed: boolean
+    lastAt: string
+    waitingCount: number
+    /** Of the waiting parties, how many a round can reach (email on file). */
+    reachableCount: number
+  }
 }) {
   const save = useWeddingSave(useServerFn(saveRsvpGuestList))
   const removeParty = useWeddingSave(useServerFn(removeRsvpParty))
@@ -383,6 +389,7 @@ export function GuestPaste({
                     allowed={reminder.allowed}
                     lastAt={reminder.lastAt}
                     waitingCount={reminder.waitingCount}
+                    reachableCount={reminder.reachableCount}
                     email={saved?.email ?? ''}
                     partyLink={`${publicLink}/p/${saved?.token ?? ''}`}
                   />
@@ -1029,7 +1036,7 @@ function KeepMineButton({ partyId }: { partyId: string }) {
 
 /**
  * The manual reminder, on each waiting party's card: one send covers every
- * party still waiting, one round every 24 hours at most — the limit is
+ * waiting party with an email, one round every 24 hours at most — the limit is
  * per wedding, held by the server, so every waiting card enables and
  * disables together.
  * A party with no email gets no dead button: the honest reason, and their
@@ -1039,12 +1046,14 @@ function ReminderButton({
   allowed,
   lastAt,
   waitingCount,
+  reachableCount,
   email,
   partyLink,
 }: {
   allowed: boolean
   lastAt: string
   waitingCount: number
+  reachableCount: number
   email: string
   partyLink: string
 }) {
@@ -1090,7 +1099,11 @@ function ReminderButton({
             : 'A manual reminder already went out in the last 24 hours.'
         }
         lastUsed={lastAt ? `Sent ${shortWhen(lastAt)}` : ''}
-        confirmMessage={`Email the reminder to ${waitingCount} ${waitingCount === 1 ? 'party' : 'parties'} still waiting?`}
+        confirmMessage={
+          reachableCount >= waitingCount
+            ? `Email the reminder to ${waitingCount} ${waitingCount === 1 ? 'party' : 'parties'} still waiting?`
+            : `Email the reminder to ${reachableCount} of the ${waitingCount} parties still waiting — the ones with an email on file?`
+        }
         confirmLabel="Send reminder"
         confirmFocus="confirm"
         onRun={async (): Promise<RunResult> => {
@@ -1105,7 +1118,7 @@ function ReminderButton({
         Email a reminder
       </ActionButton>
       <span className="text-xs text-[var(--text-faint)]">
-        Goes to every party still waiting — one round every 24 hours.
+        Goes to every waiting party with an email — one round every 24 hours.
       </span>
     </div>
   )

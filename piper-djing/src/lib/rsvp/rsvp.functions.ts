@@ -1762,16 +1762,13 @@ export const sendRsvpReminders = createServerFn({ method: 'POST' })
         detail: 'A manual reminder went out in the last 24 hours.',
       }
     }
-    if (isPastDeadline(wedding, torontoToday())) {
-      // Reminders stop at the deadline — server-side, not just in the UI.
-      // (The automatic 7-day reminder already never runs past it:
-      // partiesToRemind returns nobody from the deadline day on.)
-      return {
-        ok: false as const,
-        sent: 0,
-        detail: 'The reply deadline has passed, so reminders are off.',
-      }
-    }
+    // Manual rounds keep working after the deadline (Pass B, Dec 16,
+    // 2026): the deadline passing is exactly when a couple most needs
+    // one more chase, and refusing here left moving the deadline —
+    // which also unlocks a locked count — as the only way to send one.
+    // The 24-hour gate above is the only throttle. (The automatic
+    // reminder still never runs past the deadline: partiesToRemind
+    // returns nobody from the deadline day on.)
     const parties = partiesWaiting(wedding)
     if (parties.length === 0) {
       return {

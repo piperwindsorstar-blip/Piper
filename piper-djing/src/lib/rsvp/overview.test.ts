@@ -26,6 +26,8 @@ function stats(partial: Partial<OverviewStats>): OverviewStats {
     declined: 0,
     waitingGuests: 0,
     waitingParties: 0,
+    waitingEmailParties: 0,
+    waitingNoEmailParties: 0,
     repliedGuests: 0,
     byEvent: [],
     meals: [],
