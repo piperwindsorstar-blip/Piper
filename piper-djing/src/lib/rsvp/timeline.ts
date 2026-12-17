@@ -22,6 +22,15 @@ export type Timeline = {
   moments: Moment[]
   /** The couple dragged moments into their own order; skip sorting by time. */
   manualOrder: boolean
+  /**
+   * The overwrite guard's counter, owned by the plans store the way
+   * the wedding record's is owned by its store: a timeline written
+   * before the guard existed reads as version 0, and every guarded
+   * write lands one higher. Whatever a save posts here is replaced.
+   */
+  version: number
+  /** The save id of the couple save that wrote the current version. */
+  lastSaveId: string
 }
 
 export const MAX_MOMENTS = 40
@@ -33,7 +42,7 @@ export const NOTE_MAX = 200
 const NIGHT_ENDS = 6 * 60
 
 export function emptyTimeline(): Timeline {
-  return { moments: [], manualOrder: false }
+  return { moments: [], manualOrder: false, version: 0, lastSaveId: '' }
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -130,7 +139,20 @@ export function parseTimeline(raw: unknown): Timeline {
       if (moments.length >= MAX_MOMENTS) break
     }
   }
-  return { moments, manualOrder: record.manualOrder === true }
+  // The guard's counter, read the way parseWedding reads the wedding
+  // record's: a stored timeline with no counter reads as version 0.
+  const version =
+    typeof record.version === 'number' &&
+    Number.isInteger(record.version) &&
+    record.version >= 0
+      ? record.version
+      : 0
+  return {
+    moments,
+    manualOrder: record.manualOrder === true,
+    version,
+    lastSaveId: asText(record.lastSaveId, 80),
+  }
 }
 
 /** Every moment needs a time and a title before the day can be saved. */
@@ -157,6 +179,8 @@ export function validateTimeline(
     timeline: {
       manualOrder: timeline.manualOrder,
       moments: orderedMoments(timeline),
+      version: timeline.version,
+      lastSaveId: timeline.lastSaveId,
     },
   }
 }

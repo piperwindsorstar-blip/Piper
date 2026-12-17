@@ -20,6 +20,8 @@ function moment(time: string, title: string, guests = true): Moment {
 function markAndMya(): Timeline {
   return {
     manualOrder: false,
+    version: 0,
+    lastSaveId: '',
     moments: [
       moment('01:00', 'Last song'),
       moment('16:00', 'Ceremony'),
@@ -84,6 +86,8 @@ describe('what guests see', () => {
   it('shows nothing until a guest-visible moment exists', () => {
     const day: Timeline = {
       manualOrder: false,
+      version: 0,
+      lastSaveId: '',
       moments: [moment('17:00', 'Family photos', false)],
     }
     assert.deepEqual(guestMoments(day, 'Venue'), [])
@@ -94,11 +98,15 @@ describe('saving', () => {
   it('needs a time and a title on every moment', () => {
     const missingTime = validateTimeline({
       manualOrder: false,
+      version: 0,
+      lastSaveId: '',
       moments: [moment('', 'Ceremony')],
     })
     assert.equal(missingTime.ok, false)
     const missingTitle = validateTimeline({
       manualOrder: false,
+      version: 0,
+      lastSaveId: '',
       moments: [moment('16:00', ' ')],
     })
     assert.equal(missingTitle.ok, false)
@@ -121,7 +129,7 @@ describe('saving', () => {
     const day = sampleDay(() => `s${(next += 1)}`)
     assert.ok(day.length >= 8)
     assert.ok(day.some((item) => !item.guests))
-    assert.ok(validateTimeline({ manualOrder: false, moments: day }).ok)
+    assert.ok(validateTimeline({ manualOrder: false, version: 0, lastSaveId: '', moments: day }).ok)
   })
 })
 

@@ -93,6 +93,15 @@ export type SeatingPlan = {
   /** Guest id → table and seat number (0-based). */
   seats: Record<string, SeatSpot>
   notices: SeatingNotice[]
+  /**
+   * The overwrite guard's counter, owned by the plans store the way
+   * the wedding record's is owned by its store: a plan written before
+   * the guard existed reads as version 0, and every guarded write
+   * lands one higher. Whatever a save posts here is replaced.
+   */
+  version: number
+  /** The save id of the couple save that wrote the current version. */
+  lastSaveId: string
 }
 
 export const INCHES_PER_FOOT = 12
@@ -150,6 +159,10 @@ export type SeatableGuest = {
   isChild: boolean
   isPlusOne: boolean
   meal: string
+  /** Dietary pills the guest picked — shown as their own mark, never merged into the meal. */
+  dietary: string[]
+  /** Free-text dietary note, shown beside the pills when present. */
+  dietaryNote: string
   events: string[]
   /** True only for a guest who declined after being seated (seat kept). */
   declined?: boolean
@@ -189,6 +202,8 @@ export function emptySeating(): SeatingPlan {
     items: defaultItems(room),
     seats: {},
     notices: [],
+    version: 0,
+    lastSaveId: '',
   }
 }
 
@@ -357,7 +372,24 @@ export function parseSeating(raw: unknown): SeatingPlan {
       if (notices.length >= MAX_NOTICES) break
     }
   }
-  return { room, tables, items, seats, notices }
+  // The guard's counter, read the way parseWedding reads the wedding
+  // record's: a stored plan with no counter (everything written
+  // before the guard) reads as the base version 0.
+  const version =
+    typeof record.version === 'number' &&
+    Number.isInteger(record.version) &&
+    record.version >= 0
+      ? record.version
+      : 0
+  return {
+    room,
+    tables,
+    items,
+    seats,
+    notices,
+    version,
+    lastSaveId: asText(record.lastSaveId, 80),
+  }
 }
 
 /** "1" reads as "Table 1"; "Head table" stays as it is. */
@@ -387,6 +419,8 @@ export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
         isChild: guest.isChild,
         isPlusOne: guest.isPlusOne,
         meal: guest.meal,
+        dietary: guest.dietary,
+        dietaryNote: guest.dietaryNote,
         events: invitedEvents(wedding, party)
           .filter((event) => replyFor(guest, event.id) === 'attending')
           .map((event) => event.name),
@@ -411,6 +445,8 @@ function guestView(
     isChild: guest.isChild,
     isPlusOne: guest.isPlusOne,
     meal: guest.meal,
+    dietary: guest.dietary,
+    dietaryNote: guest.dietaryNote,
     events: invitedEvents(wedding, party)
       .filter((event) => replyFor(guest, event.id) === 'attending')
       .map((event) => event.name),
@@ -1747,6 +1783,8 @@ export function validateSeating(
       items: plan.items,
       seats,
       notices: plan.notices,
+      version: plan.version,
+      lastSaveId: plan.lastSaveId,
     },
   }
 }
@@ -1928,4 +1966,139 @@ export function escortCardCsv(plan: SeatingPlan, wedding: RsvpWedding): string {
     ])
   }
   return toCsv(rows)
+}
+
+// --- the table-first screen (stage 4) --------------------------------------
+
+/**
+ * The one progress number the table-first screen leads with: how many
+ * guests who are coming hold a seat, and how many still need one.
+ * Reads the chart's own guest list (the seatable guests, plus anyone
+ * who declined after being seated): the declined are on the list so
+ * their tables render, but they never enter this count — only the
+ * confirmed coming can be seated, or counted as needing a seat.
+ */
+export function seatingProgress(
+  guests: SeatableGuest[],
+  plan: SeatingPlan,
+): { coming: number; seated: number; needSeat: number } {
+  const coming = guests.filter((guest) => !guest.declined)
+  const seated = coming.filter((guest) => plan.seats[guest.id]).length
+  return { coming: coming.length, seated, needSeat: coming.length - seated }
+}
+
+export type TableTally = { label: string; count: number }
+
+export type TableGuestView = {
+  guest: SeatableGuest
+  /** 0-based seat number at the table. */
+  seat: number
+}
+
+export type TableView = {
+  table: SeatTable
+  /** Everyone on the table, in seat order — declined-after-seating included, flagged. */
+  guests: TableGuestView[]
+  /** Chairs nobody sits in yet. */
+  free: number
+  /**
+   * Meal counts for the table's COMING guests only (the caterer's
+   * rule: nobody plates for a guest who declined). Every coming guest
+   * at the table is counted exactly once, so the line adds up to
+   * their number: their chosen meal, "Kids' meal" for a child with no
+   * choice made, "No meal yet" for an adult with none.
+   */
+  meals: TableTally[]
+  /**
+   * Dietary pills of the table's coming guests, counted pill by pill.
+   * A separate line from the meals, always: a meal and an allergy are
+   * two different marks and are never merged into one count.
+   */
+  needs: TableTally[]
+}
+
+function tallyBy(labels: string[]): TableTally[] {
+  const counts = new Map<string, number>()
+  for (const label of labels) {
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+}
+
+/** One table as the table-first screen opens it: who sits there, and its two tally lines. */
+export function tableView(
+  guests: SeatableGuest[],
+  plan: SeatingPlan,
+  tableId: string,
+): TableView | null {
+  const table = plan.tables.find((item) => item.id === tableId)
+  if (!table) return null
+  const seated: TableGuestView[] = []
+  for (const guest of guests) {
+    const spot = plan.seats[guest.id]
+    if (spot && spot.tableId === tableId) seated.push({ guest, seat: spot.seat })
+  }
+  seated.sort((a, b) => a.seat - b.seat)
+  const coming = seated
+    .map(({ guest }) => guest)
+    .filter((guest) => !guest.declined)
+  const meals = tallyBy(
+    coming.map((guest) =>
+      guest.meal.trim()
+        ? guest.meal.trim()
+        : guest.isChild
+          ? "Kids' meal"
+          : 'No meal yet',
+    ),
+  )
+  const needs = tallyBy(
+    coming.flatMap((guest) =>
+      guest.dietary.map((pill) => pill.trim()).filter(Boolean),
+    ),
+  )
+  return { table, guests: seated, free: table.seats - seated.length, meals, needs }
+}
+
+/** Every table on the plan, opened the table-first way, in plan order. */
+export function tableViews(
+  guests: SeatableGuest[],
+  plan: SeatingPlan,
+): TableView[] {
+  return plan.tables.flatMap((table) => {
+    const view = tableView(guests, plan, table.id)
+    return view ? [view] : []
+  })
+}
+
+export type UnseatedParty = {
+  partyId: string
+  partyName: string
+  /** The party's coming guests who hold no seat — the Add button seats exactly these. */
+  guests: SeatableGuest[]
+}
+
+/**
+ * Parties with someone still to seat, in the couple's own party
+ * order. Only coming guests appear: a party still waiting for its
+ * reply, or fully declined, is never listed — nobody can seat them.
+ */
+export function unseatedParties(
+  guests: SeatableGuest[],
+  plan: SeatingPlan,
+): UnseatedParty[] {
+  const byParty = new Map<string, UnseatedParty>()
+  for (const guest of guests) {
+    if (guest.declined) continue
+    if (plan.seats[guest.id]) continue
+    const party = byParty.get(guest.partyId) ?? {
+      partyId: guest.partyId,
+      partyName: guest.partyName,
+      guests: [],
+    }
+    party.guests.push(guest)
+    byParty.set(guest.partyId, party)
+  }
+  return [...byParty.values()]
 }

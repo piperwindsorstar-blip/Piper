@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -27,11 +27,14 @@ import {
   resizeRoom,
   resizeTable,
   seatParty,
+  seatingProgress,
   tableLabel,
   tableNameProblem,
   tableSize,
+  tableView,
   toInches,
   unseat,
+  unseatedParties,
 } from '../../lib/rsvp/seating.ts'
 import type {
   FloorUnit,
@@ -50,6 +53,12 @@ import type { getRsvpSeating } from '../../lib/rsvp/rsvp.functions.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
 import { FloorPlan } from './floor-plan.tsx'
 import type { Selection } from './floor-plan.tsx'
+import {
+  PLAN_CONFLICT_MESSAGE,
+  guardedPlanSave,
+  seedPlanVersion,
+  usePlanConflict,
+} from './plan-save.ts'
 import { SeatingPrintDialog } from './print.tsx'
 import { rsvpButtonFit, rsvpGhostFit } from './shell.tsx'
 
@@ -68,10 +77,64 @@ function newId(): string {
   return `tbl-${Date.now().toString(36)}-${idCounter}`
 }
 
+/**
+ * The seating guard's banner — the Manage shell's conflict banner in
+ * the seating screen's own frame: a save from this page lost the race
+ * to another phone or tab, nothing here overwrote anything, and the
+ * page reloads at the newest version.
+ */
+function PlanConflictBanner() {
+  const router = useRouter()
+  const seatingConflict = usePlanConflict('seating')
+  const imageConflict = usePlanConflict('seating-image')
+  if (!seatingConflict && !imageConflict) return null
+  return (
+    <div
+      role="alert"
+      className="mb-5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4"
+    >
+      <p className="font-semibold">Changed on another phone or tab</p>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        This RSVP was just changed on another phone or tab, so the change
+        you just made was not saved over it. You&apos;re looking at the
+        newest version now — check it over, then make your change again.
+      </p>
+      <button
+        type="button"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+        onClick={() => {
+          void router.invalidate().then(() => window.location.reload())
+        }}
+      >
+        Reload the newest version
+      </button>
+    </div>
+  )
+}
+
+/** A guest's dietary pills and note as their own mark — never merged into the meal tag. */
+function AllergyMark({ guest }: { guest: SeatableGuest }) {
+  const pills = guest.dietary.map((pill) => pill.trim()).filter(Boolean)
+  const note = guest.dietaryNote.trim()
+  if (pills.length === 0 && !note) return null
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-xs font-semibold text-rose-300 [.light_&]:text-rose-700">
+      {`⚠ ${[...pills, note].filter(Boolean).join(' · ')}`}
+    </span>
+  )
+}
+
 export function SeatingChart({ data }: { data: SeatingData }) {
   const save = useServerFn(saveRsvpSeating)
   const dismiss = useServerFn(dismissSeatingNotices)
   const storeImage = useServerFn(saveSeatingImage)
+  // The guard's seeds: the versions this page's saves are edited from.
+  useEffect(() => {
+    seedPlanVersion('seating', data.plan.version)
+  }, [data.plan.version])
+  useEffect(() => {
+    seedPlanVersion('seating-image', data.imageVersion)
+  }, [data.imageVersion])
   const [plan, setPlan] = useState<SeatingPlan>(data.plan)
   const [image, setImage] = useState(data.image)
   const [imageNote, setImageNote] = useState('')
@@ -87,6 +150,9 @@ export function SeatingChart({ data }: { data: SeatingData }) {
   const [count, setCount] = useState('6')
   const [printing, setPrinting] = useState(false)
   const [roomOpen, setRoomOpen] = useState(false)
+  /** The table-first screen is the front door; the floor plan lives behind Arrange room. */
+  const [view, setView] = useState<'tables' | 'room'>('tables')
+  const [openTableId, setOpenTableId] = useState('')
   const [removeImageArmed, setRemoveImageArmed] = useState(false)
   const [arranged, setArranged] = useState(false)
   const [enlarge, setEnlarge] = useState(0)
@@ -101,21 +167,36 @@ export function SeatingChart({ data }: { data: SeatingData }) {
     () => new Map(guests.map((guest) => [guest.id, guest])),
     [guests],
   )
-  const seatedCount = guests.filter((guest) => plan.seats[guest.id]).length
   const unit = plan.room.unit
+  // The table-first derivations, from the same guest list the chart
+  // renders — one progress number, one open table, the parties still
+  // waiting for a seat.
+  const progress = seatingProgress(guests, plan)
+  const openTable =
+    plan.tables.find((table) => table.id === openTableId) ?? plan.tables[0]
+  const openView = openTable ? tableView(guests, plan, openTable.id) : null
+  const waitingParties = unseatedParties(guests, plan)
 
   const autosave = useAutosave<SeatingPlan>(async (draft) => {
-    const result = await save({
-      data: {
-        tables: draft.tables,
-        seats: draft.seats,
-        room: draft.room,
-        items: draft.items,
-      },
-    })
+    const result = await guardedPlanSave('seating', (baseVersion, saveId) =>
+      save({
+        data: {
+          tables: draft.tables,
+          seats: draft.seats,
+          room: draft.room,
+          items: draft.items,
+          baseVersion,
+          saveId,
+        },
+      }),
+    )
     if (!result.ok) {
       console.warn('[seating] save refused:', result.error)
-      return { ok: false, error: result.error }
+      return {
+        ok: false,
+        error: result.error,
+        conflict: 'conflict' in result && result.conflict === true,
+      }
     }
     // The server moved guests sitting on a missing or doubled-up chair; show
     // what was saved, unless something newer has changed since.
@@ -170,6 +251,22 @@ export function SeatingChart({ data }: { data: SeatingData }) {
     commit(result.plan)
     setWarn(result.warning ?? '')
     return true
+  }
+
+  /** One more table, placed on clear floor when there is any — both views share it. */
+  function addOneTable() {
+    const current = planRef.current
+    const clear = findFreeSpot(current, tableSize('round', 8))
+    const table = newTable(current, newId())
+    commit({ ...current, tables: [...current.tables, table] }, true)
+    setSelection({ kind: 'table', id: table.id })
+    setOpenTableId(table.id)
+    if (!clear) {
+      setProblem(
+        'There is no clear floor left, so the new table is in the middle. Make the room bigger or use Auto-arrange tables.',
+      )
+    }
+    return table
   }
 
   // Pointer-based guest dragging (mouse and touch): the name follows the
@@ -281,13 +378,24 @@ export function SeatingChart({ data }: { data: SeatingData }) {
     })
   }
 
+  /** The picture's own guarded save — its version is not the chart's. */
+  async function saveImage(image: string) {
+    return guardedPlanSave('seating-image', (baseVersion, saveId) =>
+      storeImage({ data: { image, baseVersion, saveId } }),
+    )
+  }
+
   async function uploadImage(file: File) {
     setImageNote('Uploading…')
     try {
       const dataUrl = await shrinkImage(file)
-      const result = await storeImage({ data: { image: dataUrl } })
+      const result = await saveImage(dataUrl)
       if (!result.ok) {
-        setImageNote(result.error)
+        setImageNote(
+          'conflict' in result && result.conflict
+            ? PLAN_CONFLICT_MESSAGE
+            : result.error,
+        )
         return
       }
       setImage(dataUrl)
@@ -344,12 +452,21 @@ export function SeatingChart({ data }: { data: SeatingData }) {
               SEATING CHART
             </p>
             <h1 className="portal-display text-4xl">
-              {`${seatedCount ?? ''} of ${guests.length ?? ''} seated`}
+              {progress.coming === 0
+                ? 'No one to seat yet'
+                : `${progress.seated} of ${progress.coming} coming guests seated`}
             </h1>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
-              How it works: add your tables, then tap a guest and tap their
-              table. Dragging works too, on a bigger screen. Only guests who
-              said they&apos;re coming can be seated.
+              {progress.coming === 0
+                ? 'Only guests who said they\u2019re coming can be seated — as replies land, they show up here.'
+                : progress.needSeat > 0
+                  ? `${progress.needSeat} still need${progress.needSeat === 1 ? 's' : ''} a seat — coming guests only.`
+                  : 'Everyone coming has a seat.'}
+            </p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              {view === 'tables'
+                ? 'How it works: open a table, then add a party to it — parties sit together. The floor plan lives under Arrange room.'
+                : 'Drag tables to match your venue. Tap a guest, then tap their table — or drag a name onto a seat.'}
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
               {/* "✓ Saved" shows only once a save has actually been
@@ -396,7 +513,9 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 className="min-h-11 px-2 text-sm text-[var(--pink-soft)]"
                 onClick={() => {
                   setNotices([])
-                  void dismiss().catch(() => undefined)
+                  void guardedPlanSave('seating', (baseVersion, saveId) =>
+                    dismiss({ data: { baseVersion, saveId } }),
+                  ).catch(() => undefined)
                 }}
               >
                 Dismiss
@@ -434,6 +553,295 @@ export function SeatingChart({ data }: { data: SeatingData }) {
               ↩ Undo last change
             </button>
           </div>
+        ) : null}
+
+        <div className="mt-4">
+          <PlanConflictBanner />
+        </div>
+
+        {plan.tables.length > 0 ? (
+          <div
+            className="mt-2 inline-flex rounded-full border border-[var(--border-strong)] p-1"
+            role="group"
+            aria-label="Seating view"
+          >
+            <button
+              type="button"
+              aria-pressed={view === 'tables'}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${view === 'tables' ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]' : 'text-[var(--text-muted)]'}`}
+              onClick={() => setView('tables')}
+            >
+              Tables
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'room'}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${view === 'room' ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]' : 'text-[var(--text-muted)]'}`}
+              onClick={() => setView('room')}
+            >
+              Arrange room
+            </button>
+          </div>
+        ) : null}
+
+        {view === 'tables' && openView ? (
+          <section className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {plan.tables.map((table) => {
+                const sitting = guestsAt(plan, table.id).length
+                const isOpen = openView.table.id === table.id
+                return (
+                  <button
+                    key={table.id}
+                    type="button"
+                    aria-pressed={isOpen}
+                    className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${isOpen ? 'border-[var(--pink)] bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]' : 'border-[var(--border-strong)] text-[var(--text)]'}`}
+                    onClick={() => setOpenTableId(table.id)}
+                  >
+                    {`${tableLabel(table.name)} · ${sitting}/${table.seats}`}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                className={`${rsvpGhostFit}`}
+                disabled={plan.tables.length >= MAX_TABLES}
+                onClick={() => addOneTable()}
+              >
+                + Add a table
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+              <h2 className="text-xl font-semibold">
+                {`${tableLabel(openView.table.name)} · ${openView.guests.length} of ${openView.table.seats} seated`}
+              </h2>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="text-sm">
+                  Table number or name
+                  <input
+                    className={`${smallField} mt-1 block w-36`}
+                    value={openView.table.name}
+                    maxLength={30}
+                    aria-label="Table number or name"
+                    onChange={(event) =>
+                      patchTable(openView.table.id, {
+                        name: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <NumberBox
+                  label="Change size — seats"
+                  value={openView.table.seats}
+                  min={1}
+                  max={MAX_SEATS}
+                  onCommit={(value) =>
+                    change(
+                      resizeTable(
+                        planRef.current,
+                        openView.table.id,
+                        Math.round(value),
+                      ),
+                    )
+                  }
+                />
+              </div>
+            </div>
+
+            {openView.guests.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--text-faint)]">
+                No one sits here yet — add a party from the list below.
+              </p>
+            ) : (
+              <ul className="mt-3 grid gap-2">
+                {openView.guests.map(({ guest, seat }) => (
+                  <li
+                    key={guest.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-1 text-sm"
+                  >
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span>
+                        <span className="text-[var(--text-faint)]">
+                          {`${seat + 1}. `}
+                        </span>
+                        <span className="font-semibold">{guest.name}</span>
+                        {guest.isPlusOne ? (
+                          <span className="text-[var(--text-faint)]">
+                            {' · plus-one'}
+                          </span>
+                        ) : null}
+                        {guest.declined ? (
+                          <span className="ml-1 rounded-full bg-rose-400/15 px-2 py-0.5 text-xs font-semibold text-rose-300 [.light_&]:text-rose-700">
+                            Declined after seating — remove?
+                          </span>
+                        ) : null}
+                      </span>
+                      <MealTag meal={guest.meal} child={guest.isChild} />
+                      <AllergyMark guest={guest} />
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <TablePicker
+                        plan={plan}
+                        value={openView.table.id}
+                        label={`Move ${guest.name} — splitting the party moves one guest at a time`}
+                        onChange={(tableId) => seatGuest(guest.id, tableId)}
+                      />
+                      <button
+                        type="button"
+                        className="min-h-11 px-1 text-xs text-[var(--pink-soft)]"
+                        onClick={() => seatGuest(guest.id, '')}
+                      >
+                        Unseat
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {openView.guests.length > 0 ? (
+              <div className="mt-3 border-t border-[var(--border)] pt-3 text-sm text-[var(--text-muted)]">
+                <p>
+                  {'Meals: '}
+                  {openView.meals
+                    .map((tally) => `${tally.count} ${tally.label.toLowerCase()}`)
+                    .join(' · ')}
+                </p>
+                <p className="mt-1">
+                  {'Allergies & needs: '}
+                  {openView.needs.length > 0
+                    ? openView.needs
+                        .map(
+                          (tally) =>
+                            `${tally.count} ${tally.label.toLowerCase()}`,
+                        )
+                        .join(' · ')
+                    : 'none'}
+                </p>
+              </div>
+            ) : null}
+
+            <div className="mt-3">
+              <RemoveButton
+                label="Remove this table"
+                confirmLabel={
+                  openView.guests.length > 0
+                    ? `Tap again to confirm — ${openView.guests.length} guest${openView.guests.length === 1 ? '' : 's'} go back to Still need a seat`
+                    : 'Tap again to confirm removal'
+                }
+                onRemove={() => {
+                  commit(removeTable(planRef.current, openView.table.id), true)
+                  setOpenTableId('')
+                }}
+              />
+            </div>
+          </section>
+        ) : null}
+
+        {view === 'tables' && plan.tables.length > 0 ? (
+          <section className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <h2 className="font-semibold">
+              {'Still need a seat '}
+              <span className="text-[var(--text-muted)]">
+                ({progress.needSeat})
+              </span>
+            </h2>
+            {progress.needSeat === 0 ? (
+              <p className="mt-2 text-sm text-emerald-500">
+                Everyone attending has a seat.
+              </p>
+            ) : (
+              <>
+                <ul className="mt-3 grid gap-2">
+                  {waitingParties.slice(0, 4).map((party) => {
+                    const fits =
+                      openView !== null && party.guests.length <= openView.free
+                    return (
+                      <li
+                        key={party.partyId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] p-3"
+                      >
+                        <span className="text-sm">
+                          <span className="font-semibold">{party.partyName}</span>
+                          <span className="text-[var(--text-muted)]">
+                            {` · ${party.guests.length}`}
+                          </span>
+                          {!fits && openView ? (
+                            <span className="mt-1 block text-[var(--text-muted)]">
+                              {`Won't fit here — only ${openView.free} seat${openView.free === 1 ? '' : 's'} free here. Pick a table with room.`}
+                            </span>
+                          ) : null}
+                        </span>
+                        {fits && openView ? (
+                          <button
+                            type="button"
+                            className={`${rsvpButtonFit}`}
+                            onClick={() =>
+                              change(
+                                seatParty(
+                                  planRef.current,
+                                  party.guests.map((guest) => guest.id),
+                                  openView.table.id,
+                                ),
+                              )
+                            }
+                          >
+                            {`Add to ${tableLabel(openView.table.name)}`}
+                          </button>
+                        ) : (
+                          <span className="text-sm font-semibold text-[var(--text-muted)]">
+                            Won&apos;t fit here
+                          </span>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+                {waitingParties.length > 4 ? (
+                  <p className="mt-2 text-sm text-[var(--text-muted)]">
+                    {`+ ${waitingParties.length - 4} more parties`}
+                  </p>
+                ) : null}
+              </>
+            )}
+            <p className="mt-3 text-sm text-[var(--text-muted)]">
+              Parties stay together. To split one, open its table and move a
+              guest at a time. The floor plan — dragging tables, the room
+              itself — lives under{' '}
+              <button
+                type="button"
+                className="font-semibold text-[var(--pink-soft)] underline underline-offset-4"
+                onClick={() => setView('room')}
+              >
+                Arrange room
+              </button>
+              .
+            </p>
+          </section>
+        ) : null}
+
+        {view === 'tables' && data.waiting.length > 0 ? (
+          <section className="mt-4 rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-4 opacity-70">
+            <h2 className="font-semibold text-[var(--text-muted)]">
+              {'Still to reply '}
+              <span>({data.waiting.length})</span>
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              They can&apos;t be seated until they say they&apos;re coming, so
+              they never sit in Still need a seat.
+            </p>
+            <ul className="mt-2 grid gap-1 text-sm text-[var(--text-muted)]">
+              {data.waiting.map((guest) => (
+                <li key={guest.id}>
+                  <span>{guest.name}</span>
+                  <span className="text-[var(--text-faint)]">
+                    {guest.isPlusOne ? ' · plus-one' : ` · ${guest.partyName}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         {plan.tables.length === 0 ? (
@@ -507,6 +915,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
         ) : null}
 
         {/* Toolbar */}
+        {view === 'room' ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {plan.tables.length === 0 ? null : (
             <>
@@ -514,21 +923,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 type="button"
                 className={`${rsvpGhostFit}`}
                 disabled={plan.tables.length >= MAX_TABLES}
-                onClick={() => {
-                  const current = planRef.current
-                  const clear = findFreeSpot(current, tableSize('round', 8))
-                  const table = newTable(current, newId())
-                  commit(
-                    { ...current, tables: [...current.tables, table] },
-                    true,
-                  )
-                  setSelection({ kind: 'table', id: table.id })
-                  if (!clear) {
-                    setProblem(
-                      'There is no clear floor left, so the new table is in the middle. Make the room bigger or use Auto-arrange tables.',
-                    )
-                  }
-                }}
+                onClick={() => addOneTable()}
               >
                 + Add table
               </button>
@@ -623,13 +1018,16 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 setRemoveImageArmed(false)
                 setImage('')
                 setImageNote('')
-                void storeImage({ data: { image: '' } }).catch(() => undefined)
+                void saveImage('').catch(() => undefined)
               }}
             >
               {removeImageArmed ? 'Tap again to remove' : 'Remove picture'}
             </button>
           ) : null}
         </div>
+        ) : null}
+        {view === 'room' ? (
+        <>
         {enlarge > 0 ? (
           <div
             className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--pink)] bg-[var(--pink-tint)] px-4 py-3 text-sm text-[var(--text)]"
@@ -1051,6 +1449,8 @@ export function SeatingChart({ data }: { data: SeatingData }) {
               Cancel
             </button>
           </div>
+        ) : null}
+        </>
         ) : null}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <span className="text-sm text-[var(--text-muted)]">

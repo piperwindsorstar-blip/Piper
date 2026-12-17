@@ -16,6 +16,12 @@ import type { GuestMoment, Moment, Timeline } from '../../lib/rsvp/timeline.ts'
 import { saveRsvpTimeline } from '../../lib/rsvp/rsvp.functions.ts'
 import type { getRsvpTimeline } from '../../lib/rsvp/rsvp.functions.ts'
 import { SaveStatus, useAutosave } from './autosave.tsx'
+import { useRouter } from '@tanstack/react-router'
+import {
+  guardedPlanSave,
+  seedPlanVersion,
+  usePlanConflict,
+} from './plan-save.ts'
 import {
   REMOVAL_UNDO_MS,
   restoreMoment,
@@ -55,9 +61,17 @@ function ready(moments: Moment[]): boolean {
  */
 export function TimelineEditor({ data }: { data: TimelineData }) {
   const save = useServerFn(saveRsvpTimeline)
+  const router = useRouter()
+  const conflicted = usePlanConflict('timeline')
+  // The guard's seed: the version this page's saves are edited from.
+  useEffect(() => {
+    seedPlanVersion('timeline', data.timeline.version)
+  }, [data.timeline.version])
   const [timeline, setTimeline] = useState<Timeline>(() => ({
     manualOrder: data.timeline.manualOrder,
     moments: orderedMoments(data.timeline),
+    version: data.timeline.version,
+    lastSaveId: data.timeline.lastSaveId,
   }))
   const [draft, setDraft] = useState(false)
   const [dragging, setDragging] = useState('')
@@ -120,10 +134,23 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
   async function send(next: Timeline) {
     const checked = validateTimeline(next)
     if (!checked.ok) return checked
-    const result = await save({
-      data: { moments: next.moments, manualOrder: next.manualOrder },
-    })
-    if (!result.ok) return { ok: false as const, error: result.error }
+    const result = await guardedPlanSave('timeline', (baseVersion, saveId) =>
+      save({
+        data: {
+          moments: next.moments,
+          manualOrder: next.manualOrder,
+          baseVersion,
+          saveId,
+        },
+      }),
+    )
+    if (!result.ok) {
+      return {
+        ok: false as const,
+        error: result.error,
+        conflict: 'conflict' in result && result.conflict === true,
+      }
+    }
     setDraft(false)
     return { ok: true as const }
   }
@@ -166,7 +193,7 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
     const [item] = list.splice(from, 1)
     if (!item) return
     list.splice(to, 0, item)
-    commit({ moments: list, manualOrder: true })
+    commit({ ...current.current, moments: list, manualOrder: true })
   }
 
   /** Shows the Removed · Undo strip for one removal, or clears it. */
@@ -214,6 +241,29 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
   return (
     <div>
       <div className="max-w-3xl print:hidden">
+        {conflicted ? (
+          <div
+            role="alert"
+            className="mb-5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-4"
+          >
+            <p className="font-semibold">Changed on another phone or tab</p>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              This RSVP was just changed on another phone or tab, so the
+              change you just made was not saved over it. You&apos;re
+              looking at the newest version now — check it over, then make
+              your change again.
+            </p>
+            <button
+              type="button"
+              className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+              onClick={() => {
+                void router.invalidate().then(() => window.location.reload())
+              }}
+            >
+              Reload the newest version
+            </button>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
@@ -274,7 +324,11 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
                 type="button"
                 className={`${rsvpGhostFit}`}
                 onClick={() => {
-                  const empty = { manualOrder: false, moments: [] }
+                  const empty: Timeline = {
+                    ...current.current,
+                    manualOrder: false,
+                    moments: [],
+                  }
                   current.current = empty
                   setTimeline(empty)
                   setDraft(false)
@@ -308,7 +362,11 @@ export function TimelineEditor({ data }: { data: TimelineData }) {
               type="button"
               className={`${rsvpGhostFit}`}
               onClick={() => {
-                const sample = { manualOrder: false, moments: sampleDay(newId) }
+                const sample: Timeline = {
+                  ...current.current,
+                  manualOrder: false,
+                  moments: sampleDay(newId),
+                }
                 current.current = sample
                 setTimeline(sample)
                 setDraft(true)

@@ -79,15 +79,17 @@ import { notifyCouplePaid, notifyPiperSignup } from './notify.server.ts'
 import { catererSheet } from './caterer.ts'
 import {
   FLOOR_IMAGE_MAX,
-  deleteFloorImage,
+  PlanConflictError,
   listTimelines,
   readFloorImage,
   readSeating,
   readTimeline,
-  writeFloorImage,
-  writeSeating,
-  writeTimeline,
+  saveCoupleFloorImage,
+  saveCoupleSeating,
+  saveCoupleTimeline,
+  updateSeating,
 } from './plans.server.ts'
+import type { PlanSaveResult } from './plans.server.ts'
 import {
   declinedGuests,
   escortCardCsv,
@@ -99,6 +101,7 @@ import {
   validateSeating,
 } from './seating.ts'
 import {
+  emptyTimeline,
   guestMoments,
   orderedMoments,
   parseTimeline,
@@ -312,6 +315,23 @@ async function coupleSave(
     )
   } catch (error) {
     if (error instanceof RsvpConflictError) return { conflict: true }
+    throw error
+  }
+}
+
+/**
+ * A couple save of a seating or timeline record through its guard —
+ * coupleSave's twin for the plans store. A lost race comes back as
+ * the same conflict answer the wedding record's saves give, so the
+ * seating and timeline screens show the same banner language.
+ */
+async function planSave<T>(
+  call: () => Promise<PlanSaveResult<T>>,
+): Promise<PlanSaveResult<T> | { conflict: true }> {
+  try {
+    return await call()
+  } catch (error) {
+    if (error instanceof PlanConflictError) return { conflict: true }
     throw error
   }
 }
@@ -1766,7 +1786,7 @@ export const getRsvpDesk = createServerFn({ method: 'GET' }).handler(
     const timelines = await listTimelines()
     return weddings.map((wedding) => ({
       timeline: orderedMoments(
-        timelines.get(wedding.slug) ?? { moments: [], manualOrder: false },
+        timelines.get(wedding.slug) ?? emptyTimeline(),
       ).map((moment) => ({
         id: moment.id,
         time: timeLabel(moment.time),
@@ -2160,6 +2180,10 @@ async function openWedding(): Promise<RsvpWedding | null> {
 /**
  * The stored plan with anyone no longer attending taken off their seat. The
  * change is saved straight away, with a notice the couple sees on the tab.
+ * The save travels the plans store's system road: it re-reads and
+ * re-prunes against the fresh record inside the store, so a prune can
+ * never carry a stale plan over a couple's seating save that landed
+ * while this page was loading — nor be eaten by one.
  */
 async function loadSeating(wedding: RsvpWedding) {
   const stored = await readSeating(wedding.slug)
@@ -2169,14 +2193,22 @@ async function loadSeating(wedding: RsvpWedding) {
     new Date().toISOString(),
     newToken,
   )
-  if (pruned.changed) {
-    try {
-      await writeSeating(wedding.slug, pruned.plan)
-    } catch {
-      // Shown pruned either way; the next load saves it.
-    }
+  if (!pruned.changed) return pruned.plan
+  try {
+    const saved = await updateSeating(wedding.slug, (fresh) => {
+      const again = pruneSeating(
+        fresh,
+        wedding,
+        new Date().toISOString(),
+        newToken,
+      )
+      return again.changed ? again.plan : null
+    })
+    return saved.value
+  } catch {
+    // Shown pruned either way; the next load saves it.
+    return pruned.plan
   }
-  return pruned.plan
 }
 
 export const getRsvpSeating = createServerFn({ method: 'GET' }).handler(
@@ -2193,9 +2225,14 @@ export const getRsvpSeating = createServerFn({ method: 'GET' }).handler(
       ...seatableGuests(wedding),
       ...declinedGuests(wedding).filter((guest) => seatedIds.has(guest.id)),
     ]
+    const floor = await readFloorImage(wedding.slug).catch(() => ({
+      data: '',
+      version: 0,
+    }))
     return {
       plan,
-      image: await readFloorImage(wedding.slug).catch(() => ''),
+      image: floor.data,
+      imageVersion: floor.version,
       guests,
       waiting: unrepliedGuests(wedding),
       couple: coupleTitle(wedding),
@@ -2212,6 +2249,8 @@ export const saveRsvpSeating = createServerFn({ method: 'POST' })
       seats?: unknown
       room?: unknown
       items?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
     }) => ({
       plan: parseSeating({
         tables: data.tables,
@@ -2219,6 +2258,7 @@ export const saveRsvpSeating = createServerFn({ method: 'POST' })
         room: data.room,
         items: Array.isArray(data.items) ? data.items : [],
       }),
+      ...guardFields(data as Record<string, unknown>),
     }),
   )
   .handler(async ({ data }) => {
@@ -2232,26 +2272,52 @@ export const saveRsvpSeating = createServerFn({ method: 'POST' })
     if (await readOnlyAfterWedding(wedding)) {
       return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
     }
-    const stored = await readSeating(wedding.slug)
-    const checked = validateSeating(
-      { ...data.plan, notices: stored.notices },
-      wedding,
+    // The notices live on the stored record, never in the post: the
+    // build lays the posted chart over the fresh record's notices,
+    // and validation runs inside the guard, against that record.
+    let invalid: string | null = null
+    let repaired = 0
+    const saved = await planSave(() =>
+      saveCoupleSeating(wedding.slug, data, (fresh) => {
+        const checked = validateSeating(
+          {
+            room: data.plan.room,
+            tables: data.plan.tables,
+            items: data.plan.items,
+            seats: data.plan.seats,
+            notices: fresh.notices,
+            version: fresh.version,
+            lastSaveId: fresh.lastSaveId,
+          },
+          wedding,
+        )
+        if (!checked.ok) {
+          invalid = checked.error
+          return null
+        }
+        repaired = checked.repaired
+        return checked.plan
+      }),
     )
-    if (!checked.ok) return checked
-    const savedAt = await writeSeating(wedding.slug, checked.plan)
+    if ('conflict' in saved) return conflictAnswer()
+    if (invalid !== null) return { ok: false as const, error: invalid }
     return {
       ok: true as const,
-      savedAt,
-      plan: checked.plan,
-      repaired: checked.repaired,
+      savedAt: saved.savedAt,
+      plan: saved.value,
+      repaired,
+      version: saved.value.version,
     }
   })
 
 /** The couple's venue layout behind the floor plan, or "" to take it away. */
 export const saveSeatingImage = createServerFn({ method: 'POST' })
-  .validator((data: { image?: unknown }) => ({
-    image: typeof data.image === 'string' ? data.image : '',
-  }))
+  .validator(
+    (data: { image?: unknown; baseVersion?: unknown; saveId?: unknown }) => ({
+      image: typeof data.image === 'string' ? data.image : '',
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
   .handler(async ({ data }) => {
     const wedding = await openWedding()
     if (!wedding) {
@@ -2260,26 +2326,35 @@ export const saveSeatingImage = createServerFn({ method: 'POST' })
         error: 'Open your RSVP from the sign-in link.',
       }
     }
-    if (!data.image) {
-      await deleteFloorImage(wedding.slug)
-      return { ok: true as const }
-    }
-    if (
-      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)
-    ) {
-      return {
-        ok: false as const,
-        error: 'Upload a JPG, PNG or WebP picture of the floor plan.',
+    if (data.image) {
+      if (
+        !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)
+      ) {
+        return {
+          ok: false as const,
+          error: 'Upload a JPG, PNG or WebP picture of the floor plan.',
+        }
+      }
+      if (data.image.length > FLOOR_IMAGE_MAX) {
+        return {
+          ok: false as const,
+          error: 'That picture is too large. Try a smaller one.',
+        }
       }
     }
-    if (data.image.length > FLOOR_IMAGE_MAX) {
-      return {
-        ok: false as const,
-        error: 'That picture is too large. Try a smaller one.',
-      }
+    // The picture is the seating screen's third record: its save is
+    // stamped and swapped like the chart's, on its own version.
+    try {
+      const saved = await saveCoupleFloorImage(
+        wedding.slug,
+        data,
+        data.image,
+      )
+      return { ok: true as const, version: saved.version }
+    } catch (error) {
+      if (error instanceof PlanConflictError) return conflictAnswer()
+      throw error
     }
-    await writeFloorImage(wedding.slug, data.image)
-    return { ok: true as const }
   })
 
 /** The caterer's printout: meals, dietary notes and who sits where. */
@@ -2291,15 +2366,23 @@ export const getCatererSheet = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-export const dismissSeatingNotices = createServerFn({ method: 'POST' }).handler(
-  async () => {
+export const dismissSeatingNotices = createServerFn({ method: 'POST' })
+  .validator(
+    (data: { baseVersion?: unknown; saveId?: unknown } | undefined) => ({
+      ...guardFields(data as Record<string, unknown> | undefined),
+    }),
+  )
+  .handler(async ({ data }) => {
     const wedding = await openWedding()
     if (!wedding) return { ok: false as const }
-    const stored = await readSeating(wedding.slug)
-    await writeSeating(wedding.slug, { ...stored, notices: [] })
-    return { ok: true as const }
-  },
-)
+    const saved = await planSave(() =>
+      saveCoupleSeating(wedding.slug, data, (fresh) =>
+        fresh.notices.length === 0 ? null : { ...fresh, notices: [] },
+      ),
+    )
+    if ('conflict' in saved) return conflictAnswer()
+    return { ok: true as const, version: saved.value.version }
+  })
 
 // --- the day's timeline ----------------------------------------------------
 
@@ -2317,13 +2400,21 @@ export const getRsvpTimeline = createServerFn({ method: 'GET' }).handler(
 )
 
 export const saveRsvpTimeline = createServerFn({ method: 'POST' })
-  .validator((data: { moments?: unknown; manualOrder?: unknown }) => ({
-    timeline: parseTimeline({
-      moments: data.moments,
-      manualOrder: data.manualOrder,
+  .validator(
+    (data: {
+      moments?: unknown
+      manualOrder?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
+      timeline: parseTimeline({
+        moments: data.moments,
+        manualOrder: data.manualOrder,
+      }),
+      sent: Array.isArray(data.moments) ? data.moments.length : 0,
+      ...guardFields(data as Record<string, unknown>),
     }),
-    sent: Array.isArray(data.moments) ? data.moments.length : 0,
-  }))
+  )
   .handler(async ({ data }) => {
     const wedding = await openWedding()
     if (!wedding) {
@@ -2341,8 +2432,27 @@ export const saveRsvpTimeline = createServerFn({ method: 'POST' })
         error: 'Every moment needs a time and a title before saving.',
       }
     }
-    const checked = validateTimeline(data.timeline)
-    if (!checked.ok) return checked
-    const savedAt = await writeTimeline(wedding.slug, checked.timeline)
-    return { ok: true as const, savedAt, timeline: checked.timeline }
+    let invalid: string | null = null
+    const saved = await planSave(() =>
+      saveCoupleTimeline(wedding.slug, data, (fresh) => {
+        const checked = validateTimeline({
+          ...data.timeline,
+          version: fresh.version,
+          lastSaveId: fresh.lastSaveId,
+        })
+        if (!checked.ok) {
+          invalid = checked.error
+          return null
+        }
+        return checked.timeline
+      }),
+    )
+    if ('conflict' in saved) return conflictAnswer()
+    if (invalid !== null) return { ok: false as const, error: invalid }
+    return {
+      ok: true as const,
+      savedAt: saved.savedAt,
+      timeline: saved.value,
+      version: saved.value.version,
+    }
   })

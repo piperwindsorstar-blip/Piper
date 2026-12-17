@@ -32,7 +32,7 @@ function day(): Array<Moment> {
 
 /** What a save actually stores: the validated, ordered snapshot. */
 function saved(moments: Array<Moment>): Array<Moment> {
-  const checked = validateTimeline({ moments, manualOrder: false })
+  const checked = validateTimeline({ moments, manualOrder: false, version: 0, lastSaveId: '' })
   assert.ok(checked.ok)
   return checked.timeline.moments
 }
@@ -124,7 +124,7 @@ describe('the wiring in the timeline editor', () => {
   })
 
   it('the saved shape is untouched: saves still send the whole day', () => {
-    const timeline: Timeline = { moments: day(), manualOrder: false }
+    const timeline: Timeline = { moments: day(), manualOrder: false, version: 0, lastSaveId: '' }
     assert.ok(validateTimeline(timeline).ok)
   })
 })
