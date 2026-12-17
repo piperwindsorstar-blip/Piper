@@ -3,6 +3,7 @@ import type { RsvpWedding } from './model.ts'
 
 const SAMPLE: RsvpWedding = {
   slug: 'sarah-and-michael',
+  previousSlugs: [],
   partnerOne: 'Sarah',
   partnerTwo: 'Michael',
   email: 'sarah.m@example.com',

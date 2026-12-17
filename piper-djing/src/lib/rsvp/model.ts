@@ -16,7 +16,29 @@ export const STANDALONE_RSVP_CENTS = 7900
 export const LOOKUP_LIMIT = 8
 export const LOOKUP_WINDOW_MS = 10 * 60 * 1000
 
-const RESERVED_SLUGS = new Set(['sign-in', 'manage', 'open', 'start', 'rsvp', 'by'])
+const RESERVED_SLUGS = new Set([
+  'sign-in',
+  'manage',
+  'open',
+  'start',
+  'rsvp',
+  'by',
+  'tutorial',
+])
+
+/** The shape every site address takes: coupleSlug's alphabet. */
+export const SLUG_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+/** A couple-chosen address is at least this long, and never longer
+ * than the addresses coupleSlug mints (it slices to 48). */
+export const SLUG_MIN_LENGTH = 3
+export const SLUG_MAX_LENGTH = 48
+/**
+ * How many old addresses a record keeps. Renames never drop one —
+ * a printed card must work for the life of the site — so the cap is
+ * only a guard against a corrupt record, set far past any real
+ * couple's lifetime of renames.
+ */
+export const PREVIOUS_SLUG_CAP = 50
 
 export type RsvpStatus = 'pending' | 'attending' | 'declined'
 export type AccessMode = 'code' | 'checkin' | 'public'
@@ -164,6 +186,15 @@ export type RsvpQuestion = {
 
 export type RsvpWedding = {
   slug: string
+  /**
+   * Every address this site has had before the current one, oldest
+   * first. A printed card carries the address of its day forever, so
+   * an old address still resolves to this wedding and lands the
+   * guest on the current one — and an alias can never be claimed by
+   * another wedding. Written only by a rename (Pass G, Dec 17, 2026);
+   * every other save carries the list through untouched.
+   */
+  previousSlugs: string[]
   partnerOne: string
   partnerTwo: string
   email: string
@@ -466,6 +497,37 @@ export function coupleSlug(partnerOne: string, partnerTwo: string): string {
     .slice(0, 48)
   if (!base || RESERVED_SLUGS.has(base)) return 'wedding'
   return base
+}
+
+/**
+ * Why a couple-chosen site address cannot be used, or null when it
+ * can. The wording is the couple's — plain, and it never names whose
+ * address a taken one is. `wanted` is judged exactly as typed (after
+ * the caller's trim): capitals and spaces are refused, not folded,
+ * because the minted grammar is lowercase-only and the couple should
+ * see the address they will actually get.
+ */
+export function renameSlugProblem(
+  wanted: string,
+  current: string,
+  takenSlugs: ReadonlySet<string>,
+  takenAliases: ReadonlySet<string>,
+): string | null {
+  if (
+    wanted.length < SLUG_MIN_LENGTH ||
+    wanted.length > SLUG_MAX_LENGTH ||
+    !SLUG_SHAPE.test(wanted)
+  ) {
+    return 'Use 3 to 48 lowercase letters, numbers or hyphens — no spaces, and no hyphen at the start or end.'
+  }
+  if (wanted === current) return "That's already your address."
+  if (RESERVED_SLUGS.has(wanted)) {
+    return 'That address belongs to the RSVP pages themselves — pick another.'
+  }
+  if (takenSlugs.has(wanted) || takenAliases.has(wanted)) {
+    return 'That address is already taken — pick another.'
+  }
+  return null
 }
 
 export function codesMatch(given: string, expected: string): boolean {
@@ -2312,6 +2374,7 @@ export function blankWedding(input: {
   const deadline = shiftDate(input.eventDate, -21)
   return {
     slug: input.slug,
+    previousSlugs: [],
     partnerOne: input.partnerOne.trim().slice(0, 40),
     partnerTwo: input.partnerTwo.trim().slice(0, 40),
     email: input.email.trim().slice(0, 120),
@@ -2513,6 +2576,18 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
       ? record.version
       : 0
   base.lastSaveId = asText(record.lastSaveId, 80)
+  // Old addresses, kept exactly as the rename left them: address-
+  // shaped, deduplicated, never the current one, capped only as a
+  // guard against a corrupt record.
+  base.previousSlugs = Array.isArray(record.previousSlugs)
+    ? [
+        ...new Set(
+          record.previousSlugs
+            .map((item) => asText(item, 80).toLowerCase())
+            .filter((item) => SLUG_SHAPE.test(item) && item !== slug),
+        ),
+      ].slice(0, PREVIOUS_SLUG_CAP)
+    : []
   base.slug = slug
   return base
 }

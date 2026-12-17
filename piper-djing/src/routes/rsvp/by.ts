@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { publicUrl } from '../../lib/crm/safe-origin.ts'
 import { footerCreditSlug } from '../../lib/rsvp/credit.ts'
-import { noteRsvpFooterClick } from '../../lib/rsvp/store.server.ts'
+import {
+  noteRsvpFooterClick,
+  resolveRsvpSlug,
+} from '../../lib/rsvp/store.server.ts'
 
 /**
  * The guest-page footer credit's road to the standalone RSVP page:
@@ -14,12 +17,16 @@ export const Route = createFileRoute('/rsvp/by')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const slug = footerCreditSlug(
+        const raw = footerCreditSlug(
           new URL(request.url).searchParams.get('w'),
         )
-        if (slug) {
+        if (raw) {
           try {
-            await noteRsvpFooterClick(slug)
+            // A footer printed before a rename names the old address:
+            // the tap still belongs to that wedding, counted under
+            // the address it lives at now.
+            const slug = await resolveRsvpSlug(raw)
+            if (slug) await noteRsvpFooterClick(slug)
           } catch {
             // The guest's tap matters more than the count of it.
           }

@@ -29,6 +29,7 @@ import {
   photoAlbumHref,
   quoteRsvp,
   registryHref,
+  renameSlugProblem,
   rsvpPath,
   songRows,
   splitSong,
@@ -798,5 +799,104 @@ describe('rsvp registry link', () => {
       'a-slug',
     )
     assert.equal(bookingForWedding(wedding, []), null)
+  })
+})
+
+describe('renameSlugProblem (Pass G)', () => {
+  const takenSlugs = new Set(['other-couple'])
+  const takenAliases = new Set(['old-other-couple'])
+  const problem = (wanted: string) =>
+    renameSlugProblem(wanted, 'jessica-and-brett', takenSlugs, takenAliases)
+
+  it('accepts a plain new address', () => {
+    assert.equal(problem('jess-and-brett'), null)
+    assert.equal(problem('jb-2027'), null)
+  })
+
+  it('refuses capitals and spaces exactly as typed', () => {
+    assert.match(problem('Jess-and-Brett') ?? '', /lowercase/)
+    assert.match(problem('jess and brett') ?? '', /no spaces/)
+    assert.match(problem('jess_and_brett') ?? '', /lowercase/)
+  })
+
+  it('refuses too short and too long', () => {
+    assert.ok(problem('ab'))
+    assert.ok(problem('a'.repeat(49)))
+    assert.equal(problem('a'.repeat(48)), null)
+    assert.equal(problem('abc'), null)
+  })
+
+  it('refuses a hyphen at either end and doubled hyphens', () => {
+    assert.ok(problem('-jess-and-brett'))
+    assert.ok(problem('jess-and-brett-'))
+    assert.ok(problem('jess--brett'))
+  })
+
+  it('refuses the address the couple already has', () => {
+    assert.equal(
+      problem('jessica-and-brett'),
+      "That's already your address.",
+    )
+  })
+
+  it('refuses the reserved route words', () => {
+    for (const word of ['manage', 'sign-in', 'open', 'tutorial']) {
+      assert.match(problem(word) ?? '', /RSVP pages themselves/)
+    }
+    // 'by' is refused too — on shape (two letters) before the
+    // reserved check is reached. Either way it cannot be claimed.
+    assert.ok(problem('by'))
+  })
+
+  it("refuses another wedding's address and another wedding's old address alike", () => {
+    assert.equal(
+      problem('other-couple'),
+      'That address is already taken — pick another.',
+    )
+    assert.equal(
+      problem('old-other-couple'),
+      'That address is already taken — pick another.',
+    )
+  })
+})
+
+describe('previousSlugs parsing (Pass G)', () => {
+  it('keeps address-shaped old addresses, deduplicated', () => {
+    const parsed = parseWedding(
+      {
+        partnerOne: 'Jess',
+        partnerTwo: 'Brett',
+        previousSlugs: ['jess-and-brett', 'jb', 'jess-and-brett'],
+      },
+      'jessica-and-brett',
+    )
+    assert.deepEqual(parsed?.previousSlugs, ['jess-and-brett', 'jb'])
+  })
+
+  it('drops junk and the current address itself', () => {
+    const parsed = parseWedding(
+      {
+        partnerOne: 'Jess',
+        partnerTwo: 'Brett',
+        previousSlugs: [
+          'jessica-and-brett',
+          'Not An Address',
+          '',
+          'under_score',
+          42,
+          null,
+        ],
+      },
+      'jessica-and-brett',
+    )
+    assert.deepEqual(parsed?.previousSlugs, [])
+  })
+
+  it('defaults to no old addresses', () => {
+    const parsed = parseWedding(
+      { partnerOne: 'Jess', partnerTwo: 'Brett' },
+      'jessica-and-brett',
+    )
+    assert.deepEqual(parsed?.previousSlugs, [])
   })
 })

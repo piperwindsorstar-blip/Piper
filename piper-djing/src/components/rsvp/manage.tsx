@@ -35,6 +35,7 @@ import {
   emailRsvpInvitations,
   lockRsvpFinalCount,
   requestRsvpSignIn,
+  renameRsvpSite,
   saveRsvpReplyEmail,
   signOutRsvp,
   saveRsvpSetup,
@@ -1977,6 +1978,7 @@ function ExportCard({
 
 export function Settings({ data }: { data: ReadyManage }) {
   const save = useWeddingSave(useServerFn(saveRsvpSetup))
+  const rename = useWeddingSave(useServerFn(renameRsvpSite))
   const router = useRouter()
   const [accessMode, setMode] = useState(data.wedding.accessMode)
   const [inviteCode, setCode] = useState(data.wedding.inviteCode)
@@ -1984,6 +1986,10 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
   const [partnerEmail, setPartnerEmail] = useState(data.wedding.partnerEmail)
   const [partnerNote, setPartnerNote] = useState('')
+  const [address, setAddress] = useState(data.wedding.slug)
+  const [addressError, setAddressError] = useState('')
+  const [addressNote, setAddressNote] = useState('')
+  const [addressBusy, setAddressBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save(payload)
@@ -2021,6 +2027,39 @@ export function Settings({ data }: { data: ReadyManage }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessMode, inviteCode, showContact, contactPhone, partnerEmail])
   useEffect(() => () => autosave.flush(), [autosave.flush])
+  // The address is not an autosave field: moving a site is a
+  // deliberate act with its own button, and its own guarded save —
+  // the same version stamp as every other couple save, so a stale
+  // tab's rename is refused, never stomped over a newer save.
+  const changeAddress = async () => {
+    const wanted = address.trim()
+    if (!wanted || wanted === data.wedding.slug || addressBusy) return
+    setAddressBusy(true)
+    setAddressError('')
+    setAddressNote('')
+    const result = await rename({ newSlug: wanted })
+    setAddressBusy(false)
+    if (!result.ok) {
+      setAddressError(
+        'error' in result && result.error
+          ? result.error
+          : 'That address could not be changed.',
+      )
+      return
+    }
+    const landed = result as { slug?: unknown; publicLink?: unknown }
+    if (typeof landed.slug === 'string') {
+      setAddress(landed.slug)
+      setAddressNote(
+        `Your address is now ${
+          typeof landed.publicLink === 'string'
+            ? landed.publicLink.replace(/^https?:\/\//, '')
+            : landed.slug
+        }. Your old address keeps working.`,
+      )
+    }
+    await router.invalidate()
+  }
   return (
     <form
       className="grid max-w-xl gap-4"
@@ -2085,15 +2124,49 @@ export function Settings({ data }: { data: ReadyManage }) {
           />
         </label>
       ) : null}
-      <label className="text-sm" htmlFor="site-address">
-        Site address
-        <input
-          id="site-address"
-          className={`${rsvpField} mt-1`}
-          readOnly
-          value={data.publicLink.replace(/^https?:\/\//, '')}
-        />
-      </label>
+      <div className="text-sm">
+        <label htmlFor="site-address">Site address</label>
+        <p className="mt-1 text-[var(--text-muted)]">
+          This is the address on your cards and in your messages. You can
+          change it — your old address keeps working and sends guests to
+          the new one.
+        </p>
+        <div className="mt-2 flex items-stretch gap-2">
+          <span className="flex items-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[var(--text-muted)]">
+            {data.publicLink
+              .slice(0, data.publicLink.length - data.wedding.slug.length)
+              .replace(/^https?:\/\//, '')}
+          </span>
+          <input
+            id="site-address"
+            className={rsvpField}
+            value={address}
+            onChange={(event) => {
+              setAddress(event.target.value)
+              setAddressError('')
+              setAddressNote('')
+            }}
+          />
+        </div>
+        {addressError ? (
+          <p className="mt-2 text-[var(--pink)]">{addressError}</p>
+        ) : null}
+        {addressNote ? (
+          <p className="mt-2 text-[var(--text-muted)]">{addressNote}</p>
+        ) : null}
+        <button
+          type="button"
+          className={`${rsvpGhostFit} mt-3`}
+          disabled={
+            addressBusy ||
+            !address.trim() ||
+            address.trim() === data.wedding.slug
+          }
+          onClick={() => void changeAddress()}
+        >
+          {addressBusy ? 'Changing…' : 'Change address'}
+        </button>
+      </div>
       <button
         type="button"
         className={rsvpGhost}

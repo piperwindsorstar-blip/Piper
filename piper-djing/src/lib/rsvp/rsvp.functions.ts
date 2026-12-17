@@ -38,6 +38,7 @@ import {
   photoAlbumHref,
   partyLine,
   replyOnFileLines,
+  renameSlugProblem,
   restoreHandMark,
   rsvpPath,
   rsvpPhase,
@@ -116,6 +117,7 @@ import {
 } from './timeline.ts'
 import {
   RsvpConflictError,
+  RsvpSlugTakenError,
   coupleBookings,
   coupleRegistryUrl,
   createRsvpWedding,
@@ -131,6 +133,8 @@ import {
   quoteRsvpPrice,
   readRsvp,
   removeRsvpPhoto as dropRsvpPhoto,
+  renameRsvpWedding,
+  resolveRsvpSlug,
   saveRsvpPhoto as storeRsvpPhoto,
   saveCoupleRsvpWedding,
   saveRsvpWedding,
@@ -257,7 +261,17 @@ function editUrl(slug: string, token: string): string {
 async function ownedWedding(): Promise<RsvpWedding | null> {
   const slug = rsvpSlugFromCookie()
   if (!slug) return null
-  return readRsvp(slug)
+  const direct = await readRsvp(slug)
+  if (direct) return direct
+  // The cookie can hold an address the site no longer lives at —
+  // the couple renamed it on another phone. The old address still
+  // knows the way: heal the cookie to the current address and carry
+  // on, so a rename never signs the couple out of their own Manage.
+  const canonical = await resolveRsvpSlug(slug)
+  if (!canonical || canonical === slug) return null
+  const wedding = await readRsvp(canonical)
+  if (wedding) rememberRsvpSlug(canonical)
+  return wedding
 }
 
 /**
@@ -515,6 +529,16 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
   .validator((data: { slug?: string }) => ({ slug: text(data.slug, 80) }))
   .handler(async ({ data }) => {
     const wedding = await readRsvp(data.slug)
+    if (!wedding) {
+      // An old address off a printed card: it still knows the way.
+      // The route's loader turns this answer into a redirect to the
+      // current address, so the guest lands where the couple lives
+      // now and every link on the page is the current one.
+      const canonical = await resolveRsvpSlug(data.slug)
+      if (canonical && canonical !== data.slug) {
+        return { entry: 'moved' as const, to: canonical }
+      }
+    }
     const entry = guestEntry(
       wedding ? { paid: wedding.paid, accessMode: wedding.accessMode } : null,
       wedding ? gateOpen(wedding.slug) : false,
@@ -759,7 +783,14 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const slug = text(data.slug, 80)
     const token = text(data.token, 80)
-    const wedding = await readRsvp(slug)
+    let wedding = await readRsvp(slug)
+    if (!wedding) {
+      // A form opened before a rename still carries the old address.
+      // The reply must not be eaten by the move: resolve the alias
+      // and land it on the record at its current address.
+      const canonical = await resolveRsvpSlug(slug)
+      if (canonical) wedding = await readRsvp(canonical)
+    }
     if (!wedding || !wedding.paid) {
       return { ok: false as const, error: 'That RSVP is not open.' }
     }
@@ -1745,6 +1776,10 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
       parsed.priceKind = fresh.priceKind
       parsed.sample = fresh.sample
       parsed.email = fresh.email
+      // Old addresses are written by a rename and nothing else: a
+      // settings payload that carries a list of its own (an older
+      // tab, a forged one) never reaches the record.
+      parsed.previousSlugs = fresh.previousSlugs
       parsed.partnerOne = fresh.partnerOne
       parsed.partnerTwo = fresh.partnerTwo
       parsed.eventDate = fresh.eventDate
@@ -1792,6 +1827,80 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
       ? { ok: true as const, version: saved.wedding.version, note }
       : { ok: true as const, version: saved.wedding.version }
   })
+
+/**
+ * The couple moves their own site to a new address (Pass G,
+ * Dec 17, 2026). A typo at checkout used to be permanent — the
+ * address was minted from their names and Settings showed it
+ * read-only — so the rename lives here, as its own guarded save:
+ * it changes the record's key, which no settings payload may do.
+ * The old address is kept on the record and keeps working: guests
+ * following it are redirected to the new one, and no other wedding
+ * can ever claim it. The couple's session cookie is re-issued at
+ * the new address, so the rename never signs them out.
+ */
+export const renameRsvpSite = createServerFn({ method: 'POST' })
+  .validator((data: Record<string, unknown>) => data)
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
+    const guard = guardFields(data)
+    const wanted = text(data.newSlug, 80)
+    const all = await listRsvps()
+    const takenSlugs = new Set(
+      all.filter((item) => item.slug !== wedding.slug).map((item) => item.slug),
+    )
+    const takenAliases = new Set(
+      all
+        .filter((item) => item.slug !== wedding.slug)
+        .flatMap((item) => item.previousSlugs),
+    )
+    const problem = renameSlugProblem(
+      wanted,
+      wedding.slug,
+      takenSlugs,
+      takenAliases,
+    )
+    if (problem) return { ok: false as const, error: problem }
+    try {
+      const saved = await renameRsvpWedding(wedding.slug, guard, wanted)
+      rememberRsvpSlug(saved.wedding.slug)
+      return {
+        ok: true as const,
+        version: saved.wedding.version,
+        slug: saved.wedding.slug,
+        publicLink: publicUrl(rsvpPath(saved.wedding.slug)),
+      }
+    } catch (error) {
+      if (error instanceof RsvpConflictError) return conflictAnswer()
+      if (error instanceof RsvpSlugTakenError) {
+        return {
+          ok: false as const,
+          error: 'That address is already taken — pick another.',
+        }
+      }
+      throw error
+    }
+  })
+
+/**
+ * The current address for a slug a guest arrived with, or null when
+ * no wedding answers to it. The guest routes ask on a miss so an old
+ * address can redirect instead of dead-ending; the answer reveals
+ * nothing the redirect itself would not.
+ */
+export const rsvpCanonicalSlug = createServerFn({ method: 'GET' })
+  .validator((data: { slug?: string }) => ({ slug: text(data.slug, 80) }))
+  .handler(async ({ data }) => resolveRsvpSlug(data.slug))
 
 export const saveSongStatus = createServerFn({ method: 'POST' })
   .validator(

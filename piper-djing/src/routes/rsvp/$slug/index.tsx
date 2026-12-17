@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { GuestHome } from '../../../components/rsvp/guest-home.tsx'
 import { RsvpThemeProvider } from '../../../components/rsvp/shell.tsx'
 import { rsvpHead } from '../../../lib/rsvp/head.ts'
@@ -15,7 +15,20 @@ export const Route = createFileRoute('/rsvp/$slug/')({
   // it required made every code-less Link to this page a type error,
   // though the page has always worked without one.
   validateSearch: rsvpInviteSearch,
-  loader: ({ params }) => getRsvpHome({ data: { slug: params.slug } }),
+  loader: async ({ params }) => {
+    const data = await getRsvpHome({ data: { slug: params.slug } })
+    // An old address off a printed card: send the guest to the
+    // current one (invite code carried over), so every link and
+    // cookie from here on names the address the couple lives at now.
+    if ('entry' in data && data.entry === 'moved') {
+      throw redirect({
+        to: '/rsvp/$slug',
+        params: { slug: data.to },
+        search: (prev) => prev,
+      })
+    }
+    return data
+  },
   component: function Page() {
     const data = Route.useLoaderData()
     const { slug } = Route.useParams()

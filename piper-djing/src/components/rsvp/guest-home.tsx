@@ -25,7 +25,10 @@ import {
 } from './invitation.tsx'
 
 export type HomeData = Awaited<ReturnType<typeof getRsvpHome>>
-type ShownHome = Exclude<HomeData, { entry: 'missing' } | { entry: 'unpaid' }>
+type ShownHome = Exclude<
+  HomeData,
+  { entry: 'missing' } | { entry: 'unpaid' } | { entry: 'moved' }
+>
 
 export function GuestHome({
   data,
@@ -58,6 +61,9 @@ export function GuestHome({
       </RsvpFrame>
     )
   }
+  // An old address never renders: the route's loader turns the
+  // 'moved' answer into a redirect to the current address first.
+  if (data.entry === 'moved') return null
   if (data.afterWedding) {
     return (
       <RsvpFrame>

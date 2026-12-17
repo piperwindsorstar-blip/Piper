@@ -323,6 +323,134 @@ export async function saveCoupleRsvpWedding(
 }
 
 /**
+ * The address a guest actually lands on: the wedding's current slug
+ * when `slug` is one, the owning wedding's current slug when `slug`
+ * is one of its old addresses, and null when no wedding answers to
+ * it at all. A current address always wins over an alias — the two
+ * can only collide if a fresh mint landed on an old address, and the
+ * live site is the one that must answer.
+ */
+export async function resolveRsvpSlug(slug: string): Promise<string | null> {
+  const clean = slug.trim().toLowerCase()
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(clean)) return null
+  if (await readRsvp(clean)) return clean
+  const owner = (await listRsvps()).find((item) =>
+    item.previousSlugs.includes(clean),
+  )
+  return owner ? owner.slug : null
+}
+
+/** A rename that lost the race to claim its new address. */
+export class RsvpSlugTakenError extends Error {
+  readonly code = 'RSVP_SLUG_TAKEN'
+  constructor() {
+    super('That address is already taken.')
+    this.name = 'RsvpSlugTakenError'
+  }
+}
+
+/**
+ * A rename: the one couple save that changes the record's own key.
+ * It travels the guard exactly like saveCoupleRsvpWedding — an
+ * unstamped or stale rename is refused with RsvpConflictError and
+ * writes nothing — but the write itself moves the row: one batched
+ * compare-and-swap that sets the row's slug and body together, with
+ * the old address folded into the record's previousSlugs. A rename
+ * whose answer was lost is adopted on its retry under the same save
+ * id, found through the very alias it created. If another wedding's
+ * row already sits at the new address, the move fails as
+ * RsvpSlugTakenError — the handler checks first, so this is the
+ * race-proof backstop, never the expected path.
+ */
+export async function renameRsvpWedding(
+  oldSlug: string,
+  opts: { baseVersion?: number; saveId?: string },
+  newSlug: string,
+): Promise<RsvpSaveResult> {
+  await ensureRsvp()
+  const from = oldSlug.trim().toLowerCase()
+  const to = newSlug.trim().toLowerCase()
+  if (opts.baseVersion === undefined) throw new RsvpConflictError()
+  const row = await readRsvpRow(from)
+  if (!row) {
+    if (opts.saveId) {
+      const canonical = await resolveRsvpSlug(from)
+      const owner = canonical ? await readRsvp(canonical) : null
+      if (owner && owner.lastSaveId === opts.saveId) {
+        return { wedding: owner, adopted: true, wrote: false }
+      }
+    }
+    throw new Error('That RSVP is not on the desk.')
+  }
+  const existing = row.wedding
+  if (opts.baseVersion !== existing.version) {
+    if (opts.saveId && existing.lastSaveId === opts.saveId) {
+      return { wedding: existing, adopted: true, wrote: false }
+    }
+    throw new RsvpConflictError()
+  }
+  const next: RsvpWedding = {
+    ...existing,
+    slug: to,
+    previousSlugs: [
+      ...existing.previousSlugs.filter(
+        (alias) => alias !== to && alias !== from,
+      ),
+      from,
+    ],
+    version: existing.version + 1,
+    lastSaveId: opts.saveId ?? '',
+  }
+  const newText = JSON.stringify(next)
+  let after: { body: string }[] | undefined
+  try {
+    ;[, after] = await queryBatch<{ body: string }>([
+      {
+        sql: `UPDATE rsvp_weddings SET
+                slug = $1, email = $2, paid = $3, sample = $4,
+                price_cents = $5, body = $6
+              WHERE slug = $7 AND body = $8`,
+        params: [
+          to,
+          next.email,
+          next.paid ? 1 : 0,
+          next.sample ? 1 : 0,
+          next.priceCents,
+          newText,
+          from,
+          row.text,
+        ],
+      },
+      {
+        sql: 'SELECT body FROM rsvp_weddings WHERE slug = $1',
+        params: [to],
+      },
+    ])
+  } catch (error) {
+    if (await readRsvpRow(to)) throw new RsvpSlugTakenError()
+    throw error
+  }
+  if (after?.at(0)?.body === newText) {
+    return { wedding: next, adopted: false, wrote: true }
+  }
+  // The swap lost a race. If the write that beat it was this same
+  // rename arriving twice at once, its landing sits at the new
+  // address under this save's id: adopt it rather than refusing.
+  if (opts.saveId) {
+    const canonical = await resolveRsvpSlug(from)
+    const owner = canonical ? await readRsvp(canonical) : null
+    if (
+      owner &&
+      owner.lastSaveId === opts.saveId &&
+      owner.version !== existing.version
+    ) {
+      return { wedding: owner, adopted: true, wrote: false }
+    }
+  }
+  throw new RsvpConflictError()
+}
+
+/**
  * A system write (guest reply, reminder stamp, desk edit, token
  * spend): re-read, re-apply, and land through the compare-and-swap
  * until it sticks. The builder returns null when the fresh record
