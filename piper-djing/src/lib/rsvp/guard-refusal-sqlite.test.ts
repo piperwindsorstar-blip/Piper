@@ -244,6 +244,7 @@ const COUPLE_HANDLERS = [
   'saveRsvpParty',
   'markRsvpReply',
   'removeRsvpParty',
+  'addRsvpTestParty',
   'saveRsvpSetup',
   'saveSongStatus',
   'lockRsvpFinalCount',
@@ -285,7 +286,7 @@ describe('all sixteen couple handlers funnel through the refusing seam', () => {
     })
   }
 
-  it('there are exactly sixteen coupleSave call sites, one per handler', () => {
+  it('there are exactly seventeen coupleSave call sites, one per handler', () => {
     const calls = functionsSource.match(/await coupleSave\(/g) ?? []
     assert.equal(calls.length, COUPLE_HANDLERS.length)
   })
