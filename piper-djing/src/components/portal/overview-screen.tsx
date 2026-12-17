@@ -9,6 +9,7 @@ import {
   overallProgress,
   questionAnswered,
   sectionProgress,
+  sectionStarted,
 } from '../../lib/portal/progress.ts'
 import {
   SECTION_LABEL,
@@ -245,7 +246,8 @@ function PlanSteps() {
     const target =
       firstOpen ?? questions.find((question) => isVisible(planning, question))
     const done = progress.total > 0 && progress.answered === progress.total
-    return { section, progress, firstOpen, target, done }
+    const started = sectionStarted(planning, section, master, ceremonyOnly)
+    return { section, progress, firstOpen, target, done, started }
   })
   const complete = (step: (typeof steps)[number]) =>
     step.done || step.progress.total === 0
@@ -271,7 +273,7 @@ function PlanSteps() {
               ? 'Nothing to answer here'
               : step.done
                 ? 'All answered'
-                : step.progress.answered === 0
+                : !step.started
                   ? 'Not started'
                   : `${step.progress.answered} of ${step.progress.total} essentials${
                       current && step.firstOpen
@@ -315,7 +317,7 @@ function PlanSteps() {
                 >
                   {locked
                     ? 'View'
-                    : step.progress.answered === 0
+                    : !step.started
                       ? 'Start'
                       : 'Continue'}
                 </Link>
@@ -409,8 +411,14 @@ function PlanRail({
           const active = section === current
           const done =
             progress.total > 0 && progress.answered === progress.total
+          const started = sectionStarted(
+            planning,
+            section,
+            master,
+            ceremonyOnly,
+          )
           const summary =
-            progress.answered === 0
+            !started
               ? 'Not started'
               : done
                 ? `Done · ${progress.answered} of ${progress.total}`

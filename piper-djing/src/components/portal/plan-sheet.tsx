@@ -53,6 +53,22 @@ export function PlanSheet({
   // the package's own — The Aisle's sheet shows Pre-ceremony and
   // Ceremony, a full day shows the rest of the day instead.
   const playlistGroups = playlistModel(planning, ceremonyOnly)
+  // The header line names only what the couple has set: an unset
+  // venue or guest count leaves no dash placeholder behind in the
+  // running text (Martin's ruling, Dec 17, 2026, from the
+  // imported-plan sweep — the line read "·— ·— guests").
+  const dateText = planDate(eventDate)
+  const headerParts = [
+    ...(dateText !== '—' ? [dateText] : []),
+    ...(venue ? [venue] : []),
+    ...(guests ? [`${guests} guests`] : []),
+  ]
+  // A playlist part the couple left empty does not print at all —
+  // no "Cocktail—" rows (same ruling).
+  const filledPresets = playlistPresetsFor(ceremonyOnly).filter(
+    ({ field }) => playlistGroups.presets[field].trim(),
+  )
+  const notes = noteCopy(planning)
   const rowChapters = dayChapters(planning.timeline)
   const hidden = planning.timeline
     .filter(
@@ -77,9 +93,7 @@ export function PlanSheet({
               {`${pairNames(partnerOne, partnerTwo, '&')}`}
             </h1>
             <p className="mt-2 text-sm text-[#3a3a40]">
-              {`${planDate(eventDate) ?? ''} · `}
-              {`${venue || '—'} · `}
-              {guests ? `${guests} guests` : '— guests'}
+              {headerParts.join(' · ')}
             </p>
           </div>
           <p className="text-right text-sm text-[#3a3a40]">
@@ -138,9 +152,11 @@ export function PlanSheet({
             ) : null}
             <Pill label="Outdoors" value={planning.outside} />
           </div>
-          <p className="mt-3 text-sm">
-            {`Uplights · ${shown(planning.uplightColours) ?? ''}`}
-          </p>
+          {planning.uplightColours.trim() ? (
+            <p className="mt-3 text-sm">
+              {`Uplights · ${planning.uplightColours.trim()}`}
+            </p>
+          ) : null}
         </Section>
 
         <Section title="Run of show">
@@ -189,28 +205,30 @@ export function PlanSheet({
         </Section>
 
         <Section title="Music">
-          <div className="flex flex-wrap gap-2">
-            {planning.genreChips.length === 0 ? (
-              <span className="text-sm">—</span>
-            ) : (
-              planning.genreChips.map((chip) => (
+          {planning.genreChips.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {planning.genreChips.map((chip) => (
                 <span
                   key={chip}
                   className="rounded-full border border-[#C2185B] px-3 py-1 text-sm text-[#C2185B]"
                 >
                   {chip}
                 </span>
-              ))
-            )}
-          </div>
-          <p className="mt-3 text-sm">{`Vibe: ${shown(planning.genres) ?? ''}`}</p>
-          <p className="mt-1 text-sm text-[#C2185B]">
-            {`Requests: ${shown(planning.guestRequests) ?? ''}`}
-          </p>
+              ))}
+            </div>
+          ) : null}
+          {planning.genres.trim() ? (
+            <p className="mt-3 text-sm">{`Vibe: ${planning.genres.trim()}`}</p>
+          ) : null}
+          {planning.guestRequests.trim() ? (
+            <p className="mt-1 text-sm text-[#C2185B]">
+              {`Requests: ${planning.guestRequests.trim()}`}
+            </p>
+          ) : null}
         </Section>
 
         <Section title="Notes">
-          <p className="text-sm">{noteCopy(planning)}</p>
+          {notes ? <p className="text-sm">{notes}</p> : null}
         </Section>
 
         <Section title="Songs">
@@ -224,19 +242,21 @@ export function PlanSheet({
               items={songsOf(planning.doNotPlayItems, planning.doNotPlay)}
             />
           </div>
-          <div className="mt-4 text-sm">
-            <p>Playlists:</p>
-            <ul className="mt-1 grid gap-1">
-              {playlistPresetsFor(ceremonyOnly).map(({ field, label }) => (
-                <li key={field} className="plan-playlist-item">
-                  <Playlist
-                    label={label}
-                    href={playlistGroups.presets[field]}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+          {filledPresets.length > 0 ? (
+            <div className="mt-4 text-sm">
+              <p>Playlists:</p>
+              <ul className="mt-1 grid gap-1">
+                {filledPresets.map(({ field, label }) => (
+                  <li key={field} className="plan-playlist-item">
+                    <Playlist
+                      label={label}
+                      href={playlistGroups.presets[field]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {playlistGroups.special.length > 0 ? (
             <div className="mt-2 text-sm">
               <p>Special:</p>
@@ -280,10 +300,15 @@ function withBy(planning: Planning, id: string, value: string): string {
 }
 
 function Pair({ label, value }: { label: string; value: string }) {
+  // A detail the couple has not set leaves no row behind — no bare
+  // dash standing in for it in the block (Dec 17, 2026, sweep
+  // ruling; missing details are chased by the portal home's Next-up
+  // prompt, not by dashes on the sheet).
+  if (!value.trim()) return null
   return (
     <div className="border-b border-[#f0f0f3] pb-2">
       <dt className="text-xs text-[#6b6b73]">{label}</dt>
-      <dd className="mt-0.5 text-sm">{shown(value)}</dd>
+      <dd className="mt-0.5 text-sm">{value.trim()}</dd>
     </div>
   )
 }
@@ -333,13 +358,30 @@ function MomentLines({ row }: { row: TimelineRow }) {
   )
 }
 
+/**
+ * The who's-dancing answer on a parent dance, printed under the
+ * moment's name: the two slots are just First and Second now, so
+ * who each dance is with is what tells them apart on the sheet
+ * (Martin's ruling, Dec 17, 2026). The People field on every other
+ * moment stays editor-only, as it has always been.
+ */
+function parentDancePeople(row: TimelineRow): string {
+  if (row.presetKey !== 'mother-son' && row.presetKey !== 'father-daughter')
+    return ''
+  return row.people.trim()
+}
+
 function MomentRow({ row }: { row: TimelineRow }) {
+  const people = parentDancePeople(row)
   return (
     <tr className="plan-row border-t border-[#ececf0]">
       <td className="py-2 font-bold text-[#C2185B]">{timeLabel(row.time)}</td>
       <td className="py-2">
         {row.label.trim() || row.activity}
         {row.presetKey === '' ? <Added /> : null}
+        {people ? (
+          <span className="block text-[#3a3a40]">{people}</span>
+        ) : null}
       </td>
       <td className="py-2">
         <MomentLines row={row} />
@@ -350,6 +392,8 @@ function MomentRow({ row }: { row: TimelineRow }) {
 }
 
 function MomentCard({ row }: { row: TimelineRow }) {
+  const lines = momentLines(row)
+  const people = parentDancePeople(row)
   return (
     <article className="plan-card rounded-xl border border-[#ececf0] p-3 text-sm">
       <p>
@@ -357,10 +401,15 @@ function MomentCard({ row }: { row: TimelineRow }) {
         {` ${row.label.trim() || row.activity}`}
         {row.presetKey === '' ? <Added /> : null}
       </p>
-      <p className="mt-1">
-        <MomentLines row={row} />
-      </p>
-      <p className="mt-1 text-[#3a3a40]">{shown(row.notes)}</p>
+      {people ? <p className="mt-0.5 text-[#3a3a40]">{people}</p> : null}
+      {lines.length > 0 ? (
+        <p className="mt-1">
+          <MomentLines row={row} />
+        </p>
+      ) : null}
+      {row.notes.trim() ? (
+        <p className="mt-1 text-[#3a3a40]">{row.notes.trim()}</p>
+      ) : null}
     </article>
   )
 }
@@ -410,13 +459,16 @@ function SongColumn({
 
 function Playlist({ label, href }: { label: string; href: string }) {
   const value = href.trim()
-  if (!value) return <span>{label} —</span>
   // The value itself prints beside the label — the link a couple
   // pasted, or the words they typed ("See shared apple music
   // playlist") — exactly what the Playlists question shows them, so
   // the sheet Martin runs the night from carries the playlist, not
   // just its name (Dec 17, 2026, from the Jessica & Brett test
   // portal, where text values vanished off the sheet entirely).
+  // Only filled rows reach this component: a part the couple left
+  // empty is skipped by the caller instead of printing its name
+  // beside a bare dash (Dec 17, 2026, the sweep ruling that
+  // followed later the same day).
   const safe = /^https?:\/\//i.test(value) ? value : ''
   if (!safe) return <span>{`${label} — ${value}`}</span>
   return (
@@ -445,7 +497,9 @@ function toldLabel(value: string): string {
 }
 
 function joinPair(left: string, right: string): string {
-  return `${shown(left)} · ${shown(right)}`
+  // Only the sides the couple set, joined: an unset side leaves no
+  // dash behind ("— · —" read as two missing answers in one value).
+  return [left.trim(), right.trim()].filter(Boolean).join(' · ')
 }
 
 function shown(value: string): string {
@@ -464,7 +518,6 @@ function noteCopy(planning: Planning): string {
   const parts = [planning.requests.trim(), planning.dedications.trim()].filter(
     Boolean,
   )
-  if (parts.length === 0) return '—'
   return parts.join(' ')
 }
 

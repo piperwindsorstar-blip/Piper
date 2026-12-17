@@ -128,6 +128,27 @@ export function sectionProgress(
   }
 }
 
+/**
+ * Whether the couple has saved ANYTHING in the section — an essential
+ * or a nice-to-have. The home's step status reads this, separate from
+ * the essentials count above: a couple who filled only the Playlists
+ * question (a nice-to-have) has started their music, even though
+ * their essentials still read 0 — "Not started" would be plainly
+ * wrong, and a section can never look finished on extras alone
+ * because the count itself never moves (Martin's ruling, Dec 17,
+ * 2026, from the imported-plan sweep).
+ */
+export function sectionStarted(
+  planning: Planning,
+  section: SectionId,
+  master: MasterMap = {},
+  ceremonyOnly = false,
+): boolean {
+  return visibleQuestions(planning, section, master, ceremonyOnly).some(
+    (question) => questionAnswered(planning, question, ceremonyOnly),
+  )
+}
+
 export function overallProgress(
   planning: Planning,
   master: MasterMap = {},

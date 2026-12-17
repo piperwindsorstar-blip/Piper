@@ -126,10 +126,10 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
           <p className="font-bold">{label}</p>
           <input
             className="mt-1 w-full bg-transparent text-sm text-[var(--text-muted)] outline-none"
-            aria-label={`${label} playlist link`}
+            aria-label={`${label} vibe or link`}
             value={model.presets[field]}
             disabled={disabled}
-            placeholder="Link"
+            placeholder="acoustic, no vocals — or paste a playlist link"
             onChange={(event) => setPreset(field, event.target.value)}
             onPaste={(event) => {
               if (pastePreset(field, event.clipboardData.getData('text')))

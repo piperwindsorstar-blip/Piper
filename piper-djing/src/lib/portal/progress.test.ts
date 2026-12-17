@@ -11,6 +11,7 @@ import {
   withSkipped,
   questionAnswered,
   sectionProgress,
+  sectionStarted,
   shiftIso,
 } from './progress.ts'
 import { isVisible, sectionQuestions, textValue } from './questions.ts'
@@ -255,6 +256,43 @@ describe('portal clean-up', () => {
     assert.equal(questionAnswered(viaPreset, playlists), true)
     const allFilled = { ...viaLinks, ...viaSpecial, ...viaPreset }
     assert.equal(extrasProgress(allFilled).answered, 1)
+  })
+
+  it('counts Playlists as activity for the step status, never as an essential', () => {
+    // Martin's ruling (Dec 17, 2026, from the imported-plan sweep):
+    // the portal home's Music step read "Not started" for a couple
+    // who had saved three playlist lines and nothing else. The step
+    // status now follows sectionStarted — any saved content counts
+    // as activity — while the essentials count stays exactly as it
+    // was, so playlists alone can never make the step look done.
+    const base = blankPlanning(seed)
+    assert.equal(sectionStarted(base, 'music'), false)
+    assert.equal(sectionStarted(base, 'timeline'), false)
+
+    const viaPreset = { ...base, dinner: 'https://open.spotify.com/x' }
+    assert.equal(sectionStarted(viaPreset, 'music'), true)
+    const music = sectionProgress(viaPreset, 'music')
+    assert.equal(music.answered, 0)
+    assert.equal(music.total, sectionProgress(base, 'music').total)
+
+    const viaSpecial = {
+      ...base,
+      specialPlaylists: 'Our list: https://music.youtube.com/x',
+    }
+    assert.equal(sectionStarted(viaSpecial, 'music'), true)
+    assert.equal(sectionProgress(viaSpecial, 'music').answered, 0)
+
+    // An essential still starts the step the way it always did.
+    const viaEssential = { ...base, mustPlay: 'At Last' }
+    assert.equal(sectionStarted(viaEssential, 'music'), true)
+    assert.equal(sectionProgress(viaEssential, 'music').answered, 1)
+
+    // For The Aisle, a link in a hidden preset is not activity the
+    // couple can see — the step stays unstarted, as the question
+    // itself stays unanswered.
+    assert.equal(sectionStarted(viaPreset, 'music', {}, true), false)
+    const viaCeremony = { ...base, ceremony: 'https://open.spotify.com/x' }
+    assert.equal(sectionStarted(viaCeremony, 'music', {}, true), true)
   })
 
   it('for The Aisle, the Playlists question counts only the groups shown', () => {

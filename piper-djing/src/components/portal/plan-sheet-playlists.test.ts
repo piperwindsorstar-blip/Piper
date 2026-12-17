@@ -33,7 +33,11 @@ describe('plan sheet playlists: the combined model, one per line', () => {
 
   it('renders the presets from the shared model, in order', () => {
     assert.ok(source.includes('playlistModel(planning, ceremonyOnly)'))
-    assert.ok(songs.includes('playlistPresetsFor(ceremonyOnly).map'))
+    // Only the filled presets reach the list (Dec 17, 2026, sweep
+    // ruling): the shared preset list is filtered on a stored value
+    // before it is mapped.
+    assert.ok(source.includes('playlistPresetsFor(ceremonyOnly).filter('))
+    assert.ok(songs.includes('filledPresets.map'))
     assert.ok(songs.includes('playlistGroups.presets[field]'))
     assert.equal(
       songs.match(/<li key={field} className="plan-playlist-item">/g)?.length,
@@ -65,7 +69,12 @@ describe('plan sheet playlists: the combined model, one per line', () => {
  * the way Music → Playlists shows it. Before this, a link printed
  * as the bare label (the address lived only in the href, invisible
  * on paper) and a typed value — "See shared apple music playlist" —
- * printed nothing at all. An empty row keeps its bare "Label —".
+ * printed nothing at all.
+ *
+ * The sweep ruling later the same day supersedes that morning's
+ * empty-row clause: an empty row no longer keeps a bare "Label —" —
+ * it does not print at all, and when no preset is filled the whole
+ * Playlists block stays off the sheet.
  */
 describe('plan sheet playlists: the value prints beside the label', () => {
   const source = readFileSync(
@@ -79,8 +88,17 @@ describe('plan sheet playlists: the value prints beside the label', () => {
     assert.ok(playlist.includes('{value}'))
   })
 
-  it('keeps the empty row exactly as it was', () => {
-    assert.ok(playlist.includes('if (!value) return <span>{label} —</span>'))
+  it('skips an empty row instead of printing its name beside a dash', () => {
+    assert.ok(!playlist.includes('if (!value) return'))
+    assert.ok(!source.includes('{label} —</span>'))
+    assert.ok(
+      source.includes('playlistGroups.presets[field].trim()'),
+      'the caller filters the presets on a stored value',
+    )
+    assert.ok(
+      source.includes('filledPresets.length > 0'),
+      'the Playlists block renders only when a preset is filled',
+    )
   })
 
   it('no longer swaps the value for a platform name', () => {

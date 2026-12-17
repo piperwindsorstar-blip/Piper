@@ -75,7 +75,7 @@ export const MOMENTS: ReadonlyArray<{
   {
     key: 'mother-son',
     section: 'Reception',
-    activity: 'Parent dance',
+    activity: 'First parent dance',
     sortable: true,
   },
   {
@@ -1318,6 +1318,10 @@ const LEGACY_MOMENT: Record<string, string> = {
   "couple's processional": 'bride-processional',
   'parent dance': 'mother-son',
   'second parent dance': 'father-daughter',
+  // The First/Second names (Dec 2026): the slots dropped their fixed
+  // mother/son and father/daughter framing — the who's-dancing field
+  // on the moment says who the dance is with.
+  'first parent dance': 'mother-son',
 }
 
 function momentContent(row: Record<string, unknown>): boolean {

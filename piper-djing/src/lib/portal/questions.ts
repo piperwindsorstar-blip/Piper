@@ -607,6 +607,9 @@ export function questionById(id: string): Question | undefined {
 
 export function songTitle(activity: string): string {
   const lower = activity.toLowerCase()
+  // A parent dance keeps its own name: "First parent dance" contains
+  // "first dance" but is not the couple's first dance.
+  if (lower.includes('parent dance')) return activity
   if (lower.includes('first dance')) return 'Your first dance song'
   if (lower.includes('cocktail')) return 'Cocktail hour'
   return activity
