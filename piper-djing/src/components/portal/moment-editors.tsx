@@ -142,17 +142,19 @@ function PeopleNotes({
   patch,
   disabled,
   notesPlaceholder = 'Notes: start at, fade out, special edit...',
+  peopleLabel = 'People',
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
   notesPlaceholder?: string
+  peopleLabel?: string
 }) {
   return (
     <div className="mt-4 grid gap-3 min-[1024px]:grid-cols-2">
       <Field
-        label="People"
-        placeholder="People"
+        label={peopleLabel}
+        placeholder={peopleLabel}
         value={row.people}
         disabled={disabled}
         onChange={(people) => patch({ people })}
@@ -981,6 +983,11 @@ function SingleSong({
   const { page } = usePortal()
   const pick = (hit: SongHit) =>
     patch({ song: hit.title, artist: hit.artist, link: hit.link })
+  // On the parent dances the People field asks the question Martin
+  // announces from — "Who's dancing?" — and the answer prints with
+  // the song on the plan sheet (Martin's ruling, Dec 17, 2026).
+  const parentDance =
+    row.presetKey === 'mother-son' || row.presetKey === 'father-daughter'
   return (
     <div>
       <SongBox
@@ -1012,7 +1019,12 @@ function SingleSong({
           />
         </div>
       )}
-      <PeopleNotes row={row} patch={patch} disabled={disabled} />
+      <PeopleNotes
+        row={row}
+        patch={patch}
+        disabled={disabled}
+        peopleLabel={parentDance ? "Who's dancing?" : undefined}
+      />
     </div>
   )
 }

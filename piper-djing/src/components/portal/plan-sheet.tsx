@@ -359,11 +359,13 @@ function MomentLines({ row }: { row: TimelineRow }) {
 }
 
 /**
- * The who's-dancing answer on a parent dance, printed under the
- * moment's name: the two slots are just First and Second now, so
- * who each dance is with is what tells them apart on the sheet
- * (Martin's ruling, Dec 17, 2026). The People field on every other
- * moment stays editor-only, as it has always been.
+ * The who's-dancing answer on a parent dance, printed WITH the
+ * song: Martin announces the dancers' names when he announces the
+ * dance, so the names ride on the song lines, not in a corner of
+ * the sheet (Martin's ruling, Dec 17, 2026). The two slots are just
+ * First and Second now — who each dance is with is also what tells
+ * them apart. The People field on every other moment stays
+ * editor-only, as it has always been.
  */
 function parentDancePeople(row: TimelineRow): string {
   if (row.presetKey !== 'mother-son' && row.presetKey !== 'father-daughter')
@@ -379,11 +381,11 @@ function MomentRow({ row }: { row: TimelineRow }) {
       <td className="py-2">
         {row.label.trim() || row.activity}
         {row.presetKey === '' ? <Added /> : null}
+      </td>
+      <td className="py-2">
         {people ? (
           <span className="block text-[#3a3a40]">{people}</span>
         ) : null}
-      </td>
-      <td className="py-2">
         <MomentLines row={row} />
       </td>
       <td className="py-2">{shown(row.notes)}</td>
@@ -401,7 +403,7 @@ function MomentCard({ row }: { row: TimelineRow }) {
         {` ${row.label.trim() || row.activity}`}
         {row.presetKey === '' ? <Added /> : null}
       </p>
-      {people ? <p className="mt-0.5 text-[#3a3a40]">{people}</p> : null}
+      {people ? <p className="mt-1 text-[#3a3a40]">{people}</p> : null}
       {lines.length > 0 ? (
         <p className="mt-1">
           <MomentLines row={row} />

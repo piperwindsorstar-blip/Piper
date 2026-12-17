@@ -124,10 +124,35 @@ describe('polish batch: the parent dances are First and Second', () => {
     assert.equal(songTitle('First dance'), 'Your first dance song')
   })
 
-  it("the sheet prints who's dancing under a parent dance's name", () => {
+  it("the sheet prints who's dancing with the parent dance's song", () => {
     assert.ok(sheet.includes('function parentDancePeople'))
     assert.ok(sheet.includes("row.presetKey !== 'mother-son'"))
     assert.ok(sheet.includes("row.presetKey !== 'father-daughter'"))
     assert.ok(sheet.includes('return row.people.trim()'))
+    // The names ride in the song cell, ahead of the song lines —
+    // Martin announces the dancers, then the song (Dec 17, 2026).
+    const row = sheet.slice(
+      sheet.indexOf('function MomentRow'),
+      sheet.indexOf('function MomentCard'),
+    )
+    const peopleAt = row.indexOf('{people ? (')
+    const linesAt = row.indexOf('<MomentLines row={row} />')
+    assert.ok(peopleAt > 0 && linesAt > peopleAt)
+  })
+
+  it("the editor asks a parent dance \"Who's dancing?\"", () => {
+    const editors = readFileSync(
+      new URL('./moment-editors.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.ok(editors.includes('peopleLabel = \'People\''))
+    assert.ok(
+      editors.includes('peopleLabel={parentDance ? "Who\'s dancing?" : undefined}'),
+    )
+    assert.ok(
+      editors.includes(
+        "row.presetKey === 'mother-son' || row.presetKey === 'father-daughter'",
+      ),
+    )
   })
 })
