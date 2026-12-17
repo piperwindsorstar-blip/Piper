@@ -1898,7 +1898,9 @@ export function momentFilled(row: TimelineRow): boolean {
     return row.entries.some((entry) => entry.name.trim() !== '')
   if (kind === 'party' || kind === 'entrance-party')
     return row.entries.some(entryHasSong)
-  return entryHasSong(row)
+  // A song moment is filled by its main song or by any extra song the
+  // couple added under it (a second processional song, say).
+  return entryHasSong(row) || row.entries.some(entryHasSong)
 }
 
 export function applyLiveInquiry(

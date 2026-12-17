@@ -798,6 +798,67 @@ function EntrySong({
   )
 }
 
+/**
+ * More songs under the same moment — a second processional song, a
+ * medley, an extra the couple wants played in the same spot. They
+ * ride the row's entries, the same list the party moments use, print
+ * after the main song on the sheet and follow it in the song export.
+ * Adding one never touches the main song, and removing one leaves
+ * the rest exactly where they were.
+ */
+function ExtraSongs({
+  row,
+  patch,
+  disabled,
+}: {
+  row: TimelineRow
+  patch: Patch
+  disabled: boolean
+}) {
+  const entries = row.entries
+  return (
+    <div className="mt-4">
+      {entries.length > 0 ? (
+        <ul className="grid gap-4">
+          {entries.map((entry, index) => (
+            <li
+              key={entry.id}
+              className="rounded-[18px] border border-[var(--border-strong)] p-4"
+            >
+              <p className="font-bold">{`Song ${index + 2}`}</p>
+              <EntrySong
+                entry={entry}
+                disabled={disabled}
+                onChange={(change) =>
+                  patch({ entries: patchEntry(entries, entry.id, change) })
+                }
+              />
+              <button
+                type="button"
+                className="mt-2 min-h-11 text-sm text-[var(--text-muted)] underline"
+                disabled={disabled}
+                onClick={() =>
+                  patch({ entries: removeEntry(entries, entry.id) })
+                }
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <button
+        type="button"
+        className="mt-3 min-h-11 text-left text-sm text-[var(--pink-soft)]"
+        disabled={disabled}
+        onClick={() => patch({ entries: addCustomEntry(entries) })}
+      >
+        + Add another song
+      </button>
+    </div>
+  )
+}
+
 function SingleSong({
   row,
   patch,
@@ -830,6 +891,7 @@ function SingleSong({
         disabled={disabled}
         onPick={pick}
       />
+      <ExtraSongs row={row} patch={patch} disabled={disabled} />
       {hideTime ? null : (
         <div className="mt-4">
           <Field

@@ -79,8 +79,14 @@ function momentTracks(row: TimelineRow): string[] {
     })
     return lines
   }
-  if (!entryHasSong(row)) return []
-  const lines = [momentComment(row), ...trackLines(row)]
+  // The main song, then every extra song added under the moment —
+  // the same order the sheet prints (momentLines), so the file and
+  // the sheet can never disagree about a multi-song moment.
+  const extras = row.entries.filter(entryHasSong)
+  if (!entryHasSong(row) && extras.length === 0) return []
+  const lines = [momentComment(row)]
+  if (entryHasSong(row)) lines.push(...trackLines(row))
+  for (const entry of extras) lines.push(...trackLines(entry))
   if (kind === 'entrance-couple' && row.direct) {
     lines.push('# Straight into the first dance')
   }

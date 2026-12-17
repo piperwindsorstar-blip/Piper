@@ -1,6 +1,7 @@
 import {
   DAY_CHAPTERS,
   dayChapters,
+  entryHasSong,
   entryName,
   momentFilled,
   momentKind,
@@ -184,13 +185,28 @@ export function momentLines(row: TimelineRow): SheetLine[] {
       }
     })
   }
-  const song = songText(row.song, row.artist, row.link)
-  const href = safeHref(row.link) || undefined
-  if (kind === 'entrance-couple' && row.direct) {
-    return [
-      { ...song, href },
-      { text: 'Straight into the first dance', choice: false },
-    ]
+  // A song moment's songs, in the order they play: the main song,
+  // then every extra song the couple added under it (a second
+  // processional song, a medley part). An added-but-unfilled extra is
+  // a slot, not a pick, so it prints nothing; and when extras carry
+  // the moment on their own, no "DJ's choice" line stands in for a
+  // main song nobody picked.
+  const filled = row.entries.filter(entryHasSong)
+  const lines: SheetLine[] = []
+  if (entryHasSong(row) || filled.length === 0) {
+    lines.push({
+      ...songText(row.song, row.artist, row.link),
+      href: safeHref(row.link) || undefined,
+    })
   }
-  return [{ ...song, href }]
+  for (const entry of filled) {
+    lines.push({
+      ...songText(entry.song, entry.artist, entry.link),
+      href: safeHref(entry.link) || undefined,
+    })
+  }
+  if (kind === 'entrance-couple' && row.direct) {
+    lines.push({ text: 'Straight into the first dance', choice: false })
+  }
+  return lines
 }

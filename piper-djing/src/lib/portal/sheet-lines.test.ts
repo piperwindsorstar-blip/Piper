@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { withAnchors } from '../crm/planning.ts'
-import type { TimelineRow } from '../crm/planning.ts'
+import { removeEntry, withAnchors } from '../crm/planning.ts'
+import type { MomentEntry, TimelineRow } from '../crm/planning.ts'
 import { momentLines, playlistLines, sheetChapters } from './sheet-lines.ts'
 
 function row(partial: Partial<TimelineRow>): TimelineRow {
@@ -163,6 +163,129 @@ describe('plan sheet playlist lines', () => {
       'https://open.spotify.com/playlist/x',
     ])
   })
+
+describe('plan sheet song lines for multi-song moments', () => {
+  const entry = (partial: Partial<MomentEntry>): MomentEntry => ({
+    id: 'custom-x',
+    name: '',
+    time: '',
+    song: '',
+    artist: '',
+    link: '',
+    ...partial,
+  })
+
+  it('prints the main song, then every extra song, in order', () => {
+    const lines = momentLines(
+      row({
+        presetKey: 'bride-processional',
+        song: "Can't Help Falling in Love",
+        artist: 'Elvis Presley',
+        entries: [
+          entry({ id: 'custom-1', song: 'Iris', artist: 'Goo Goo Dolls' }),
+          entry({
+            id: 'custom-2',
+            song: 'A Thousand Years',
+            artist: 'Christina Perri',
+          }),
+        ],
+      }),
+    )
+    assert.deepEqual(
+      lines.map((line) => line.text),
+      [
+        "Can't Help Falling in Love — Elvis Presley",
+        'Iris — Goo Goo Dolls',
+        'A Thousand Years — Christina Perri',
+      ],
+    )
+  })
+
+  it('removing one extra song leaves the main song and the other extra', () => {
+    const entries = [
+      entry({ id: 'custom-1', song: 'Iris', artist: 'Goo Goo Dolls' }),
+      entry({
+        id: 'custom-2',
+        song: 'A Thousand Years',
+        artist: 'Christina Perri',
+      }),
+    ]
+    const lines = momentLines(
+      row({
+        presetKey: 'bride-processional',
+        song: "Can't Help Falling in Love",
+        artist: 'Elvis Presley',
+        entries: removeEntry(entries, 'custom-1'),
+      }),
+    )
+    assert.deepEqual(
+      lines.map((line) => line.text),
+      [
+        "Can't Help Falling in Love — Elvis Presley",
+        'A Thousand Years — Christina Perri',
+      ],
+    )
+  })
+
+  it('an added-but-unfilled extra prints nothing', () => {
+    const lines = momentLines(
+      row({
+        presetKey: 'first-dance',
+        song: 'At Last',
+        artist: 'Etta James',
+        entries: [entry({ id: 'custom-1' })],
+      }),
+    )
+    assert.deepEqual(
+      lines.map((line) => line.text),
+      ['At Last — Etta James'],
+    )
+  })
+
+  it('extras carrying the moment print without a "DJ\'s choice" stand-in', () => {
+    const lines = momentLines(
+      row({
+        presetKey: 'bride-processional',
+        entries: [entry({ id: 'custom-1', song: 'Iris', artist: 'Goo Goo Dolls' })],
+      }),
+    )
+    assert.deepEqual(
+      lines.map((line) => line.text),
+      ['Iris — Goo Goo Dolls'],
+    )
+  })
+
+  it('keeps the direct-to-first-dance line after every song', () => {
+    const lines = momentLines(
+      row({
+        presetKey: 'entrance-couple',
+        song: 'Signed, Sealed, Delivered',
+        artist: 'Stevie Wonder',
+        direct: true,
+        entries: [
+          entry({ id: 'custom-1', song: 'Crazy in Love', artist: 'Beyoncé' }),
+        ],
+      }),
+    )
+    assert.deepEqual(
+      lines.map((line) => line.text),
+      [
+        'Signed, Sealed, Delivered — Stevie Wonder',
+        'Crazy in Love — Beyoncé',
+        'Straight into the first dance',
+      ],
+    )
+  })
+
+  it('a single-song moment with no extras renders exactly as before', () => {
+    const lines = momentLines(
+      row({ presetKey: 'first-dance', song: 'At Last', artist: 'Etta James' }),
+    )
+    assert.deepEqual(lines, [
+      { text: 'At Last — Etta James', choice: false, href: undefined },
+    ])
+  })
+})
 
   it('returns no lines for an empty box', () => {
     assert.deepEqual(playlistLines(''), [])

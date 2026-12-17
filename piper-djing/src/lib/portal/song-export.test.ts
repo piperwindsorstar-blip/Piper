@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { blankPlanning } from '../crm/planning.ts'
-import type { Planning, TimelineRow } from '../crm/planning.ts'
+import type {
+  MomentEntry,
+  Planning,
+  TimelineRow,
+} from '../crm/planning.ts'
 import { songListFilename, songListM3u8 } from './song-export.ts'
 
 function row(partial: Partial<TimelineRow>): TimelineRow {
@@ -298,6 +302,86 @@ describe('song list export — playlists and empty plans', () => {
     assert.ok(text.includes('# Songs for CJ & Laura — 12 March 2027'))
     assert.ok(text.includes('# No songs in the plan yet.'))
     assert.deepEqual(extinf(text), [])
+  })
+})
+
+describe('song list export — multi-song moments', () => {
+  const entry = (partial: Partial<MomentEntry>): MomentEntry => ({
+    id: 'custom-x',
+    name: '',
+    time: '',
+    song: '',
+    artist: '',
+    link: '',
+    ...partial,
+  })
+
+  it('emits the main song and every extra song, in order', () => {
+    const text = songListM3u8(
+      plan({
+        timeline: [
+          row({
+            id: 'proc',
+            presetKey: 'bride-processional',
+            activity: "Couple's processional",
+            song: "Can't Help Falling in Love",
+            artist: 'Elvis Presley',
+            entries: [
+              entry({ id: 'custom-1', song: 'Iris', artist: 'Goo Goo Dolls' }),
+              entry({
+                id: 'custom-2',
+                song: 'A Thousand Years',
+                artist: 'Christina Perri',
+              }),
+            ],
+          }),
+        ],
+      }),
+      HEAD,
+    )
+    assert.deepEqual(extinf(text), [
+      "#EXTINF:-1,Elvis Presley - Can't Help Falling in Love",
+      '#EXTINF:-1,Goo Goo Dolls - Iris',
+      '#EXTINF:-1,Christina Perri - A Thousand Years',
+    ])
+  })
+
+  it('emits extras even when the main song is still unpicked', () => {
+    const text = songListM3u8(
+      plan({
+        timeline: [
+          row({
+            id: 'proc',
+            presetKey: 'bride-processional',
+            activity: "Couple's processional",
+            entries: [
+              entry({ id: 'custom-1', song: 'Iris', artist: 'Goo Goo Dolls' }),
+            ],
+          }),
+        ],
+      }),
+      HEAD,
+    )
+    assert.deepEqual(extinf(text), ['#EXTINF:-1,Goo Goo Dolls - Iris'])
+  })
+
+  it('skips an added-but-unfilled extra', () => {
+    const text = songListM3u8(
+      plan({
+        timeline: [
+          row({
+            id: 'first',
+            presetKey: 'first-dance',
+            activity: 'First dance',
+            song: 'Perfect',
+            artist: 'Ed Sheeran',
+            entries: [entry({ id: 'custom-1' })],
+          }),
+        ],
+      }),
+      HEAD,
+    )
+    assert.deepEqual(extinf(text), ['#EXTINF:-1,Ed Sheeran - Perfect'])
   })
 })
 

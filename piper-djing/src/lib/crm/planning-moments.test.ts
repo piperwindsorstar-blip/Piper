@@ -249,6 +249,59 @@ describe('ordered moments', () => {
     )
   })
 
+  it('keeps extra songs on a song moment through a save round-trip', () => {
+    const base = blankPlanning(seed)
+    const extras = [
+      {
+        id: 'custom-1',
+        name: '',
+        time: '',
+        song: 'Iris',
+        artist: 'Goo Goo Dolls',
+        link: '',
+      },
+      {
+        id: 'custom-2',
+        name: '',
+        time: '',
+        song: 'A Thousand Years',
+        artist: 'Christina Perri',
+        link: '',
+      },
+    ]
+    const planning = planningFromUnknown(
+      {
+        timeline: base.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? {
+                ...row,
+                song: "Can't Help Falling in Love",
+                artist: 'Elvis Presley',
+                entries: extras,
+              }
+            : row,
+        ),
+      },
+      seed,
+    )
+    const proc = planning.timeline.find(
+      (item) => item.presetKey === 'bride-processional',
+    ) as TimelineRow
+    assert.equal(proc.song, "Can't Help Falling in Love")
+    assert.deepEqual(
+      proc.entries.map((item) => item.song),
+      ['Iris', 'A Thousand Years'],
+    )
+    assert.equal(momentFilled(proc), true)
+    // An extra song alone fills the moment too.
+    assert.equal(
+      momentFilled({ ...proc, song: '', artist: '', link: '' }),
+      true,
+    )
+    // And with neither, the moment is unfilled again.
+    assert.equal(momentFilled({ ...proc, song: '', artist: '', entries: [] }), false)
+  })
+
   it('splits the wedding party entrance three ways and keeps custom entries', () => {
     let entries = setEntranceMode([], 'pairs', 3)
     assert.deepEqual(
