@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  CUSTOM_MOMENT_MAX,
   MOMENTS,
   addCustomMomentAfter,
   blankPlanning,
@@ -318,12 +319,12 @@ describe('adding a moment after a picked one', () => {
     assert.equal(next.length, base.timeline.length + 1)
   })
 
-  it('refuses a blank name, a missing anchor, and a thirteenth custom', () => {
+  it('refuses a blank name, a missing anchor, and one past the custom cap', () => {
     const base = blankPlanning(seed)
     assert.equal(addCustomMomentAfter(base.timeline, 'registry', '  '), base.timeline)
     assert.equal(addCustomMomentAfter(base.timeline, 'nope', 'X'), base.timeline)
     let timeline = base.timeline
-    for (let n = 0; n < 12; n += 1) {
+    for (let n = 0; n < CUSTOM_MOMENT_MAX; n += 1) {
       timeline = addCustomMomentAfter(timeline, 'bouquet', `Moment ${n}`)
     }
     assert.equal(

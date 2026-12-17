@@ -9,6 +9,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  CUSTOM_MOMENT_MAX,
   DAY_CHAPTERS,
   dayChapters,
   isCeremonyPackage,
@@ -455,7 +456,20 @@ function DayAdd({ items }: { items: Item[] }) {
   const [name, setName] = useState('')
   const [afterId, setAfterId] = useState('')
   const customs = planning.timeline.filter((row) => row.presetKey === '').length
-  if (locked || customs >= 12) return null
+  if (locked) return null
+  if (customs >= CUSTOM_MOMENT_MAX)
+    return (
+      <div className="relative mt-2 flex gap-[10px]">
+        <div className="w-[62px] shrink-0" />
+        <div className="w-[14px] shrink-0" />
+        <p
+          className="min-w-0 flex-1 pt-3 text-sm text-[var(--text-muted)]"
+          role="status"
+        >
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+        </p>
+      </div>
+    )
   const options = items.filter((item) => !item.row.hidden)
   const fallback =
     options.find((item) => item.row.presetKey === 'bouquet') ??

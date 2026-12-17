@@ -14,7 +14,11 @@ import {
 } from '../../lib/rsvp/model.ts'
 import type { PillKind } from '../../lib/rsvp/model.ts'
 import type { RsvpEvent, RsvpParty } from '../../lib/rsvp/model.ts'
-import { partyLabel, splitPartyPaste } from '../../lib/rsvp/guest-list.ts'
+import {
+  GUEST_PASTE_MAX,
+  partyLabel,
+  splitPartyPasteDetailed,
+} from '../../lib/rsvp/guest-list.ts'
 import {
   emailRsvpInvitations,
   markRsvpReply,
@@ -141,7 +145,7 @@ export function GuestPaste({
   }
 
   function addParties(raw: string) {
-    const lines = splitPartyPaste(raw)
+    const { parties: lines, truncated } = splitPartyPasteDetailed(raw)
     if (lines.length === 0) {
       setNotice(
         'Type one party per line. Put commas between people who share an RSVP.',
@@ -155,6 +159,9 @@ export function GuestPaste({
     const newKeys: string[] = []
     let skipped = 0
     let partiesAdded = 0
+    // The paste or the list itself ran into the size limit: the
+    // notice below says so, so nobody thinks every name landed.
+    let capped = truncated
     for (const names of lines) {
       const partyKey = nextKey('group')
       let inParty = 0
@@ -164,7 +171,10 @@ export function GuestPaste({
           skipped += 1
           continue
         }
-        if (rows.length + added.length >= 500) break
+        if (rows.length + added.length >= GUEST_PASTE_MAX) {
+          capped = true
+          break
+        }
         seen.add(key)
         added.push({
           key: nextKey('new'),
@@ -191,6 +201,9 @@ export function GuestPaste({
           ? `${partiesAdded} ${partiesAdded === 1 ? 'party' : 'parties'} added (${added.length} ${added.length === 1 ? 'guest' : 'guests'}). Save to keep them.`
           : 'Those names are already on the list.',
         skipped ? `${skipped} already listed, left out.` : '',
+        capped
+          ? `That's ${GUEST_PASTE_MAX} names — the most the list holds at once. The rest weren't added; save these, then paste the rest.`
+          : '',
       ]
         .filter(Boolean)
         .join(' '),

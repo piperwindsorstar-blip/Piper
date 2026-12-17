@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { SONG_LIST_MAX } from '../../lib/crm/planning.ts'
 import type { SongItem } from '../../lib/crm/planning.ts'
 import { isYesNo, textValue, yesNoAnswer } from '../../lib/portal/questions.ts'
 import type { Question } from '../../lib/portal/questions.ts'
@@ -310,6 +311,9 @@ function SongList({
     id === 'mustPlay'
       ? songsOrLegacy(planning.mustPlayItems, planning.mustPlay)
       : songsOrLegacy(planning.doNotPlayItems, planning.doNotPlay)
+  // At the cap the add controls stop, with the reason showing — a
+  // song must never look saved and then vanish on the server's slice.
+  const full = items.length >= SONG_LIST_MAX
   function update(next: SongItem[]) {
     editSongs(id, next)
   }
@@ -450,7 +454,7 @@ function SongList({
         )
       })}
       <SongSearch
-        disabled={disabled}
+        disabled={disabled || full}
         label={
           id === 'mustPlay' ? 'Add a must-play song' : 'Add a song not to play'
         }
@@ -478,7 +482,7 @@ function SongList({
       />
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || full}
         className="min-h-11 text-left text-sm text-[var(--text-muted)] underline"
         onClick={() => {
           linkRow.current = null
@@ -488,6 +492,11 @@ function SongList({
       >
         Type one in instead
       </button>
+      {full ? (
+        <p className="text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${SONG_LIST_MAX} songs — that's the most this list holds. Take one off to add another.`}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -45,6 +45,14 @@ export type BotGuestRecord = {
   plusOneOf: string | null
 }
 
+/**
+ * The guest list's size limit, shared by the paste parsers and the
+ * save path. A paste that runs into it says so (see
+ * splitPartyPasteDetailed) and a save that runs into it refuses —
+ * names are never dropped without a word.
+ */
+export const GUEST_PASTE_MAX = 500
+
 /** One guest per line. Commas also split. Blanks and duplicate names drop. */
 export function splitGuestPaste(raw: string): string[] {
   return tidyGuestNames(raw.split(/[\r\n,]+/))
@@ -55,13 +63,36 @@ export function splitGuestPaste(raw: string): string[] {
  * Blank lines drop, and a name is only kept once within its own line.
  */
 export function splitPartyPaste(raw: string): string[][] {
+  return splitPartyPasteDetailed(raw).parties
+}
+
+/**
+ * splitPartyPaste, plus whether the paste ran into GUEST_PASTE_MAX
+ * and left parties (or names, on one very long line) behind — so the
+ * paste's result can say so instead of quietly keeping the first 500.
+ */
+export function splitPartyPasteDetailed(raw: string): {
+  parties: string[][]
+  truncated: boolean
+} {
   const parties: string[][] = []
+  let truncated = false
   for (const line of raw.split(/\r?\n/)) {
-    const names = tidyGuestNames(line.split(','))
-    if (names.length > 0) parties.push(names)
-    if (parties.length >= 500) break
+    const parts = line.split(',')
+    const names = tidyGuestNames(parts)
+    if (names.length === 0) continue
+    if (
+      names.length >= GUEST_PASTE_MAX &&
+      parts.filter((part) => part.trim() !== '').length > GUEST_PASTE_MAX
+    )
+      truncated = true
+    if (parties.length >= GUEST_PASTE_MAX) {
+      truncated = true
+      break
+    }
+    parties.push(names)
   }
-  return parties
+  return { parties, truncated }
 }
 
 /** Keeps each saved row as one guest. Still drops blanks and duplicates. */
@@ -75,7 +106,7 @@ export function tidyGuestNames(names: string[]): string[] {
     if (!key || seen.has(key)) continue
     seen.add(key)
     next.push(name)
-    if (next.length >= 500) break
+    if (next.length >= GUEST_PASTE_MAX) break
   }
   return next
 }
@@ -296,6 +327,14 @@ export function confirmGuestList(
     if (!name) continue
     const key = foldName(name)
     if (!key || seen.has(key)) continue
+    if (cleaned.length >= GUEST_PASTE_MAX) {
+      // A real guest past the limit: refuse the save with the reason
+      // rather than keep the first 500 and drop the rest silently.
+      return {
+        ok: false,
+        error: `That's more than ${GUEST_PASTE_MAX} guests — the list holds ${GUEST_PASTE_MAX} at a time. Take some names off and save again.`,
+      }
+    }
     seen.add(key)
     cleaned.push({
       id: row.id.trim(),
@@ -310,7 +349,6 @@ export function confirmGuestList(
             .slice(0, 6)
         : undefined,
     })
-    if (cleaned.length >= 500) break
   }
   const next = structuredClone(wedding)
   const existingGuests = new Map<string, RsvpGuest>()

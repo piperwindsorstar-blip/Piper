@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { SPECIAL_PLAYLISTS_MAX } from '../../lib/crm/planning.ts'
 import {
   applyPaste,
   defaultSeparator,
   expandRowLines,
+  serializePlaylistRows,
 } from '../../lib/portal/playlist-rows.ts'
 import type {
   PlaylistField,
@@ -52,7 +54,23 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
     setModel(playlistModel(planning, ceremonyOnly))
   }, [signature, planning, ceremonyOnly])
 
+  // Set when a change was refused because the Special rows are at
+  // the stored field's limit — the refusal shows its reason below.
+  const [specialFull, setSpecialFull] = useState(false)
+
   function commit(next: PlaylistModel) {
+    // The Special rows serialize into one stored field with a hard
+    // length. Growth past it is refused HERE, where the couple can
+    // see why, instead of landing in the plan and being clipped away
+    // on save. Shrinking or rearranging a full list still goes
+    // through, and the preset fields are never blocked by it.
+    const nextLength = serializePlaylistRows(next.special).length
+    const heldLength = serializePlaylistRows(model.special).length
+    if (nextLength > SPECIAL_PLAYLISTS_MAX && nextLength > heldLength) {
+      setSpecialFull(true)
+      return
+    }
+    setSpecialFull(false)
     setModel(next)
     const fields = playlistFields(next)
     written.current = JSON.stringify(fields)
@@ -231,6 +249,9 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
         <button
           type="button"
           className="min-h-11 text-left text-sm text-[var(--text-muted)] underline"
+          disabled={
+            serializePlaylistRows(model.special).length >= SPECIAL_PLAYLISTS_MAX
+          }
           onClick={() =>
             commitSpecial([
               ...model.special,
@@ -246,6 +267,12 @@ export function PlaylistsEditor({ disabled }: { disabled: boolean }) {
           Add a playlist
         </button>
       )}
+      {specialFull ? (
+        <p className="text-sm text-[var(--text-muted)]" role="status">
+          Your special playlists are full — that&apos;s the most this list
+          holds. Take one off to add another.
+        </p>
+      ) : null}
     </div>
   )
 }

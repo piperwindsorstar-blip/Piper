@@ -17,7 +17,11 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
-import { momentFilled, momentKind } from '../../lib/crm/planning.ts'
+import {
+  CUSTOM_MOMENT_MAX,
+  momentFilled,
+  momentKind,
+} from '../../lib/crm/planning.ts'
 import type { TimelineRow } from '../../lib/crm/planning.ts'
 import { momentSummary } from '../../lib/portal/progress.ts'
 import { useCloseSheet } from './portal-chrome.tsx'
@@ -106,7 +110,7 @@ export function OrderedMoments({
           <button
             type="submit"
             className="min-h-11 text-left text-sm text-[var(--pink-soft)]"
-            disabled={locked || name.trim() === '' || customs >= 12}
+            disabled={locked || name.trim() === '' || customs >= CUSTOM_MOMENT_MAX}
           >
             Add this moment
           </button>
@@ -115,12 +119,17 @@ export function OrderedMoments({
         <button
           type="button"
           className="mt-3 min-h-11 text-left text-sm text-[var(--text-muted)]"
-          disabled={locked || customs >= 12}
+          disabled={locked || customs >= CUSTOM_MOMENT_MAX}
           onClick={() => setAdding(true)}
         >
           + Add your own moment
         </button>
       )}
+      {customs >= CUSTOM_MOMENT_MAX ? (
+        <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+        </p>
+      ) : null}
     </>
   )
 

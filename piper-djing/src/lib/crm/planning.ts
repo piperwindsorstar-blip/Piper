@@ -189,8 +189,21 @@ export const PARTY_OPTIONS: ReadonlyArray<{ id: string; name: string }> = [
   { id: 'bridesmaids', name: 'Bridesmaids' },
 ]
 
-const ENTRY_MAX = 24
-const PAIR_MAX = 12
+/**
+ * The plan's list limits. Sized so no real couple hits them — the
+ * biggest real list on file ran 84 must-plays and 74 songs on one
+ * moment — and every one is enforced loudly in the editors (the add
+ * control stops, with wording) long before the parse layer's
+ * defensive slice at the same number could ever bite. Until Dec 17,
+ * 2026 the song-list slice was a bare 40 with no editor enforcement:
+ * a 41st song rendered, autosaved, and silently vanished.
+ */
+export const SONG_LIST_MAX = 200
+export const ENTRY_MAX = 100
+export const PAIR_MAX = 24
+export const CUSTOM_MOMENT_MAX = 24
+/** The Special playlist rows serialize into one stored text field. */
+export const SPECIAL_PLAYLISTS_MAX = 10_000
 
 export type SongItem = {
   song: string
@@ -690,7 +703,7 @@ export function planningFromUnknown(
     cocktail: clip(raw.cocktail, LONG),
     dinner: clip(raw.dinner, LONG),
     dance: clip(raw.dance, LONG),
-    specialPlaylists: clip(raw.specialPlaylists, LONG),
+    specialPlaylists: clip(raw.specialPlaylists, SPECIAL_PLAYLISTS_MAX),
     timeline: normalizeTimeline(timeline.map((row) => asRecord(row))),
     mcContact: clip(raw.mcContact, SHORT),
     mcToldFindDj: mcTold(raw.mcToldFindDj),
@@ -732,7 +745,7 @@ function stringList(value: unknown, max: number): string[] {
 
 function songList(value: unknown): SongItem[] {
   if (!Array.isArray(value)) return []
-  return value.slice(0, 40).map((row) => {
+  return value.slice(0, SONG_LIST_MAX).map((row) => {
     const item = asRecord(row)
     return {
       song: clip(item.song, SHORT),
@@ -1521,7 +1534,7 @@ function normalizeTimeline(rows: Record<string, unknown>[]): TimelineRow[] {
   const kept = new Set(
     result
       .filter((row) => row.presetKey === '')
-      .slice(0, 12)
+      .slice(0, CUSTOM_MOMENT_MAX)
       .map((row) => row.id),
   )
   return withAnchors([
@@ -1563,7 +1576,7 @@ export function addCustomMoment(
   const label = name.trim().slice(0, SHORT)
   if (!label) return timeline
   const customs = timeline.filter((row) => row.presetKey === '').length
-  if (customs >= 12) return timeline
+  if (customs >= CUSTOM_MOMENT_MAX) return timeline
   const moment: TimelineRow = {
     id: freshCustomId(),
     presetKey: '',
@@ -1611,7 +1624,7 @@ export function addCustomMomentAfter(
   const label = name.trim().slice(0, SHORT)
   if (!label) return timeline
   const customs = timeline.filter((row) => row.presetKey === '').length
-  if (customs >= 12) return timeline
+  if (customs >= CUSTOM_MOMENT_MAX) return timeline
   const at = timeline.findIndex((row) => row.id === afterId)
   if (at < 0) return timeline
   const anchor = timeline[at]
@@ -1653,7 +1666,7 @@ export function addCustomMomentFirst(
   const label = name.trim().slice(0, SHORT)
   if (!label) return timeline
   const customs = timeline.filter((row) => row.presetKey === '').length
-  if (customs >= 12) return timeline
+  if (customs >= CUSTOM_MOMENT_MAX) return timeline
   const moment: TimelineRow = {
     id: freshCustomId(),
     presetKey: '',

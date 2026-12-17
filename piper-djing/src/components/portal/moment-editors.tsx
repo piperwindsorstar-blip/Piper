@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  CUSTOM_MOMENT_MAX,
+  ENTRY_MAX,
+  PAIR_MAX,
   PARTY_OPTIONS,
   addCustomEntry,
   entryHasSong,
@@ -322,11 +325,18 @@ function Speakers({
       <button
         type="button"
         className="mt-3 min-h-11 text-left text-sm text-[var(--pink-soft)]"
-        disabled={disabled || entries.length === 0}
+        disabled={
+          disabled || entries.length === 0 || entries.length >= ENTRY_MAX
+        }
         onClick={() => patch({ entries: addCustomEntry(entries) })}
       >
         + Add another speech
       </button>
+      {entries.length >= ENTRY_MAX ? (
+        <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${ENTRY_MAX} speeches — that's the most this list holds. Take one off to add another.`}
+        </p>
+      ) : null}
       <PeopleNotes row={row} patch={patch} disabled={disabled} />
     </div>
   )
@@ -448,23 +458,30 @@ function WholePartyEntrance({
         ))}
       </div>
       {mode === 'pairs' ? (
-        <label className="mt-4 flex items-center gap-3">
-          <span className="text-sm">How many pairs?</span>
-          <input
-            className="portal-input w-24"
-            type="number"
-            min={1}
-            max={12}
-            inputMode="numeric"
-            value={pairs}
-            disabled={disabled}
-            onChange={(event) => {
-              const next = Number(event.target.value)
-              if (!Number.isFinite(next) || next < 1) return
-              patch({ entries: setPairCount(entries, next) })
-            }}
-          />
-        </label>
+        <div className="mt-4">
+          <label className="flex items-center gap-3">
+            <span className="text-sm">How many pairs?</span>
+            <input
+              className="portal-input w-24"
+              type="number"
+              min={1}
+              max={PAIR_MAX}
+              inputMode="numeric"
+              value={pairs}
+              disabled={disabled}
+              onChange={(event) => {
+                const next = Number(event.target.value)
+                if (!Number.isFinite(next) || next < 1) return
+                patch({ entries: setPairCount(entries, next) })
+              }}
+            />
+          </label>
+          {pairs >= PAIR_MAX ? (
+            <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
+              {`That's ${PAIR_MAX} pairs — that's the most the entrance holds.`}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {mode ? (
         <EntryList
@@ -658,11 +675,16 @@ function EntryList({
       <button
         type="button"
         className="mt-3 min-h-11 text-left text-sm text-[var(--pink-soft)]"
-        disabled={disabled}
+        disabled={disabled || entries.length >= ENTRY_MAX}
         onClick={() => onChange(addCustomEntry(entries))}
       >
         {addLabel}
       </button>
+      {entries.length >= ENTRY_MAX ? (
+        <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${ENTRY_MAX} people — that's the most this moment holds. Take one off to add another.`}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -850,11 +872,16 @@ function ExtraSongs({
       <button
         type="button"
         className="mt-3 min-h-11 text-left text-sm text-[var(--pink-soft)]"
-        disabled={disabled}
+        disabled={disabled || entries.length >= ENTRY_MAX}
         onClick={() => patch({ entries: addCustomEntry(entries) })}
       >
         + Add another song
       </button>
+      {entries.length >= ENTRY_MAX ? (
+        <p className="mt-1 text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${ENTRY_MAX} songs — that's the most one moment holds. Take one off to add another.`}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -1021,7 +1048,7 @@ function AddYourOwn({ disabled }: { disabled: boolean }) {
         <button
           type="button"
           className="min-h-11 rounded-full border-[1.5px] border-[var(--pink)] px-5 text-sm font-bold"
-          disabled={disabled || customs >= 12}
+          disabled={disabled || customs >= CUSTOM_MOMENT_MAX}
           onClick={() => {
             setAdded('')
             setOpen(true)
@@ -1030,6 +1057,11 @@ function AddYourOwn({ disabled }: { disabled: boolean }) {
           + Add your own moment
         </button>
       )}
+      {customs >= CUSTOM_MOMENT_MAX ? (
+        <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
+          {`That's ${CUSTOM_MOMENT_MAX} moments of your own — that's the most the day holds. Take one off to add another.`}
+        </p>
+      ) : null}
       {added ? (
         <p className="mt-2 text-sm text-[var(--pink-soft)]">{`Added "${added ?? ''}" after the bouquet toss. Find it in the list.`}</p>
       ) : null}

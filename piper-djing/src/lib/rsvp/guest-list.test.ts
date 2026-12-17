@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { sampleWedding } from './demo.ts'
 import {
+  GUEST_PASTE_MAX,
   cleanMealList,
   confirmGuestList,
   partyLabel,
   setMealOptions,
   splitGuestPaste,
   splitPartyPaste,
+  splitPartyPasteDetailed,
   tidyGuestNames,
   toBotGuests,
 } from './guest-list.ts'
@@ -226,5 +228,69 @@ describe('merged editor fields', () => {
       kept?.guests.find((guest) => guest.id === 'liz')?.altNames,
       ['Liz', 'Beth'],
     )
+  })
+})
+
+describe('guest list size limit (Dec 17, 2026)', () => {
+  it('a paste under the limit reports no truncation', () => {
+    const result = splitPartyPasteDetailed('Ann A\nBen B, Cara B')
+    assert.equal(result.truncated, false)
+    assert.equal(result.parties.length, 2)
+  })
+
+  it('a paste past the limit keeps the first 500 parties and says so', () => {
+    const raw = Array.from(
+      { length: GUEST_PASTE_MAX + 25 },
+      (_, index) => `Guest ${index + 1}`,
+    ).join('\n')
+    const result = splitPartyPasteDetailed(raw)
+    assert.equal(result.parties.length, GUEST_PASTE_MAX)
+    assert.equal(result.truncated, true)
+    // The plain wrapper still returns just the parties.
+    assert.equal(splitPartyPaste(raw).length, GUEST_PASTE_MAX)
+  })
+
+  it('a paste of exactly the limit is not truncation', () => {
+    const raw = Array.from(
+      { length: GUEST_PASTE_MAX },
+      (_, index) => `Guest ${index + 1}`,
+    ).join('\n')
+    const result = splitPartyPasteDetailed(raw)
+    assert.equal(result.parties.length, GUEST_PASTE_MAX)
+    assert.equal(result.truncated, false)
+  })
+
+  it('a save at the limit goes through; one guest over refuses, loudly', () => {
+    let n = 0
+    const fresh = () => {
+      n += 1
+      return `id-${n}`
+    }
+    const rows = Array.from({ length: GUEST_PASTE_MAX }, (_, index) => ({
+      id: '',
+      name: `Guest ${index + 1}`,
+      partyId: `party-${index + 1}`,
+      plusOneAllowed: false,
+      isChild: false,
+    }))
+    const saved = confirmGuestList(sampleWedding(), rows, null, fresh)
+    assert.equal(saved.ok, true)
+    const over = confirmGuestList(
+      sampleWedding(),
+      [
+        ...rows,
+        {
+          id: '',
+          name: 'One Too Many',
+          partyId: 'party-over',
+          plusOneAllowed: false,
+          isChild: false,
+        },
+      ],
+      null,
+      fresh,
+    )
+    assert.equal(over.ok, false)
+    if (!over.ok) assert.match(over.error, /500 guests/)
   })
 })
