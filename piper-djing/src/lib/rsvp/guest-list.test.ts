@@ -298,7 +298,7 @@ describe('guest list size limit (Dec 17, 2026)', () => {
       // "paste the rest" promise a later save would refuse.
       assert.equal(
         over.error,
-        "That's more than 500 guests, the most the guest list holds. Take some names off and save again.",
+        "That's more than 500 names, the most the guest list holds. Take some off and save again.",
       )
     }
   })

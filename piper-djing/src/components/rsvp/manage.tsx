@@ -938,7 +938,7 @@ export function More({ data }: { data: ReadyManage }) {
         : 'Open link'
   const accessBody =
     access === 'code'
-      ? `Guests enter the code ${data.wedding.inviteCode} on their card.`
+      ? `Guests enter the code ${data.wedding.inviteCode} on their digital invitation.`
       : access === 'checkin'
         ? 'Guests find their own name on your list to get in.'
         : 'Anyone with the link can open your page and reply.'

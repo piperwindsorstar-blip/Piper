@@ -181,6 +181,16 @@ export function SeatingChart({ data }: { data: SeatingData }) {
   const [openTableId, setOpenTableId] = useState('')
   /** The waiting party whose per-guest split list is open, if any. */
   const [splitPartyId, setSplitPartyId] = useState('')
+  /**
+   * The room view's "Seat whole party…" menu picked a table too small
+   * for the party: the won't-fit exits showing for that pick, if any.
+   * The tables view answers the same pick inline; the menu used to
+   * just disable the table and dead-end the couple (S1, Dec 17, 2026).
+   */
+  const [fitPrompt, setFitPrompt] = useState<{
+    partyId: string
+    tableId: string
+  } | null>(null)
   const [removeImageArmed, setRemoveImageArmed] = useState(false)
   const [arranged, setArranged] = useState(false)
   const [enlarge, setEnlarge] = useState(0)
@@ -1387,14 +1397,33 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                           value=""
                           onChange={(event) => {
                             const tableId = event.target.value
-                            if (!tableId) return
-                            change(
-                              seatParty(
-                                planRef.current,
-                                party.guests.map((guest) => guest.id),
-                                tableId,
-                              ),
+                            if (!tableId) {
+                              setFitPrompt(null)
+                              return
+                            }
+                            const table = planRef.current.tables.find(
+                              (item) => item.id === tableId,
                             )
+                            if (!table) return
+                            const free =
+                              table.seats -
+                              guestsAt(planRef.current, tableId).length
+                            if (party.guests.length <= free) {
+                              setFitPrompt(null)
+                              change(
+                                seatParty(
+                                  planRef.current,
+                                  party.guests.map((guest) => guest.id),
+                                  tableId,
+                                ),
+                              )
+                            } else {
+                              // Too small for the whole party: not a
+                              // dead end — the won't-fit exits below
+                              // answer the pick, same as the tables
+                              // view answers it for the open table.
+                              setFitPrompt({ partyId: party.id, tableId })
+                            }
                           }}
                         >
                           <option value="">Seat whole party…</option>
@@ -1403,11 +1432,7 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                               table.seats - guestsAt(plan, table.id).length
                             const room = free >= party.guests.length
                             return (
-                              <option
-                                key={table.id}
-                                value={table.id}
-                                disabled={!room}
-                              >
+                              <option key={table.id} value={table.id}>
                                 {tableLabel(table.name)}
                                 {free <= 0
                                   ? ' · full'
@@ -1420,6 +1445,94 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                         </select>
                       ) : null}
                     </div>
+                    {fitPrompt?.partyId === party.id
+                      ? (() => {
+                          const table = plan.tables.find(
+                            (item) => item.id === fitPrompt.tableId,
+                          )
+                          if (!table) return null
+                          const seated = guestsAt(plan, table.id).length
+                          const free = table.seats - seated
+                          // The pick fits after all (the plan moved
+                          // since): no panel, the menu seats it whole.
+                          if (party.guests.length <= free) return null
+                          // The same computation the tables view makes
+                          // for its open table: another table with
+                          // room is named instead of offering exits
+                          // here; otherwise growing this table or
+                          // seating some of the party are the ways out.
+                          const roomyTable = plan.tables.find(
+                            (other) =>
+                              other.id !== table.id &&
+                              other.seats -
+                                guestsAt(plan, other.id).length >=
+                                party.guests.length,
+                          )
+                          const needed = seated + party.guests.length
+                          const canGrow =
+                            !roomyTable && needed <= MAX_SEATS
+                          return (
+                            <div className="mt-2 rounded-xl border border-[var(--border)] p-2">
+                              <p className="text-sm text-[var(--text-muted)]">
+                                {roomyTable
+                                  ? `Won't fit here — only ${free} seat${free === 1 ? '' : 's'} free here. ${tableLabel(roomyTable.name)} has room.`
+                                  : `Won't fit here — only ${free} seat${free === 1 ? '' : 's'} free here.`}
+                              </p>
+                              {!roomyTable && !canGrow ? (
+                                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                                  {`Even at its biggest — ${MAX_SEATS} seats — this table can't hold them all.`}
+                                </p>
+                              ) : null}
+                              {!roomyTable ? (
+                                <span className="mt-2 flex flex-wrap items-center gap-2">
+                                  {canGrow ? (
+                                    <button
+                                      type="button"
+                                      className={`${rsvpButtonFit}`}
+                                      onClick={() => {
+                                        if (
+                                          change(
+                                            resizeTable(
+                                              planRef.current,
+                                              table.id,
+                                              needed,
+                                            ),
+                                          )
+                                        )
+                                          setFitPrompt(null)
+                                      }}
+                                    >
+                                      {`Make ${tableLabel(table.name)} hold ${needed}`}
+                                    </button>
+                                  ) : null}
+                                  {free > 0 ? (
+                                    <button
+                                      type="button"
+                                      className={`${rsvpGhostFit}`}
+                                      onClick={() => {
+                                        if (
+                                          change(
+                                            seatParty(
+                                              planRef.current,
+                                              party.guests
+                                                .slice(0, free)
+                                                .map((guest) => guest.id),
+                                              table.id,
+                                            ),
+                                          )
+                                        )
+                                          setFitPrompt(null)
+                                      }}
+                                    >
+                                      {'Seat some of them now'}
+                                    </button>
+                                  ) : null}
+                                </span>
+                              ) : null}
+                            </div>
+                          )
+                        })()
+                      : null}
                     <ul className="mt-2 grid gap-2">
                       {party.guests.map((guest) => (
                         <GuestRow

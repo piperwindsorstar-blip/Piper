@@ -344,7 +344,7 @@ export function confirmGuestList(
       // rather than keep the first 500 and drop the rest silently.
       return {
         ok: false,
-        error: `That's more than ${GUEST_LIST_MAX} guests, the most the guest list holds. Take some names off and save again.`,
+        error: `That's more than ${GUEST_LIST_MAX} names, the most the guest list holds. Take some off and save again.`,
       }
     }
     seen.add(key)

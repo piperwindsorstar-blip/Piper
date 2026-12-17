@@ -192,9 +192,7 @@ describe('the editors enforce the same caps, loudly', () => {
     for (const source of [controls, moments, ordered, dayline, playlists]) {
       assert.ok(!source.includes("that's the most"))
     }
-    assert.ok(
-      playlists.includes('Your special playlists are full, the most this list'),
-    )
+    assert.ok(playlists.includes('Your special playlists are full.'))
   })
 
   it('the Playlists editor refuses growth past SPECIAL_PLAYLISTS_MAX', () => {
