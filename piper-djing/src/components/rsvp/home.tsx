@@ -65,7 +65,14 @@ function nextRoundLabel(lastAt: string): string {
  * server call the Guests cards use, the same 24-hour refusal, in the
  * server's own words.
  */
-export function ReminderRoundButton({ data }: { data: ReadyManage }) {
+export function ReminderRoundButton({
+  data,
+  label = 'Send a reminder',
+}: {
+  data: ReadyManage
+  /** The button's words; the Replies step names the whole waiting list. */
+  label?: string
+}) {
   const remind = useServerFn(sendRsvpReminders)
   const router = useRouter()
   const surface = useRsvpTheme()
@@ -88,7 +95,7 @@ export function ReminderRoundButton({ data }: { data: ReadyManage }) {
         return { ok: result.ok, message: result.detail }
       }}
     >
-      Send a reminder
+      {label}
     </ActionButton>
   )
 }
@@ -207,9 +214,7 @@ function MarkPartyRow({ party }: { party: RsvpParty }) {
         partyId: party.id,
         guests: party.guests.map((guest) => ({
           id: guest.id,
-          replies: Object.fromEntries(
-            party.eventIds.map((id) => [id, status]),
-          ),
+          replies: Object.fromEntries(party.eventIds.map((id) => [id, status])),
           meal: guest.meal,
         })),
       },
@@ -316,16 +321,11 @@ function DownloadRow({
 }
 
 /** The final week (and the days after): counts and downloads only. */
-function FinalHome({
-  data,
-  after,
-}: {
-  data: ReadyManage
-  after: boolean
-}) {
+function FinalHome({ data, after }: { data: ReadyManage; after: boolean }) {
   const { stats } = data
   const badges = handoffBadges(data.wedding, stats, data.seating, data.today)
-  const allSeated = stats.attending > 0 && data.seating.seated >= stats.attending
+  const allSeated =
+    stats.attending > 0 && data.seating.seated >= stats.attending
   const waiting = data.wedding.parties.filter((party) => !party.lastRepliedAt)
   const shown = waiting.slice(0, 3)
   const headline = after
@@ -390,8 +390,8 @@ function FinalHome({
           ) : null}
           {allSeated ? (
             <p className="mt-2 text-sm text-[var(--text-muted)]">
-              Mark a party as coming and they join the count — with no seat
-              yet, so the downloads go back to Draft.
+              Mark a party as coming and they join the count — with no seat yet,
+              so the downloads go back to Draft.
             </p>
           ) : null}
         </section>
@@ -430,12 +430,29 @@ function FinalHome({
         className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
       >
         <div className="divide-y divide-[var(--border)]">
-          <DownloadRow data={data} kind="caterer" title="Caterer sheet" badge={badges.caterer} />
-          <DownloadRow data={data} kind="escort" title="Escort cards" badge={badges.escort} />
-          <DownloadRow data={data} kind="songs" title="Song list" badge={badges.songs} />
+          <DownloadRow
+            data={data}
+            kind="caterer"
+            title="Caterer sheet"
+            badge={badges.caterer}
+          />
+          <DownloadRow
+            data={data}
+            kind="escort"
+            title="Escort cards"
+            badge={badges.escort}
+          />
+          <DownloadRow
+            data={data}
+            kind="songs"
+            title="Song list"
+            badge={badges.songs}
+          />
         </div>
         {badges.caption ? (
-          <p className="mt-3 text-sm text-[var(--text-muted)]">{badges.caption}</p>
+          <p className="mt-3 text-sm text-[var(--text-muted)]">
+            {badges.caption}
+          </p>
         ) : null}
       </section>
     </div>

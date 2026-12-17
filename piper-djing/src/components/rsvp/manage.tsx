@@ -13,16 +13,9 @@ import type { ReactNode } from 'react'
 import {
   autoRemindToggle,
   countsAreFinal,
-  eventReplyCount,
   priceLabel,
   rsvpPhase,
 } from '../../lib/rsvp/model.ts'
-import {
-  CONFIRM_GUARD_MS,
-  confirmStart,
-  confirmStep,
-  type ConfirmState,
-} from '../action-confirm.ts'
 import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
   askRsvpQuestion,
@@ -77,10 +70,9 @@ export type ReadyManage = Extract<ManageData, { mode: 'ready' }>
 
 const LINKS = [
   { to: '/rsvp/manage', label: 'Home' },
-  { to: '/rsvp/manage/design', label: 'Invitations' },
+  { to: '/rsvp/manage/design', label: 'Your page' },
   { to: '/rsvp/manage/guests', label: 'Guests' },
   { to: '/rsvp/manage/replies', label: 'Replies' },
-  { to: '/rsvp/manage/events', label: 'Events & questions' },
   { to: '/rsvp/manage/seating', label: 'Seating' },
   { to: '/rsvp/manage/timeline', label: 'Timeline' },
   { to: '/rsvp/manage/songs', label: 'Song requests' },
@@ -218,7 +210,9 @@ export function ManageShell({
           <div className="flex min-w-0 items-center gap-1">
             <div className="min-w-0 text-right">
               <p className="truncate text-sm font-semibold">{couple}</p>
-              <p className="truncate text-xs text-[var(--text-muted)]">{when}</p>
+              <p className="truncate text-xs text-[var(--text-muted)]">
+                {when}
+              </p>
             </div>
             <Link
               to="/rsvp/manage/more"
@@ -417,26 +411,65 @@ function RepliesProgress({ data }: { data: ReadyManage }) {
   )
 }
 
-/** The one setup step the couple needs next, out of the four. */
-function CopyGuestLink({ data }: { data: ReadyManage }) {
+/**
+ * The guest link card (stage 2, from the approved mockup): the link
+ * itself, Copy link, and Open beside it — Open is the couple's own
+ * preview of their guest page, in a new tab. The link copied and
+ * opened is the same share link couples have always sent (carrying
+ * the invite code in code mode).
+ */
+function GuestLinkCard({ data }: { data: ReadyManage }) {
   const [copied, setCopied] = useState(false)
   const shareLink =
     data.wedding.accessMode === 'code'
       ? `${data.publicLink}?code=${data.wedding.inviteCode}`
       : data.publicLink
   return (
-    <button
-      type="button"
-      className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-sm"
-      onClick={() => {
-        void navigator.clipboard
-          .writeText(shareLink)
-          .then(() => setCopied(true))
-      }}
+    <section
+      aria-label="Your guest link"
+      className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
     >
-      {copied ? 'Copied' : 'Copy guest link'}
-    </button>
+      <h2 className="font-semibold">Your guest link</h2>
+      <p className="mt-1 text-sm break-all text-[var(--text-muted)]">
+        {shareLink.replace(/^https?:\/\//, '')}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+          onClick={() => {
+            void navigator.clipboard
+              .writeText(shareLink)
+              .then(() => setCopied(true))
+          }}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+        <a
+          href={shareLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold"
+        >
+          Open
+        </a>
+      </div>
+      <p className="mt-2 text-sm text-[var(--text-muted)]">
+        Open shows your page the way guests see it.
+      </p>
+    </section>
   )
+}
+
+/** "2026-07-20T…" → "Jul 20" for a waiting party's invited line. */
+function invitedLabel(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Toronto',
+    month: 'short',
+    day: 'numeric',
+  }).format(date)
 }
 
 /**
@@ -485,7 +518,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
         {after
           ? ' This portal is read-only now; the exports below still work.'
           : !final
-            ? ' Mark replies on the Guests page, move the deadline in Events & questions, or lock the count as it stands.'
+            ? ' Mark replies on the Guests page, move the deadline on Your page, or lock the count as it stands.'
             : ''}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -522,43 +555,37 @@ function FinalActions({ data }: { data: ReadyManage }) {
 }
 
 /**
- * The Replies step (Dec 16, 2026 reorganization, stage 1): the reply
- * content that used to share the Overview — counts, the guest link,
- * the reminder round, the latest replies — under its own tab. The
- * full merge with the chase list is a later stage; every control here
- * is the one couples already use, unchanged.
+ * The Replies step (Dec 16, 2026 reorganization, stages 1–2): the
+ * reply content that used to share the Overview — counts, the guest
+ * link, the chase list, the reminder round, the latest replies —
+ * under its own tab. Stage 2 completed the screen to the approved
+ * mockup: a three-number counts row, the guest link card with Open
+ * beside Copy link, and the not-replied list with the reminder round
+ * under it (chasing is a filter on this screen, not a destination).
+ * Every control is the one couples already use, unchanged.
  */
 export function Replies({ data }: { data: ReadyManage }) {
   const { stats } = data
   const replied = stats.attending + stats.declined
   const phase = rsvpPhase(data.wedding, data.today)
+  const waiting = data.wedding.parties.filter((party) => !party.lastRepliedAt)
+  const shownWaiting = waiting.slice(0, 3)
   return (
     <div>
       <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
         REPLIES
       </p>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="portal-display text-4xl">
-          {stats.guests === 0
-            ? 'No replies yet'
-            : `${replied} of ${stats.guests} in`}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyGuestLink data={data} />
-          <Link
-            to="/rsvp/$slug"
-            params={{ slug: data.wedding.slug }}
-            className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-4 text-sm"
-          >
-            View guest site →
-          </Link>
-        </div>
-      </div>
+      <h1 className="portal-display mt-2 text-4xl">
+        {stats.guests === 0
+          ? 'No replies yet'
+          : `${replied} of ${stats.guests} in`}
+      </h1>
       <RepliesProgress data={data} />
+      <GuestLinkCard data={data} />
       {stats.guests === 0 ? (
         <p className="mt-6 text-sm text-[var(--text-muted)]">
-          Replies land here the moment a guest answers. Add your parties
-          on the Guests tab, then share your link.
+          Replies land here the moment a guest answers. Add your parties on the
+          Guests tab, then share your link.
         </p>
       ) : (
         <>
@@ -566,49 +593,71 @@ export function Replies({ data }: { data: ReadyManage }) {
             aria-label="Reply counts"
             className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
           >
-            <p className="text-4xl font-semibold">
-              {replied}
-              <span className="text-xl font-normal text-[var(--text-muted)]">
-                {` of ${stats.guests} guests`}
-              </span>
-            </p>
-            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              <Legend
-                dot="bg-emerald-400"
-                text={`${stats.attending} attending`}
-              />
-              <Legend
-                dot="bg-rose-400"
-                text={`${stats.declined} can't make it`}
-              />
-              <Legend
-                dot="bg-amber-400"
-                text={`${stats.waitingGuests} waiting · ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'} still to reply`}
-              />
-            </ul>
-            {stats.waitingParties > 0 && phase === 'open' ? (
-              <Link
-                to="/rsvp/manage/guests"
-                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
-              >
-                See who is still waiting →
-              </Link>
-            ) : null}
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <p className="text-4xl font-semibold">{stats.attending}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">coming</p>
+              </div>
+              <div>
+                <p className="text-4xl font-semibold">{stats.declined}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                  can&apos;t make it
+                </p>
+              </div>
+              <div>
+                <p className="text-4xl font-semibold">{stats.waitingGuests}</p>
+                <p className="mt-1 text-sm text-[var(--text-muted)]">
+                  waiting
+                  <span className="block">
+                    {`in ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+                  </span>
+                </p>
+              </div>
+            </div>
           </section>
           {phase === 'open' && stats.waitingParties > 0 ? (
             <section
-              aria-label="Send a reminder"
+              aria-label="Not replied"
               className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
             >
               <h2 className="font-semibold">
-                {`Still waiting on ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+                {`Not replied — ${stats.waitingGuests} ${stats.waitingGuests === 1 ? 'guest' : 'guests'} in ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
               </h2>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">
-                One reminder round every 24 hours — it only ever goes to
-                parties still waiting.
+              <ul className="mt-2 divide-y divide-[var(--border)]">
+                {shownWaiting.map((party) => {
+                  const invited = data.invited[party.id]
+                  return (
+                    <li
+                      key={party.id}
+                      className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm"
+                    >
+                      <span>
+                        <span className="font-medium">{party.name}</span>
+                        {` · ${party.guests.length}`}
+                      </span>
+                      {invited ? (
+                        <span className="text-[var(--text-faint)]">
+                          {`invited ${invitedLabel(invited)}`}
+                        </span>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+              {waiting.length > shownWaiting.length ? (
+                <p className="mt-2 text-sm text-[var(--text-muted)]">
+                  {`+ ${waiting.length - shownWaiting.length} more ${waiting.length - shownWaiting.length === 1 ? 'party' : 'parties'}`}
+                </p>
+              ) : null}
+              <p className="mt-3 text-sm text-[var(--text-muted)]">
+                One round every 24 hours — it only ever goes to parties still
+                waiting.
               </p>
               <div className="mt-3">
-                <ReminderRoundButton data={data} />
+                <ReminderRoundButton
+                  data={data}
+                  label={`Send a reminder to all ${stats.waitingParties} ${stats.waitingParties === 1 ? 'party' : 'parties'}`}
+                />
               </div>
             </section>
           ) : null}
@@ -771,8 +820,7 @@ export function More({ data }: { data: ReadyManage }) {
         ? 'Guests find their own name on your list to get in.'
         : 'Anyone with the link can open your page and reply.'
   const doors = [
-    { to: '/rsvp/manage/design', label: 'Invitations' },
-    { to: '/rsvp/manage/events', label: 'Events & questions' },
+    { to: '/rsvp/manage/design', label: 'Your page' },
     { to: '/rsvp/manage/timeline', label: 'Timeline' },
     { to: '/rsvp/manage/songs', label: 'Song requests' },
     { to: '/rsvp/manage/settings', label: 'Site settings' },
@@ -844,22 +892,12 @@ export function More({ data }: { data: ReadyManage }) {
       <AskQuestion questions={data.questions} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
         <p className="text-sm text-[var(--text-muted)]">
-          Questions come straight to Martin, the DJ who runs this — not a
-          help desk.
+          Questions come straight to Martin, the DJ who runs this — not a help
+          desk.
         </p>
         <ThemeToggle theme={data.wedding.theme} />
       </div>
     </div>
-  )
-}
-
-
-function Legend({ dot, text }: { dot: string; text: string }) {
-  return (
-    <li className="flex items-center gap-2 text-[var(--text-muted)]">
-      <span className={`h-2.5 w-2.5 rounded-full ${dot}`} aria-hidden="true" />
-      {text}
-    </li>
   )
 }
 
@@ -1276,402 +1314,6 @@ const TEST_EMAILS = [
   ['sign-in', 'Sign-in link'],
 ] as const
 
-export function Events({ data }: { data: ReadyManage }) {
-  const save = useServerFn(saveRsvpSetup)
-  const router = useRouter()
-  const [events, setEvents] = useState(data.wedding.events)
-  const [deadline, setDeadline] = useState(data.wedding.deadline)
-  const [caterer, setCaterer] = useState(data.wedding.catererDeadline)
-  const [editing, setEditing] = useState('')
-  const original = new Set(data.wedding.events.map((item) => item.id))
-  /**
-   * Removing a saved event asks first, in the page (the shared
-   * ActionButton state machine, safe focus policy): guest replies are
-   * tied to events, so the question states how many would go with it.
-   */
-  const [removeAsk, setRemoveAsk] = useState<{
-    id: string
-    flow: ConfirmState
-  } | null>(null)
-  /** The event whose removal was just cancelled, for its "Not removed." note. */
-  const [removeNote, setRemoveNote] = useState('')
-  const removeCancelRef = useRef<HTMLButtonElement | null>(null)
-  const removeButtons = useRef(new Map<string, HTMLButtonElement>())
-  const removeNoteTimer = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (removeAsk) removeCancelRef.current?.focus()
-  }, [removeAsk])
-
-  useEffect(() => {
-    return () => {
-      if (removeNoteTimer.current !== null) {
-        window.clearTimeout(removeNoteTimer.current)
-      }
-    }
-  }, [])
-
-  function doRemoveEvent(id: string) {
-    setEditing('')
-    setEvents((current) => current.filter((event) => event.id !== id))
-  }
-
-  function openRemoveEvent(item: (typeof events)[number]) {
-    // An event that was never saved has no replies to lose: no ask.
-    if (!original.has(item.id)) {
-      doRemoveEvent(item.id)
-      return
-    }
-    const step = confirmStep(confirmStart, 'press', {
-      needsConfirm: true,
-      busy: false,
-      focus: 'cancel',
-      now: Date.now(),
-    })
-    setRemoveAsk({ id: item.id, flow: step.state })
-  }
-
-  function confirmRemoveEvent() {
-    if (!removeAsk) return
-    const step = confirmStep(removeAsk.flow, 'confirm', {
-      needsConfirm: true,
-      busy: false,
-      guardMs: CONFIRM_GUARD_MS,
-      now: Date.now(),
-    })
-    if (!step.run) {
-      setRemoveAsk({ id: removeAsk.id, flow: step.state })
-      return
-    }
-    const id = removeAsk.id
-    setRemoveAsk(null)
-    doRemoveEvent(id)
-  }
-
-  function cancelRemoveEvent() {
-    if (!removeAsk) return
-    const step = confirmStep(removeAsk.flow, 'cancel', {
-      needsConfirm: true,
-      busy: false,
-    })
-    const id = removeAsk.id
-    setRemoveAsk(null)
-    if (step.state.note) {
-      setRemoveNote(id)
-      if (removeNoteTimer.current !== null) {
-        window.clearTimeout(removeNoteTimer.current)
-      }
-      removeNoteTimer.current = window.setTimeout(
-        () => setRemoveNote(''),
-        3000,
-      )
-    }
-    window.setTimeout(() => removeButtons.current.get(id)?.focus(), 0)
-  }
-
-  /** The removal question, with the real cost counted from the replies on file. */
-  function removeQuestion(item: (typeof events)[number]): string {
-    const replies = eventReplyCount(data.wedding.parties, item.id)
-    if (replies === 0) return `Remove ${item.name || 'this event'}?`
-    return `Remove ${item.name || 'this event'}? It has ${replies} ${
-      replies === 1 ? 'reply' : 'replies'
-    } — those are removed too.`
-  }
-  const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
-    const result = await save({ data: payload })
-    if (!result.ok) {
-      return {
-        ok: false,
-        error: 'error' in result ? result.error : 'Could not save.',
-      }
-    }
-    await router.invalidate()
-    return { ok: true }
-  })
-  const first = useRef(true)
-  useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
-    if (events.some((item) => !item.name.trim())) {
-      autosave.hold('Give every event a name to save.')
-      return
-    }
-    // Only this page's fields. The meals, the site settings and the
-    // auto-reminder switch (on the More page now) save on their own,
-    // so sending old copies of them here could undo those changes.
-    autosave.schedule({
-      deadline,
-      catererDeadline: caterer,
-      events,
-    })
-    // Only the couple's own edits trigger a save.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, deadline, caterer])
-  // A change made just before leaving the page still saves.
-  useEffect(() => () => autosave.flush(), [autosave.flush])
-  function patchEvent(id: string, change: Partial<(typeof events)[number]>) {
-    setEvents((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...change } : item)),
-    )
-  }
-  return (
-    <div className="grid max-w-3xl gap-8">
-      <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-              EVENTS & QUESTIONS
-            </p>
-            <h1 className="portal-display text-4xl">What guests are asked</h1>
-          </div>
-          <Link
-            to="/rsvp/$slug/find"
-            params={{ slug: data.wedding.slug }}
-            className={`${rsvpButtonFit}`}
-          >
-            Preview guest form
-          </Link>
-        </div>
-        <ul className="grid gap-2">
-          {events.map((item) => {
-            const open = editing === item.id
-            return (
-              <li
-                key={item.id}
-                className={`rounded-2xl border px-4 py-3 ${item.enabled ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-80'}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block font-semibold">
-                      {item.name || 'Name this event'}
-                    </span>
-                    <span className="block text-sm text-[var(--text-muted)]">
-                      {[item.dateLabel, item.time, item.location]
-                        .filter(Boolean)
-                        .join(' · ') || 'Add a time and place'}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={item.enabled}
-                    aria-label={`${item.name}: ${item.enabled ? 'guests are asked' : 'off'}`}
-                    className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${
-                      item.enabled
-                        ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]'
-                        : 'border border-[var(--border-strong)] text-[var(--text-muted)]'
-                    }`}
-                    onClick={() =>
-                      patchEvent(item.id, { enabled: !item.enabled })
-                    }
-                  >
-                    {item.enabled ? 'On' : 'Off'}
-                  </button>
-                </div>
-                {open ? (
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm sm:col-span-2">
-                      Name
-                      <input
-                        className={`${rsvpField} mt-1`}
-                        maxLength={80}
-                        value={item.name}
-                        placeholder="Sunday brunch"
-                        onChange={(event) =>
-                          patchEvent(item.id, { name: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="text-sm">
-                      Day
-                      <input
-                        className={`${rsvpField} mt-1`}
-                        maxLength={80}
-                        value={item.dateLabel}
-                        placeholder="Saturday, June 12"
-                        onChange={(event) =>
-                          patchEvent(item.id, { dateLabel: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="text-sm">
-                      Time
-                      <input
-                        className={`${rsvpField} mt-1`}
-                        maxLength={40}
-                        value={item.time}
-                        placeholder="4:00 PM"
-                        onChange={(event) =>
-                          patchEvent(item.id, { time: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="text-sm sm:col-span-2">
-                      Place
-                      <input
-                        className={`${rsvpField} mt-1`}
-                        maxLength={80}
-                        value={item.location}
-                        placeholder={data.wedding.venue || 'The venue'}
-                        onChange={(event) =>
-                          patchEvent(item.id, { location: event.target.value })
-                        }
-                      />
-                    </label>
-                    <span className="flex flex-wrap gap-3 sm:col-span-2">
-                      <button
-                        type="button"
-                        className={`${rsvpGhostFit}`}
-                        onClick={() => {
-                          setRemoveAsk(null)
-                          setEditing('')
-                        }}
-                      >
-                        Done
-                      </button>
-                      {item.id === 'ceremony' || events.length <= 1 ? null : removeAsk?.id ===
-                        item.id ? (
-                        <span
-                          className="inline-flex max-w-full flex-col items-start gap-2"
-                          role="group"
-                          aria-label={removeQuestion(item)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                              event.preventDefault()
-                              cancelRemoveEvent()
-                            }
-                          }}
-                        >
-                          <span className="min-w-0 text-sm font-semibold break-words">
-                            {removeQuestion(item)}
-                          </span>
-                          <span className="inline-flex max-w-full flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              className={`${rsvpGhostFit}`}
-                              onClick={confirmRemoveEvent}
-                            >
-                              Remove event
-                            </button>
-                            <button
-                              ref={removeCancelRef}
-                              type="button"
-                              className="min-h-11 px-2 text-sm font-semibold underline"
-                              onClick={cancelRemoveEvent}
-                            >
-                              Cancel
-                            </button>
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex flex-wrap items-center gap-3">
-                          <button
-                            type="button"
-                            ref={(element) => {
-                              if (element) {
-                                removeButtons.current.set(item.id, element)
-                              } else {
-                                removeButtons.current.delete(item.id)
-                              }
-                            }}
-                            className="min-h-11 text-sm text-[var(--text-muted)] underline"
-                            onClick={() => openRemoveEvent(item)}
-                          >
-                            Remove this event
-                          </button>
-                          {removeNote === item.id ? (
-                            <span
-                              role="status"
-                              className="text-sm text-[var(--text-muted)]"
-                            >
-                              Not removed.
-                            </span>
-                          ) : null}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="mt-1 min-h-11 text-sm text-[var(--text-muted)] underline"
-                    onClick={() => setEditing(item.id)}
-                  >
-                    Edit name, time and place
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        {events.length < 8 ? (
-          <button
-            type="button"
-            className={`${rsvpGhostFit} justify-self-start`}
-            onClick={() => {
-              const id = `event-${Date.now().toString(36)}`
-              setEvents((current) => [
-                ...current,
-                {
-                  id,
-                  name: '',
-                  dateLabel: '',
-                  time: '',
-                  location: '',
-                  note: '',
-                  enabled: true,
-                  asksMeal: false,
-                  hidden: false,
-                },
-              ])
-              setEditing(id)
-            }}
-          >
-            + Add an event
-          </button>
-        ) : null}
-        {events.some((item) => !original.has(item.id)) ? (
-          <p className="text-sm text-[var(--text-muted)]">
-            Everyone already on your list is invited to a new event. You can
-            untick it for a party in Guests.
-          </p>
-        ) : null}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm" htmlFor="deadline">
-            Deadline
-            <input
-              id="deadline"
-              type="date"
-              className={`${rsvpField} mt-1`}
-              value={deadline}
-              onChange={(event) => setDeadline(event.target.value)}
-            />
-          </label>
-          <label className="text-sm" htmlFor="caterer">
-            Caterer needs counts
-            <input
-              id="caterer"
-              type="date"
-              className={`${rsvpField} mt-1`}
-              value={caterer}
-              onChange={(event) => setCaterer(event.target.value)}
-            />
-          </label>
-        </div>
-        <p className="text-sm text-[var(--text-muted)]">
-          The auto-reminder switch lives on the More page now — the gear
-          at the top of the screen.
-        </p>
-        <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
-          Changes save on their own.
-          <SaveStatus phase={autosave.phase} error={autosave.error} />
-        </p>
-      </form>
-    </div>
-  )
-}
-
 const SONG_CHOICES = [
   { value: 'queued', label: 'Fine to play' },
   { value: 'must', label: 'Must play' },
@@ -2079,8 +1721,6 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [inviteCode, setCode] = useState(data.wedding.inviteCode)
   const [showContact, setShow] = useState(data.wedding.showContact)
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
-  const [photoAlbumUrl, setAlbumUrl] = useState(data.wedding.photoAlbumUrl)
-  const [registryUrl, setRegistryUrl] = useState(data.wedding.registryUrl)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save({ data: payload })
@@ -2108,12 +1748,10 @@ export function Settings({ data }: { data: ReadyManage }) {
       inviteCode,
       showContact,
       contactPhone,
-      photoAlbumUrl,
-      registryUrl,
     })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessMode, inviteCode, showContact, contactPhone, photoAlbumUrl, registryUrl])
+  }, [accessMode, inviteCode, showContact, contactPhone])
   useEffect(() => () => autosave.flush(), [autosave.flush])
   return (
     <form
@@ -2222,39 +1860,10 @@ export function Settings({ data }: { data: ReadyManage }) {
           />
         </label>
       ) : null}
-      {data.wedding.priceKind === 'piper' ? (
-        <label className="text-sm" htmlFor="photo-album">
-          Guest photo album link
-          <input
-            id="photo-album"
-            className={`${rsvpField} mt-1`}
-            type="url"
-            placeholder="https://…"
-            value={photoAlbumUrl}
-            onChange={(event) => setAlbumUrl(event.target.value)}
-          />
-          <span className="mt-1 block text-[var(--text-muted)]">
-            Guest photos are part of your booking. Paste the album link
-            Martin set up for you, and after the wedding your guest page
-            points everyone to it. Leave it empty and the page points
-            guests to your printed QR code instead.
-          </span>
-        </label>
-      ) : null}
-      <label className="text-sm" htmlFor="gift-registry">
-        Gift registry
-        <input
-          id="gift-registry"
-          className={`${rsvpField} mt-1`}
-          type="url"
-          placeholder="https://…"
-          value={registryUrl}
-          onChange={(event) => setRegistryUrl(event.target.value)}
-        />
-        <span className="mt-1 block text-[var(--text-muted)]">
-          Paste the link and guests will find it on your RSVP page.
-        </span>
-      </label>
+      <p className="text-sm text-[var(--text-muted)]">
+        The gift registry and guest photo album links live on Your page now —
+        they shape what guests see.
+      </p>
       <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
         Changes save on their own.
         <SaveStatus phase={autosave.phase} error={autosave.error} />

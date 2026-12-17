@@ -14,7 +14,12 @@ import {
   NOTE_MAX,
   REQUEST_CHOICES,
 } from '../../lib/rsvp/invite-words.ts'
-import type { InviteWording, LineKey, LineLook, TextBox } from '../../lib/rsvp/invite-words.ts'
+import type {
+  InviteWording,
+  LineKey,
+  LineLook,
+  TextBox,
+} from '../../lib/rsvp/invite-words.ts'
 import {
   PHOTO_WIDTH_MAX,
   compressSteps,
@@ -65,7 +70,18 @@ type InviteDraft = {
  * The photo is always the whole picture at its own proportions: no cropping,
  * no shape to choose and nothing to reposition.
  */
-export function Design({ data }: { data: ReadyManage }) {
+export function Design({
+  data,
+  embedded = false,
+}: {
+  data: ReadyManage
+  /**
+   * Inside the Your page's "Look & theme" row (reorganization stage 2):
+   * the row carries the heading, so the studio drops its own page title
+   * and keeps just its save state and the guest preview link.
+   */
+  embedded?: boolean
+}) {
   const surface = useRsvpTheme()
   const saveInvite = useServerFn(saveRsvpInvite)
   const upload = useServerFn(saveRsvpPhoto)
@@ -105,7 +121,11 @@ export function Design({ data }: { data: ReadyManage }) {
     word({ lines: { ...lines, [key]: { ...lines[key], ...patch } } })
   }
   function setBox(id: string, patch: Partial<TextBox>) {
-    word({ boxes: invite.wording.boxes.map((box) => (box.id === id ? { ...box, ...patch } : box)) })
+    word({
+      boxes: invite.wording.boxes.map((box) =>
+        box.id === id ? { ...box, ...patch } : box,
+      ),
+    })
   }
   function moveBox(index: number, step: -1 | 1) {
     const boxes = [...invite.wording.boxes]
@@ -117,18 +137,30 @@ export function Design({ data }: { data: ReadyManage }) {
   function addBox() {
     if (invite.wording.boxes.length >= BOX_MAX) return
     const id = `box-${Date.now().toString(36)}`
-    word({ boxes: [...invite.wording.boxes, { id, text: '', size: 'normal', place: 'details' }] })
+    word({
+      boxes: [
+        ...invite.wording.boxes,
+        { id, text: '', size: 'normal', place: 'details' },
+      ],
+    })
   }
 
   const photoUrl = draft ? draft.url : (data.photo?.url ?? '')
   const naturalWidth = draft?.width ?? data.photo?.width ?? 0
   const naturalHeight = draft?.height ?? data.photo?.height ?? 0
   const photo = photoUrl
-    ? { url: photoUrl, alt: 'Your photo on the invitation', width: naturalWidth, height: naturalHeight }
+    ? {
+        url: photoUrl,
+        alt: 'Your photo on the invitation',
+        width: naturalWidth,
+        height: naturalHeight,
+      }
     : null
-  const firstParty = wedding.parties.find((party) => party.name.trim())?.name ?? 'Your guests'
+  const firstParty =
+    wedding.parties.find((party) => party.name.trim())?.name ?? 'Your guests'
   const view = useMemo(
-    () => inviteView({ ...wedding, ...invite }, { photo, addressee: firstParty }),
+    () =>
+      inviteView({ ...wedding, ...invite }, { photo, addressee: firstParty }),
     // photo is rebuilt from these three
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [wedding, invite, photoUrl, naturalWidth, naturalHeight, firstParty],
@@ -200,23 +232,26 @@ export function Design({ data }: { data: ReadyManage }) {
       : null
   }
 
-  const section = 'rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5'
+  const section =
+    'rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5'
   const legend = 'text-base font-semibold'
 
   return (
     <div className="grid max-w-6xl gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
-            INVITATIONS
-          </p>
-          <h1 className="portal-display text-4xl">Your invitation</h1>
-          <p className="mt-2 max-w-2xl text-[var(--text-muted)]">
-            Pick a style and colour, make the words yours, and add a photo.
-            Guests open it from an envelope with their names on it. The emails
-            and the RSVP pages wear the same style.
-          </p>
-        </div>
+        {embedded ? null : (
+          <div className="min-w-0">
+            <p className="text-xs tracking-[0.16em] text-[var(--text-muted)]">
+              INVITATIONS
+            </p>
+            <h1 className="portal-display text-4xl">Your invitation</h1>
+            <p className="mt-2 max-w-2xl text-[var(--text-muted)]">
+              Pick a style and colour, make the words yours, and add a photo.
+              Guests open it from an envelope with their names on it. The emails
+              and the RSVP pages wear the same style.
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <SaveStatus phase={autosave.phase} error={autosave.error} />
           <a
@@ -249,9 +284,18 @@ export function Design({ data }: { data: ReadyManage }) {
                         : 'border-transparent hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <span className="pointer-events-none block h-44 overflow-hidden rounded-lg" aria-hidden="true">
+                    <span
+                      className="pointer-events-none block h-44 overflow-hidden rounded-lg"
+                      aria-hidden="true"
+                    >
                       <InvitationCard
-                        view={{ ...view, template: template.id, tint: 0, photo: null, wording: { ...view.wording, note: '' } }}
+                        view={{
+                          ...view,
+                          template: template.id,
+                          tint: 0,
+                          photo: null,
+                          wording: { ...view.wording, note: '' },
+                        }}
                       />
                     </span>
                     <span className="flex items-center gap-2 text-sm font-semibold">
@@ -266,11 +310,15 @@ export function Design({ data }: { data: ReadyManage }) {
                 )
               })}
             </div>
-            <p className="clear-both mt-3 text-sm text-[var(--text-muted)]">{chosen.blurb}</p>
+            <p className="clear-both mt-3 text-sm text-[var(--text-muted)]">
+              {chosen.blurb}
+            </p>
           </fieldset>
 
           <fieldset className={section}>
-            <legend className={`${legend} float-left w-full`}>Accent colour</legend>
+            <legend className={`${legend} float-left w-full`}>
+              Accent colour
+            </legend>
             <p className="clear-both pt-1 text-sm text-[var(--text-muted)]">
               {chosen.tints.some((tint) => tint.paper)
                 ? 'Sets the paper, the gold or silver details, the wax seal and the buttons on your guest pages.'
@@ -286,12 +334,19 @@ export function Design({ data }: { data: ReadyManage }) {
                     aria-pressed={on}
                     onClick={() => change({ tint: index })}
                     className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 py-1 pr-4 pl-1.5 text-sm font-semibold ${
-                      on ? 'border-[var(--pink)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                      on
+                        ? 'border-[var(--pink)]'
+                        : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span
                       className="h-8 w-8 rounded-full border border-black/15"
-                      style={{ background: tint.foil ?? tint.accent, boxShadow: tint.paper ? `inset 0 0 0 5px ${tint.paper}` : undefined }}
+                      style={{
+                        background: tint.foil ?? tint.accent,
+                        boxShadow: tint.paper
+                          ? `inset 0 0 0 5px ${tint.paper}`
+                          : undefined,
+                      }}
                       aria-hidden="true"
                     />
                     {tint.name}
@@ -305,7 +360,8 @@ export function Design({ data }: { data: ReadyManage }) {
             <legend className={`${legend} float-left w-full`}>Wording</legend>
             <div className="clear-both grid gap-4 pt-3">
               <p className="text-sm text-[var(--text-muted)]">
-                Each line comes filled in. Change the words, or move it and pick its style.
+                Each line comes filled in. Change the words, or move it and pick
+                its style.
               </p>
               <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
                 <LineChoice
@@ -316,7 +372,11 @@ export function Design({ data }: { data: ReadyManage }) {
                   allowNone
                   onChange={(host) => word({ host })}
                 />
-                <LookPicker id="invite-host" look={lineLook('host')} onChange={(patch) => setLine('host', patch)} />
+                <LookPicker
+                  id="invite-host"
+                  look={lineLook('host')}
+                  onChange={(patch) => setLine('host', patch)}
+                />
               </div>
               <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
                 <LineChoice
@@ -326,7 +386,11 @@ export function Design({ data }: { data: ReadyManage }) {
                   choices={REQUEST_CHOICES}
                   onChange={(request) => word({ request })}
                 />
-                <LookPicker id="invite-request" look={lineLook('request')} onChange={(patch) => setLine('request', patch)} />
+                <LookPicker
+                  id="invite-request"
+                  look={lineLook('request')}
+                  onChange={(patch) => setLine('request', patch)}
+                />
               </div>
               <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
                 <LineChoice
@@ -337,12 +401,20 @@ export function Design({ data }: { data: ReadyManage }) {
                   allowNone
                   onChange={(after) => word({ after })}
                 />
-                <LookPicker id="invite-after" look={lineLook('after')} onChange={(patch) => setLine('after', patch)} />
+                <LookPicker
+                  id="invite-after"
+                  look={lineLook('after')}
+                  onChange={(patch) => setLine('after', patch)}
+                />
               </div>
               <div className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
                 <div className="grid gap-2">
-                  <label htmlFor="invite-note" className="text-sm text-[var(--text-muted)]">
-                    A note from you two <span className="text-[var(--text-faint)]">(optional)</span>
+                  <label
+                    htmlFor="invite-note"
+                    className="text-sm text-[var(--text-muted)]"
+                  >
+                    A note from you two{' '}
+                    <span className="text-[var(--text-faint)]">(optional)</span>
                   </label>
                   <textarea
                     id="invite-note"
@@ -356,21 +428,32 @@ export function Design({ data }: { data: ReadyManage }) {
                     {`${invite.wording.note.length ?? ''} / ${NOTE_MAX ?? ''}`}
                   </p>
                 </div>
-                <LookPicker id="invite-note" look={lineLook('note')} onChange={(patch) => setLine('note', patch)} />
+                <LookPicker
+                  id="invite-note"
+                  look={lineLook('note')}
+                  onChange={(patch) => setLine('note', patch)}
+                />
               </div>
               <p className="text-sm text-[var(--text-muted)]">
-                Your names, date, time and place come from your RSVP details, so they always match.
+                Your names, date, time and place come from your RSVP details, so
+                they always match.
               </p>
             </div>
           </fieldset>
 
           <fieldset className={section}>
-            <legend className={`${legend} float-left w-full`}>Your own text</legend>
+            <legend className={`${legend} float-left w-full`}>
+              Your own text
+            </legend>
             <p className="clear-both pt-1 text-sm text-[var(--text-muted)]">{`Add up to ${BOX_MAX ?? ''} lines of your own, like a dress code, "Adults only", parking or a hashtag. They have the same Where and Style choices.`}</p>
             <div className="grid gap-3 pt-3">
               {invite.wording.boxes.map((box, index) => (
-                <div key={box.id} className="grid gap-3 rounded-2xl border border-[var(--border)] p-3">
-                  <label htmlFor={`box-${box.id}`} className="sr-only">{`Text box ${index + 1}`}
+                <div
+                  key={box.id}
+                  className="grid gap-3 rounded-2xl border border-[var(--border)] p-3"
+                >
+                  <label htmlFor={`box-${box.id}`} className="sr-only">
+                    {`Text box ${index + 1}`}
                   </label>
                   <textarea
                     id={`box-${box.id}`}
@@ -378,10 +461,16 @@ export function Design({ data }: { data: ReadyManage }) {
                     maxLength={BOX_TEXT_MAX}
                     value={box.text}
                     placeholder="Cocktail attire · Adults only, please"
-                    onChange={(event) => setBox(box.id, { text: event.target.value })}
+                    onChange={(event) =>
+                      setBox(box.id, { text: event.target.value })
+                    }
                   />
                   <div className="flex flex-wrap items-end gap-3">
-                    <LookPicker id={`box-${box.id}`} look={box} onChange={(patch) => setBox(box.id, patch)} />
+                    <LookPicker
+                      id={`box-${box.id}`}
+                      look={box}
+                      onChange={(patch) => setBox(box.id, patch)}
+                    />
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -404,7 +493,13 @@ export function Design({ data }: { data: ReadyManage }) {
                       <button
                         type="button"
                         className={`${rsvpGhostFit} px-4`}
-                        onClick={() => word({ boxes: invite.wording.boxes.filter((item) => item.id !== box.id) })}
+                        onClick={() =>
+                          word({
+                            boxes: invite.wording.boxes.filter(
+                              (item) => item.id !== box.id,
+                            ),
+                          })
+                        }
                       >
                         Remove
                       </button>
@@ -413,17 +508,25 @@ export function Design({ data }: { data: ReadyManage }) {
                 </div>
               ))}
               {invite.wording.boxes.length < BOX_MAX ? (
-                <button type="button" className={`${rsvpGhostFit} justify-self-start px-4`} onClick={addBox}>
+                <button
+                  type="button"
+                  className={`${rsvpGhostFit} justify-self-start px-4`}
+                  onClick={addBox}
+                >
                   + Add a text box
                 </button>
               ) : (
-                <p className="text-sm text-[var(--text-faint)]">That's the most text boxes a card can hold.</p>
+                <p className="text-sm text-[var(--text-faint)]">
+                  That's the most text boxes a card can hold.
+                </p>
               )}
             </div>
           </fieldset>
 
           <fieldset className={section}>
-            <legend className={`${legend} float-left w-full`}>Finishing touches</legend>
+            <legend className={`${legend} float-left w-full`}>
+              Finishing touches
+            </legend>
             <div className="clear-both grid gap-3 pt-3">
               <Toggle
                 id="invite-monogram"
@@ -443,7 +546,9 @@ export function Design({ data }: { data: ReadyManage }) {
           </fieldset>
 
           <section className={section} aria-labelledby="photo-heading">
-            <h2 id="photo-heading" className={legend}>Your photo</h2>
+            <h2 id="photo-heading" className={legend}>
+              Your photo
+            </h2>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
               A JPG, PNG or iPhone photo up to 10 MB. It sits at the top of the
               card, the whole photo, never cropped, and we remove the location
@@ -455,7 +560,8 @@ export function Design({ data }: { data: ReadyManage }) {
                   This is a preview on your card. Press Save photo to keep it.
                 </p>
               ) : data.photo ? (
-                <p className="text-xs text-[var(--text-faint)]">{`Saved photo · ${photoSizeLabel(data.photo.bytes) ?? ''}`}
+                <p className="text-xs text-[var(--text-faint)]">
+                  {`Saved photo · ${photoSizeLabel(data.photo.bytes) ?? ''}`}
                   {data.photo.width > 0 && data.photo.height > 0
                     ? ` · ${data.photo.width}×${data.photo.height}`
                     : ''}
@@ -467,7 +573,9 @@ export function Design({ data }: { data: ReadyManage }) {
                   aria-disabled={reading}
                 >
                   {reading ? <Spinner label="Reading the photo" /> : null}
-                  {draft || data.photo ? 'Choose another photo' : 'Add your photo'}
+                  {draft || data.photo
+                    ? 'Choose another photo'
+                    : 'Add your photo'}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/heic,image/heif"
@@ -489,7 +597,10 @@ export function Design({ data }: { data: ReadyManage }) {
                     onRun={async (): Promise<RunResult> => {
                       const whole = trimmedPhoto()
                       if (!whole) {
-                        return { ok: false, message: 'That photo could not be read.' }
+                        return {
+                          ok: false,
+                          message: 'That photo could not be read.',
+                        }
                       }
                       const result = await upload({
                         data: {
@@ -500,11 +611,15 @@ export function Design({ data }: { data: ReadyManage }) {
                           height: whole.height,
                         },
                       })
-                      if (!result.ok) return { ok: false, message: result.error }
+                      if (!result.ok)
+                        return { ok: false, message: result.error }
                       URL.revokeObjectURL(draft.url)
                       setDraft(null)
                       await router.invalidate()
-                      return { ok: true, message: `Saved · ${photoSizeLabel(whole.bytes)}` }
+                      return {
+                        ok: true,
+                        message: `Saved · ${photoSizeLabel(whole.bytes)}`,
+                      }
                     }}
                   >
                     Save photo
@@ -540,9 +655,16 @@ export function Design({ data }: { data: ReadyManage }) {
           </section>
         </div>
 
-        <aside className="grid min-w-0 gap-3 lg:sticky lg:top-4" aria-label="Preview">
+        <aside
+          className="grid min-w-0 gap-3 lg:sticky lg:top-4"
+          aria-label="Preview"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-full border border-[var(--border)] p-1" role="group" aria-label="Preview">
+            <div
+              className="inline-flex rounded-full border border-[var(--border)] p-1"
+              role="group"
+              aria-label="Preview"
+            >
               {(['card', 'envelope'] as const).map((mode) => (
                 <button
                   key={mode}
@@ -553,7 +675,9 @@ export function Design({ data }: { data: ReadyManage }) {
                     if (mode === 'envelope') setReplay((count) => count + 1)
                   }}
                   className={`min-h-10 rounded-full px-4 text-sm font-semibold ${
-                    previewMode === mode ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]' : 'text-[var(--text-muted)]'
+                    previewMode === mode
+                      ? 'bg-[var(--pink)] text-[var(--on-accent,#0D0D0D)]'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {mode === 'card' ? 'The card' : 'The envelope'}
@@ -561,14 +685,22 @@ export function Design({ data }: { data: ReadyManage }) {
               ))}
             </div>
             {previewMode === 'envelope' && invite.envelope ? (
-              <button type="button" className="text-sm font-semibold text-[var(--pink-soft)] underline" onClick={() => setReplay((count) => count + 1)}>
+              <button
+                type="button"
+                className="text-sm font-semibold text-[var(--pink-soft)] underline"
+                onClick={() => setReplay((count) => count + 1)}
+              >
                 Play it again
               </button>
             ) : null}
           </div>
           <div
             className="rounded-3xl p-4 sm:p-6"
-            style={{ background: templateFor(invite.template).skin.web?.backdrop ?? templateFor(invite.template).skin.backdrop }}
+            style={{
+              background:
+                templateFor(invite.template).skin.web?.backdrop ??
+                templateFor(invite.template).skin.backdrop,
+            }}
           >
             {previewMode === 'card' ? (
               <InvitationCard view={view} />
@@ -578,7 +710,8 @@ export function Design({ data }: { data: ReadyManage }) {
               </div>
             ) : (
               <p className="rounded-2xl bg-white/80 p-4 text-sm text-[#333]">
-                The envelope is off, so guests see the card straight away. Turn it on under Finishing touches.
+                The envelope is off, so guests see the card straight away. Turn
+                it on under Finishing touches.
               </p>
             )}
           </div>
@@ -609,7 +742,13 @@ function LineChoice({
 }) {
   const known = choices.includes(value)
   const [custom, setCustom] = useState(!known && value !== '')
-  const selectValue = custom ? '__own' : value === '' && allowNone ? '__none' : known ? value : '__own'
+  const selectValue = custom
+    ? '__own'
+    : value === '' && allowNone
+      ? '__none'
+      : known
+        ? value
+        : '__own'
   return (
     <div className="grid gap-2">
       <label htmlFor={id} className="text-sm text-[var(--text-muted)]">
@@ -664,13 +803,18 @@ function LookPicker({
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
-      <label htmlFor={`${id}-where`} className="grid min-w-[10rem] flex-1 gap-1 text-sm text-[var(--text-muted)]">
+      <label
+        htmlFor={`${id}-where`}
+        className="grid min-w-[10rem] flex-1 gap-1 text-sm text-[var(--text-muted)]"
+      >
         Where
         <select
           id={`${id}-where`}
           className={rsvpField}
           value={look.place}
-          onChange={(event) => onChange({ place: event.target.value as LineLook['place'] })}
+          onChange={(event) =>
+            onChange({ place: event.target.value as LineLook['place'] })
+          }
         >
           {BOX_PLACES.map((place) => (
             <option key={place.value} value={place.value}>
@@ -679,13 +823,18 @@ function LookPicker({
           ))}
         </select>
       </label>
-      <label htmlFor={`${id}-style`} className="grid min-w-[10rem] flex-1 gap-1 text-sm text-[var(--text-muted)]">
+      <label
+        htmlFor={`${id}-style`}
+        className="grid min-w-[10rem] flex-1 gap-1 text-sm text-[var(--text-muted)]"
+      >
         Style
         <select
           id={`${id}-style`}
           className={rsvpField}
           value={look.size}
-          onChange={(event) => onChange({ size: event.target.value as LineLook['size'] })}
+          onChange={(event) =>
+            onChange({ size: event.target.value as LineLook['size'] })
+          }
         >
           {BOX_SIZES.map((size) => (
             <option key={size.value} value={size.value}>
@@ -712,7 +861,10 @@ function Toggle({
   hint: string
 }) {
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3">
+    <label
+      htmlFor={id}
+      className="flex min-h-11 cursor-pointer items-start gap-3"
+    >
       <input
         id={id}
         type="checkbox"

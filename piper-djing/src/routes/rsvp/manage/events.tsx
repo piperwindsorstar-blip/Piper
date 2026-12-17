@@ -1,12 +1,12 @@
-import { createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { Events } from '../../../components/rsvp/manage.tsx'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-const parent = getRouteApi('/rsvp/manage')
-
+/**
+ * Events & questions moved into the Your page step (reorganization
+ * stage 2): the events and the deadline live in its rows now. The old
+ * URL redirects there — no dead ends for bookmarks or old emails.
+ */
 export const Route = createFileRoute('/rsvp/manage/events')({
-  component: function Page() {
-    const data = parent.useLoaderData()
-    if (!data || data.mode !== 'ready') return null
-    return <Events data={data} />
+  beforeLoad: () => {
+    throw redirect({ to: '/rsvp/manage/design' })
   },
 })

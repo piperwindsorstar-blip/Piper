@@ -65,24 +65,31 @@ describe('the wiring in the events editor', () => {
     new URL('../../components/rsvp/manage.tsx', import.meta.url),
     'utf8',
   )
+  // The events editor moved into the Your page (reorganization stage 2);
+  // the wiring it pins moved with it, word for word.
+  const editor = readFileSync(
+    new URL('../../components/rsvp/your-page.tsx', import.meta.url),
+    'utf8',
+  )
 
   it('no native dialog remains anywhere in the manage surface', () => {
     assert.doesNotMatch(manage, /window\.confirm/)
+    assert.doesNotMatch(editor, /window\.confirm/)
   })
 
   it('the removal ask runs on the shared confirm machine, safe policy', () => {
-    assert.match(manage, /confirmStep\(confirmStart, 'press'/)
-    assert.match(manage, /focus: 'cancel'/)
-    assert.match(manage, /CONFIRM_GUARD_MS/)
-    assert.match(manage, /Not removed\./)
+    assert.match(editor, /confirmStep\(confirmStart, 'press'/)
+    assert.match(editor, /focus: 'cancel'/)
+    assert.match(editor, /CONFIRM_GUARD_MS/)
+    assert.match(editor, /Not removed\./)
   })
 
   it('the question states the counted cost', () => {
-    assert.match(manage, /eventReplyCount\(data\.wedding\.parties, item\.id\)/)
-    assert.match(manage, /those are removed too/)
+    assert.match(editor, /eventReplyCount\(data\.wedding\.parties, item\.id\)/)
+    assert.match(editor, /those are removed too/)
   })
 
   it('an unsaved event still removes without asking', () => {
-    assert.match(manage, /if \(!original\.has\(item\.id\)\) \{\s*doRemoveEvent/)
+    assert.match(editor, /if \(!original\.has\(item\.id\)\) \{\s*doRemoveEvent/)
   })
 })
