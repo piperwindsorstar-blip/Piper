@@ -1599,6 +1599,20 @@ export function partyChangedSinceExport(
   return party.lastRepliedAt > wedding.lastCatererExportAt
 }
 
+/**
+ * How many parties the next caterer sheet would flag "Changed since last
+ * export: Yes" — the Hand-offs screen's count of the same derivation
+ * (Pass A, Dec 16, 2026). One rule, two surfaces: this counts with
+ * partyChangedSinceExport, never a second comparison.
+ */
+export function partiesChangedSinceExport(
+  wedding: Pick<RsvpWedding, 'lastCatererExportAt' | 'parties'>,
+): number {
+  return wedding.parties.filter((party) =>
+    partyChangedSinceExport(wedding, party),
+  ).length
+}
+
 export function catererCsv(wedding: RsvpWedding): string {
   const rows = [
     [

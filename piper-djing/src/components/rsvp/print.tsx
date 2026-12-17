@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CatererSheet } from '../../lib/rsvp/caterer.ts'
+import { madeOnLine } from '../../lib/rsvp/made-on.ts'
 import {
   findYourSeat,
   formatLength,
@@ -105,18 +106,26 @@ export function PrintSeating({
   const header = (title: string) => (
     <header
       style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'baseline',
         borderBottom: '2px solid #111',
         paddingBottom: 6,
         marginBottom: 12,
       }}
     >
-      <h1 style={{ fontSize: 22, margin: 0 }}>{title}</h1>
-      <p style={{ margin: 0, fontSize: 13 }}>
-        <strong>{couple}</strong>
-        {dateLabel ? ` · ${dateLabel}` : ''}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+        }}
+      >
+        <h1 style={{ fontSize: 22, margin: 0 }}>{title}</h1>
+        <p style={{ margin: 0, fontSize: 13 }}>
+          <strong>{couple}</strong>
+          {dateLabel ? ` · ${dateLabel}` : ''}
+        </p>
+      </div>
+      <p style={{ margin: '2px 0 0', fontSize: 11, color: '#555' }}>
+        {madeOnLine(new Date(), guests.length)}
       </p>
     </header>
   )
@@ -243,11 +252,14 @@ export function PrintDialog({
   open,
   onClose,
   label,
+  onPrint,
   children,
 }: {
   open: boolean
   onClose: () => void
   label: string
+  /** Runs when the couple taps Print / Save as PDF, before the print. */
+  onPrint?: () => void
   children: (paper: PaperSize) => ReactNode
 }) {
   const [paper, setPaper] = useState<PaperSize>('letter')
@@ -289,7 +301,10 @@ export function PrintDialog({
           <button
             type="button"
             className="min-h-11 rounded-full bg-[var(--pink)] px-5 font-semibold text-[var(--on-accent,#0D0D0D)]"
-            onClick={() => window.print()}
+            onClick={() => {
+              onPrint?.()
+              window.print()
+            }}
           >
             Print / Save as PDF
           </button>
@@ -377,18 +392,26 @@ export function CatererPrint({
   const header = (title: string) => (
     <header
       style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'baseline',
         borderBottom: '2px solid #111',
         paddingBottom: 6,
         marginBottom: 12,
       }}
     >
-      <h1 style={{ fontSize: 22, margin: 0 }}>{title}</h1>
-      <p style={{ margin: 0, fontSize: 13 }}>
-        <strong>{sheet.couple}</strong>
-        {sheet.dateLabel ? ` · ${sheet.dateLabel}` : ''}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+        }}
+      >
+        <h1 style={{ fontSize: 22, margin: 0 }}>{title}</h1>
+        <p style={{ margin: 0, fontSize: 13 }}>
+          <strong>{sheet.couple}</strong>
+          {sheet.dateLabel ? ` · ${sheet.dateLabel}` : ''}
+        </p>
+      </div>
+      <p style={{ margin: '2px 0 0', fontSize: 11, color: '#555' }}>
+        {madeOnLine(new Date(), sheet.attending)}
       </p>
     </header>
   )
@@ -610,13 +633,21 @@ export function CatererPrintDialog({
   open,
   onClose,
   sheet,
+  onPrint,
 }: {
   open: boolean
   onClose: () => void
   sheet: CatererSheet
+  /** Printing the caterer sheet stamps the last-export moment. */
+  onPrint?: () => void
 }) {
   return (
-    <PrintDialog open={open} onClose={onClose} label="Print caterer report">
+    <PrintDialog
+      open={open}
+      onClose={onClose}
+      label="Print caterer report"
+      onPrint={onPrint}
+    >
       {(paper) => <CatererPrint sheet={sheet} paper={paper} />}
     </PrintDialog>
   )

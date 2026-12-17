@@ -13,11 +13,13 @@ import type { ReactNode } from 'react'
 import {
   autoRemindToggle,
   countsAreFinal,
+  partiesChangedSinceExport,
   priceLabel,
   repliesDueLine,
   rsvpPhase,
   shortMonthDay,
 } from '../../lib/rsvp/model.ts'
+import { madeOnFileDay } from '../../lib/rsvp/made-on.ts'
 import {
   handoffBadges,
   partyHasDietary,
@@ -38,6 +40,7 @@ import {
   saveSongStatus,
   sendTestRsvpEmail,
   setRsvpTheme,
+  stampCatererExport,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import { GuestPaste } from './guest-paste.tsx'
 import { ReminderRoundButton } from './home.tsx'
@@ -1505,6 +1508,7 @@ export function Exports({
   const [seatingPrint, setSeatingPrint] = useState(false)
   const [catererPrint, setCatererPrint] = useState(false)
   const load = useServerFn(downloadRsvpCsv)
+  const stampPrint = useServerFn(stampCatererExport)
   const router = useRouter()
   const test = useServerFn(sendTestRsvpEmail)
   const surface = useSurface()
@@ -1515,6 +1519,10 @@ export function Exports({
   // one rule, two screens (reorganization stage 5). The labels live on
   // this screen only; the downloads are the exports as they always were.
   const badges = handoffBadges(data.wedding, data.stats, data.seating, data.today)
+  // Parties whose latest reply landed after the caterer sheet last left
+  // the building (download or print) — the same derivation the CSV's
+  // "Changed since last export" column uses (Pass A, Dec 16, 2026).
+  const changedParties = partiesChangedSinceExport(data.wedding)
   const catererDue = data.wedding.catererDeadline
     ? shortMonthDay(data.wedding.catererDeadline)
     : ''
@@ -1524,7 +1532,11 @@ export function Exports({
   ) {
     const body = await load({ data: { kind } })
     if (body)
-      downloadText(`${name}-${today}.csv`, body, 'text/csv;charset=utf-8')
+      downloadText(
+        `${name}-${today}-made-${madeOnFileDay(new Date())}.csv`,
+        body,
+        'text/csv;charset=utf-8',
+      )
     // A caterer download stamps the wedding's last-export time; refresh so
     // the "last downloaded" line and the change marker stay truthful.
     if (kind === 'caterer') await router.invalidate()
@@ -1546,6 +1558,11 @@ export function Exports({
           open={catererPrint}
           onClose={() => setCatererPrint(false)}
           sheet={sheets.caterer}
+          onPrint={() => {
+            // Printing stamps the same last-export moment a download
+            // does; refresh so the count and note stay truthful.
+            void stampPrint().then(() => router.invalidate())
+          }}
         />
       ) : null}
       {sheet === 'timeline' && sheets.timeline ? (
@@ -1597,6 +1614,11 @@ export function Exports({
           {badges.caption ? (
             <p className="mt-4 text-sm text-[var(--text-muted)]">
               {badges.caption}
+            </p>
+          ) : null}
+          {changedParties > 0 ? (
+            <p className="mt-4 text-sm font-medium">
+              {`${changedParties} ${changedParties === 1 ? 'party' : 'parties'} changed since your last caterer sheet`}
             </p>
           ) : null}
         </section>

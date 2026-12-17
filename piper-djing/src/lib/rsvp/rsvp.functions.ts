@@ -1700,15 +1700,43 @@ export const downloadRsvpCsv = createServerFn({ method: 'GET' })
       // stamp this download as the new last export, through the guard
       // so the stamp can never carry a stale record over a fresh save.
       const body = csvFor(wedding, 'caterer')
-      const stamp = new Date().toISOString()
-      await updateRsvpWedding(wedding.slug, (fresh) => ({
-        ...fresh,
-        lastCatererExportAt: stamp,
-      }))
+      await stampCatererExportAt(wedding.slug)
       return body
     }
     return csvFor(wedding, data.kind as CsvKind)
   })
+
+/**
+ * Record "the caterer sheet left the building at this moment" — the
+ * stamp the "Changed since last export" column and the Hand-offs count
+ * measure from. A system stamp, so it rides the re-apply road
+ * (updateRsvpWedding): it re-reads the fresh record and can never carry
+ * a stale record over a couple's save. Downloads and prints of the
+ * caterer sheet share this one stamp (Pass A, Dec 16, 2026).
+ */
+async function stampCatererExportAt(slug: string): Promise<string> {
+  const stamp = new Date().toISOString()
+  await updateRsvpWedding(slug, (fresh) => ({
+    ...fresh,
+    lastCatererExportAt: stamp,
+  }))
+  return stamp
+}
+
+/**
+ * Printing the caterer sheet stamps the same last-export moment the CSV
+ * download does (Pass A, Dec 16, 2026): print is the medium caterers
+ * actually hold, so a print-only couple gets the change markers too.
+ * The client calls this from the print dialog's Print button.
+ */
+export const stampCatererExport = createServerFn({ method: 'POST' }).handler(
+  async () => {
+    const wedding = await ownedWedding()
+    if (!wedding) return { ok: false as const }
+    const stamp = await stampCatererExportAt(wedding.slug)
+    return { ok: true as const, stamp }
+  },
+)
 
 export const sendRsvpReminders = createServerFn({ method: 'POST' })
   .validator((data: { now?: boolean } | undefined) => ({

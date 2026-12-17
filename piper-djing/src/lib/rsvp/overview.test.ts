@@ -12,6 +12,7 @@ import {
   isPastDeadline,
   overviewNote,
   parseWedding,
+  partiesChangedSinceExport,
   partyChangedSinceExport,
   restoreHandMark,
   rsvpPhase,
@@ -417,6 +418,38 @@ describe('caterer export change marker', () => {
   it('marks nothing when there has been no export yet', () => {
     const csv = catererCsv(sampleWedding())
     assert.doesNotMatch(csv, /,Yes/)
+  })
+
+  it('the Hand-offs count is the CSV flag, counted (Pass A)', () => {
+    const wedding = sampleWedding()
+    wedding.lastCatererExportAt = '2026-10-11T21:00:00.000Z'
+    // The count must agree party-for-party with the per-party flag the
+    // CSV prints — one derivation, two surfaces.
+    const flagged = wedding.parties.filter((party) =>
+      partyChangedSinceExport(wedding, party),
+    )
+    assert.equal(flagged.length, 1)
+    assert.equal(flagged[0]?.id, 'miller')
+    assert.equal(partiesChangedSinceExport(wedding), flagged.length)
+  })
+
+  it('counts zero when no sheet has ever been sent', () => {
+    const wedding = sampleWedding()
+    wedding.lastCatererExportAt = ''
+    assert.equal(partiesChangedSinceExport(wedding), 0)
+  })
+
+  it('counts zero once a newer stamp lands — the print stamp clears it', () => {
+    const wedding = sampleWedding()
+    wedding.lastCatererExportAt = '2026-10-11T21:00:00.000Z'
+    assert.equal(partiesChangedSinceExport(wedding), 1)
+    // A print (or download) after the last reply re-stamps the wedding;
+    // nothing is "changed since" anymore.
+    wedding.lastCatererExportAt = '2026-10-12T09:00:00.000Z'
+    assert.equal(partiesChangedSinceExport(wedding), 0)
+    for (const party of wedding.parties) {
+      assert.equal(partyChangedSinceExport(wedding, party), false)
+    }
   })
 })
 
