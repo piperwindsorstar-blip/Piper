@@ -20,6 +20,7 @@ import {
   deleteParty,
   dietaryOptions,
   codesMatch,
+  emailSignsIntoAnotherWedding,
   findParty,
   guestEntry,
   guestPhotosIncluded,
@@ -1638,7 +1639,29 @@ export const saveRsvpSetup = createServerFn({ method: 'POST' })
     if (unparseable) {
       return { ok: false as const, error: 'Those settings could not be saved.' }
     }
-    return { ok: true as const, version: saved.wedding.version }
+    // A partner email that already signs in to another wedding is
+    // worth one plain note at save time: the sign-in matcher issues
+    // a link for just one of the weddings an email matches, so the
+    // partner may not land here. The save itself stands — the note
+    // carries no detail about the other site, only what sign-in
+    // will do (checkpoint fix, Dec 16, 2026).
+    let note = ''
+    if (typeof fields.partnerEmail === 'string' && saved.wedding.partnerEmail) {
+      const others = await listRsvps()
+      if (
+        emailSignsIntoAnotherWedding(
+          others,
+          wedding.slug,
+          saved.wedding.partnerEmail,
+        )
+      ) {
+        note =
+          'That email is also on another RSVP site. A sign-in link sent to it opens one site only, and it might not be this one — if your partner has an email of their own, use that one here instead.'
+      }
+    }
+    return note
+      ? { ok: true as const, version: saved.wedding.version, note }
+      : { ok: true as const, version: saved.wedding.version }
   })
 
 export const saveSongStatus = createServerFn({ method: 'POST' })
@@ -1905,7 +1928,7 @@ function buildTestEmail(
   if (!party) return null
   if (kind === 'invitation') return invitationEmail(wedding, party, url)
   if (kind === 'confirmation') return confirmationEmail(wedding, party, url)
-  if (kind === 'reminder') return reminderEmail(wedding, party, url)
+  if (kind === 'reminder') return reminderEmail(wedding, party, url, torontoToday())
   return replyNoticeEmail(wedding, party, stats, dashboardUrl)
 }
 

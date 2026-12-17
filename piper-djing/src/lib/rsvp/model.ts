@@ -1589,6 +1589,30 @@ export function partiesWaiting(wedding: RsvpWedding): RsvpParty[] {
   return unansweredParties(wedding)
 }
 
+/**
+ * Whether an email already signs in to a DIFFERENT wedding — as that
+ * wedding's main email or its partner email. The sign-in matcher
+ * (signin-request.server.ts) collects every wedding the email
+ * matches and issues the link for just one of them, so an address
+ * shared across sites is a real confusion, worth naming at the
+ * moment a couple saves it as a partner email (checkpoint fix,
+ * Dec 16, 2026). The wedding's own addresses never count.
+ */
+export function emailSignsIntoAnotherWedding(
+  weddings: Pick<RsvpWedding, 'slug' | 'email' | 'partnerEmail'>[],
+  ownSlug: string,
+  email: string,
+): boolean {
+  const wanted = email.trim().toLowerCase()
+  if (!wanted) return false
+  return weddings.some(
+    (item) =>
+      item.slug !== ownSlug &&
+      (item.email.trim().toLowerCase() === wanted ||
+        item.partnerEmail.trim().toLowerCase() === wanted),
+  )
+}
+
 export function csvCell(value: string): string {
   let cell = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
   if (/^[=+\-@]/.test(cell)) cell = `'${cell}`

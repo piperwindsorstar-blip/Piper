@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { madeOnFileDay, madeOnLine } from './made-on.ts'
+import { madeOnFileDay, madeOnFileStamp, madeOnLine } from './made-on.ts'
 
 describe('the Made-on line (Pass A)', () => {
   it('reads "Made <date> · <time> · <N> coming" in Toronto time', () => {
@@ -19,5 +19,17 @@ describe('the Made-on line (Pass A)', () => {
   it('file day is the Toronto generation day', () => {
     assert.equal(madeOnFileDay(new Date('2026-12-17T04:44:00.000Z')), '2026-12-16')
     assert.equal(madeOnFileDay(new Date('2026-12-17T12:00:00.000Z')), '2026-12-17')
+  })
+
+  it('file stamp adds the Toronto generation time to the day', () => {
+    // Two downloads on the same day must not share a filename.
+    assert.equal(
+      madeOnFileStamp(new Date('2026-12-17T04:44:00.000Z')),
+      '2026-12-16-2344',
+    )
+    assert.equal(
+      madeOnFileStamp(new Date('2026-12-17T12:05:00.000Z')),
+      '2026-12-17-0705',
+    )
   })
 })

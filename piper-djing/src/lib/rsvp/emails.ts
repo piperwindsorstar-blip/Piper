@@ -524,10 +524,22 @@ export function reminderEmail(
   wedding: RsvpWedding,
   party: RsvpParty,
   url: string,
+  today = '',
 ): RsvpEmail {
   const skin = skinOf(wedding)
   const title = coupleTitle(wedding)
   const deadline = shortMonthDay(wedding.deadline)
+  // A reminder that goes out once the reply date has passed — a
+  // manual round after the deadline (Pass B) — must not tell guests
+  // to reply by a date that's gone. The rule is the date comparison,
+  // not the sending path: any reminder built for a day after the
+  // deadline swaps its pressure lines for late wording. Before the
+  // date (and for callers that pass no day) every line is exactly as
+  // it has always been.
+  const late =
+    /^\d{4}-\d{2}-\d{2}$/.test(wedding.deadline) &&
+    today > wedding.deadline
+  const lateNote = 'The reply date has passed — please reply as soon as you can'
   const blocks: Block[] = [
     ...photoBlock(wedding),
     { t: 'eyebrow', text: 'A gentle reminder' },
@@ -540,9 +552,11 @@ export function reminderEmail(
     })),
     {
       t: 'note',
-      text: deadline
-        ? `Kindly reply by ${deadline}`
-        : 'Kindly reply when you can',
+      text: late
+        ? lateNote
+        : deadline
+          ? `Kindly reply by ${deadline}`
+          : 'Kindly reply when you can',
     },
     { t: 'button', label: 'RSVP', href: url },
     { t: 'code', text: `For: ${partyNames(party)}` },
@@ -550,13 +564,17 @@ export function reminderEmail(
   return {
     kind: 'reminder',
     fromName: guestSender(wedding),
-    subject: `A gentle reminder · RSVP for ${title} by ${deadline || 'the deadline'}`,
+    subject: late
+      ? `A gentle reminder · RSVP for ${title}`
+      : `A gentle reminder · RSVP for ${title} by ${deadline || 'the deadline'}`,
     text: [
       `Dear ${party.name},`,
       '',
       `${title} are still hoping to hear from you.`,
       '',
-      `Please reply by ${deadline || 'the deadline'}: ${url}`,
+      late
+        ? `The reply date has passed, but please reply as soon as you can: ${url}`
+        : `Please reply by ${deadline || 'the deadline'}: ${url}`,
       '',
       ...addressLines(wedding),
       '',
@@ -564,7 +582,11 @@ export function reminderEmail(
     ].join('\n'),
     html: layout({
       title: `A gentle reminder · ${title}`,
-      preheader: deadline ? `Kindly reply by ${deadline}` : 'Kindly reply',
+      preheader: late
+        ? lateNote
+        : deadline
+          ? `Kindly reply by ${deadline}`
+          : 'Kindly reply',
       skin,
       blocks,
     }),

@@ -38,3 +38,22 @@ export function madeOnFileDay(now: Date): string {
     parts.find((part) => part.type === type)?.value ?? ''
   return `${get('year')}-${get('month')}-${get('day')}`
 }
+
+const fileTimeFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * "2026-12-16-2344" in Toronto — the generation day AND time, for
+ * download filenames, so two downloads on the same day can be told
+ * apart in a downloads folder (checkpoint fix, Dec 16, 2026).
+ */
+export function madeOnFileStamp(now: Date): string {
+  const parts = fileTimeFormat.formatToParts(now)
+  const get = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? ''
+  return `${madeOnFileDay(now)}-${get('hour')}${get('minute')}`
+}

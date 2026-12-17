@@ -9,6 +9,12 @@ import { describe, it } from 'node:test'
  * pinned at the shared helper both paths call, and the wiring is pinned
  * structurally: one stamp helper, two callers (download + print), and
  * the print dialog's button reaching it from the couple's screen.
+ *
+ * Checkpoint fix (Dec 16, 2026): the print half no longer stamps on
+ * the Print click — a cancelled OS print flow stamped too, clearing
+ * the changed count when nothing reached the caterer. Printing now
+ * only records that the flow ran; the stamp waits for the couple's
+ * "Mark as sent" confirmation in Hand-offs. The CSV half is unchanged.
  */
 
 const functionsSource = readFileSync(
@@ -69,13 +75,29 @@ describe('the caterer export stamp (Pass A)', () => {
     assert.match(dialog, /onPrint=\{onPrint\}/)
   })
 
-  it('Hand-offs wires the caterer print to the stamp and shows the count', () => {
+  it('Hand-offs shows the changed count and stamps only on "Mark as sent"', () => {
     assert.match(manageSource, /useServerFn\(stampCatererExport\)/)
-    assert.match(manageSource, /void stampPrint\(\)\.then/)
     assert.match(
       manageSource,
       /partiesChangedSinceExport\(data\.wedding\)/,
     )
     assert.match(manageSource, /changed since your last caterer sheet/)
+    // The print button records the attempt; it never stamps.
+    const dialogAt = manageSource.indexOf('<CatererPrintDialog')
+    assert.ok(dialogAt >= 0, 'the caterer print dialog is wired')
+    const dialog = manageSource.slice(dialogAt, dialogAt + 800)
+    assert.match(dialog, /onPrint=\{\(\) => setPrintAttempted\(true\)\}/)
+    assert.doesNotMatch(dialog, /stampPrint/)
+    // The stamp waits for the couple's confirmation in Hand-offs.
+    assert.match(manageSource, /Did that go to your caterer\?/)
+    assert.match(manageSource, /Mark as sent/)
+    const confirmAt = manageSource.indexOf('async function confirmCatererSent')
+    assert.ok(confirmAt >= 0, 'the confirm handler exists')
+    assert.match(
+      manageSource.slice(confirmAt, confirmAt + 400),
+      /await stampPrint\(\)/,
+    )
+    // Download filenames carry the generation day AND time.
+    assert.match(manageSource, /madeOnFileStamp\(new Date\(\)\)/)
   })
 })

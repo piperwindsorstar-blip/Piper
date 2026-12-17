@@ -30,7 +30,7 @@ export async function mailPartyReminder(
     partyId: party.id,
     guard: sendKey(wedding.slug, 'reminder', party.id),
     to: party.email,
-    email: reminderEmail(wedding, party, partyUrl(wedding, party)),
+    email: reminderEmail(wedding, party, partyUrl(wedding, party), torontoToday()),
   })
 }
 

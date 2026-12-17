@@ -638,7 +638,8 @@ export function CatererPrintDialog({
   open: boolean
   onClose: () => void
   sheet: CatererSheet
-  /** Printing the caterer sheet stamps the last-export moment. */
+  /** Runs when the couple taps Print — the print flow ran; whether the
+   * sheet counts as sent is a separate confirmation (Hand-offs). */
   onPrint?: () => void
 }) {
   return (

@@ -291,6 +291,35 @@ describe('the other guest emails', () => {
     assert.match(email.html, new RegExp(url))
   })
 
+  it('a reminder sent after the reply date drops the deadline pressure', () => {
+    const wedding = sampleWedding()
+    const party = wedding.parties[3]
+    assert.ok(party)
+    // The fixture deadline is 2027-05-08. Before it — and on the day
+    // itself — an explicit "today" changes nothing at all.
+    for (const today of ['2027-05-01', '2027-05-08']) {
+      assert.deepEqual(
+        reminderEmail(wedding, party, url, today),
+        reminderEmail(wedding, party, url),
+      )
+    }
+    // After it, no line tells the guest to reply by a date that's gone.
+    const late = reminderEmail(wedding, party, url, '2027-05-09')
+    assert.equal(late.subject, 'A gentle reminder · RSVP for Sarah & Michael')
+    assert.match(
+      late.text,
+      /The reply date has passed, but please reply as soon as you can/,
+    )
+    assert.match(
+      late.html,
+      /The reply date has passed — please reply as soon as you can/,
+    )
+    for (const body of [late.subject, late.text, late.html]) {
+      assert.doesNotMatch(body, /Kindly reply by|Please reply by/)
+      assert.doesNotMatch(body, /by May 8/)
+    }
+  })
+
   it('tells the couple who replied and the running totals', () => {
     const wedding = sampleWedding()
     const party = wedding.parties[0]

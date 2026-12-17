@@ -19,7 +19,7 @@ import {
   rsvpPhase,
   shortMonthDay,
 } from '../../lib/rsvp/model.ts'
-import { madeOnFileDay } from '../../lib/rsvp/made-on.ts'
+import { madeOnFileStamp } from '../../lib/rsvp/made-on.ts'
 import {
   handoffBadges,
   partyHasDietary,
@@ -1548,6 +1548,13 @@ export function Exports({
   const { sheet, print } = usePrintSheet()
   const [seatingPrint, setSeatingPrint] = useState(false)
   const [catererPrint, setCatererPrint] = useState(false)
+  // A print only counts as "sent to the caterer" once the couple says
+  // so: opening the print dialog and cancelling in the OS flow must
+  // not stamp the last-export moment and clear the changed count
+  // (checkpoint fix, Dec 16, 2026). The print button records that the
+  // flow ran; closing the dialog then asks, in the hand-offs area.
+  const [printAttempted, setPrintAttempted] = useState(false)
+  const [sentPrompt, setSentPrompt] = useState(false)
   const load = useServerFn(downloadRsvpCsv)
   const stampPrint = useServerFn(stampCatererExport)
   const router = useRouter()
@@ -1574,13 +1581,21 @@ export function Exports({
     const body = await load({ data: { kind } })
     if (body)
       downloadText(
-        `${name}-${today}-made-${madeOnFileDay(new Date())}.csv`,
+        `${name}-${today}-made-${madeOnFileStamp(new Date())}.csv`,
         body,
         'text/csv;charset=utf-8',
       )
     // A caterer download stamps the wedding's last-export time; refresh so
     // the "last downloaded" line and the change marker stay truthful.
     if (kind === 'caterer') await router.invalidate()
+  }
+  async function confirmCatererSent() {
+    // The couple says the printed sheet reached the caterer: stamp
+    // the same last-export moment a download stamps, and refresh so
+    // the changed count clears.
+    await stampPrint()
+    setSentPrompt(false)
+    await router.invalidate()
   }
   return (
     <div>
@@ -1597,13 +1612,15 @@ export function Exports({
       {sheets.caterer ? (
         <CatererPrintDialog
           open={catererPrint}
-          onClose={() => setCatererPrint(false)}
-          sheet={sheets.caterer}
-          onPrint={() => {
-            // Printing stamps the same last-export moment a download
-            // does; refresh so the count and note stay truthful.
-            void stampPrint().then(() => router.invalidate())
+          onClose={() => {
+            setCatererPrint(false)
+            if (printAttempted) {
+              setPrintAttempted(false)
+              setSentPrompt(true)
+            }
           }}
+          sheet={sheets.caterer}
+          onPrint={() => setPrintAttempted(true)}
         />
       ) : null}
       {sheet === 'timeline' && sheets.timeline ? (
@@ -1661,6 +1678,33 @@ export function Exports({
             <p className="mt-4 text-sm font-medium">
               {`${changedParties} ${changedParties === 1 ? 'party' : 'parties'} changed since your last caterer sheet`}
             </p>
+          ) : null}
+          {sentPrompt ? (
+            <div className="mt-4 rounded-2xl border border-[var(--border-strong)] p-4">
+              <p className="font-semibold">Did that go to your caterer?</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                If the sheet you just printed is the one your caterer
+                will work from, mark it as sent — the count above starts
+                again from that copy, so replies that land later stand
+                out.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+                  onClick={() => void confirmCatererSent()}
+                >
+                  Mark as sent
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full border border-[var(--border-strong)] px-4 text-sm"
+                  onClick={() => setSentPrompt(false)}
+                >
+                  Not yet
+                </button>
+              </div>
+            </div>
           ) : null}
         </section>
         <section className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -1925,6 +1969,7 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [showContact, setShow] = useState(data.wedding.showContact)
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
   const [partnerEmail, setPartnerEmail] = useState(data.wedding.partnerEmail)
+  const [partnerNote, setPartnerNote] = useState('')
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save(payload)
@@ -1935,6 +1980,9 @@ export function Settings({ data }: { data: ReadyManage }) {
         conflict: 'conflict' in result ? result.conflict : undefined,
       }
     }
+    setPartnerNote(
+      'note' in result && typeof result.note === 'string' ? result.note : '',
+    )
     await router.invalidate()
     return { ok: true }
   })
@@ -2060,6 +2108,14 @@ export function Settings({ data }: { data: ReadyManage }) {
         <span className="mt-1 block text-[var(--text-muted)]">
           Either of you can sign in with your own email.
         </span>
+        {partnerNote ? (
+          <span
+            className="mt-2 block rounded-xl border border-[var(--border-strong)] px-3 py-2"
+            role="status"
+          >
+            {partnerNote}
+          </span>
+        ) : null}
       </label>
       <label className="flex min-h-11 items-center justify-between text-sm">
         Show home address or phone numbers
