@@ -36,6 +36,7 @@ import {
   partyByToken,
   photoAlbumHref,
   partyLine,
+  replyOnFileLines,
   restoreHandMark,
   rsvpPath,
   rsvpPhase,
@@ -683,6 +684,13 @@ function householdPayload(
       seatingNote: party.seatingNote,
       gettingHome: party.gettingHome,
       token: party.token,
+      // The reply state the form loads against: the revision its
+      // final send must name (see applyHousehold), whether a reply
+      // is already on file, and the guest's own unsent draft, which
+      // pre-fills the form when they come back to it.
+      replyRevision: party.replyRevision,
+      lastRepliedAt: party.lastRepliedAt,
+      draft: party.draftReply,
       plusOneAllowed: party.plusOneAllowed,
       eventIds: party.eventIds,
       guests: party.guests.map((guest) => ({
@@ -802,6 +810,13 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
           ? text(data.gettingHome, 40)
           : undefined,
       final: data.final === true,
+      draft: data.draft === true,
+      baseRevision:
+        typeof data.baseRevision === 'number' &&
+        Number.isInteger(data.baseRevision) &&
+        data.baseRevision >= 0
+          ? data.baseRevision
+          : undefined,
       today: torontoToday(),
       now: new Date().toISOString(),
       guests: patchGuests,
@@ -825,11 +840,28 @@ export const saveHouseholdReply = createServerFn({ method: 'POST' })
       return applied.ok ? applied.wedding : null
     })
     if (!landed.value || !landed.value.ok) {
+      const value = landed.value
+      if (value && !value.ok && 'conflict' in value && value.conflict) {
+        // The reply on file moved while this guest was filling the
+        // form in. Nothing was written; the guest gets the reply
+        // that IS on file, in plain lines, and chooses — keep it,
+        // or replace it with a send that names the new revision.
+        return {
+          ok: false as const,
+          conflict: true as const,
+          error: value.error,
+          revision: value.party.replyRevision,
+          current: replyOnFileLines(value.party),
+        }
+      }
       return (
         landed.value ?? { ok: false as const, error: 'That RSVP is not open.' }
       )
     }
     const result = landed.value
+    // A draft autosave landed: no confirmation, no reply notice —
+    // it is not a reply, and nobody hears about it.
+    if (patch.draft) return { ok: true as const, mailed: false }
     if (data.final !== true) return { ok: true as const, mailed: true }
     if (!result.party.email.includes('@')) {
       return {

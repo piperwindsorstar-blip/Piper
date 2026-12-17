@@ -270,6 +270,8 @@ export function confirmGuestList(
       replyOverwroteHandMarkAt: previous?.replyOverwroteHandMarkAt ?? '',
       handMarkSnapshot: previous?.handMarkSnapshot ?? null,
       lateReplyAt: previous?.lateReplyAt ?? '',
+      replyRevision: previous?.replyRevision ?? 0,
+      draftReply: previous?.draftReply ?? null,
       plusOneAllowed: false,
       eventIds:
         editedIds && editedIds.length > 0
@@ -331,6 +333,8 @@ export function addGuestNames(
       replyOverwroteHandMarkAt: '',
       handMarkSnapshot: null,
       lateReplyAt: '',
+      replyRevision: 0,
+      draftReply: null,
       plusOneAllowed: false,
       eventIds: events,
       guests: [emptyGuest(fresh(), person.first, person.last, false)],

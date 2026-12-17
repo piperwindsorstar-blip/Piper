@@ -69,6 +69,8 @@ function party(id: string, name: string, guests: RsvpGuest[]): RsvpParty {
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     lateReplyAt: '',
+    replyRevision: 0,
+    draftReply: null,
     plusOneAllowed: false,
     eventIds: ['ceremony'],
     guests,

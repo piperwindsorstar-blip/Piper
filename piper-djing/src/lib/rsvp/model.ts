@@ -94,6 +94,18 @@ export type RsvpParty = {
   handMarkSnapshot: HandMarkSnapshot | null
   /** ISO time of a final reply that arrived after the RSVP deadline. */
   lateReplyAt: string
+  /**
+   * The reply revision: it moves every time the reply on file is
+   * replaced — a guest's final send, a couple hand-mark that leaves
+   * a reply on file, putting a hand-mark back. The guest form names
+   * the revision it was loaded at when it sends; a send that names
+   * an older one is refused with the reply now on file, never
+   * silently written over it. Records written before the counter
+   * existed read as 0.
+   */
+  replyRevision: number
+  /** The guest's unsent draft answers, or null when there are none. */
+  draftReply: HouseholdDraft | null
   plusOneAllowed: boolean
   eventIds: string[]
   guests: RsvpGuest[]
@@ -827,12 +839,40 @@ export type HouseholdPatch = {
   seatingNote?: string
   gettingHome?: string
   final: boolean
+  /**
+   * True when this patch is a draft autosave, not a reply at all:
+   * the answers are kept on the party as a draft and nothing else
+   * moves — no status, no counts, no stamps, no revision.
+   */
+  draft?: boolean
+  /**
+   * The reply revision the form was loaded at, named on a final
+   * send. Left undefined by older clients: their sends land
+   * unchecked, the way they always did.
+   */
+  baseRevision?: number
   today: string
   now: string
   guests: HouseholdGuestPatch[]
   removePlusOneIds: string[]
   addPlusOne: { id: string; name: string } | null
   plusOnes?: PlusOneDraft[] | null
+}
+
+/**
+ * A guest's half-finished reply, kept on the party while they fill
+ * the form in. NOT a reply: it changes no status, no counts, no
+ * seating, and stamps nothing — it only pre-fills the form when the
+ * guest comes back. A final send clears it, and so does a couple
+ * hand-mark (the reply is on file then, so the draft is moot).
+ */
+export type HouseholdDraft = {
+  email: string
+  note: string
+  seatingNote: string
+  gettingHome: string
+  guests: HouseholdGuestPatch[]
+  plusOnes: PlusOneDraft[]
 }
 
 function hostMayBring(party: RsvpParty, hostId: string): boolean {
@@ -901,19 +941,106 @@ function syncPlusOnes(
   return { ok: true }
 }
 
+/** The draft a guest's form state becomes: the patch's own answers, kept as answers-in-progress. */
+function draftFromPatch(patch: HouseholdPatch): HouseholdDraft {
+  return {
+    email: patch.email.trim().slice(0, 120),
+    note: patch.note.trim().slice(0, 400),
+    seatingNote: (patch.seatingNote ?? '').trim().slice(0, 400),
+    gettingHome: parseGettingHome(patch.gettingHome ?? ''),
+    guests: patch.guests.map((guest) => ({
+      id: guest.id,
+      replies: { ...guest.replies },
+      meal: guest.meal.trim().slice(0, 80),
+      dietary: [...guest.dietary],
+      dietaryNote: guest.dietaryNote.trim().slice(0, 240),
+      song: guest.song.trim().slice(0, 180),
+      plusOneName: '',
+    })),
+    plusOnes: (patch.plusOnes ?? []).map((extra) => ({
+      id: extra.id,
+      hostId: extra.hostId,
+      name: extra.name.trim().slice(0, 80),
+      meal: extra.meal.trim().slice(0, 80),
+      dietaryNote: extra.dietaryNote.trim().slice(0, 240),
+    })),
+  }
+}
+
+/**
+ * One line per guest describing the reply on file — "Attending ·
+ * Prime rib", "Can't make it", "No reply yet" — for the guest who
+ * just tried to send over it, so they can see what they would be
+ * replacing before they choose.
+ */
+export function replyOnFileLines(
+  party: RsvpParty,
+): { name: string; detail: string }[] {
+  return party.guests.map((guest) => {
+    const name = `${guest.firstName} ${guest.lastName}`.trim() || 'Guest'
+    const coming = party.eventIds.some(
+      (id) => replyFor(guest, id) === 'attending',
+    )
+    const declined = party.eventIds.some(
+      (id) => replyFor(guest, id) === 'declined',
+    )
+    const detail = coming
+      ? guest.meal
+        ? `Attending · ${guest.meal}`
+        : 'Attending'
+      : declined
+        ? "Can't make it"
+        : 'No reply yet'
+    return { name, detail }
+  })
+}
+
 export function applyHousehold(
   wedding: RsvpWedding,
   token: string,
   patch: HouseholdPatch,
 ):
   | { ok: true; wedding: RsvpWedding; party: RsvpParty }
-  | { ok: false; error: string } {
+  | { ok: false; error: string }
+  | { ok: false; conflict: true; error: string; party: RsvpParty } {
   // Replies are never refused for being late: a reply after the deadline is
   // accepted and flagged to the couple instead (see lateReplyAt below).
   const next = structuredClone(wedding)
   const party = next.parties.find((item) => item.token === token)
   if (!party)
     return { ok: false, error: 'That invitation link does not match.' }
+  // A draft autosave is not a reply: the answers are kept on the
+  // party as a draft and NOTHING else moves — the stored guests,
+  // the party's own email and notes, every stamp and the revision
+  // are exactly as they were. The guest just gets their half-filled
+  // form back when they return.
+  if (patch.draft) {
+    // A draft only exists ahead of the party's first reply. Once a
+    // reply is on file, a late draft autosave from a form opened
+    // earlier is simply dropped — the reply stands, and no draft
+    // can reappear over it.
+    if (!party.lastRepliedAt) party.draftReply = draftFromPatch(patch)
+    return { ok: true, wedding: next, party }
+  }
+  // A final send names the reply revision the form was filled in
+  // against. If the reply on file has moved since — someone else in
+  // the household sent first, or the couple marked the party by
+  // hand — this send must not silently replace it: refuse, and hand
+  // back the party as it stands so the guest can see the reply on
+  // file and choose. The post-wedding refusal lives in the handler
+  // and runs before this, so it still wins over the conflict.
+  if (
+    patch.final &&
+    patch.baseRevision !== undefined &&
+    patch.baseRevision !== party.replyRevision
+  ) {
+    return {
+      ok: false,
+      conflict: true,
+      error: 'A reply for your party is already in.',
+      party,
+    }
+  }
   // If the couple marked this party by hand, keep their answers untouched
   // until the guest's own final reply actually replaces them.
   const handMark: HandMarkSnapshot | null = party.phoneReply
@@ -1019,6 +1146,11 @@ export function applyHousehold(
     if (isPastDeadline(next, patch.today)) party.lateReplyAt = patch.now
     party.lastRepliedAt = patch.now
     party.phoneReply = false
+    // The reply on file is now this one: the revision moves (so a
+    // form still open on another phone in the household sends
+    // against it knowingly, or not at all) and the draft is spent.
+    party.replyRevision += 1
+    party.draftReply = null
   }
   party.email = patch.email.trim().slice(0, 120)
   party.note = patch.note.trim().slice(0, 400)
@@ -1091,6 +1223,17 @@ export function applyCoupleReply(
   )
   party.lastRepliedAt = answered ? now : ''
   party.phoneReply = answered
+  // A hand-mark that leaves a reply on file replaces whatever a
+  // guest had there, so the reply revision moves with it — a guest
+  // form still open from before the mark must not silently write
+  // over the couple's answers. Clearing the party back to waiting
+  // leaves nothing on file to protect, so the revision stays: a
+  // guest send after a clear is just a fresh reply landing. A mark
+  // also spends any guest draft — the reply is on file now.
+  if (answered) {
+    party.replyRevision += 1
+    party.draftReply = null
+  }
   // The couple has taken the reply back into their own hands, so an older
   // "the guest replaced your mark" notice no longer applies.
   party.replyOverwroteHandMarkAt = ''
@@ -1134,6 +1277,9 @@ export function restoreHandMark(
   party.replyOverwroteHandMarkAt = ''
   party.handMarkSnapshot = null
   party.lateReplyAt = ''
+  // The answers on file changed back: the reply revision moves, so
+  // a guest form open from before the restore sends knowingly.
+  party.replyRevision += 1
   return { ok: true, wedding: next }
 }
 
@@ -1193,6 +1339,8 @@ export function applyPartyDraft(
       replyOverwroteHandMarkAt: '',
       handMarkSnapshot: null,
       lateReplyAt: '',
+      replyRevision: 0,
+      draftReply: null,
       plusOneAllowed: draft.plusOneAllowed,
       eventIds,
       guests: guests.map((guest) => ({
@@ -2196,6 +2344,14 @@ function parseParties(value: unknown): RsvpParty[] {
         replyOverwroteHandMarkAt: asText(record.replyOverwroteHandMarkAt, 40),
         handMarkSnapshot: parseHandMarkSnapshot(record.handMarkSnapshot),
         lateReplyAt: asText(record.lateReplyAt, 40),
+        // Records written before the counter existed read as 0.
+        replyRevision:
+          typeof record.replyRevision === 'number' &&
+          Number.isInteger(record.replyRevision) &&
+          record.replyRevision >= 0
+            ? record.replyRevision
+            : 0,
+        draftReply: parseHouseholdDraft(record.draftReply),
         plusOneAllowed: asFlag(record.plusOneAllowed),
         eventIds: Array.isArray(record.eventIds)
           ? record.eventIds
@@ -2226,6 +2382,55 @@ function parseHandMarkSnapshot(value: unknown): HandMarkSnapshot | null {
   })
   if (guests.length === 0) return null
   return { at: asText(record.at, 40), guests }
+}
+
+function parseHouseholdDraft(value: unknown): HouseholdDraft | null {
+  const record = asRecord(value)
+  if (!record || !Array.isArray(record.guests)) return null
+  const guests = record.guests.flatMap((item) => {
+    const guest = asRecord(item)
+    if (!guest) return []
+    const id = asText(guest.id, 40)
+    if (!id) return []
+    return [
+      {
+        id,
+        replies: parseReplies(guest.replies),
+        meal: asText(guest.meal, 80),
+        dietary: Array.isArray(guest.dietary)
+          ? guest.dietary.map((diet) => asText(diet, 40)).filter(Boolean)
+          : [],
+        dietaryNote: asText(guest.dietaryNote, 240),
+        song: asText(guest.song, 180),
+        plusOneName: '',
+      },
+    ]
+  })
+  const plusOnes = Array.isArray(record.plusOnes)
+    ? record.plusOnes.flatMap((item) => {
+        const extra = asRecord(item)
+        if (!extra) return []
+        const hostId = asText(extra.hostId, 40)
+        if (!hostId) return []
+        return [
+          {
+            id: asText(extra.id, 40),
+            hostId,
+            name: asText(extra.name, 80),
+            meal: asText(extra.meal, 80),
+            dietaryNote: asText(extra.dietaryNote, 240),
+          },
+        ]
+      })
+    : []
+  return {
+    email: asText(record.email, 120),
+    note: asText(record.note, 400),
+    seatingNote: asText(record.seatingNote, 400),
+    gettingHome: parseGettingHome(record.gettingHome),
+    guests,
+    plusOnes,
+  }
 }
 
 function parseGuests(value: unknown): RsvpGuest[] {

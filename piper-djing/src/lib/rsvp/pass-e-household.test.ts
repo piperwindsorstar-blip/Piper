@@ -1,0 +1,422 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, it } from 'node:test'
+import { sampleWedding } from './demo.ts'
+import {
+  applyCoupleReply,
+  applyHousehold,
+  overviewStats,
+  parseWedding,
+  replyOnFileLines,
+  restoreHandMark,
+} from './model.ts'
+import type { HouseholdPatch, RsvpParty, RsvpWedding } from './model.ts'
+
+/**
+ * Pass E (Dec 17, 2026): the guest household form keeps a draft and
+ * can no longer be silently overwritten by a second sender.
+ *
+ * Claim 17: the form used to save only on "Send replies" — a guest
+ * who filled half of it and closed the tab lost everything. A draft
+ * autosave now keeps the answers on the party as a draft: not a
+ * reply, no status, no counts, no stamps, no revision.
+ *
+ * Claim 18: two people in one household sending from two phones
+ * used to replace each other's reply wholesale. The party now
+ * carries a reply revision; a final send names the revision it was
+ * filled in against, and a stale one is refused with the reply on
+ * file instead of overwriting it.
+ */
+
+const NOW = '2026-10-11T23:00:00.000Z'
+const STATS_AT = Date.parse(NOW)
+
+function thompson(wedding: RsvpWedding): RsvpParty {
+  const party = wedding.parties.find((item) => item.id === 'thompson')
+  assert.ok(party)
+  return party
+}
+
+function patch(overrides: Partial<HouseholdPatch> = {}): HouseholdPatch {
+  return {
+    email: 'william@example.com',
+    note: '',
+    seatingNote: '',
+    gettingHome: '',
+    final: true,
+    today: '2026-10-11',
+    now: NOW,
+    guests: [
+      {
+        id: 'william',
+        replies: { ceremony: 'attending' },
+        meal: 'Prime rib',
+        dietary: [],
+        dietaryNote: '',
+        song: '',
+        plusOneName: '',
+      },
+    ],
+    removePlusOneIds: [],
+    addPlusOne: null,
+    plusOnes: [],
+    ...overrides,
+  }
+}
+
+describe('a draft save is not a reply', () => {
+  it('stores the answers as a draft and changes nothing else', () => {
+    const wedding = sampleWedding()
+    const before = structuredClone(thompson(wedding))
+    const statsBefore = overviewStats(wedding, STATS_AT)
+    const result = applyHousehold(
+      wedding,
+      'thompson',
+      patch({
+        draft: true,
+        final: false,
+        email: 'bill@example.com',
+        note: 'Half done',
+        guests: [
+          {
+            id: 'william',
+            replies: { ceremony: 'attending' },
+            meal: 'Wild salmon',
+            dietary: [],
+            dietaryNote: '',
+            song: 'September – Earth, Wind & Fire',
+            plusOneName: '',
+          },
+        ],
+      }),
+    )
+    assert.ok(result.ok)
+    const party = thompson(result.wedding)
+    // The draft holds the in-progress answers…
+    assert.equal(party.draftReply?.email, 'bill@example.com')
+    assert.equal(party.draftReply?.note, 'Half done')
+    assert.equal(party.draftReply?.guests[0]?.meal, 'Wild salmon')
+    assert.equal(party.draftReply?.guests[0]?.replies.ceremony, 'attending')
+    // …and nothing else moved: the stored guests, the party's own
+    // email and note, every stamp, and the revision are untouched.
+    assert.deepEqual(party.guests, before.guests)
+    assert.equal(party.email, before.email)
+    assert.equal(party.note, before.note)
+    assert.equal(party.lastRepliedAt, '')
+    assert.equal(party.lateReplyAt, '')
+    assert.equal(party.phoneReply, false)
+    assert.equal(party.replyRevision, 0)
+    assert.deepEqual(overviewStats(result.wedding, STATS_AT), statsBefore)
+    // The draft survives a save/load round trip.
+    const parsed = parseWedding(
+      JSON.parse(JSON.stringify(result.wedding)),
+      result.wedding.slug,
+    )
+    assert.ok(parsed)
+    assert.equal(thompson(parsed).draftReply?.note, 'Half done')
+    assert.equal(thompson(parsed).replyRevision, 0)
+  })
+
+  it('stamps nothing even after the deadline', () => {
+    const result = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ draft: true, final: false, today: '2027-05-09' }),
+    )
+    assert.ok(result.ok)
+    const party = thompson(result.wedding)
+    assert.equal(party.lastRepliedAt, '')
+    assert.equal(party.lateReplyAt, '')
+    assert.ok(party.draftReply)
+  })
+
+  it('a late draft autosave after a reply landed is dropped, not stored', () => {
+    const sent = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(sent.ok)
+    const lateDraft = applyHousehold(
+      sent.wedding,
+      'thompson',
+      patch({ draft: true, final: false, note: 'Stale half-form' }),
+    )
+    assert.ok(lateDraft.ok)
+    const party = thompson(lateDraft.wedding)
+    assert.equal(party.draftReply, null)
+    assert.equal(party.replyRevision, 1)
+    assert.equal(party.lastRepliedAt, NOW)
+  })
+
+  it('a final send clears the draft and moves the revision', () => {
+    const drafted = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ draft: true, final: false, note: 'Half done' }),
+    )
+    assert.ok(drafted.ok)
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(sent.ok)
+    const party = thompson(sent.wedding)
+    assert.equal(party.draftReply, null)
+    assert.equal(party.replyRevision, 1)
+    assert.equal(party.lastRepliedAt, NOW)
+  })
+})
+
+describe('two household members, one reply', () => {
+  it('refuses the stale send and hands back the reply on file, byte-intact', () => {
+    const first = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(first.ok)
+    const landedGuests = JSON.stringify(thompson(first.wedding).guests)
+    // The second phone still holds the form as loaded (revision 0)
+    // and answers differently: declined, no dinner.
+    const stale = applyHousehold(
+      first.wedding,
+      'thompson',
+      patch({
+        baseRevision: 0,
+        guests: [
+          {
+            id: 'william',
+            replies: { ceremony: 'declined' },
+            meal: '',
+            dietary: [],
+            dietaryNote: '',
+            song: '',
+            plusOneName: '',
+          },
+        ],
+      }),
+    )
+    assert.equal(stale.ok, false)
+    if (stale.ok || !('conflict' in stale)) assert.fail('expected a conflict')
+    assert.equal(stale.error, 'A reply for your party is already in.')
+    assert.equal(stale.party.replyRevision, 1)
+    // The summary the guest is shown is the first sender's reply.
+    assert.deepEqual(replyOnFileLines(stale.party), [
+      { name: 'William Thompson', detail: 'Attending · Prime rib' },
+    ])
+    // And the reply on file is exactly the first sender's, untouched.
+    assert.equal(JSON.stringify(thompson(first.wedding).guests), landedGuests)
+    assert.equal(thompson(first.wedding).replyRevision, 1)
+  })
+
+  it('replace it with mine: a send naming the current revision lands', () => {
+    const first = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(first.ok)
+    const replaced = applyHousehold(
+      first.wedding,
+      'thompson',
+      patch({
+        baseRevision: 1,
+        guests: [
+          {
+            id: 'william',
+            replies: { ceremony: 'declined' },
+            meal: '',
+            dietary: [],
+            dietaryNote: '',
+            song: '',
+            plusOneName: '',
+          },
+        ],
+      }),
+    )
+    assert.ok(replaced.ok)
+    const party = thompson(replaced.wedding)
+    assert.equal(party.replyRevision, 2)
+    assert.equal(party.guests[0]?.replies.ceremony, 'declined')
+    assert.equal(party.lastRepliedAt, NOW)
+  })
+
+  it('a send that names no revision still lands, the way older clients always did', () => {
+    const first = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(first.ok)
+    const unchecked = applyHousehold(first.wedding, 'thompson', patch())
+    assert.ok(unchecked.ok)
+    assert.equal(thompson(unchecked.wedding).replyRevision, 2)
+  })
+
+  it('draft saves never move the revision, even between two senders', () => {
+    const drafted = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ draft: true, final: false }),
+    )
+    assert.ok(drafted.ok)
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(sent.ok)
+    assert.equal(thompson(sent.wedding).replyRevision, 1)
+  })
+})
+
+describe('the revision follows the couple’s hand-marks too', () => {
+  it('a hand-mark moves the revision, spends the draft, and a stale guest send conflicts', () => {
+    const drafted = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ draft: true, final: false, note: 'Half done' }),
+    )
+    assert.ok(drafted.ok)
+    const marked = applyCoupleReply(
+      drafted.wedding,
+      'thompson',
+      [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal: 'Prime rib',
+        },
+      ],
+      NOW,
+    )
+    assert.ok(marked.ok)
+    assert.equal(marked.party.replyRevision, 1)
+    assert.equal(marked.party.draftReply, null)
+    assert.equal(marked.party.phoneReply, true)
+    // The guest's still-open form (loaded at revision 0) is refused…
+    const stale = applyHousehold(
+      marked.wedding,
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.equal(stale.ok, false)
+    // …and a send that names the mark's revision replaces it the
+    // way a guest reply always replaced a hand-mark, snapshot kept.
+    const sent = applyHousehold(
+      marked.wedding,
+      'thompson',
+      patch({ baseRevision: 1 }),
+    )
+    assert.ok(sent.ok)
+    assert.equal(sent.party.replyRevision, 2)
+    assert.equal(sent.party.phoneReply, false)
+    assert.ok(sent.party.handMarkSnapshot)
+  })
+
+  it('clearing a hand-mark back to waiting does not move the revision', () => {
+    const marked = applyCoupleReply(
+      sampleWedding(),
+      'thompson',
+      [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal: 'Prime rib',
+        },
+      ],
+      NOW,
+    )
+    assert.ok(marked.ok)
+    const cleared = applyCoupleReply(
+      marked.wedding,
+      'thompson',
+      [{ id: 'william', replies: {}, meal: '' }],
+      NOW,
+    )
+    assert.ok(cleared.ok)
+    assert.equal(cleared.party.lastRepliedAt, '')
+    assert.equal(cleared.party.phoneReply, false)
+    assert.equal(cleared.party.replyRevision, 1)
+  })
+
+  it('putting a hand-mark back moves the revision again', () => {
+    const marked = applyCoupleReply(
+      sampleWedding(),
+      'thompson',
+      [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal: 'Prime rib',
+        },
+      ],
+      NOW,
+    )
+    assert.ok(marked.ok)
+    const sent = applyHousehold(
+      marked.wedding,
+      'thompson',
+      patch({ baseRevision: 1 }),
+    )
+    assert.ok(sent.ok)
+    const restored = restoreHandMark(sent.wedding, 'thompson')
+    assert.ok(restored.ok)
+    const party = thompson(restored.wedding)
+    assert.equal(party.replyRevision, 3)
+    assert.equal(party.phoneReply, true)
+  })
+})
+
+describe('the handler keeps the post-wedding refusal ahead of both new paths', () => {
+  const functionsSource = readFileSync(
+    new URL('./rsvp.functions.ts', import.meta.url),
+    'utf8',
+  )
+  const handler = functionsSource.slice(
+    functionsSource.indexOf('export const saveHouseholdReply'),
+    functionsSource.indexOf('export const getRsvpCalendar'),
+  )
+
+  it('refuses after the wedding before any patch is applied', () => {
+    const refusal = handler.indexOf(
+      "rsvpPhase(wedding, torontoToday()) === 'after'",
+    )
+    const applied = handler.indexOf('applyHousehold(fresh, token, patch)')
+    assert.ok(refusal > -1 && applied > -1)
+    assert.ok(refusal < applied)
+  })
+
+  it('a landed draft returns before any email is sent', () => {
+    const draftReturn = handler.indexOf('if (patch.draft)')
+    const firstEmail = handler.indexOf('sendRsvpEmail')
+    assert.ok(draftReturn > -1 && firstEmail > -1)
+    assert.ok(draftReturn < firstEmail)
+  })
+
+  it('the payload carries the revision and the draft to the form', () => {
+    assert.ok(functionsSource.includes('replyRevision: party.replyRevision'))
+    assert.ok(functionsSource.includes('draft: party.draftReply'))
+  })
+})
+
+describe('the guest form names the revision and offers the choice', () => {
+  const formSource = readFileSync(
+    new URL('../../components/rsvp/household.tsx', import.meta.url),
+    'utf8',
+  )
+
+  it('sends the loaded revision and autosaves drafts', () => {
+    assert.ok(formSource.includes('baseRevision'))
+    assert.ok(formSource.includes('patch(false, true)'))
+    assert.ok(formSource.includes('Your answers save as you go'))
+  })
+
+  it('shows the reply on file with both choices', () => {
+    assert.ok(formSource.includes('A reply is already in for your party'))
+    assert.ok(formSource.includes('Replace it with my answers'))
+    assert.ok(formSource.includes('Keep the reply on file'))
+  })
+})

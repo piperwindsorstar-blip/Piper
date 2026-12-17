@@ -1,6 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
 import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
@@ -52,16 +52,164 @@ function tallyGuests(
 export function HouseholdForm({ data }: { data: HouseholdData }) {
   const save = useServerFn(saveHouseholdReply)
   const router = useRouter()
-  const [guests, setGuests] = useState(data.party.guests)
-  const [email, setEmail] = useState(data.party.email)
-  const [note, setNote] = useState(data.party.note)
-  const [seatingNote, setSeatingNote] = useState(data.party.seatingNote)
-  const [gettingHome, setGettingHome] = useState(data.party.gettingHome)
+  // A saved draft is the guest's own latest form state: it pre-fills
+  // the form ahead of everything else, so a half-finished reply is
+  // picked up exactly where it was left.
+  const savedDraft = data.party.draft
+  const [guests, setGuests] = useState(() => initialGuests(data))
+  const [email, setEmail] = useState(savedDraft?.email ?? data.party.email)
+  const [note, setNote] = useState(savedDraft?.note ?? data.party.note)
+  const [seatingNote, setSeatingNote] = useState(
+    savedDraft?.seatingNote ?? data.party.seatingNote,
+  )
+  const [gettingHome, setGettingHome] = useState(
+    savedDraft?.gettingHome ?? data.party.gettingHome,
+  )
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState<{
+    revision: number
+    current: { name: string; detail: string }[]
+  } | null>(null)
 
   const hosts = guests.filter((guest) => !guest.isPlusOne)
   const tally = tallyGuests(data.events, guests)
   const [plus, setPlus] = useState(() => initialPlus(data))
+
+  function canBring(hostId: string) {
+    const host = hosts.find((guest) => guest.id === hostId)
+    if (!host) return false
+    if (host.plusOneAllowed) return true
+    if (!data.party.plusOneAllowed) return false
+    if (hosts.some((guest) => guest.plusOneAllowed)) return false
+    return hosts[0]?.id === hostId
+  }
+
+  function patch(
+    final: boolean,
+    draft = false,
+    baseRevision = data.party.replyRevision,
+  ) {
+    return {
+      data: {
+        slug: data.slug,
+        token: data.party.token,
+        email,
+        note,
+        seatingNote,
+        gettingHome,
+        final,
+        draft,
+        baseRevision,
+        guests: hosts.map((guest) => ({
+          id: guest.id,
+          replies: guest.replies,
+          meal: guest.meal,
+          dietary: guest.dietary,
+          dietaryNote: guest.dietaryNote,
+          song: guest.song,
+          plusOneName: '',
+        })),
+        removePlusOneIds: [],
+        addPlusOne: null,
+        plusOnes: hosts.flatMap((guest) => {
+          const draftPlus = plus[guest.id]
+          const coming = data.events.some(
+            (event) => guest.replies[event.id] === 'attending',
+          )
+          if (!draftPlus.bringing || !coming || !canBring(guest.id)) return []
+          return [
+            {
+              id: draftPlus.id,
+              hostId: guest.id,
+              name: draftPlus.name,
+              meal: draftPlus.meal,
+              dietaryNote: draftPlus.dietaryNote,
+            },
+          ]
+        }),
+      },
+    }
+  }
+
+  // Draft autosave: while no reply is on file yet, the form keeps a
+  // copy of the answers on the server as the guest fills it in, so
+  // closing the tab loses nothing. It runs in the style of the
+  // couple-side autosavers — debounced, serialized through one
+  // chain — but silent: a failed draft save shows nothing and is
+  // simply tried again on the next change, and a guest never sees a
+  // conflict over a draft. Once a send is attempted it stops, so a
+  // draft can never reappear over a reply that has landed.
+  const canDraft = !data.party.lastRepliedAt && !data.locked
+  const draftChain = useRef<Promise<unknown>>(Promise.resolve())
+  const draftBaseline = useRef('')
+  const draftStopped = useRef(false)
+  useEffect(() => {
+    if (!canDraft || draftStopped.current) return
+    const body = patch(false, true)
+    const signature = JSON.stringify(body.data)
+    if (!draftBaseline.current) {
+      draftBaseline.current = signature
+      return
+    }
+    if (signature === draftBaseline.current) return
+    const timer = window.setTimeout(() => {
+      draftChain.current = draftChain.current.then(async () => {
+        try {
+          const result = await save(body)
+          if (result.ok) draftBaseline.current = signature
+        } catch {
+          // Silent: the next change tries again.
+        }
+      })
+    }, 900)
+    return () => window.clearTimeout(timer)
+  })
+
+  // One send path for both send buttons: the form's own, and the
+  // conflict panel's "replace it with mine", which differs only in
+  // the revision it names — the one the reply on file now carries.
+  async function sendReply(baseRevision: number): Promise<RunResult> {
+    const missing = hosts.find((guest) => {
+      const draftPlus = plus[guest.id]
+      const coming = data.events.some(
+        (event) => guest.replies[event.id] === 'attending',
+      )
+      if (!draftPlus.bringing || !coming || !canBring(guest.id)) return false
+      if (!draftPlus.name.trim()) return true
+      return data.meals.length > 0 && !draftPlus.meal
+    })
+    if (missing) {
+      const draftPlus = plus[missing.id]
+      const message = draftPlus.name.trim()
+        ? `Choose a meal for ${draftPlus.name.trim().split(/\s+/)[0]}.`
+        : "Enter the plus-one's name."
+      setError(message)
+      return { ok: false, message }
+    }
+    setError('')
+    draftStopped.current = true
+    const result = await save(patch(true, false, baseRevision))
+    if (!result.ok) {
+      if ('conflict' in result && result.conflict) {
+        // Someone else in the household (or the couple, by hand)
+        // got a reply in first. Nothing of this guest's was written
+        // over it — they get the reply on file and the choice.
+        setConflict({ revision: result.revision, current: result.current })
+        return { ok: false, message: '' }
+      }
+      draftStopped.current = false
+      setError(result.error)
+      return { ok: false, message: result.error }
+    }
+    // The reply is saved before any email goes out, so a missing
+    // confirmation email never turns a sent RSVP into a failure.
+    await router.navigate({
+      to: '/rsvp/$slug/p/$token/done',
+      params: { slug: data.slug, token: data.party.token },
+      search: { sent: result.mailed ? '1' : '' },
+    })
+    return { ok: true, message: 'Sent.' }
+  }
 
   // Once the wedding itself has happened, the reply form is gone: a calm
   // thank-you instead. (After the deadline but before the day, the form
@@ -128,56 +276,6 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
     return { line: parts.join(' · '), songs }
   })()
 
-  function canBring(hostId: string) {
-    const host = hosts.find((guest) => guest.id === hostId)
-    if (!host) return false
-    if (host.plusOneAllowed) return true
-    if (!data.party.plusOneAllowed) return false
-    if (hosts.some((guest) => guest.plusOneAllowed)) return false
-    return hosts[0]?.id === hostId
-  }
-
-  function patch(final: boolean) {
-    return {
-      data: {
-        slug: data.slug,
-        token: data.party.token,
-        email,
-        note,
-        seatingNote,
-        gettingHome,
-        final,
-        guests: hosts.map((guest) => ({
-          id: guest.id,
-          replies: guest.replies,
-          meal: guest.meal,
-          dietary: guest.dietary,
-          dietaryNote: guest.dietaryNote,
-          song: guest.song,
-          plusOneName: '',
-        })),
-        removePlusOneIds: [],
-        addPlusOne: null,
-        plusOnes: hosts.flatMap((guest) => {
-          const draft = plus[guest.id]
-          const coming = data.events.some(
-            (event) => guest.replies[event.id] === 'attending',
-          )
-          if (!draft.bringing || !coming || !canBring(guest.id)) return []
-          return [
-            {
-              id: draft.id,
-              hostId: guest.id,
-              name: draft.name,
-              meal: draft.meal,
-              dietaryNote: draft.dietaryNote,
-            },
-          ]
-        }),
-      },
-    }
-  }
-
   function setReply(id: string, eventId: string, status: RsvpStatus) {
     setGuests((current) =>
       current.map((guest) =>
@@ -204,6 +302,12 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
             REPLYING FOR
           </p>
           <h2 className="portal-display text-4xl">{data.party.name}</h2>
+          {canDraft ? (
+            <p className="mt-2 text-sm text-[var(--text-faint)]">
+              Your answers save as you go — you can close this and
+              pick up where you left off.
+            </p>
+          ) : null}
           <div className="mt-6 grid gap-4">
             {hosts.map((guest) => {
               const coming = data.events.some(
@@ -518,6 +622,57 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
               {`The reply deadline (${data.deadline || 'the date on the invitation'}) has passed. You can still send your reply — the couple will see that it came in late.`}
             </p>
           ) : null}
+          {conflict ? (
+            <section
+              className="mt-5 rounded-3xl border border-amber-400/60 bg-[var(--surface)] px-4 py-4"
+              role="alert"
+            >
+              <h3 className="text-lg font-semibold">
+                A reply is already in for your party
+              </h3>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
+                While you were filling this in, a reply was sent for
+                your party — by someone else in your household, or
+                marked by the couple from a phone call or a paper
+                card. Here is the reply on file:
+              </p>
+              <ul className="mt-3 grid gap-1.5 text-sm">
+                {conflict.current.map((line, index) => (
+                  <li
+                    key={index}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="font-medium">{line.name}</span>
+                    <span className="text-right text-[var(--text-muted)]">
+                      {line.detail}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 grid gap-2">
+                <ActionButton
+                  className={rsvpButton}
+                  wrapperClassName="grid"
+                  busy="Sending…"
+                  done="Sent"
+                  surface="dark"
+                  onRun={() => sendReply(conflict.revision)}
+                >
+                  Replace it with my answers
+                </ActionButton>
+                <button
+                  type="button"
+                  className={rsvpGhost}
+                  onClick={() => window.location.reload()}
+                >
+                  Keep the reply on file
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-[var(--text-faint)]">
+                If you replace it, the couple sees your answers instead.
+              </p>
+            </section>
+          ) : null}
           <ActionButton
             className={`${rsvpButton} mt-3`}
             wrapperClassName="grid"
@@ -526,40 +681,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
             surface="dark"
             disabled={data.locked}
             disabledHint="Replies are closed."
-            onRun={async (): Promise<RunResult> => {
-              const missing = hosts.find((guest) => {
-                const draft = plus[guest.id]
-                const coming = data.events.some(
-                  (event) => guest.replies[event.id] === 'attending',
-                )
-                if (!draft.bringing || !coming || !canBring(guest.id))
-                  return false
-                if (!draft.name.trim()) return true
-                return data.meals.length > 0 && !draft.meal
-              })
-              if (missing) {
-                const draft = plus[missing.id]
-                const message = draft.name.trim()
-                  ? `Choose a meal for ${draft.name.trim().split(/\s+/)[0]}.`
-                  : "Enter the plus-one's name."
-                setError(message)
-                return { ok: false, message }
-              }
-              setError('')
-              const result = await save(patch(true))
-              if (!result.ok) {
-                setError(result.error)
-                return { ok: false, message: result.error }
-              }
-              // The reply is saved before any email goes out, so a missing
-              // confirmation email never turns a sent RSVP into a failure.
-              await router.navigate({
-                to: '/rsvp/$slug/p/$token/done',
-                params: { slug: data.slug, token: data.party.token },
-                search: { sent: result.mailed ? '1' : '' },
-              })
-              return { ok: true, message: 'Sent.' }
-            }}
+            onRun={() => sendReply(data.party.replyRevision)}
           >
             Send replies
           </ActionButton>
@@ -588,8 +710,50 @@ type PlusDraft = {
   id: string
 }
 
+/**
+ * The form's starting guests: the party's saved answers, with the
+ * guest's own unsent draft laid over them when there is one — the
+ * draft is the newer work, so its answers win field by field.
+ */
+function initialGuests(data: HouseholdData) {
+  const draft = data.party.draft
+  if (!draft) return data.party.guests
+  return data.party.guests.map((guest) => {
+    const saved = draft.guests.find((item) => item.id === guest.id)
+    if (!saved) return guest
+    return {
+      ...guest,
+      replies: { ...saved.replies },
+      meal: saved.meal,
+      dietary: [...saved.dietary],
+      dietaryNote: saved.dietaryNote,
+      song: saved.song,
+    }
+  })
+}
+
 function initialPlus(data: HouseholdData): Record<string, PlusDraft> {
   const hosts = data.party.guests.filter((guest) => !guest.isPlusOne)
+  // A saved draft is the guest's latest form state, plus-ones
+  // included: a host the draft does not name is not bringing one.
+  if (data.party.draft) {
+    const state: Record<string, PlusDraft> = {}
+    for (const host of hosts) {
+      const extra = data.party.draft.plusOnes.find(
+        (item) => item.hostId === host.id,
+      )
+      state[host.id] = extra
+        ? {
+            bringing: true,
+            name: extra.name,
+            meal: extra.meal,
+            dietaryNote: extra.dietaryNote,
+            id: extra.id,
+          }
+        : { bringing: false, name: '', meal: '', dietaryNote: '', id: '' }
+    }
+    return state
+  }
   const extras = data.party.guests.filter((guest) => guest.isPlusOne)
   const legacy =
     !hosts.some((guest) => guest.plusOneAllowed) && data.party.plusOneAllowed

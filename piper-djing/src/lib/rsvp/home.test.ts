@@ -70,6 +70,8 @@ function party(
     token: 'tok',
     lastRepliedAt: '',
     lateReplyAt: '',
+    replyRevision: 0,
+    draftReply: null,
     phoneReply: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,

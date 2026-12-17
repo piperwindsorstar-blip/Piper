@@ -221,6 +221,16 @@ describe('hold window', () => {
       '2026-10-07',
     )
   })
+
+  it('still returns the deadline day at 11:30 p.m. Toronto on that day', () => {
+    // 2027-05-30T03:30:00Z is 11:30 p.m. EDT on May 29 in Toronto:
+    // a reply sent that evening lands on the deadline day itself,
+    // so the late-reply logic must not flip to "late" hours early.
+    assert.equal(
+      torontoToday(new Date('2027-05-30T03:30:00.000Z')),
+      '2027-05-29',
+    )
+  })
 })
 
 describe('a hold never runs past the event', () => {
