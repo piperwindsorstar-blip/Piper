@@ -57,13 +57,11 @@ function momentComment(row: TimelineRow): string {
 /** The tracks one timeline moment contributes, in sheet order. */
 function momentTracks(row: TimelineRow): string[] {
   const kind = momentKind(row.presetKey)
-  // Anchors, time-only rows and speeches carry no songs on the sheet.
-  if (
-    kind === 'time' ||
-    kind === 'time-notes' ||
-    kind === 'anchor' ||
-    kind === 'speakers'
-  ) {
+  // Anchors and speeches carry no songs on the sheet. The timed
+  // moments (guest arrival, cocktail hour) fall through to the song
+  // tail below: it returns nothing until the couple names a song for
+  // them, and their picks from then on, in sheet order.
+  if (kind === 'anchor' || kind === 'speakers') {
     return []
   }
   if (kind === 'party' || kind === 'entrance-party') {

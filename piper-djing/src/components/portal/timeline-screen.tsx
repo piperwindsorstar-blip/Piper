@@ -12,6 +12,7 @@ import {
   CUSTOM_MOMENT_MAX,
   DAY_CHAPTERS,
   dayChapters,
+  entryHasSong,
   isCeremonyPackage,
   momentChipTime,
   momentFilled,
@@ -696,13 +697,23 @@ function MomentCard({
   const name = row.label.trim() || row.activity
   const filled = momentFilled(row)
   const kind = momentKind(row.presetKey)
+  // Guest arrival is answered by its time (the chip carries it); the
+  // sub-line is where its optional songs show, as a count. Cocktail
+  // hour keeps its notes signal first, with the same count behind it.
+  const timedSongs =
+    kind === 'time' || kind === 'time-notes'
+      ? (entryHasSong(row) ? 1 : 0) +
+        row.entries.filter(entryHasSong).length
+      : 0
+  const songCount =
+    timedSongs === 1 ? '1 song' : timedSongs > 1 ? `${timedSongs} songs` : ''
   const sub =
     kind === 'time'
-      ? ''
+      ? songCount
       : kind === 'time-notes'
         ? row.notes.trim()
           ? 'Notes set'
-          : 'Add a note'
+          : songCount || 'Add a note'
         : momentSummary(row)
   const line = open ? djLine(planning, question) : ''
   return (

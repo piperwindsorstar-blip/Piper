@@ -392,9 +392,11 @@ function SongList({
               ) : (
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{item.song}</p>
-                  <p className="text-sm text-[var(--text-muted)]">
-                    {item.artist || 'Artist'}
-                  </p>
+                  {item.artist.trim() ? (
+                    <p className="text-sm text-[var(--text-muted)]">
+                      {item.artist}
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     className="mt-1 min-h-11 text-sm underline"

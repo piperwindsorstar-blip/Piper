@@ -16,6 +16,7 @@ import {
   removeEntry,
   setEntranceMode,
   setPairCount,
+  songRepeatedOnMoment,
   togglePartyEntry,
 } from '../../lib/crm/planning.ts'
 import type {
@@ -174,12 +175,14 @@ function TimeAndNotes({
   disabled,
   placeholder = 'Notes: start at, fade out, special edit...',
   hideTime = false,
+  children,
 }: {
   row: TimelineRow
   patch: Patch
   disabled: boolean
   placeholder?: string
   hideTime?: boolean
+  children?: ReactNode
 }) {
   return (
     <div>
@@ -194,6 +197,7 @@ function TimeAndNotes({
           />
         </div>
       )}
+      {children}
       <PeopleNotes
         row={row}
         patch={patch}
@@ -228,6 +232,7 @@ function TimeOnly({
           />
         </div>
       )}
+      <OptionalSongs row={row} patch={patch} disabled={disabled} />
       <PeopleNotes row={row} patch={patch} disabled={disabled} />
     </div>
   )
@@ -251,7 +256,61 @@ function TimeNotesMoment({
       disabled={disabled}
       hideTime={hideTime}
       placeholder="Notes: anything for the room or the MC"
-    />
+    >
+      <OptionalSongs row={row} patch={patch} disabled={disabled} />
+    </TimeAndNotes>
+  )
+}
+
+/**
+ * The songs a couple can name for the timed moments — guest arrival
+ * and cocktail hour. Real couples name specific songs for both (five
+ * named arrival songs on one real form), and until now those had no
+ * home but the Playlists text box. The block is the same machinery
+ * every song moment uses — search, manual entry, extra songs, other
+ * couples' picks — under one prompt, and it is strictly optional:
+ * these moments are still answered by their time alone (momentFilled
+ * for a timed row reads the time, never the songs), so the songs
+ * never count toward progress. They ride the row's own song fields,
+ * so the sheet, the song export and the Desk Songs page pick them up
+ * like any other moment's songs.
+ */
+function OptionalSongs({
+  row,
+  patch,
+  disabled,
+}: {
+  row: TimelineRow
+  patch: Patch
+  disabled: boolean
+}) {
+  const { page } = usePortal()
+  const pick = (hit: SongHit) =>
+    patch({ song: hit.title, artist: hit.artist, link: hit.link })
+  return (
+    <div className="mt-5">
+      <p className="font-bold">Any songs you'd love to hear?</p>
+      <div className="mt-3">
+        <SongBox
+          song={row.song}
+          artist={row.artist}
+          link={row.link}
+          disabled={disabled}
+          label="Song or link"
+          onLink={(link) => patch({ link })}
+          onPick={pick}
+          onManual={(next) => patch(next)}
+          duplicate={songRepeatedOnMoment(row, row)}
+        />
+      </div>
+      <CouplePicks
+        slug={page.slug}
+        presetKey={row.presetKey}
+        disabled={disabled}
+        onPick={pick}
+      />
+      <ExtraSongs row={row} patch={patch} disabled={disabled} />
+    </div>
   )
 }
 
@@ -637,6 +696,11 @@ function EntryList({
               onChange={(patch) =>
                 onChange(patchEntry(entries, entry.id, patch))
               }
+              duplicate={songRepeatedOnMoment(
+                { song: '', artist: '', entries },
+                entry,
+                entry.id,
+              )}
             />
           </li>
         ))}
@@ -660,6 +724,11 @@ function EntryList({
               onChange={(patch) =>
                 onChange(patchEntry(entries, entry.id, patch))
               }
+              duplicate={songRepeatedOnMoment(
+                { song: '', artist: '', entries },
+                entry,
+                entry.id,
+              )}
             />
             <button
               type="button"
@@ -706,6 +775,7 @@ function SongBox({
   onPick,
   onLink,
   onManual,
+  duplicate = false,
 }: {
   song: string
   artist: string
@@ -715,6 +785,8 @@ function SongBox({
   onPick: (hit: SongHit) => void
   onLink: (link: string) => void
   onManual: (patch: { song?: string; artist?: string }) => void
+  /** The same song is already on this moment — a note, never a block. */
+  duplicate?: boolean
 }) {
   const platform = linkPlatform(link)
   const picked = entryHasSong({ song, artist, link })
@@ -759,6 +831,11 @@ function SongBox({
           <span className="text-sm text-[var(--pink-soft)]">Selected</span>
         </div>
       ) : null}
+      {duplicate ? (
+        <p className="mt-2 text-sm text-[var(--text-muted)]" role="status">
+          Already on this moment
+        </p>
+      ) : null}
       <p className="mt-3 text-sm text-[var(--text-muted)]">
         Can&rsquo;t find it?{' '}
         <button
@@ -797,10 +874,12 @@ function EntrySong({
   entry,
   disabled,
   onChange,
+  duplicate = false,
 }: {
   entry: MomentEntry
   disabled: boolean
   onChange: (patch: Partial<Omit<MomentEntry, 'id'>>) => void
+  duplicate?: boolean
 }) {
   return (
     <div className="mt-3">
@@ -815,6 +894,7 @@ function EntrySong({
           onChange({ song: hit.title, artist: hit.artist, link: hit.link })
         }
         onManual={(patch) => onChange(patch)}
+        duplicate={duplicate}
       />
     </div>
   )
@@ -854,6 +934,7 @@ function ExtraSongs({
                 onChange={(change) =>
                   patch({ entries: patchEntry(entries, entry.id, change) })
                 }
+                duplicate={songRepeatedOnMoment(row, entry, entry.id)}
               />
               <button
                 type="button"
@@ -911,6 +992,7 @@ function SingleSong({
         onLink={(link) => patch({ link })}
         onPick={pick}
         onManual={(next) => patch(next)}
+        duplicate={songRepeatedOnMoment(row, row)}
       />
       <CouplePicks
         slug={page.slug}

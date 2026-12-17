@@ -157,7 +157,19 @@ export function momentLines(row: TimelineRow): SheetLine[] {
   const kind = momentKind(row.presetKey)
   // Anchors (Photos, Dinner playlist) are time placeholders, not songs: the
   // row still prints on the sheet, but there is no song line to read.
-  if (kind === 'time' || kind === 'time-notes' || kind === 'anchor') return []
+  if (kind === 'anchor') return []
+  // The timed moments (guest arrival, cocktail hour) print nothing in
+  // the song column until the couple names a song for them — their
+  // time is the answer. Once they do, their songs print below exactly
+  // like a song moment's (the shared tail), never as "DJ's choice":
+  // an arrival with no songs picked is not a gap to fill.
+  if (
+    (kind === 'time' || kind === 'time-notes') &&
+    !entryHasSong(row) &&
+    !row.entries.some(entryHasSong)
+  ) {
+    return []
+  }
   if (kind === 'speakers') {
     const named = row.entries.filter((entry) => entry.name.trim())
     if (named.length === 0) return [{ text: '—', choice: false }]

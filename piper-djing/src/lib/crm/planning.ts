@@ -1814,6 +1814,48 @@ export function entryHasSong(entry: {
   return Boolean(entry.song.trim() || entry.artist.trim() || entry.link.trim())
 }
 
+/**
+ * The identity of a picked song for spotting a repeat on the same
+ * moment: title and artist, case- and whitespace-insensitive. A
+ * title-less pick (a pasted link on its own) has no identity — two
+ * link-only picks are never called repeats of each other.
+ */
+export function pickedSongKey(item: { song: string; artist: string }): string {
+  const norm = (value: string) =>
+    value.trim().toLowerCase().replace(/\s+/g, ' ')
+  const title = norm(item.song)
+  return title ? `${title} | ${norm(item.artist)}` : ''
+}
+
+/**
+ * True when a moment already holds the candidate song somewhere
+ * other than the slot being edited: the main song is checked against
+ * its extra songs, an extra (pass its entry id) against the main
+ * song and its sibling extras. Powers the soft "Already on this
+ * moment" note in the editors — a repeat is the couple's call, so
+ * this never blocks, dedupes, or removes anything.
+ */
+export function songRepeatedOnMoment(
+  moment: {
+    song: string
+    artist: string
+    entries: readonly MomentEntry[]
+  },
+  candidate: { song: string; artist: string },
+  selfEntryId = '',
+): boolean {
+  const key = pickedSongKey(candidate)
+  if (!key) return false
+  if (selfEntryId === '') {
+    // The candidate is the moment's main song: only extras repeat it.
+    return moment.entries.some((entry) => pickedSongKey(entry) === key)
+  }
+  if (pickedSongKey(moment) === key) return true
+  return moment.entries.some(
+    (entry) => entry.id !== selfEntryId && pickedSongKey(entry) === key,
+  )
+}
+
 export function patchEntry(
   entries: MomentEntry[],
   id: string,

@@ -402,9 +402,9 @@ export const SONG_HELPER =
 export function momentHelper(presetKey: string): string {
   switch (momentKind(presetKey)) {
     case 'time':
-      return 'Just the time is enough here.'
+      return 'Just the time is enough here — songs are optional.'
     case 'time-notes':
-      return 'When it starts, and anything I should know.'
+      return 'When it starts, and anything I should know. Songs are optional too.'
     case 'speakers':
       return 'Who is speaking, and about when.'
     case 'party':
