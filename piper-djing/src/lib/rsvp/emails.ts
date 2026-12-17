@@ -184,12 +184,38 @@ function guestLine(
   wedding: RsvpWedding,
   party: RsvpParty,
   guest: RsvpGuest,
+  withSong = false,
 ): string {
   const bits = [replyWord(wedding, party, guest)]
   if (guest.meal) bits.push(guest.meal)
   const dietary = dietaryLine(guest, wedding, ', ')
   if (dietary) bits.push(dietary)
+  if (withSong) {
+    const song = songLine(wedding, party, guest)
+    if (song) bits.push(song)
+  }
   return bits.join(' · ')
+}
+
+/**
+ * The guest's song request as the confirmation repeats it back —
+ * "Song: Title – Artist" — so the guest can see the DJ has it. Only
+ * for a guest who is coming; a song left on a declined reply is not
+ * read back as if it counted.
+ */
+function songLine(
+  wedding: RsvpWedding,
+  party: RsvpParty,
+  guest: RsvpGuest,
+): string {
+  const title = guest.songTitle.trim()
+  if (!title) return ''
+  const attending = invitedEvents(wedding, party).some(
+    (event) => replyFor(guest, event.id) === 'attending',
+  )
+  if (!attending) return ''
+  const artist = guest.songArtist.trim()
+  return artist ? `Song: ${title} – ${artist}` : `Song: ${title}`
 }
 
 type Block =
@@ -449,7 +475,7 @@ export function confirmationEmail(
   const lead = party.guests.find((guest) => !guest.isPlusOne) ?? party.guests[0]
   const guests = party.guests.map((guest) => ({
     name: guestFullName(guest),
-    detail: guestLine(wedding, party, guest),
+    detail: guestLine(wedding, party, guest, true),
   }))
   const blocks: Block[] = [
     ...photoBlock(wedding),
@@ -495,7 +521,7 @@ function confirmationText(
 ): string {
   const title = coupleTitle(wedding)
   const lines = party.guests.map((guest) => {
-    const detail = guestLine(wedding, party, guest)
+    const detail = guestLine(wedding, party, guest, true)
     return `${guestFullName(guest)} — ${detail}`
   })
   return [

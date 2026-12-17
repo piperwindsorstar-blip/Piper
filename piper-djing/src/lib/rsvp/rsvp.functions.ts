@@ -240,6 +240,9 @@ function plusOneDrafts(value: unknown) {
         hostId,
         name: text(plus.name, 80),
         meal: text(plus.meal, 80),
+        dietary: Array.isArray(plus.dietary)
+          ? plus.dietary.map((diet) => text(diet, 40)).filter(Boolean)
+          : [],
         dietaryNote: text(plus.dietaryNote, 240),
       },
     ]

@@ -22,6 +22,8 @@ import {
   rsvpGhost,
 } from './shell.tsx'
 import { TheDay } from './timeline.tsx'
+import { refusalStands } from './refusals.ts'
+import type { RefusalForm } from './refusals.ts'
 import {
   EnvelopeInvitation,
   InviteActions,
@@ -123,6 +125,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
               hostId: guest.id,
               name: draftPlus.name,
               meal: draftPlus.meal,
+              dietary: draftPlus.dietary,
               dietaryNote: draftPlus.dietaryNote,
             },
           ]
@@ -165,6 +168,40 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
     return () => window.clearTimeout(timer)
   })
 
+  // A refusal clears the moment the guest fixes what it named: the
+  // form re-checks a shown refusal against the answers as they now
+  // stand on every change, instead of leaving it up until the next
+  // send press. Refusals that are not about a field (a closed RSVP)
+  // are untouched — refusalStands keeps them.
+  useEffect(() => {
+    if (!error) return
+    const form: RefusalForm = {
+      eventIds: data.events.map((event) => event.id),
+      mealEventIds: data.events
+        .filter((event) => event.asksMeal)
+        .map((event) => event.id),
+      hasMeals: data.meals.length > 0,
+      guests: hosts.map((guest) => ({
+        replies: guest.replies,
+        meal: guest.meal,
+        isChild: guest.isChild,
+      })),
+      plusOnes: hosts.map((guest) => {
+        const draftPlus = plus[guest.id]
+        const coming = data.events.some(
+          (event) => guest.replies[event.id] === 'attending',
+        )
+        return {
+          bringing: Boolean(draftPlus?.bringing),
+          active: coming && canBring(guest.id),
+          name: draftPlus?.name ?? '',
+          meal: draftPlus?.meal ?? '',
+        }
+      }),
+    }
+    if (!refusalStands(error, form)) setError('')
+  })
+
   // One send path for both send buttons: the form's own, and the
   // conflict panel's "replace it with mine", which differs only in
   // the revision it names — the one the reply on file now carries.
@@ -184,7 +221,10 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         ? `Choose a meal for ${draftPlus.name.trim().split(/\s+/)[0]}.`
         : "Enter the plus-one's name."
       setError(message)
-      return { ok: false, message }
+      // The form's own line is the refusal's one display: the button
+      // gets no message of its own, so nothing stale can linger
+      // under it after the guest fixes the problem.
+      return { ok: false, message: '' }
     }
     setError('')
     draftStopped.current = true
@@ -199,7 +239,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
       }
       draftStopped.current = false
       setError(result.error)
-      return { ok: false, message: result.error }
+      return { ok: false, message: '' }
     }
     // The reply is saved before any email goes out, so a missing
     // confirmation email never turns a sent RSVP into a failure.
@@ -265,8 +305,9 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
       for (const diet of guest.dietary) bump(diets, diet)
       if (guest.song.trim()) songs.push(guest.song.trim())
       const draft = plus[guest.id]
-      if (draft?.bringing && canBring(guest.id) && draft.meal) {
-        bump(meals, draft.meal)
+      if (draft?.bringing && canBring(guest.id)) {
+        if (draft.meal) bump(meals, draft.meal)
+        for (const diet of draft.dietary) bump(diets, diet)
       }
     }
     const parts: string[] = [`${tally.attending} coming`]
@@ -399,7 +440,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                   {mealEvent && !guest.isChild ? (
                     <fieldset className="mt-4">
                       <legend className="text-sm text-[var(--text-muted)]">
-                        Dinner
+                        Meal
                       </legend>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {data.meals.map((meal) => {
@@ -565,11 +606,15 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                           bringing: false,
                           name: '',
                           meal: '',
+                          dietary: [],
                           dietaryNote: '',
                           id: '',
                         }
                       }
                       meals={data.meals}
+                      preferences={data.dietary.filter(
+                        (diet) => !data.dietaryAllergies.includes(diet),
+                      )}
                       onChange={(draft) =>
                         setPlus((current) => ({
                           ...current,
@@ -754,6 +799,7 @@ type PlusDraft = {
   bringing: boolean
   name: string
   meal: string
+  dietary: string[]
   dietaryNote: string
   id: string
 }
@@ -795,10 +841,18 @@ function initialPlus(data: HouseholdData): Record<string, PlusDraft> {
             bringing: true,
             name: extra.name,
             meal: extra.meal,
+            dietary: [...(extra.dietary ?? [])],
             dietaryNote: extra.dietaryNote,
             id: extra.id,
           }
-        : { bringing: false, name: '', meal: '', dietaryNote: '', id: '' }
+        : {
+            bringing: false,
+            name: '',
+            meal: '',
+            dietary: [],
+            dietaryNote: '',
+            id: '',
+          }
     }
     return state
   }
@@ -818,10 +872,18 @@ function initialPlus(data: HouseholdData): Record<string, PlusDraft> {
           bringing: true,
           name: `${existing.firstName} ${existing.lastName}`.trim(),
           meal: existing.meal,
+          dietary: [...existing.dietary],
           dietaryNote: existing.dietaryNote,
           id: existing.id,
         }
-      : { bringing: false, name: '', meal: '', dietaryNote: '', id: '' }
+      : {
+          bringing: false,
+          name: '',
+          meal: '',
+          dietary: [],
+          dietaryNote: '',
+          id: '',
+        }
   }
   return state
 }
@@ -830,11 +892,14 @@ function PlusOneFields({
   hostId,
   draft,
   meals,
+  preferences,
   onChange,
 }: {
   hostId: string
   draft: PlusDraft
   meals: string[]
+  /** The couple's dietary-preference pills — the same field a named guest gets. */
+  preferences: string[]
   onChange: (draft: PlusDraft) => void
 }) {
   return (
@@ -887,6 +952,36 @@ function PlusOneFields({
                       }
                     >
                       {meal}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ) : null}
+          {preferences.length > 0 ? (
+            <fieldset>
+              <legend className="text-sm text-[var(--text-muted)]">
+                Dietary preference
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {preferences.map((diet) => {
+                  const on = draft.dietary.includes(diet)
+                  return (
+                    <button
+                      key={diet}
+                      type="button"
+                      aria-pressed={on}
+                      className={`min-h-11 rounded-full border px-3 text-sm ${on ? 'border-[var(--pink)] text-[var(--pink-soft)]' : 'border-[var(--border-strong)] text-[var(--text-muted)]'}`}
+                      onClick={() =>
+                        onChange({
+                          ...draft,
+                          dietary: on
+                            ? draft.dietary.filter((name) => name !== diet)
+                            : [...draft.dietary, diet],
+                        })
+                      }
+                    >
+                      {diet}
                     </button>
                   )
                 })}

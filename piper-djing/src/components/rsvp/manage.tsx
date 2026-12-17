@@ -2382,9 +2382,9 @@ export function Settings({ data }: { data: ReadyManage }) {
       <div className="text-sm">
         <label htmlFor="site-address">Site address</label>
         <p className="mt-1 text-[var(--text-muted)]">
-          This is the address on your cards and in your messages. You can
-          change it — your old address keeps working and sends guests to
-          the new one.
+          This is the address on your digital invitation and in your
+          messages. You can change it — your old address keeps working and
+          sends guests to the new one.
         </p>
         <div className="mt-2 flex items-stretch gap-2">
           <span className="flex items-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[var(--text-muted)]">

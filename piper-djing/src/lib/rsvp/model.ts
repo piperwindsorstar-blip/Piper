@@ -1209,6 +1209,13 @@ export type PlusOneDraft = {
   hostId: string
   name: string
   meal: string
+  /**
+   * The plus-one's dietary answers — the same one list every guest
+   * carries (preference and allergy pills together; the fields stay
+   * separate at render). Left undefined by older clients: no answers
+   * are kept for them.
+   */
+  dietary?: string[]
   dietaryNote: string
 }
 
@@ -1276,6 +1283,7 @@ function syncPlusOnes(
   final: boolean,
 ): { ok: true } | { ok: false; error: string } {
   const meals = new Set(mealOptions(wedding))
+  const diets = new Set(dietaryOptions(wedding))
   const wanted = extras.filter((extra) => hostMayBring(party, extra.hostId))
   const hosts = new Set(wanted.map((extra) => extra.hostId))
   const previous = party.guests.filter((guest) => guest.isPlusOne)
@@ -1301,6 +1309,11 @@ function syncPlusOnes(
     plus.isPlusOne = true
     plus.plusOneOf = host.id
     plus.replies = { ...host.replies }
+    // The plus-one's dietary answers land exactly as a named
+    // guest's do: only pills the couple offers, capped the same way.
+    plus.dietary = (extra.dietary ?? [])
+      .filter((item) => diets.has(item))
+      .slice(0, 8)
     plus.dietaryNote = extra.dietaryNote.trim().slice(0, 240)
     const coming = party.eventIds.some(
       (id) => replyFor(plus, id) === 'attending',
@@ -1342,6 +1355,7 @@ function draftFromPatch(patch: HouseholdPatch): HouseholdDraft {
       hostId: extra.hostId,
       name: extra.name.trim().slice(0, 80),
       meal: extra.meal.trim().slice(0, 80),
+      dietary: [...(extra.dietary ?? [])],
       dietaryNote: extra.dietaryNote.trim().slice(0, 240),
     })),
   }
@@ -2955,6 +2969,9 @@ function parseHouseholdDraft(value: unknown): HouseholdDraft | null {
             hostId,
             name: asText(extra.name, 80),
             meal: asText(extra.meal, 80),
+            dietary: Array.isArray(extra.dietary)
+              ? extra.dietary.map((diet) => asText(diet, 40)).filter(Boolean)
+              : [],
             dietaryNote: asText(extra.dietaryNote, 240),
           },
         ]
