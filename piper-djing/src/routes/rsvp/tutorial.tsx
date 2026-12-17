@@ -64,10 +64,11 @@ const LESSONS: {
     n: 3,
     title: 'Dinner choices',
     blurb: 'The meals your guests pick from.',
-    length: '0:50',
+    length: '0:51',
     steps: [
       <>
-        Find <strong>Meal options</strong> at the bottom of the guest list card.
+        Open <strong>Your page</strong> and tap the{' '}
+        <strong>Meal options</strong> row.
       </>,
       <>
         <strong>One meal per box</strong> — these are exactly what guests pick
@@ -82,19 +83,23 @@ const LESSONS: {
     n: 4,
     title: 'Share your link',
     blurb: 'One link for everyone. The code rides inside it.',
-    length: '0:59',
+    length: '0:55',
     steps: [
       <>
-        On the Overview, the <strong>Share your link</strong> step: tap{' '}
-        <strong>Copy guest link</strong>.
+        On the <strong>Replies</strong> step, find the{' '}
+        <strong>Your guest link</strong> card and tap <strong>Copy link</strong>.
+      </>,
+      <>
+        Tap <strong>Open</strong> beside it to see your page the way guests
+        see it.
       </>,
       <>
         Send it anywhere — wedding website, texts, email.{' '}
         <strong>The code rides inside it.</strong>
       </>,
       <>
-        A party lost theirs? Their own link is on their card, under{' '}
-        <strong>More</strong>.
+        A party lost theirs? Their own <strong>Copy link</strong> is on their
+        card, on the Guests page.
       </>,
     ],
   },
@@ -102,18 +107,24 @@ const LESSONS: {
     n: 5,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '1:20',
+    length: '2:23',
     steps: [
       <>
-        The Overview shows <strong>who's coming</strong>, who's declined, and
-        who's <strong>still to reply</strong>.
+        The <strong>Replies</strong> step shows the counts,{' '}
+        <strong>Latest replies</strong>, and who's <strong>still to reply</strong>.
       </>,
       <>
-        <strong>Latest replies</strong> shows who just answered.
+        Tap <strong>Send a reminder to all</strong> — one round every 24 hours,
+        to every party still waiting.
       </>,
       <>
-        On the Guests page, the filter chips show only the parties{' '}
-        <strong>still waiting</strong>.
+        The <strong>automatic reminder</strong> emails each waiting party{' '}
+        <strong>once</strong>, in the last 7 days before the deadline.
+      </>,
+      <>
+        The deadline is a due date, not a closing door:{' '}
+        <strong>late replies still come in</strong> — and they count, even
+        after you lock the count.
       </>,
     ],
   },
@@ -138,20 +149,24 @@ const LESSONS: {
   {
     n: 7,
     title: 'Seat everyone',
-    blurb: 'Drag names onto tables until it feels right.',
-    length: '1:20',
+    blurb: 'Tables first: open one, add a party, done.',
+    length: '1:26',
     steps: [
       <>
-        On a phone: <strong>tap a guest, then tap a table</strong> to seat
-        them. On a computer, you can <strong>drag names</strong> instead.
+        The top shows how many coming guests <strong>still need a seat</strong>.
+        Tap a <strong>table</strong> to open it.
       </>,
       <>
-        Add or rename tables; upload a <strong>floor plan photo</strong> and
-        trace over it.
+        Tap <strong>Add</strong> to seat a <strong>whole party</strong>{' '}
+        together. If a party won't fit, the screen says so.
       </>,
       <>
-        It <strong>saves as you go</strong>. Print a copy for the venue when
-        you're done.
+        Split a party with <strong>Move</strong> — one guest at a time.
+      </>,
+      <>
+        <strong>Arrange room</strong> holds the floor plan. It{' '}
+        <strong>saves as you go</strong>, and there's an <strong>Undo</strong>{' '}
+        for the last change.
       </>,
     ],
   },
@@ -159,19 +174,24 @@ const LESSONS: {
     n: 8,
     title: 'Caterer numbers',
     blurb: 'One report with every count your caterer needs.',
-    length: '1:15',
+    length: '1:16',
     steps: [
       <>
-        Open <strong>Exports</strong> and download the{' '}
-        <strong>caterer report</strong>.
+        Open <strong>Hand-offs</strong> and download the{' '}
+        <strong>caterer sheet</strong>.
       </>,
       <>
         It carries the totals, <strong>adults and kids</strong>, every{' '}
         <strong>meal count</strong>, and every <strong>allergy by name</strong>.
       </>,
       <>
-        Send the file straight to your caterer —{' '}
-        <strong>no counting by hand</strong>.
+        Parties that replied since your last download are marked{' '}
+        <strong>Changed since last export: Yes</strong>. The mark clears after
+        the next download.
+      </>,
+      <>
+        If a reply comes in after you've sent the caterer sheet,{' '}
+        <strong>send it again</strong>.
       </>,
     ],
   },
