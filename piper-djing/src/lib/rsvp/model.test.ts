@@ -745,6 +745,32 @@ describe('rsvp registry link', () => {
     assert.equal(cleared?.registryUrl, '')
   })
 
+  it("the wedding record carries the partner's email (RSVP Manage)", () => {
+    // Partner access (Dec 17, 2026): the couple adds the other
+    // partner's email in Settings, and sign-in requests match it as
+    // well as the address the site was set up with. Blank until
+    // they add one; a record stored before the field existed reads
+    // it as blank, and the Settings save path spreads the form
+    // payload through parseWedding like every other field.
+    const wedding = sampleWedding()
+    assert.equal(wedding.partnerEmail, '')
+    const saved = parseWedding(
+      { ...wedding, partnerEmail: 'michael@example.com' },
+      wedding.slug,
+    )
+    assert.equal(saved?.partnerEmail, 'michael@example.com')
+    const legacy = { ...wedding } as Record<string, unknown>
+    delete legacy.partnerEmail
+    assert.equal(parseWedding(legacy, wedding.slug)?.partnerEmail, '')
+    // Clearing the field in Settings stores blank again — the
+    // partner road closes with it.
+    const cleared = parseWedding(
+      { ...wedding, partnerEmail: '' },
+      wedding.slug,
+    )
+    assert.equal(cleared?.partnerEmail, '')
+  })
+
   it('matches a wedding to its booking by folded names and date', () => {
     const wedding = sampleWedding()
     const plan = (slug: string, sample = false) => ({

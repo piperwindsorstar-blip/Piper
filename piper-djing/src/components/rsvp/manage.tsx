@@ -1924,6 +1924,7 @@ export function Settings({ data }: { data: ReadyManage }) {
   const [inviteCode, setCode] = useState(data.wedding.inviteCode)
   const [showContact, setShow] = useState(data.wedding.showContact)
   const [contactPhone, setPhone] = useState(data.wedding.contactPhone)
+  const [partnerEmail, setPartnerEmail] = useState(data.wedding.partnerEmail)
   const [copied, setCopied] = useState(false)
   const autosave = useAutosave<Record<string, unknown>>(async (payload) => {
     const result = await save(payload)
@@ -1952,10 +1953,11 @@ export function Settings({ data }: { data: ReadyManage }) {
       inviteCode,
       showContact,
       contactPhone,
+      partnerEmail,
     })
     // Only the couple's own edits trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessMode, inviteCode, showContact, contactPhone])
+  }, [accessMode, inviteCode, showContact, contactPhone, partnerEmail])
   useEffect(() => () => autosave.flush(), [autosave.flush])
   return (
     <form
@@ -2045,6 +2047,20 @@ export function Settings({ data }: { data: ReadyManage }) {
       >
         {copied ? 'Copied' : 'Copy RSVP link'}
       </button>
+      <label className="text-sm" htmlFor="partner-email">
+        Partner&apos;s email
+        <input
+          id="partner-email"
+          type="email"
+          autoComplete="email"
+          className={`${rsvpField} mt-1`}
+          value={partnerEmail}
+          onChange={(event) => setPartnerEmail(event.target.value)}
+        />
+        <span className="mt-1 block text-[var(--text-muted)]">
+          Either of you can sign in with your own email.
+        </span>
+      </label>
       <label className="flex min-h-11 items-center justify-between text-sm">
         Show home address or phone numbers
         <input

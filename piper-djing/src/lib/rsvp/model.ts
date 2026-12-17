@@ -133,6 +133,13 @@ export type RsvpWedding = {
   partnerOne: string
   partnerTwo: string
   email: string
+  /**
+   * The other partner's email, added by the couple in Settings.
+   * Sign-in requests match either address; everything else — the
+   * welcome, reply notices — still goes to `email` (and replyEmail).
+   * Empty until the couple adds one.
+   */
+  partnerEmail: string
   eventDate: string
   venue: string
   address: string
@@ -1894,6 +1901,7 @@ export function blankWedding(input: {
     partnerOne: input.partnerOne.trim().slice(0, 40),
     partnerTwo: input.partnerTwo.trim().slice(0, 40),
     email: input.email.trim().slice(0, 120),
+    partnerEmail: '',
     eventDate: input.eventDate,
     venue: input.venue.trim().slice(0, 120),
     address: '',
@@ -2054,6 +2062,7 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.photoAlbumUrl = asText(record.photoAlbumUrl, 300)
   base.registryUrl = asText(record.registryUrl, 300)
   base.replyEmail = asText(record.replyEmail, 120)
+  base.partnerEmail = asText(record.partnerEmail, 120)
   base.sample = asFlag(record.sample)
   base.notes = Array.isArray(record.notes)
     ? record.notes.map((item) => asText(item, 160)).filter((item) => item)

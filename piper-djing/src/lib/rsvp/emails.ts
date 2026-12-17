@@ -8,6 +8,7 @@
  */
 
 import type { LetterAttachment } from '../crm/mail-copy.ts'
+import { PUBLIC_EMAIL } from '../crm/defaults.ts'
 import { coupleTitle, invitedEvents, priceLabel, replyFor, shortMonthDay } from './model.ts'
 import type {
   OverviewStats,
@@ -47,6 +48,14 @@ export type RsvpEmail = {
 
 /** Couple-facing emails: reply notices, the welcome receipt, summaries, sign-in. */
 export const COUPLE_SENDER = 'RSVP by DJ Piper P'
+
+/**
+ * The welcome's spam-folder line, shared by both bodies. It names
+ * the sender exactly as the mail code composes it — the From name
+ * above on the house address — because that is what the couple
+ * sees in their inbox list when a sign-in link arrives.
+ */
+export const SPAM_HINT = `If this email landed in spam or Promotions, mark it as not spam — your sign-in links come from the same sender, ${COUPLE_SENDER} (${PUBLIC_EMAIL}).`
 
 /**
  * Guest-facing emails come from the couple: "Mark & Mya · RSVP". Without
@@ -669,6 +678,10 @@ export function welcomeEmail(
   blocks.push(
     { t: 'button', label: 'Open the dashboard', href: input.dashboardUrl },
     { t: 'code', text: `Guest link  ${input.guestUrl}` },
+    {
+      t: 'line',
+      text: SPAM_HINT,
+    },
   )
   return {
     kind: 'welcome',
@@ -689,6 +702,8 @@ export function welcomeEmail(
       '',
       `Dashboard: ${input.dashboardUrl}`,
       `Guest link: ${input.guestUrl}`,
+      '',
+      SPAM_HINT,
       '',
       `RSVP by DJ Piper P · ${SITE_HOST}`,
     ].join('\n'),

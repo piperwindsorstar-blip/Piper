@@ -8,6 +8,7 @@ import {
   openRsvpSignInToken,
   peekRsvpSignInToken,
   readRsvp,
+  updateRsvpWedding,
 } from './store.server.ts'
 
 /**
@@ -140,6 +141,79 @@ describe('rsvp sign-in requests: the cap', { skip: liveBook }, () => {
       await requestRsvpSignInLink('cap-own@example.com', 'ip-o6', slug),
       { answer: 'capped', own: true },
     )
+
+    await deleteRsvp(slug)
+  })
+})
+
+describe('rsvp sign-in requests: the partner email', { skip: liveBook }, () => {
+  it("the partner's email is issued a link that opens the wedding — and a stranger still gets nothing", async () => {
+    const slug = await weddingWithEmail('partner-primary@example.com')
+    await updateRsvpWedding(slug, (fresh) => ({
+      ...fresh,
+      partnerEmail: 'Partner-Pal@Example.com',
+    }))
+    assert.equal((await readRsvp(slug))?.partnerEmail, 'Partner-Pal@Example.com')
+
+    // The partner asks, in different case than the couple typed:
+    // issued, for this wedding, and the link opens it.
+    const partner = await requestRsvpSignInLink(
+      'partner-pal@example.com',
+      'ip-pp1',
+      '',
+    )
+    assert.equal(partner.answer, 'issued')
+    if (partner.answer === 'issued') {
+      assert.equal(partner.wedding.slug, slug)
+      assert.equal(await openRsvpSignInToken(partner.token), slug)
+    }
+
+    // The primary address still works exactly as before.
+    const primary = await requestRsvpSignInLink(
+      'partner-primary@example.com',
+      'ip-pp2',
+      '',
+    )
+    assert.equal(primary.answer, 'issued')
+    if (primary.answer !== 'issued') return
+    const liveToken = primary.token
+
+    // A stranger's email is a miss — the same answer the handler
+    // turns into the same ok reply — and it writes nothing: the
+    // link the primary just received is still the stored one.
+    assert.deepEqual(
+      await requestRsvpSignInLink('partner-stranger@example.com', 'ip-pp3', ''),
+      { answer: 'miss' },
+    )
+    assert.equal((await readRsvp(slug))?.signInToken, liveToken)
+
+    await deleteRsvp(slug)
+  })
+
+  it('removing the partner email closes that road — the primary keeps working', async () => {
+    const slug = await weddingWithEmail('revoke-primary@example.com')
+    await updateRsvpWedding(slug, (fresh) => ({
+      ...fresh,
+      partnerEmail: 'revoke-pal@example.com',
+    }))
+    const whileSet = await requestRsvpSignInLink(
+      'revoke-pal@example.com',
+      'ip-rp1',
+      '',
+    )
+    assert.equal(whileSet.answer, 'issued')
+
+    await updateRsvpWedding(slug, (fresh) => ({ ...fresh, partnerEmail: '' }))
+    assert.deepEqual(
+      await requestRsvpSignInLink('revoke-pal@example.com', 'ip-rp2', ''),
+      { answer: 'miss' },
+    )
+    const primary = await requestRsvpSignInLink(
+      'revoke-primary@example.com',
+      'ip-rp3',
+      '',
+    )
+    assert.equal(primary.answer, 'issued')
 
     await deleteRsvp(slug)
   })

@@ -35,8 +35,15 @@ export async function requestRsvpSignInLink(
   const email = emailGiven.toLowerCase()
   if (!email.includes('@')) return { answer: 'invalid' }
 
+  // Either of the couple's addresses matches — the one the site was
+  // set up with, or the partner email they added in Settings. The
+  // match changes nothing the caller can see: matched, partner or
+  // miss, the handler's reply is the same, so this stays useless
+  // as a way to probe for a site.
   const weddings = (await listRsvps()).filter(
-    (item) => item.email.toLowerCase() === email,
+    (item) =>
+      item.email.toLowerCase() === email ||
+      item.partnerEmail.toLowerCase() === email,
   )
   const paid = weddings.find((item) => item.paid)
   const wedding = paid ?? (weddings.length > 0 ? weddings[0] : null)

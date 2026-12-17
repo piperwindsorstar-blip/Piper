@@ -6,6 +6,7 @@ const SAMPLE: RsvpWedding = {
   partnerOne: 'Sarah',
   partnerTwo: 'Michael',
   email: 'sarah.m@example.com',
+  partnerEmail: '',
   eventDate: '2027-06-12',
   venue: 'The Glenhyrst Gardens, Brantford ON',
   address: '20 Ava Rd, Brantford ON',

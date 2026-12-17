@@ -308,7 +308,8 @@ function Welcome({ session }: { session: string }) {
         <>
           <p className="text-[var(--text-muted)]">
             Your payment went through. We emailed you a sign-in link to your
-            RSVP dashboard. It works once.
+            RSVP dashboard. It works once. If it&apos;s not in your inbox,
+            check spam or Promotions — it comes from RSVP by DJ Piper P.
           </p>
           <Link to="/rsvp/sign-in" className={rsvpGhost}>
             Send a new sign-in link
@@ -363,7 +364,7 @@ function BuyForm() {
     return (
       <div className="grid w-full max-w-xl gap-4" aria-live="polite">
         <h2 className="portal-display text-3xl">Check your email</h2>
-        <p className="text-[var(--text-muted)]">{`Your RSVP page comes free with your Piper booking. We sent the sign-in link to ${form.email ?? ''}.`}</p>
+        <p className="text-[var(--text-muted)]">{`Your RSVP page comes free with your Piper booking. We sent the sign-in link to ${form.email ?? ''}. If it's not in your inbox, check spam or Promotions — it comes from RSVP by DJ Piper P.`}</p>
       </div>
     )
   }

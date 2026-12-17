@@ -42,7 +42,9 @@ function SignIn() {
               setError(result.error)
               return
             }
-            setNotice('If that email has an RSVP, a link is on the way.')
+            setNotice(
+              "If that email has an RSVP, a link is on the way. If it's not in your inbox, check spam or Promotions.",
+            )
           })
         }}
       >

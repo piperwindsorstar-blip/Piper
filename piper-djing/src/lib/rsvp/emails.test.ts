@@ -346,6 +346,22 @@ describe('the other guest emails', () => {
     assert.doesNotMatch(ordinary.html, /New here\?/)
   })
 
+  it('the welcome names the sender in a spam-folder line, in both bodies', () => {
+    const email = welcomeEmail(sampleWedding(), {
+      amountLabel: '$79',
+      dashboardUrl: dashboard,
+      guestUrl: 'https://piperpweddingdj.services/rsvp/sarah-and-michael',
+    })
+    // The sender as the mail code composes it: the couple-facing
+    // From name on the house address. A buyer who never sees this
+    // email in their inbox needs to know where the sign-in links
+    // come from before they go hunting.
+    assert.match(email.text, /landed in spam or Promotions/)
+    assert.match(email.text, /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/)
+    assert.match(email.html, /landed in spam or Promotions/)
+    assert.match(email.html, /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/)
+  })
+
   it('attaches the caterer CSV to the deadline summary', () => {
     const wedding = sampleWedding()
     const email = deadlineSummaryEmail(
