@@ -634,6 +634,13 @@ export const findInvitation = createServerFn({ method: 'POST' })
         error: 'That RSVP is not open.',
       }
     }
+    if (wedding.accessMode !== 'checkin') {
+      return {
+        ok: false as const,
+        reason: 'none' as const,
+        error: "We couldn't find that name.",
+      }
+    }
     const found = findParty(wedding, data.first, data.last)
     if (!found.ok) {
       return {
