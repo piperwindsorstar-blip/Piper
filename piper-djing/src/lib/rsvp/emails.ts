@@ -501,7 +501,7 @@ function confirmationText(
     party.note ? `Your note: ${party.note}` : '',
     '',
     `Change your reply: ${editUrl}`,
-    `This private link works until ${shortMonthDay(wedding.deadline) || 'the deadline'}.`,
+    `This private link works until the wedding day — a late reply still counts.`,
     '',
     `RSVP by DJ Piper P · ${SITE_HOST}`,
   ]

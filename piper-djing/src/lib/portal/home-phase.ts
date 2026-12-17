@@ -84,7 +84,7 @@ export function planUpdatedLabel(planning: Planning): string {
 export type PortalRsvpLine = {
   /** The RSVP wedding's slug; the line links to their RSVP Manage. */
   slug: string
-  state: 'open' | 'closed' | 'locked'
+  state: 'open' | 'passed' | 'locked'
   repliedParties: number
   totalParties: number
   attendingGuests: number
@@ -99,9 +99,11 @@ export type PortalRsvpLine = {
  * per party) and the final count is guests (the attending
  * headcount), each labelled as what it is:
  *
- * - before the deadline: "RSVP: X of Y parties replied · replies close [date]"
+ * - before the deadline: "RSVP: X of Y parties replied · replies due [date]"
  * - deadline passed, count not yet locked: the same parties line,
- *   ending "replies closed [date]"
+ *   ending "deadline [date] passed — late replies still come in"
+ *   (replies are never refused for being late, so the line never
+ *   says they close)
  * - count locked by the couple: "Final count: N guests"
  *
  * A wedding with no parties yet gets no line at all — there is
@@ -133,15 +135,15 @@ export function rsvpLineFor(
   if (today > wedding.deadline && /^\d{4}-\d{2}-\d{2}$/.test(wedding.deadline)) {
     return {
       ...base,
-      state: 'closed',
-      text: `RSVP: ${parties} · replies closed ${deadlineLabel}`,
+      state: 'passed',
+      text: `RSVP: ${parties} · deadline ${deadlineLabel} passed — late replies still come in`,
     }
   }
   return {
     ...base,
     state: 'open',
     text: deadlineLabel
-      ? `RSVP: ${parties} · replies close ${deadlineLabel}`
+      ? `RSVP: ${parties} · replies due ${deadlineLabel}`
       : `RSVP: ${parties}`,
   }
 }

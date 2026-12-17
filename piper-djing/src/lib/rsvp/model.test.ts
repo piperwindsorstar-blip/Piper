@@ -603,7 +603,8 @@ describe('rsvp auto-reminder switch', () => {
       autoRemindToggle({ ...wedding, autoRemind: false }, '2027-05-01'),
       { checked: false, disabled: false },
     )
-    // The deadline day itself is still open (replies close after it).
+    // The deadline day itself still counts as open (the phase flips
+    // the day after; late replies are accepted regardless).
     assert.deepEqual(
       autoRemindToggle({ ...wedding, autoRemind: true }, '2027-05-08'),
       { checked: true, disabled: false },

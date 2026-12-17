@@ -14,6 +14,7 @@ import {
   autoRemindToggle,
   countsAreFinal,
   priceLabel,
+  repliesDueLine,
   rsvpPhase,
   shortMonthDay,
 } from '../../lib/rsvp/model.ts'
@@ -424,12 +425,8 @@ function RepliesProgress({ data }: { data: ReadyManage }) {
           <span className="font-semibold text-[var(--text)]">{replied}</span>
           {` of ${stats.guests} replies in`}
         </span>
-        {data.deadlineLabel ? (
-          <span>
-            {rsvpPhase(data.wedding, data.today) === 'open'
-              ? `Reply by ${data.deadlineLabel}`
-              : `Deadline was ${data.deadlineLabel} — passed`}
-          </span>
+        {repliesDueLine(data.wedding, data.today) ? (
+          <span>{repliesDueLine(data.wedding, data.today)}</span>
         ) : null}
       </div>
       <div

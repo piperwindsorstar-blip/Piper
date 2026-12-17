@@ -209,17 +209,17 @@ describe('the RSVP line', () => {
     assert.equal(line?.state, 'open')
     assert.equal(
       line?.text,
-      'RSVP: 2 of 3 parties replied · replies close May 29',
+      'RSVP: 2 of 3 parties replied · replies due May 29',
     )
     assert.equal(line?.slug, 'sam-and-jo')
   })
 
-  it('reads closed between the deadline and the lock', () => {
+  it('reads passed between the deadline and the lock', () => {
     const line = rsvpLineFor(wedding(threeParties()), '2027-06-05')
-    assert.equal(line?.state, 'closed')
+    assert.equal(line?.state, 'passed')
     assert.equal(
       line?.text,
-      'RSVP: 2 of 3 parties replied · replies closed May 29',
+      'RSVP: 2 of 3 parties replied · deadline May 29 passed — late replies still come in',
     )
   })
 

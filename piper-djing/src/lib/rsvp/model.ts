@@ -713,6 +713,36 @@ export function shortMonthDay(iso: string): string {
   })
 }
 
+/**
+ * The Replies page's deadline line, built from the one stored
+ * deadline — the same field the guest page's label and countdown,
+ * the home phases, the final-count lock and both reminder paths
+ * read, so the date and the day count can never point at different
+ * days. Replies are never refused for being late, so the line says
+ * "due", never "close": before the date it carries the countdown,
+ * after it the standing promise that late replies still come in.
+ * '' when the deadline is unreadable (the page then shows no line).
+ */
+export function repliesDueLine(
+  wedding: Pick<RsvpWedding, 'deadline' | 'eventDate'>,
+  today: string,
+): string {
+  const label = shortMonthDay(wedding.deadline)
+  if (!label) return ''
+  const phase = rsvpPhase(wedding, today)
+  if (phase === 'after') {
+    return `Deadline was ${label} — the wedding has happened.`
+  }
+  if (phase === 'final') {
+    return `Deadline was ${label} — late replies still come in.`
+  }
+  const days = daysUntil(wedding.deadline, today)
+  if (days === null) return `Replies due ${label} · Late replies still come in.`
+  const left =
+    days === 0 ? 'today' : days === 1 ? '1 day left' : `${days} days left`
+  return `Replies due ${label} · ${left} · Late replies still come in.`
+}
+
 export function greeting(name: string, hour: number): string {
   const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'
   const who = name.trim() || 'there'

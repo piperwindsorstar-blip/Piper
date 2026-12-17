@@ -207,7 +207,7 @@ function WeddingHome({ data }: { data: ShownHome }) {
       ? ''
       : data.daysLeft >= 0
         ? `${data.daysLeft} ${data.daysLeft === 1 ? 'day' : 'days'} left · takes about 2 minutes`
-        : 'The reply window has closed'
+        : 'The reply date has passed — late replies still come in'
   return (
     <RsvpFrame hidePhoto>
       <RsvpHeader />
@@ -232,7 +232,7 @@ function WeddingHome({ data }: { data: ShownHome }) {
               <p className="mt-1 text-sm text-[var(--text-muted)]">{days}</p>
             </div>
             <span className="rounded-full bg-[var(--pink-tint)] px-3 py-1 text-xs text-[var(--pink-soft)]">
-              {data.daysLeft !== null && data.daysLeft < 0 ? 'Closed' : 'Open'}
+              Open
             </span>
           </div>
           <Link
