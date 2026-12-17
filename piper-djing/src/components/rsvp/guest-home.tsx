@@ -191,7 +191,7 @@ function CodeGate({
           />
         </Field>
         <p id="invite-help" className="mt-2 text-sm text-[var(--text-faint)]">
-          It&apos;s printed on your invitation card, under the QR code.
+          It&apos;s on your invitation, under the QR code.
         </p>
         <button className={`${rsvpButton} mt-4`} type="submit" disabled={busy}>
           Open invitation →

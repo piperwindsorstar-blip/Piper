@@ -527,9 +527,10 @@ function GuestLinkCard({ data }: { data: ReadyManage }) {
         </button>
       </div>
       <p className="mt-2 text-sm text-[var(--text-muted)]">
-        Open shows your page the way guests see it. Printing invitations?
-        The QR code carries this same link — put it on the card and guests
-        land straight on your page.
+        Open shows your page the way guests see it. Putting this on a
+        digital invite? Add the QR code and make it tappable with this
+        same link — guests opening it on their phone can&apos;t scan
+        their own screen.
       </p>
       {qrFailed ? (
         <p className="mt-2 text-sm text-[var(--text-muted)]">
