@@ -301,6 +301,28 @@ export async function saveRsvpWedding(
 }
 
 /**
+ * The couple's road into the store — the only one their saves may
+ * take. A couple save MUST name the version it was edited from: one
+ * that arrives without a base version (an older open tab whose page
+ * predates the guard, a caller that never learned to stamp) is
+ * refused with RsvpConflictError, exactly like a stale one, and
+ * writes nothing. Letting it through would put it on the re-apply
+ * road below, where a stale whole-form payload is last-writer-wins
+ * with extra steps — the hole this seam exists to close. The
+ * re-apply road itself stays, for its designed writers only: guest
+ * replies, system stamps, and the desk, who call updateRsvpWedding
+ * or saveRsvpWedding directly and never pass through here.
+ */
+export async function saveCoupleRsvpWedding(
+  slug: string,
+  opts: { baseVersion?: number; saveId?: string },
+  build: (existing: RsvpWedding) => RsvpWedding | null,
+): Promise<RsvpSaveResult> {
+  if (opts.baseVersion === undefined) throw new RsvpConflictError()
+  return saveRsvpWedding(slug, opts, build)
+}
+
+/**
  * A system write (guest reply, reminder stamp, desk edit, token
  * spend): re-read, re-apply, and land through the compare-and-swap
  * until it sticks. The builder returns null when the fresh record

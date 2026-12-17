@@ -124,6 +124,7 @@ import {
   readRsvp,
   removeRsvpPhoto as dropRsvpPhoto,
   saveRsvpPhoto as storeRsvpPhoto,
+  saveCoupleRsvpWedding,
   saveRsvpWedding,
   updateRsvpWedding,
 } from './store.server.ts'
@@ -254,9 +255,10 @@ async function ownedWedding(): Promise<RsvpWedding | null> {
 /**
  * The overwrite guard's fields, as the couple's browser sends them:
  * the version the page was loaded at, and the id of this one save.
- * An older open tab sends neither — its saves take the store's
- * re-read-and-re-apply road instead of the strict guard, exactly as
- * the older meals payload is still accepted below.
+ * An older open tab sends neither — and its saves are refused with
+ * the conflict answer, never waved onto the store's re-apply road:
+ * that road is for guest replies, system stamps, and the desk, who
+ * call the store directly and never pass through coupleSave.
  */
 function guardFields(data: Record<string, unknown> | undefined): {
   baseVersion?: number
@@ -289,7 +291,13 @@ function conflictAnswer() {
 /**
  * A couple save through the guard. The build runs against the fresh
  * record inside the store; a lost race comes back as the conflict
- * answer, never as an overwrite and never as a plain failure.
+ * answer, never as an overwrite and never as a plain failure. The
+ * store's couple seam (saveCoupleRsvpWedding) refuses a save that
+ * arrives without the version it was edited from, so an unstamped
+ * call — an older open tab, a caller that never learned the guard —
+ * gets the same conflict answer and writes nothing, instead of
+ * falling onto the re-apply road where a stale whole-form payload
+ * would silently win.
  */
 async function coupleSave(
   slug: string,
@@ -297,7 +305,7 @@ async function coupleSave(
   build: (fresh: RsvpWedding) => RsvpWedding | null,
 ): Promise<RsvpSaveResult | { conflict: true }> {
   try {
-    return await saveRsvpWedding(
+    return await saveCoupleRsvpWedding(
       slug,
       { baseVersion: data.baseVersion, saveId: data.saveId },
       build,

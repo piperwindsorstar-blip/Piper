@@ -6,6 +6,7 @@ import type { HouseholdPatch, RsvpParty, RsvpWedding } from './model.ts'
 import {
   RsvpConflictError,
   readRsvp,
+  saveCoupleRsvpWedding,
   saveRsvpWedding,
   updateRsvpWedding,
   writeRsvp,
@@ -409,6 +410,75 @@ describe('rsvp overwrite guard', () => {
     const stored = await readRsvp('race-adopt')
     assert.equal(stored?.version, landed.wedding.version)
     assert.equal(stored?.venue, 'Landed venue')
+  })
+
+  it('guest reply vs couple save through the couple seam, guest first: the reply survives', async () => {
+    // The handlers' own road (saveCoupleRsvpWedding) racing the
+    // guest road (the re-apply save the reply helper drives): the
+    // seam's stricter entry rule changes nothing about the race —
+    // the reply is never eaten, and the refused couple save lands
+    // on its retry at the fresh version with the reply in place.
+    const wedding = await seed('race-seam-guest-first')
+    const base = wedding.version
+    const reply = guestReply('race-seam-guest-first', 'token-a', 'guest-a')
+    const couple = saveCoupleRsvpWedding(
+      'race-seam-guest-first',
+      { baseVersion: base, saveId: 'save-seam' },
+      (fresh) => ({ ...fresh, venue: 'Couple venue' }),
+    )
+    const [replyResult, coupleResult] = await Promise.allSettled([
+      reply,
+      couple,
+    ])
+    assert.equal(replyResult.status, 'fulfilled')
+    let stored = await readRsvp('race-seam-guest-first')
+    assert.ok(stored)
+    assert.notEqual(replyOf(stored, 'party-a'), '')
+    if (coupleResult.status === 'rejected') {
+      assert.ok(
+        (coupleResult as PromiseRejectedResult).reason instanceof
+          RsvpConflictError,
+      )
+      await saveCoupleRsvpWedding(
+        'race-seam-guest-first',
+        { baseVersion: stored.version, saveId: 'save-seam-2' },
+        (fresh) => ({ ...fresh, venue: 'Couple venue' }),
+      )
+      stored = await readRsvp('race-seam-guest-first')
+      assert.ok(stored)
+    }
+    assert.equal(stored.venue, 'Couple venue')
+    assert.notEqual(replyOf(stored, 'party-a'), '')
+  })
+
+  it('guest reply vs couple save through the couple seam, couple first: the reply re-applies and survives', async () => {
+    const wedding = await seed('race-seam-couple-first')
+    const base = wedding.version
+    const couple = saveCoupleRsvpWedding(
+      'race-seam-couple-first',
+      { baseVersion: base, saveId: 'save-seam' },
+      (fresh) => ({ ...fresh, venue: 'Couple venue' }),
+    )
+    const reply = guestReply('race-seam-couple-first', 'token-b', 'guest-b')
+    const [coupleResult, replyResult] = await Promise.allSettled([
+      couple,
+      reply,
+    ])
+    assert.equal(replyResult.status, 'fulfilled')
+    let stored = await readRsvp('race-seam-couple-first')
+    assert.ok(stored)
+    assert.notEqual(replyOf(stored, 'party-b'), '')
+    if (coupleResult.status === 'rejected') {
+      await saveCoupleRsvpWedding(
+        'race-seam-couple-first',
+        { baseVersion: stored.version, saveId: 'save-seam-2' },
+        (fresh) => ({ ...fresh, venue: 'Couple venue' }),
+      )
+      stored = await readRsvp('race-seam-couple-first')
+      assert.ok(stored)
+    }
+    assert.equal(stored.venue, 'Couple venue')
+    assert.notEqual(replyOf(stored, 'party-b'), '')
   })
 
   it('a build that declines writes nothing and reports wrote: false', async () => {
