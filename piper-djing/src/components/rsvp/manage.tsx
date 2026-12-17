@@ -559,7 +559,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
           ? ' This portal is read-only now; the downloads on Hand-offs still work.'
           : !final
             ? ' Mark replies on the Guests page, move the deadline on Your page, or lock the count as it stands.'
-            : ''}
+            : ' A reply that still comes in updates these counts and the caterer sheet.'}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link to="/rsvp/manage/exports" className={pinkAction}>
@@ -574,7 +574,7 @@ function FinalActions({ data }: { data: ReadyManage }) {
             busy="Locking…"
             done="Locked"
             surface={surface}
-            confirmMessage="Lock the final count? Anyone still waiting counts as not coming. Moving the deadline unlocks it again."
+            confirmMessage="Lock the final count? Anyone still waiting counts as not coming. Moving the deadline unlocks it again. Replies can still come in after you lock — if one does, the counts and the caterer sheet update."
             confirmLabel="Lock the count"
             confirmNote="Not locked."
             onRun={async (): Promise<RunResult> => {

@@ -418,10 +418,12 @@ function DeadlineFields({ data }: { data: ReadyManage }) {
         </label>
       </div>
       <p className="text-sm text-[var(--text-muted)]">
-        Guests aren&apos;t emailed if you move this. Reminders key off this date
-        — the automatic reminder goes out in the last 7 days before it, and
-        manual reminder rounds stop at the deadline. Moving it also unlocks a
-        locked final count.
+        Moving this doesn&apos;t email anyone by itself. Reminders key off
+        this date: the automatic reminder goes out once per party in the
+        last 7 days before it, so moving the deadline closer can send it
+        sooner — and moving it later never sends anyone a second one.
+        Manual reminder rounds stop at the deadline. Moving it also unlocks
+        a locked final count.
       </p>
       <p className="flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
         Changes save on their own.
