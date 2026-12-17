@@ -102,6 +102,7 @@ function party(id: string, token: string, guestId: string): RsvpParty {
     token,
     lastRepliedAt: '',
     phoneReply: false,
+    isTest: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     lateReplyAt: '',

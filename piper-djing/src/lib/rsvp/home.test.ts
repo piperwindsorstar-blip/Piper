@@ -73,6 +73,7 @@ function party(
     replyRevision: 0,
     draftReply: null,
     phoneReply: false,
+    isTest: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     plusOneAllowed: false,

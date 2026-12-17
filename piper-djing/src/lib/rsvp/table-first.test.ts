@@ -59,6 +59,7 @@ function party(id: string, name: string, guests: RsvpGuest[]): RsvpParty {
     // A party counts as waiting until it has replied at least once.
     lastRepliedAt: '2027-08-01T12:00:00.000Z',
     phoneReply: false,
+    isTest: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     lateReplyAt: '',

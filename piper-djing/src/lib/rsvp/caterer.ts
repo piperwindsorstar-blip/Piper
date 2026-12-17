@@ -6,6 +6,7 @@
 
 import {
   allergyParts,
+  countedParties,
   coupleTitle,
   guestOutcome,
   longWeddingDate,
@@ -88,7 +89,7 @@ export function catererSheet(
 ): CatererSheet {
   const tables = new Map(plan.tables.map((table) => [table.id, table]))
   const people: (Omit<CatererGuest, 'code'> & { tableId: string })[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       const spot = plan.seats[guest.id]

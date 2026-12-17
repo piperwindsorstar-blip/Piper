@@ -345,7 +345,9 @@ function FinalHome({ data, after }: { data: ReadyManage; after: boolean }) {
   const badges = handoffBadges(data.wedding, stats, data.seating, data.today)
   const allSeated =
     stats.attending > 0 && data.seating.seated >= stats.attending
-  const waiting = data.wedding.parties.filter((party) => !party.lastRepliedAt)
+  const waiting = data.wedding.parties.filter(
+    (party) => !party.isTest && !party.lastRepliedAt,
+  )
   const shown = waiting.slice(0, 3)
   const headline = after
     ? 'Your wedding day has passed.'

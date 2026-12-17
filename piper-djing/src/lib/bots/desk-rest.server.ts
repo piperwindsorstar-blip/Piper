@@ -69,7 +69,12 @@ import {
   splitGuestPaste,
   toBotGuests,
 } from '../rsvp/guest-list.ts'
-import { dietaryLine, overviewStats, songRows } from '../rsvp/model.ts'
+import {
+  countedParties,
+  dietaryLine,
+  overviewStats,
+  songRows,
+} from '../rsvp/model.ts'
 import type { RsvpWedding } from '../rsvp/model.ts'
 import {
   listCoupleQuestions,
@@ -1285,7 +1290,7 @@ function toBotRsvp(wedding: RsvpWedding) {
 
 function dietaryNotes(wedding: RsvpWedding): { guest: string; note: string }[] {
   const notes: { guest: string; note: string }[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       const line = dietaryLine(guest, wedding, ', ')
       if (!line) continue

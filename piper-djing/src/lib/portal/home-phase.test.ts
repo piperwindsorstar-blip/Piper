@@ -165,6 +165,7 @@ function party(
     token: `tok-${id}`,
     lastRepliedAt: replied ? '2027-05-01T12:00:00.000Z' : '',
     phoneReply: false,
+    isTest: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     lateReplyAt: '',

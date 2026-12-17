@@ -1,4 +1,5 @@
 import {
+  countedParties,
   dietaryLine,
   foldName,
   emptyGuest,
@@ -388,6 +389,7 @@ export function confirmGuestList(
       lateReplyAt: previous?.lateReplyAt ?? '',
       replyRevision: previous?.replyRevision ?? 0,
       draftReply: previous?.draftReply ?? null,
+      isTest: previous?.isTest ?? false,
       plusOneAllowed: false,
       eventIds:
         editedIds && editedIds.length > 0
@@ -409,6 +411,15 @@ export function confirmGuestList(
     if (!kept) continue
     used.add(extra.id)
     kept.guests.push(structuredClone(extra))
+  }
+  // The couple's test party is not part of the pasted list — it is
+  // added and removed from its own card (Pass H) — so a list save
+  // carries it through untouched rather than dropping it, and it can
+  // never be un-flagged here either.
+  for (const party of next.parties) {
+    if (!party.isTest) continue
+    if (parties.some((item) => item.id === party.id)) continue
+    parties.push(structuredClone(party))
   }
   next.parties = parties
   if (meals) setMealOptions(next, meals)
@@ -451,6 +462,7 @@ export function addGuestNames(
       lateReplyAt: '',
       replyRevision: 0,
       draftReply: null,
+      isTest: false,
       plusOneAllowed: false,
       eventIds: events,
       guests: [emptyGuest(fresh(), person.first, person.last, false)],
@@ -514,7 +526,7 @@ export function moveGuest(
 
 export function toBotGuests(wedding: RsvpWedding): BotGuestRecord[] {
   const guests: BotGuestRecord[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       const outcome = guestOutcome(guest, party)
       guests.push({
@@ -540,7 +552,7 @@ export function toBotGuests(wedding: RsvpWedding): BotGuestRecord[] {
 export function rsvpTotals(wedding: RsvpWedding, now: number) {
   const stats = overviewStats(wedding, now)
   let plusOnes = 0
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guest.isPlusOne) plusOnes += 1
     }

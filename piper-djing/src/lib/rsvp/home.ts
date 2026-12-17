@@ -1,4 +1,5 @@
 import {
+  countedParties,
   countingDietaryNote,
   countsAreFinal,
   daysUntil,
@@ -61,7 +62,7 @@ export function seatingSummary(
 ): SeatingSummary {
   if (!plan) return { tables: 0, seated: 0 }
   let seated = 0
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (plan.seats[guest.id] && guestOutcome(guest, party) === 'attending') {
         seated += 1
@@ -92,7 +93,7 @@ export function dietaryTally(wedding: RsvpWedding): {
     if (!name) return
     map.set(name, (map.get(name) ?? 0) + 1)
   }
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       for (const pill of guest.dietary) {
@@ -148,7 +149,7 @@ export function unseatedPartyIds(
   plan: SeatingPlan | null,
 ): string[] {
   const ids: string[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     const hasUnseated = party.guests.some(
       (guest) =>
         guestOutcome(guest, party) === 'attending' && !plan?.seats[guest.id],

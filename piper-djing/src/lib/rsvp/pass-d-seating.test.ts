@@ -66,6 +66,7 @@ function party(id: string, name: string, guests: RsvpGuest[]): RsvpParty {
     token: `tok-${id}`,
     lastRepliedAt: '2027-08-01T12:00:00.000Z',
     phoneReply: false,
+    isTest: false,
     replyOverwroteHandMarkAt: '',
     handMarkSnapshot: null,
     lateReplyAt: '',

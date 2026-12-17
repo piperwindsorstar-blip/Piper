@@ -14,6 +14,7 @@
 
 import {
   allergyParts,
+  countedParties,
   countingDietaryNote,
   foldName,
   guestOutcome,
@@ -422,7 +423,7 @@ export function tableLabel(name: string): string {
  */
 export function seatableGuests(wedding: RsvpWedding): SeatableGuest[] {
   const guests: SeatableGuest[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       const name = `${guest.firstName} ${guest.lastName}`.trim()
@@ -482,7 +483,7 @@ function guestView(
  */
 export function unrepliedGuests(wedding: RsvpWedding): SeatableGuest[] {
   const guests: SeatableGuest[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'waiting') continue
       if (!`${guest.firstName} ${guest.lastName}`.trim()) continue
@@ -495,7 +496,7 @@ export function unrepliedGuests(wedding: RsvpWedding): SeatableGuest[] {
 /** Guests who declined — shown only while they still hold a seat. */
 export function declinedGuests(wedding: RsvpWedding): SeatableGuest[] {
   const guests: SeatableGuest[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'declined') continue
       if (!`${guest.firstName} ${guest.lastName}`.trim()) continue

@@ -30,10 +30,12 @@ import {
 import type { HandoffBadge } from '../../lib/rsvp/home.ts'
 import { replyAuthorLabel } from '../../lib/rsvp/questions.ts'
 import {
+  addRsvpTestParty,
   askRsvpQuestion,
   downloadRsvpCsv,
   emailRsvpInvitations,
   lockRsvpFinalCount,
+  removeRsvpParty,
   requestRsvpSignIn,
   renameRsvpSite,
   saveRsvpReplyEmail,
@@ -45,6 +47,7 @@ import {
   stampCatererExport,
 } from '../../lib/rsvp/rsvp.functions.ts'
 import { GuestPaste } from './guest-paste.tsx'
+import { guestShareLink, qrFileName, qrPngDataUrl } from './qr-link.ts'
 import { ReminderRoundButton } from './home.tsx'
 import {
   SIGN_IN_LINK_FAILED,
@@ -461,14 +464,18 @@ function RepliesProgress({ data }: { data: ReadyManage }) {
  * itself, Copy link, and Open beside it — Open is the couple's own
  * preview of their guest page, in a new tab. The link copied and
  * opened is the same share link couples have always sent (carrying
- * the invite code in code mode).
+ * the invite code in code mode). Pass H added the QR download: the
+ * same link again, as a print-ready PNG for invitation cards.
  */
 function GuestLinkCard({ data }: { data: ReadyManage }) {
   const [copied, setCopied] = useState(false)
-  const shareLink =
-    data.wedding.accessMode === 'code'
-      ? `${data.publicLink}?code=${data.wedding.inviteCode}`
-      : data.publicLink
+  const [qrBusy, setQrBusy] = useState(false)
+  const [qrFailed, setQrFailed] = useState(false)
+  const shareLink = guestShareLink(
+    data.publicLink,
+    data.wedding.accessMode,
+    data.wedding.inviteCode,
+  )
   return (
     <section
       aria-label="Your guest link"
@@ -498,10 +505,38 @@ function GuestLinkCard({ data }: { data: ReadyManage }) {
         >
           Open
         </a>
+        <button
+          type="button"
+          disabled={qrBusy}
+          className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold disabled:opacity-60"
+          onClick={() => {
+            setQrBusy(true)
+            setQrFailed(false)
+            void qrPngDataUrl(shareLink)
+              .then((url) => {
+                const anchor = document.createElement('a')
+                anchor.href = url
+                anchor.download = qrFileName(data.wedding.slug)
+                anchor.click()
+              })
+              .catch(() => setQrFailed(true))
+              .finally(() => setQrBusy(false))
+          }}
+        >
+          {qrBusy ? 'Making your QR code…' : 'Download QR code'}
+        </button>
       </div>
       <p className="mt-2 text-sm text-[var(--text-muted)]">
-        Open shows your page the way guests see it.
+        Open shows your page the way guests see it. Printing invitations?
+        The QR code carries this same link — put it on the card and guests
+        land straight on your page.
       </p>
+      {qrFailed ? (
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
+          The QR code didn&apos;t come out — give it another try in a
+          moment.
+        </p>
+      ) : null}
     </section>
   )
 }
@@ -639,7 +674,9 @@ export function Replies({ data }: { data: ReadyManage }) {
   const { stats } = data
   const replied = stats.attending + stats.declined
   const phase = rsvpPhase(data.wedding, data.today)
-  const waiting = data.wedding.parties.filter((party) => !party.lastRepliedAt)
+  const waiting = data.wedding.parties.filter(
+    (party) => !party.isTest && !party.lastRepliedAt,
+  )
   const shownWaiting = waiting.slice(0, 3)
   return (
     <div>
@@ -1161,12 +1198,121 @@ function askedWhen(iso: string): string {
  * Unseated (stage 3 of the reorganization) filter answers and seats
  * that already exist — they change nothing stored.
  */
+/**
+ * The test-party card (Pass H, Dec 17, 2026): the couple adds a
+ * throwaway party of themselves and opens its link to try the guest
+ * reply flow end to end. The party is on the record like any other —
+ * its link works, its reply saves — but it never counts anywhere:
+ * not in the numbers above, not in the caterer report, not in a
+ * reminder round. Removing it is the ordinary party removal.
+ */
+function TestPartyCard({ data }: { data: ReadyManage }) {
+  const router = useRouter()
+  const add = useWeddingSave(useServerFn(addRsvpTestParty))
+  const remove = useWeddingSave(useServerFn(removeRsvpParty))
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const testParty = data.wedding.parties.find((party) => party.isTest)
+  if (rsvpPhase(data.wedding, data.today) === 'after') return null
+  const link = testParty
+    ? `${data.publicLink}/p/${testParty.token}`
+    : ''
+  const run = async (call: () => Promise<{ ok: boolean }>) => {
+    setBusy(true)
+    setFailed(false)
+    const result = await call()
+    setBusy(false)
+    if (!result.ok) {
+      setFailed(true)
+      return
+    }
+    await router.invalidate()
+  }
+  return (
+    <section
+      aria-label="Test your RSVP page"
+      className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+    >
+      <h2 className="font-semibold">Try it as a guest</h2>
+      {testParty ? (
+        <>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            {testParty.lastRepliedAt
+              ? 'Your test reply is in. It changed nothing in your counts — open the link any time to try again, or take the test party off.'
+              : 'Your test party is ready. Open its link and send a reply, the way a guest would — it never counts toward your numbers.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)]"
+            >
+              Open the test link
+            </a>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(link)
+                  .then(() => setCopied(true))
+              }}
+            >
+              {copied ? 'Copied' : 'Copy test link'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-strong)] px-5 text-sm font-semibold disabled:opacity-60"
+              onClick={() => {
+                void run(() => remove({ id: testParty.id }))
+              }}
+            >
+              {busy ? 'Taking it off…' : 'Remove test party'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
+            Add a test party and open its link to see your page exactly
+            as your guests do, and send a practice reply. It never
+            counts toward your numbers, and you can take it off any
+            time.
+          </p>
+          <div className="mt-3">
+            <button
+              type="button"
+              disabled={busy}
+              className="inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-5 text-sm font-semibold text-[var(--on-accent,#0D0D0D)] disabled:opacity-60"
+              onClick={() => {
+                void run(() => add({}))
+              }}
+            >
+              {busy ? 'Adding…' : 'Add a test party'}
+            </button>
+          </div>
+        </>
+      )}
+      {failed ? (
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
+          That didn&apos;t save — give it another try in a moment.
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
 export function Guests({ data }: { data: ReadyManage }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<
     'all' | 'waiting' | 'dietary' | 'notes' | 'unseated'
   >('all')
-  const everyone = data.wedding.parties
+  // The couple's test party is not a guest-list party — it lives on
+  // its own card below (Pass H) and never counts here.
+  const everyone = data.wedding.parties.filter((party) => !party.isTest)
   const unseated = new Set(data.unseatedPartyIds)
   const counts = {
     all: everyone.length,
@@ -1227,6 +1373,7 @@ export function Guests({ data }: { data: ReadyManage }) {
           </>
         )}
       </p>
+      <TestPartyCard data={data} />
       <div className="mt-4 flex flex-wrap gap-2">
         <input
           className={`${rsvpField} max-w-xs`}
@@ -1309,8 +1456,8 @@ function EmailAllButton({ data }: { data: ReadyManage }) {
   const send = useServerFn(emailRsvpInvitations)
   const router = useRouter()
   const surface = useSurface()
-  const ready = data.wedding.parties.filter((party) =>
-    party.email.includes('@'),
+  const ready = data.wedding.parties.filter(
+    (party) => !party.isTest && party.email.includes('@'),
   ).length
   const label = ready === 1 ? '1 party' : `${ready} parties`
   return (

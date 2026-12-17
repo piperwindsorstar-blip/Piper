@@ -9,7 +9,7 @@
 
 import type { LetterAttachment } from '../crm/mail-copy.ts'
 import { PUBLIC_EMAIL } from '../crm/defaults.ts'
-import { coupleTitle, dietaryLine, invitedEvents, priceLabel, replyFor, shortMonthDay } from './model.ts'
+import { countedParties, coupleTitle, dietaryLine, invitedEvents, priceLabel, replyFor, shortMonthDay } from './model.ts'
 import type {
   OverviewStats,
   RsvpGuest,
@@ -745,11 +745,11 @@ export function deadlineSummaryEmail(
 ): RsvpEmail {
   const skin = skinOf(wedding)
   const title = coupleTitle(wedding)
-  const waiting = wedding.parties.filter(
+  const waiting = countedParties(wedding).filter(
     (party) => party.email.includes('@') && !party.lastRepliedAt,
   )
   const dietary: { name: string; note: string }[] = []
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       const line = dietaryLine(guest, wedding, ', ')
       if (!line) continue

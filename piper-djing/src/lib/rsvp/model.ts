@@ -116,6 +116,15 @@ export type RsvpParty = {
   lastRepliedAt: string
   phoneReply: boolean
   /**
+   * The couple's throwaway test party (Pass H, Dec 17, 2026): a party
+   * they add to try the guest reply flow on themselves. It lives on
+   * the record like any other — its link works and its reply saves —
+   * but it NEVER counts: every tally, export, seating list and chase
+   * list reads through countedParties and never sees it. Records
+   * written before the flag existed read as false.
+   */
+  isTest: boolean
+  /**
    * ISO time a guest's own online reply replaced a reply the couple had
    * marked by hand (phoneReply). '' when that never happened, or once the
    * couple marks the party by hand again.
@@ -599,6 +608,76 @@ export function partyByToken(
   return wedding.parties.find((party) => party.token === clean) ?? null
 }
 
+/**
+ * The parties that count — every party except the couple's throwaway
+ * test party. This is the one door every count, tally, export,
+ * seating list and chase list walks through (Pass H, Dec 17, 2026):
+ * a test reply must never reach the caterer, the seating chart, a
+ * reminder round or the couple's numbers. Lookups and saves (the
+ * guest flow itself, the party editor) read wedding.parties as they
+ * stand — the test party's link has to work like any other.
+ */
+export function countedParties(
+  wedding: Pick<RsvpWedding, 'parties'>,
+): RsvpParty[] {
+  return wedding.parties.filter((party) => !party.isTest)
+}
+
+/** The couple's test party, when they have added one. */
+export function testPartyOf(wedding: RsvpWedding): RsvpParty | null {
+  return wedding.parties.find((party) => party.isTest) ?? null
+}
+
+/**
+ * Adds the couple's throwaway test party (Pass H, Dec 17, 2026). The
+ * guests are the couple themselves, under the names on the wedding,
+ * invited to every event that's on, with a plus-one allowed — the
+ * fullest guest experience to try. No email: nothing about a test
+ * party is ever sent anywhere. Adding a second one is a no-op that
+ * hands back the party already there.
+ */
+export function addTestParty(
+  wedding: RsvpWedding,
+  fresh: () => string,
+): { wedding: RsvpWedding; party: RsvpParty } {
+  const existing = testPartyOf(wedding)
+  if (existing) return { wedding, party: existing }
+  const next = structuredClone(wedding)
+  const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+  const names = [
+    { first: firstNameOf(wedding.partnerOne), last: '' },
+    { first: firstNameOf(wedding.partnerTwo), last: '' },
+  ].filter((person) => person.first)
+  const people =
+    names.length > 0 ? names : [{ first: 'Test', last: 'Guest' }]
+  const party: RsvpParty = {
+    id: fresh(),
+    name: 'Test party',
+    email: '',
+    note: '',
+    seatingNote: '',
+    gettingHome: '',
+    token: fresh(),
+    lastRepliedAt: '',
+    phoneReply: false,
+    isTest: true,
+    replyOverwroteHandMarkAt: '',
+    handMarkSnapshot: null,
+    lateReplyAt: '',
+    replyRevision: 0,
+    draftReply: null,
+    plusOneAllowed: true,
+    eventIds: next.events
+      .filter((event) => event.enabled)
+      .map((event) => event.id),
+    guests: people.map((person) =>
+      emptyGuest(fresh(), person.first, person.last, false),
+    ),
+  }
+  next.parties.push(party)
+  return { wedding: next, party }
+}
+
 export function partyLine(party: RsvpParty): string {
   const named = party.guests.filter((guest) => !guest.isPlusOne)
   const plus = party.guests.filter((guest) => guest.isPlusOne).length
@@ -621,6 +700,7 @@ export function replyFor(guest: RsvpGuest, eventId: string): RsvpStatus {
  * How many guest replies an event holds — what removing the event would
  * take with it. Only parties invited to the event count, and only
  * guests who actually answered it (attending or declined, not pending).
+ * The couple's test party never counts, like everywhere else (Pass H).
  */
 export function eventReplyCount(
   parties: Array<RsvpParty>,
@@ -628,6 +708,7 @@ export function eventReplyCount(
 ): number {
   let count = 0
   for (const party of parties) {
+    if (party.isTest) continue
     if (!party.eventIds.includes(eventId)) continue
     for (const guest of party.guests) {
       if (replyFor(guest, eventId) !== 'pending') count += 1
@@ -1633,6 +1714,7 @@ export function applyPartyDraft(
       token,
       lastRepliedAt: '',
       phoneReply: false,
+      isTest: false,
       replyOverwroteHandMarkAt: '',
       handMarkSnapshot: null,
       lateReplyAt: '',
@@ -1747,6 +1829,9 @@ export function overviewStats(
   wedding: RsvpWedding,
   now: number,
 ): OverviewStats {
+  // The couple's test party never counts (Pass H) — every loop below
+  // reads the counted list, so no tally on any screen can see it.
+  const parties = countedParties(wedding)
   let attending = 0
   let declined = 0
   let waitingGuests = 0
@@ -1754,7 +1839,7 @@ export function overviewStats(
   let waitingEmailParties = 0
   let repliedGuests = 0
   let guests = 0
-  for (const party of wedding.parties) {
+  for (const party of parties) {
     if (!party.lastRepliedAt) {
       waitingParties += 1
       if (party.email.includes('@')) waitingEmailParties += 1
@@ -1773,7 +1858,7 @@ export function overviewStats(
     .map((event) => ({
       id: event.id,
       name: event.name,
-      attending: wedding.parties.reduce((sum, party) => {
+      attending: parties.reduce((sum, party) => {
         if (!party.eventIds.includes(event.id)) return sum
         return (
           sum +
@@ -1784,7 +1869,7 @@ export function overviewStats(
       }, 0),
     }))
   const mealCounts = new Map<string, number>()
-  for (const party of wedding.parties) {
+  for (const party of parties) {
     for (const guest of party.guests) {
       if (!guest.meal) continue
       if (guestOutcome(guest, party) !== 'attending') continue
@@ -1795,7 +1880,7 @@ export function overviewStats(
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
   const homeCounts = new Map<string, number>()
-  for (const party of wedding.parties) {
+  for (const party of parties) {
     if (!party.lastRepliedAt || !party.gettingHome) continue
     homeCounts.set(
       party.gettingHome,
@@ -1805,7 +1890,7 @@ export function overviewStats(
   const gettingHome = [...homeCounts.entries()]
     .map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-  const latest = wedding.parties
+  const latest = parties
     .filter((party) => party.lastRepliedAt)
     .slice()
     .sort((a, b) => b.lastRepliedAt.localeCompare(a.lastRepliedAt))
@@ -1822,7 +1907,7 @@ export function overviewStats(
     })
   return {
     guests,
-    parties: wedding.parties.length,
+    parties: parties.length,
     attending,
     declined,
     waitingGuests,
@@ -1956,7 +2041,7 @@ export function songRows(wedding: RsvpWedding): SongRow[] {
     string,
     { title: string; artist: string; who: string[] }
   >()
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     if (!party.lastRepliedAt) continue
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
@@ -2009,7 +2094,7 @@ export function setSongStatus(
 }
 
 function unansweredParties(wedding: RsvpWedding): RsvpParty[] {
-  return wedding.parties.filter(
+  return countedParties(wedding).filter(
     (party) => party.email.includes('@') && !party.lastRepliedAt,
   )
 }
@@ -2097,7 +2182,7 @@ export function partyChangedSinceExport(
 export function partiesChangedSinceExport(
   wedding: Pick<RsvpWedding, 'lastCatererExportAt' | 'parties'>,
 ): number {
-  return wedding.parties.filter((party) =>
+  return countedParties(wedding).filter((party) =>
     partyChangedSinceExport(wedding, party),
   ).length
 }
@@ -2115,7 +2200,7 @@ export function catererCsv(wedding: RsvpWedding): string {
       'Changed since last export',
     ],
   ]
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     const changed = partyChangedSinceExport(wedding, party) ? 'Yes' : ''
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
@@ -2155,7 +2240,7 @@ export function songCsv(wedding: RsvpWedding): string {
 
 export function guestCsv(wedding: RsvpWedding): string {
   const rows = [['Name', 'Party', 'Event', 'Status', 'Email', 'Child']]
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       const events = invitedEvents(wedding, party)
       const listed = events.length > 0 ? events : [null]
@@ -2176,7 +2261,7 @@ export function guestCsv(wedding: RsvpWedding): string {
 
 export function seatingCsv(wedding: RsvpWedding): string {
   const rows = [['Party', 'Guest', 'Child', 'Event']]
-  for (const party of wedding.parties) {
+  for (const party of countedParties(wedding)) {
     for (const guest of party.guests) {
       if (guestOutcome(guest, party) !== 'attending') continue
       for (const event of invitedEvents(wedding, party)) {
@@ -2661,6 +2746,7 @@ function parseParties(value: unknown): RsvpParty[] {
         token,
         lastRepliedAt: asText(record.lastRepliedAt, 40),
         phoneReply: asFlag(record.phoneReply),
+        isTest: asFlag(record.isTest),
         replyOverwroteHandMarkAt: asText(record.replyOverwroteHandMarkAt, 40),
         handMarkSnapshot: parseHandMarkSnapshot(record.handMarkSnapshot),
         lateReplyAt: asText(record.lateReplyAt, 40),

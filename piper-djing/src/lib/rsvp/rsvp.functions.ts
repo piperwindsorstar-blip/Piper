@@ -6,7 +6,9 @@ import { PUBLIC_EMAIL } from '../crm/defaults.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
+  addTestParty,
   catererCsv,
+  countedParties,
   priceLabel,
   applyCoupleReply,
   applyHousehold,
@@ -1721,6 +1723,43 @@ export const removeRsvpParty = createServerFn({ method: 'POST' })
     return { ok: true as const, version: saved.wedding.version }
   })
 
+/**
+ * Adds the couple's throwaway test party (Pass H, Dec 17, 2026): a
+ * party of themselves, on the record with a working link, that never
+ * counts anywhere. Removal is the ordinary party removal — the card
+ * on the Guests screen calls removeRsvpParty with its id.
+ */
+export const addRsvpTestParty = createServerFn({ method: 'POST' })
+  .validator((data: Record<string, unknown>) => data)
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
+    let partyId = ''
+    let token = ''
+    const saved = await coupleSave(wedding.slug, guardFields(data), (fresh) => {
+      const result = addTestParty(fresh, newToken)
+      partyId = result.party.id
+      token = result.party.token
+      return result.wedding
+    })
+    if ('conflict' in saved) return conflictAnswer()
+    return {
+      ok: true as const,
+      version: saved.wedding.version,
+      partyId,
+      link: publicUrl(`${rsvpPath(saved.wedding.slug)}/p/${token}`),
+    }
+  })
+
 export const saveRsvpSetup = createServerFn({ method: 'POST' })
   .validator((data: Record<string, unknown>) => data)
   .handler(async ({ data }) => {
@@ -2089,7 +2128,7 @@ export const getRsvpDesk = createServerFn({ method: 'GET' }).handler(
       sample: wedding.sample,
       cents: wedding.priceCents,
       kind: wedding.priceKind,
-      parties: wedding.parties.length,
+      parties: countedParties(wedding).length,
       path: rsvpPath(wedding.slug),
     }))
   },
@@ -2188,6 +2227,9 @@ export const emailRsvpInvitations = createServerFn({ method: 'POST' })
       }
     }
     const targets = wedding.parties.filter((party) => {
+      // The couple's test party is never emailed an invitation —
+      // they open its link from Manage (Pass H).
+      if (party.isTest) return false
       if (!party.email.includes('@')) return false
       if (data.all) return true
       return data.partyId !== '' && party.id === data.partyId
@@ -2271,6 +2313,9 @@ export const sendTestRsvpEmail = createServerFn({ method: 'POST' })
       return { ok: false as const, detail: "Add the couple's email first." }
     }
     const party =
+      wedding.parties.find(
+        (item) => !item.isTest && item.email.includes('@'),
+      ) ??
       wedding.parties.find((item) => item.email.includes('@')) ??
       wedding.parties.at(0)
     const url = party
