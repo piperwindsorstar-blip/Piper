@@ -45,7 +45,7 @@ export function OverviewScreen() {
   const next = firstUnanswered(planning, page.master, { ceremonyOnly })
   const finish = planFinishBy(page.eventDate)
   const days = daysToWedding(page.today, page.eventDate) ?? 0
-  const venue = planning.venueName.trim() || page.venueName.trim() || 'Venue'
+  const venue = planning.venueName.trim() || page.venueName.trim()
   const note = locked
     ? 'This plan is locked. You can still read every answer, and you can ask me to change it.'
     : next
@@ -70,7 +70,9 @@ export function OverviewScreen() {
         </>
       ) : null}
       <p className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
-        {`${longDate(page.eventDate) ?? ''} · ${venue ?? ''}`}
+        {venue
+          ? `${longDate(page.eventDate) ?? ''} · ${venue}`
+          : (longDate(page.eventDate) ?? '')}
       </p>
       <h1 className="portal-display mt-3 text-[32px] leading-[1.02] break-words min-[1024px]:text-[64px]">{`Hi ${pairNames(page.partnerOne, page.partnerTwo, '&')}. Let's plan your night.`}</h1>
       <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">

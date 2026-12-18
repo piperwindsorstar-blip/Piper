@@ -1546,7 +1546,7 @@ export function applyHousehold(
       if (mealEvent && !guest.isChild && meals.size > 0 && !guest.meal) {
         return {
           ok: false,
-          error: `Choose a dinner for ${guest.firstName || 'your guest'}.`,
+          error: `Choose a meal for ${guest.firstName || 'your guest'}.`,
         }
       }
     }

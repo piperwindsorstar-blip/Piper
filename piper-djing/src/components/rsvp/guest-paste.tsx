@@ -1051,7 +1051,7 @@ function MarkReply({
                 {wantsMeal ? (
                   <fieldset>
                     <legend className="text-sm text-[var(--text-muted)]">
-                      Dinner
+                      Meal
                     </legend>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {meals.map((meal) => {

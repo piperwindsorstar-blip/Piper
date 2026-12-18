@@ -89,7 +89,7 @@ describe('the meal refusals', () => {
     assert.equal(refusalStands(message, chosen), false)
   })
   it('the named-guest meal refusal clears when a meal is chosen', () => {
-    const message = 'Choose a dinner for William.'
+    const message = 'Choose a meal for William.'
     const missing = form({
       guests: [
         { replies: { ceremony: 'attending' }, meal: '', isChild: false },
@@ -108,7 +108,7 @@ describe('the meal refusals', () => {
     assert.equal(refusalStands(message, chosen), false)
   })
   it('a child with no meal never keeps the meal refusal standing', () => {
-    const message = 'Choose a dinner for Nora.'
+    const message = 'Choose a meal for Nora.'
     const state = form({
       guests: [{ replies: { ceremony: 'attending' }, meal: '', isChild: true }],
     })

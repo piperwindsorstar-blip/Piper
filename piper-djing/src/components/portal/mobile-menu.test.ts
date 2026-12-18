@@ -79,9 +79,47 @@ describe('mobile portal menu', () => {
     )
   })
 
-  it('the header carries a Menu button that becomes Close', () => {
+  it('the header carries a Menu button, and the panel the one Close', () => {
     assert.ok(chrome.includes('aria-expanded={menuOpen}'))
-    assert.ok(chrome.includes("{menuOpen ? 'Close' : 'Menu'}"))
+    // Batch D (F7, Dec 17, 2026): the toggle used to become a second
+    // "Close" while the menu was open, duplicating the panel's own
+    // Close button — a tap on the first was covered by the other.
+    // The toggle now always reads Menu; the panel's Close is the
+    // only Close control (the backdrop and Escape still close too).
+    assert.ok(!chrome.includes("{menuOpen ? 'Close' : 'Menu'}"))
+    assert.equal(
+      chrome.split('<CloseIcon />').length - 1,
+      1,
+      'exactly one Close button renders in the chrome',
+    )
+    assert.ok(
+      panel.includes('<CloseIcon />'),
+      'the one Close button lives in the menu panel',
+    )
+  })
+
+  it('the phone top bar sticks while the page scrolls (F8)', () => {
+    const bar = chrome.slice(
+      chrome.indexOf('sticky top-0'),
+      chrome.indexOf('<MobileTabs'),
+    )
+    assert.ok(
+      bar.includes('min-[1024px]:hidden'),
+      'the sticky bar is the phone bar',
+    )
+    assert.ok(
+      bar.includes('bg-[var(--bg)]'),
+      'the stuck bar carries the portal background',
+    )
+    const styles = read('../../styles.css')
+    const portalRule = styles.slice(
+      styles.indexOf('.portal {'),
+      styles.indexOf('.portal.light'),
+    )
+    assert.ok(
+      portalRule.includes('overflow-x: clip'),
+      'overflow-x: hidden would make .portal a scroll container and sticky would never engage',
+    )
   })
 
   it('the bottom sheet bar is gone from the chrome', () => {

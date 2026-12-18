@@ -188,7 +188,7 @@ export function PortalChrome({ children }: { children: ReactNode }) {
           </ol>
           <FillingInAs />
         </nav>
-        <div className="border-b border-[var(--border)] px-5 pt-5 pb-4 min-[1024px]:hidden">
+        <div className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)] px-5 pt-5 pb-4 min-[1024px]:hidden">
           <div className="flex items-center justify-between gap-3">
             <Link to="/portal" aria-label="DJ Piper P">
               <img src="/brand/dj-piper-p.png" alt="" className="h-8 w-auto" />
@@ -203,8 +203,8 @@ export function PortalChrome({ children }: { children: ReactNode }) {
                   : 'border-[var(--border-strong)] bg-[var(--surface)]'
               }`}
             >
-              {menuOpen ? <CloseIcon /> : <BurgerIcon />}
-              {menuOpen ? 'Close' : 'Menu'}
+              <BurgerIcon />
+              Menu
             </button>
           </div>
           <p className="mt-3 text-sm text-[var(--text-muted)]">{coupleLine}</p>

@@ -563,6 +563,7 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
     }
     return {
       entry,
+      accessMode: wedding.accessMode,
       theme: wedding.theme,
       template: wedding.template,
       tint: wedding.tint,
@@ -637,7 +638,7 @@ export const findInvitation = createServerFn({ method: 'POST' })
         error: 'That RSVP is not open.',
       }
     }
-    if (wedding.accessMode !== 'checkin') {
+    if (wedding.accessMode === 'code') {
       return {
         ok: false as const,
         reason: 'none' as const,

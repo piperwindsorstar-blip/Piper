@@ -26,7 +26,7 @@ function row(partial: Partial<TimelineRow>): TimelineRow {
 }
 
 describe('plan sheet song lines for anchor moments', () => {
-  it('gives the Photos anchor no song line, not "DJ\'s choice"', () => {
+  it('gives the Photos anchor no song line, not "Not set yet"', () => {
     const lines = momentLines(
       row({ presetKey: 'photos-anchor', activity: 'Photos', time: '5:00 pm' }),
     )
@@ -56,11 +56,16 @@ describe('plan sheet song lines for anchor moments', () => {
     }
   })
 
-  it('still reads "DJ\'s choice" for a song moment with nothing picked', () => {
+  it('still reads "Not set yet" for a song moment with nothing picked', () => {
     const lines = momentLines(row({ presetKey: 'first-dance' }))
     assert.deepEqual(lines, [
-      { text: "DJ's choice", choice: true, href: undefined },
+      { text: 'Not set yet', choice: true, href: undefined },
     ])
+  })
+
+  it('reads "Not set yet" for a party moment with nobody chosen', () => {
+    const lines = momentLines(row({ presetKey: 'bridal-party' }))
+    assert.deepEqual(lines, [{ text: 'Not set yet', choice: true }])
   })
 
   it('still reads the picked song for a song moment', () => {

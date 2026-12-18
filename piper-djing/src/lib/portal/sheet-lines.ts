@@ -53,7 +53,7 @@ export function songText(
   const platform = linkPlatform(link)
   if (platform) return { text: platform, choice: false }
   if (link.trim()) return { text: 'Link', choice: false }
-  return { text: "DJ's choice", choice: true }
+  return { text: 'Not set yet', choice: true }
 }
 
 /**
@@ -161,7 +161,7 @@ export function momentLines(row: TimelineRow): SheetLine[] {
   // The timed moments (guest arrival, cocktail hour) print nothing in
   // the song column until the couple names a song for them — their
   // time is the answer. Once they do, their songs print below exactly
-  // like a song moment's (the shared tail), never as "DJ's choice":
+  // like a song moment's (the shared tail), never as "Not set yet":
   // an arrival with no songs picked is not a gap to fill.
   if (
     (kind === 'time' || kind === 'time-notes') &&
@@ -180,7 +180,7 @@ export function momentLines(row: TimelineRow): SheetLine[] {
     }))
   }
   if (kind === 'party' || kind === 'entrance-party') {
-    if (row.entries.length === 0) return [{ text: "DJ's choice", choice: true }]
+    if (row.entries.length === 0) return [{ text: 'Not set yet', choice: true }]
     const prefix =
       kind === 'entrance-party' && row.mode === 'pairs' ? 'Pairs' : ''
     return row.entries.map((entry, index) => {
@@ -201,7 +201,7 @@ export function momentLines(row: TimelineRow): SheetLine[] {
   // then every extra song the couple added under it (a second
   // processional song, a medley part). An added-but-unfilled extra is
   // a slot, not a pick, so it prints nothing; and when extras carry
-  // the moment on their own, no "DJ's choice" line stands in for a
+  // the moment on their own, no "Not set yet" line stands in for a
   // main song nobody picked.
   const filled = row.entries.filter(entryHasSong)
   const lines: SheetLine[] = []

@@ -423,6 +423,12 @@ html:has(.desk) {
   color: var(--text);
   font-family: var(--font-sans);
   overflow-x: hidden;
+  /* `clip` keeps the same no-sideways-scroll behaviour without
+     creating a scroll container, so position: sticky inside the
+     portal (the phone top bar, the desktop rail) actually sticks.
+     Older engines without clip support keep `hidden` above and
+     behave exactly as before (Batch D, Dec 17, 2026). */
+  overflow-x: clip;
 }
 
 /* Couples choose a light or dark RSVP. Guests see the couple's choice. */

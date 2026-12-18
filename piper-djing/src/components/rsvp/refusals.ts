@@ -48,25 +48,28 @@ export function refusalStands(message: string, form: RefusalForm): boolean {
     )
   }
   if (message.startsWith('Choose a meal for ')) {
-    // The plus-one meal refusal — the form's own check and the
-    // server's plus-one sync word it the same way.
-    return form.plusOnes.some(
-      (plus) =>
-        plus.bringing &&
-        plus.active &&
-        plus.name.trim() !== '' &&
-        form.hasMeals &&
-        !plus.meal,
-    )
-  }
-  if (message.startsWith('Choose a dinner for ')) {
-    // The server's named-guest meal refusal.
-    return form.guests.some(
-      (guest) =>
-        !guest.isChild &&
-        form.hasMeals &&
-        form.mealEventIds.some((id) => guest.replies[id] === 'attending') &&
-        !guest.meal,
+    // The meal refusals — the form's own plus-one check, the server's
+    // plus-one sync and the server's named-guest refusal all word it
+    // the same way since the G9 alignment (Batch D, Dec 17, 2026):
+    // one "Meal" on every surface. The refusal stands while either
+    // the plus-one it names or a named guest it names still owes a
+    // meal.
+    return (
+      form.plusOnes.some(
+        (plus) =>
+          plus.bringing &&
+          plus.active &&
+          plus.name.trim() !== '' &&
+          form.hasMeals &&
+          !plus.meal,
+      ) ||
+      form.guests.some(
+        (guest) =>
+          !guest.isChild &&
+          form.hasMeals &&
+          form.mealEventIds.some((id) => guest.replies[id] === 'attending') &&
+          !guest.meal,
+      )
     )
   }
   if (message.startsWith('Let us know if ')) {

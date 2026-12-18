@@ -7,6 +7,7 @@ import {
   daysUntil,
   extrasProgress,
   firstUnanswered,
+  momentSummary,
   overallProgress,
   withSkipped,
   questionAnswered,
@@ -15,6 +16,7 @@ import {
   shiftIso,
 } from './progress.ts'
 import { isVisible, sectionQuestions, textValue } from './questions.ts'
+import type { MomentEntry, TimelineRow } from '../crm/planning.ts'
 
 const seed = {
   coupleNames: '',
@@ -406,5 +408,84 @@ describe('portal clean-up', () => {
     // Colours already picked stay visible whatever the booking says.
     const picked = { ...base, uplightColours: 'Blush and gold' }
     assert.equal(isVisible(picked, colours, { uplights: 0 }), true)
+  })
+})
+
+describe('moment summaries for the person-first moments (F11)', () => {
+  const entry = (partial: Partial<MomentEntry>): MomentEntry => ({
+    id: 'custom-1',
+    name: '',
+    time: '',
+    song: '',
+    artist: '',
+    link: '',
+    ...partial,
+  })
+  const row = (partial: Partial<TimelineRow>): TimelineRow => ({
+    id: 'row-1',
+    presetKey: 'bridal-party',
+    time: '',
+    section: '',
+    activity: '',
+    song: '',
+    artist: '',
+    notes: '',
+    link: '',
+    hidden: false,
+    label: '',
+    people: '',
+    entries: [],
+    mode: '',
+    direct: false,
+    ...partial,
+  })
+
+  it('invites people before anyone is chosen, not songs', () => {
+    assert.equal(momentSummary(row({})), 'Add people')
+    assert.equal(
+      momentSummary(row({ presetKey: 'entrance-party' })),
+      'Add people',
+    )
+  })
+
+  it('names who is there and asks for their songs', () => {
+    assert.equal(
+      momentSummary(row({ entries: [entry({ id: 'bridesmaids' })] })),
+      'Bridesmaids · pick a song',
+    )
+    assert.equal(
+      momentSummary(
+        row({
+          entries: [
+            entry({ id: 'bridesmaids' }),
+            entry({ id: 'groomsmen' }),
+            entry({ id: 'custom-9', name: 'Aunt May' }),
+            entry({ id: 'custom-10', name: 'Uncle Joe' }),
+          ],
+        }),
+      ),
+      'Bridesmaids, Groomsmen, Aunt May +1 more · pick songs',
+    )
+  })
+
+  it('counts songs once any land, like every other moment', () => {
+    assert.equal(
+      momentSummary(
+        row({
+          entries: [
+            entry({ id: 'bridesmaids', song: 'Wannabe' }),
+            entry({ id: 'groomsmen' }),
+          ],
+        }),
+      ),
+      '1 song',
+    )
+  })
+
+  it("leaves the couple's processional (song-first) summary alone", () => {
+    assert.equal(
+      momentSummary(row({ presetKey: 'bride-processional' })),
+      'Pick a song',
+    )
   })
 })

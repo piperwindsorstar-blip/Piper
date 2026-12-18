@@ -1,4 +1,10 @@
-import { entryHasSong, momentFilled, momentKind } from '../crm/planning.ts'
+import {
+  PARTY_OPTIONS,
+  entryHasSong,
+  entryName,
+  momentFilled,
+  momentKind,
+} from '../crm/planning.ts'
 import type { Planning, TimelineRow } from '../crm/planning.ts'
 import { playlistLabels, playlistsText } from './playlists.ts'
 import {
@@ -272,6 +278,31 @@ export function stepFrom(
   return visible[index + direction] ?? null
 }
 
+/**
+ * A party moment is person-first: the couple picks who walks before
+ * anyone picks songs, so its summary follows the people, not the
+ * songs (Martin's ruling, Dec 17, 2026, from the live test — the
+ * collapsed line read "Pick songs" even with nobody chosen). Nobody
+ * chosen yet invites people, in the sibling summaries' wording
+ * ("Add speakers"); people without songs are named, with the song
+ * ask after them; once songs land, momentSummary counts them like
+ * every other moment.
+ */
+function partySummary(row: TimelineRow): string {
+  if (row.entries.length === 0) return 'Add people'
+  const shown = row.entries.slice(0, 3)
+  const names = shown.map((entry, index) =>
+    entryName(
+      entry,
+      PARTY_OPTIONS.find((option) => option.id === entry.id)?.name ??
+        (entry.id.startsWith('pair-') ? `Pair ${index + 1}` : 'Someone else'),
+    ),
+  )
+  const extra = row.entries.length - shown.length
+  const who = extra > 0 ? `${names.join(', ')} +${extra} more` : names.join(', ')
+  return `${who} · ${row.entries.length === 1 ? 'pick a song' : 'pick songs'}`
+}
+
 /** The line under a moment: what is set, or what is still to do. */
 export function momentSummary(row: TimelineRow): string {
   const kind = momentKind(row.presetKey)
@@ -279,7 +310,7 @@ export function momentSummary(row: TimelineRow): string {
     if (kind === 'time') return 'Set a time'
     if (kind === 'time-notes') return 'Set a time'
     if (kind === 'speakers') return 'Add speakers'
-    if (kind === 'party' || kind === 'entrance-party') return 'Pick songs'
+    if (kind === 'party' || kind === 'entrance-party') return partySummary(row)
     return 'Pick a song'
   }
   if (kind === 'time') return row.time.trim()

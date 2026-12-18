@@ -241,13 +241,21 @@ function WeddingHome({ data }: { data: ShownHome }) {
               Open
             </span>
           </div>
-          <Link
-            to="/rsvp/$slug/find"
-            params={{ slug: data.slug }}
-            className={`${rsvpButton} mt-4`}
-          >
-            Find my invitation
-          </Link>
+          {/* The name search is offered only where it can work: in
+              Invite-link mode the server refuses it (M1), because
+              guests arrive by their link or the code — so the page
+              never offers a search that can only answer "couldn't
+              find that name". Name check-in keeps it, and Open link
+              renders exactly as before (M1 companion, Dec 17, 2026). */}
+          {data.accessMode !== 'code' ? (
+            <Link
+              to="/rsvp/$slug/find"
+              params={{ slug: data.slug }}
+              className={`${rsvpButton} mt-4`}
+            >
+              Find my invitation
+            </Link>
+          ) : null}
         </section>
         <RegistryCard couple={data.couple} url={data.registryUrl} />
         {data.day.length > 0 ? (

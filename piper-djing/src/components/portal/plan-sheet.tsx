@@ -41,6 +41,18 @@ export function PlanSheet({
 }) {
   const venue = planning.venueName.trim() || venueName.trim()
   const guests = planning.guestCount.trim()
+  // The DJ setup section prints only what the couple recorded: an
+  // unrecorded field leaves no "Booth space · —" pill behind, and a
+  // couple who recorded nothing gets no section at all (Martin's
+  // ruling, Dec 17, 2026, from the live test — the polish batch
+  // cleaned the header's dashes but not these).
+  const boothSpace = boothSpaceAnswer(planning)
+  const hasSetup = Boolean(
+    boothSpace ||
+      planning.power.trim() ||
+      planning.outside.trim() ||
+      planning.uplightColours.trim(),
+  )
   const chapters = sheetChapters(planning.timeline, ceremonyOnly)
   // "Not part of our day" lists only moments inside the chapters this
   // sheet shows — a ceremony-only sheet never mentions the rest of a
@@ -144,20 +156,26 @@ export function PlanSheet({
           </dl>
         </Section>
 
-        <Section title="DJ setup">
-          <div className="flex flex-wrap gap-2">
-            <Pill label="Booth space" value={boothSpaceAnswer(planning)} />
-            {planning.power.trim() ? (
-              <Pill label="Power" value={planning.power} />
+        {hasSetup ? (
+          <Section title="DJ setup">
+            <div className="flex flex-wrap gap-2">
+              {boothSpace ? (
+                <Pill label="Booth space" value={boothSpace} />
+              ) : null}
+              {planning.power.trim() ? (
+                <Pill label="Power" value={planning.power} />
+              ) : null}
+              {planning.outside.trim() ? (
+                <Pill label="Outdoors" value={planning.outside} />
+              ) : null}
+            </div>
+            {planning.uplightColours.trim() ? (
+              <p className="mt-3 text-sm">
+                {`Uplights · ${planning.uplightColours.trim()}`}
+              </p>
             ) : null}
-            <Pill label="Outdoors" value={planning.outside} />
-          </div>
-          {planning.uplightColours.trim() ? (
-            <p className="mt-3 text-sm">
-              {`Uplights · ${planning.uplightColours.trim()}`}
-            </p>
-          ) : null}
-        </Section>
+          </Section>
+        ) : null}
 
         <Section title="Run of show">
           {chapters.map(({ chapter, rows }) => {
