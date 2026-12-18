@@ -68,6 +68,12 @@ const config = defineConfig({
                 // Keep variables set in the Cloudflare dashboard on every
                 // deploy. Without this, plain-text variables are wiped.
                 keep_vars: true,
+                // SES mail stream flips (Batch S built the roads; streams
+                // flip one at a time, in this config, sign-in links last).
+                // Only an explicit on-value flips a stream — ses.server.ts.
+                vars: {
+                  RSVP_SES_CONFIRMATIONS: 'on',
+                },
                 durable_objects: {
                   bindings: [{ name: 'BOOK', class_name: 'Book' }],
                 },
