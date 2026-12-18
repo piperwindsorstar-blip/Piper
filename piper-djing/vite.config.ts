@@ -73,6 +73,7 @@ const config = defineConfig({
                 // Only an explicit on-value flips a stream — ses.server.ts.
                 vars: {
                   RSVP_SES_CONFIRMATIONS: 'on',
+                  RSVP_SES_REPLY_NOTICES: 'on',
                 },
                 durable_objects: {
                   bindings: [{ name: 'BOOK', class_name: 'Book' }],
