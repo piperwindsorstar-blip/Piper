@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { handshakeFacts } from '../crm/planning.ts'
 import {
+  confirmCouplePlan,
   coupleByPasscode,
+  coupleBySlug,
   createBooking,
   listCouplePortals,
   lockCouplePlan,
@@ -74,5 +77,66 @@ describe('desk portals', { skip: liveBook }, () => {
     assert.ok(hidden)
     assert.ok(hidden.total < row.total)
     await savePortalMaster({})
+  })
+
+  it('flags a couple whose card was refused twice on identical facts', async () => {
+    const booking = await createBooking({
+      partnerOne: 'Refusal',
+      partnerTwo: 'Flag',
+      email: 'refusal-flag@example.com',
+      phone: '555-0142',
+      eventDate: '2031-05-05',
+      stagDate: null,
+      packageId: 'full',
+      withStag: false,
+      uplights: 0,
+      venueKm: [],
+      venueName: 'The Test Hall',
+      venueStreet: '',
+      venueTwoName: '',
+      venueTwoStreet: '',
+      sample: true,
+      notes: '',
+    })
+    const loaded = await coupleBySlug(booking.slug)
+    assert.ok(loaded)
+    const facts = handshakeFacts(
+      loaded.planning,
+      loaded.eventDate,
+      loaded.venueName,
+    )
+    // The day moves after the card was opened, so the shown set is
+    // stale; two taps carrying it are two refusals on identical facts.
+    await saveCouplePlanning(
+      booking.slug,
+      {
+        ...loaded.planning,
+        timeline: loaded.planning.timeline.map((row) =>
+          row.presetKey === 'bride-processional'
+            ? { ...row, time: '3:00 PM' }
+            : row,
+        ),
+      },
+      { baseVersion: loaded.planning.planVersion },
+    )
+    const refuse = () =>
+      confirmCouplePlan(booking.slug, facts).then(
+        () => null,
+        (error: unknown) => error,
+      )
+    assert.ok((await refuse()) instanceof Error)
+    const once = await listCouplePortals()
+    assert.equal(
+      once.portals.find((portal) => portal.slug === booking.slug)
+        ?.refusedTwice,
+      false,
+    )
+    assert.ok((await refuse()) instanceof Error)
+    const twice = await listCouplePortals()
+    assert.equal(
+      twice.portals.find((portal) => portal.slug === booking.slug)
+        ?.refusedTwice,
+      true,
+    )
   })
 })

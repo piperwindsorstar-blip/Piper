@@ -66,6 +66,9 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
                 </h3>
                 {portal.sample ? <Chip tone="amber">TEST</Chip> : null}
                 {portal.locked ? <Chip tone="pink">Locked</Chip> : null}
+                {portal.refusedTwice ? (
+                  <Chip tone="pink">Card refused twice, same facts</Chip>
+                ) : null}
               </div>
               <p className="text-sm text-white/70">
                 {`${longDate(portal.eventDate) ?? ''} · ${portal.percent ?? ''}% planned · ${portal.answered ?? ''} of ${portal.total ?? ''}`}

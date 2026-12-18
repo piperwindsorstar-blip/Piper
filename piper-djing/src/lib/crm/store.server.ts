@@ -4419,6 +4419,20 @@ export async function listCouplePortals() {
   // failed read leaves every couple unmarked rather than breaking
   // the panel — the mark is a visibility aid, not the data itself.
   const rsvpWeddings = await listRsvps().catch(() => [])
+  // The standing handshake-refusal counts, read once for the panel's
+  // repeat-refusal flag: a booking whose "Looks right" was refused
+  // twice in a row on identical shown facts carries a row with
+  // refusals >= 2 (a different-facts refusal restarts the count and
+  // a landed confirmation deletes the row, so the count alone is
+  // the whole signal). A failed read leaves every couple unflagged
+  // rather than breaking the panel.
+  await query(HANDSHAKE_REFUSALS).catch(() => {})
+  const refusalRows = await query<{ slug: string; refusals: number }>(
+    'SELECT slug, refusals FROM handshake_refusals',
+  ).catch(() => [])
+  const refusalsBySlug = new Map(
+    refusalRows.map((row) => [row.slug, Number(row.refusals)]),
+  )
   const rows = await query<
     BookingRow & { planning?: string; portal_passcode?: string }
   >('SELECT * FROM bookings ORDER BY event_date, id')
@@ -4473,6 +4487,11 @@ export async function listCouplePortals() {
           },
           rsvpWeddings,
         ) !== null,
+      // The repeat-refusal flag: this couple's "Looks right" has
+      // been refused twice in a row on identical facts — the
+      // signature of a formatting bug, not a race. Just the flag;
+      // the handshake_refusals row is where to look first.
+      refusedTwice: (refusalsBySlug.get(row.slug) ?? 0) >= 2,
       // The booking rides along so a confirmation whose facts
       // have moved reads stale here exactly as it does on the
       // couple's card — read-time staleness, not the stored flag.
