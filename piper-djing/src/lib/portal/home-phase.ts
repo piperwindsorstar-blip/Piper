@@ -1,4 +1,5 @@
 import type { Planning } from '../crm/planning.ts'
+import { longDateLabel } from '../crm/dates.ts'
 import { overviewStats, shortMonthDay } from '../rsvp/model.ts'
 import type { RsvpWedding } from '../rsvp/model.ts'
 import { daysToWedding } from './progress.ts'
@@ -43,23 +44,18 @@ export type { HandshakeFacts } from '../crm/planning.ts'
 
 /**
  * A stored instant as a Toronto calendar date: "3 December 2026".
- * The handshake family's one date style — the long form the
- * card's own date fact uses (longDate in crm/dates.ts, en-GB
- * day-first) — so the confirmation and freshness lines on the
- * card, and Martin's lines in the Desk, read the same way the
- * day itself is named. Display only: no comparison ever reads
- * this string (the snapshot facts carry their own derivation
+ * The handshake family's one date style — the shared long form
+ * (longDateLabel in crm/dates.ts, the same implementation longDate
+ * reads stored days through) — so the confirmation and freshness
+ * lines on the card, and Martin's lines in the Desk, read the same
+ * way the day itself is named. Display only: no comparison ever
+ * reads this string (the snapshot facts carry their own derivation
  * in crm/planning.ts).
  */
 export function stampDateLabel(iso: string): string {
   const time = Date.parse(iso)
   if (!Number.isFinite(time)) return ''
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Toronto',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(time))
+  return longDateLabel(new Date(time), 'America/Toronto')
 }
 
 /**

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { blankPlanning } from '../crm/planning.ts'
 import type { Planning } from '../crm/planning.ts'
+import { longDate } from '../crm/dates.ts'
 import {
   blankWedding,
   bookingMatchesForWedding,
@@ -132,6 +133,26 @@ describe('the plan freshness line', () => {
       '16 December 2026',
     )
     assert.equal(stampDateLabel('not a date'), '')
+  })
+  it('pins a late-evening UTC stamp to the Toronto date, not UTC’s', () => {
+    // 02:30 UTC on Dec 17 is 9:30 p.m. on Dec 16 in Toronto — a
+    // confirm tapped that evening names the 16th, never the 17th.
+    assert.equal(
+      stampDateLabel('2026-12-17T02:30:00.000Z'),
+      '16 December 2026',
+    )
+    // Just past Toronto midnight the date rolls over.
+    assert.equal(
+      stampDateLabel('2026-12-17T05:30:00.000Z'),
+      '17 December 2026',
+    )
+    // The shared implementation: a stored day and an instant on
+    // that Toronto day name the same date in the same style.
+    assert.equal(longDate('2026-12-16'), '16 December 2026')
+    assert.equal(
+      stampDateLabel('2026-12-16T15:00:00.000Z'),
+      longDate('2026-12-16'),
+    )
   })
 })
 
