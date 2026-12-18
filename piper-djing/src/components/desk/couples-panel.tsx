@@ -75,6 +75,9 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
                 on={data.nudges.on}
               />
               <HandshakeLine slug={portal.slug} handshake={portal.handshake} />
+              <p className="text-sm text-white/70">
+                {`RSVP linked: ${portal.rsvpLinked ? 'yes' : 'no'}`}
+              </p>
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
               <div className="flex flex-wrap gap-2">

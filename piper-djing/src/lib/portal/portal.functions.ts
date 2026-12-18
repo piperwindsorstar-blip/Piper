@@ -83,16 +83,16 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
     master,
     shareToken: share.token,
     shareOn: share.on,
-    rsvpLine: await portalRsvpLine(page, today),
+    rsvpLine: await portalRsvpLine(page, today, slug),
   }
 })
 
 /**
  * The home screen's one-line RSVP status, in the final-weeks and
  * wedding-week phases only. The booking finds its RSVP wedding by
- * the match the codebase already trusts (weddingForBooking: same
- * date, same two names — the wedding record's bookingSlug field is
- * never filled, so it cannot answer this), and the line is shaped
+ * the explicit link when the wedding carries one (weddingForBooking:
+ * bookingSlug first), else by the name-and-date match, and the line
+ * is shaped
  * from the RSVP record's own counts. A couple with no RSVP site —
  * or a read that fails — simply gets no line; the home never
  * breaks over it.
@@ -100,6 +100,7 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
 async function portalRsvpLine(
   page: NonNullable<Awaited<ReturnType<typeof coupleBySlug>>>,
   today: string,
+  slug: string,
 ): Promise<PortalRsvpLine | null> {
   const phase = portalPhase(today, page.eventDate)
   if (phase !== 'final-weeks' && phase !== 'wedding-week') return null
@@ -110,6 +111,7 @@ async function portalRsvpLine(
         partnerTwo: page.partnerTwo,
         eventDate: page.eventDate,
         sample: page.sample,
+        slug,
       },
       await listRsvps(),
     )

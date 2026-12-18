@@ -2,6 +2,8 @@ import { isReviewDisplay } from './google-reviews.ts'
 import type { ReviewDisplay, ReviewPage } from './google-reviews.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import { query, queryBatch, usesEdgeBook } from '../db.server.ts'
+import { weddingForBooking } from '../rsvp/model.ts'
+import { listRsvps } from '../rsvp/store.server.ts'
 import {
   assertBookableDate,
   assertBookableNames,
@@ -4413,6 +4415,10 @@ export async function listCouplePortals() {
   await ensurePortalColumns()
   await ensureCustomColumns()
   const master = await readPortalMaster()
+  // The RSVP weddings, read once for the panel's linked marks. A
+  // failed read leaves every couple unmarked rather than breaking
+  // the panel — the mark is a visibility aid, not the data itself.
+  const rsvpWeddings = await listRsvps().catch(() => [])
   const rows = await query<
     BookingRow & { planning?: string; portal_passcode?: string }
   >('SELECT * FROM bookings ORDER BY event_date, id')
@@ -4452,6 +4458,21 @@ export async function listCouplePortals() {
       answered: progress.answered,
       total: progress.total,
       locked: isPlanLocked(planning),
+      // Whether this booking's portal will find an RSVP site: the
+      // explicit bookingSlug link first, the name-and-date match as
+      // fallback — the same answer the portal's own line uses, so a
+      // silent miss shows here instead of nowhere.
+      rsvpLinked:
+        weddingForBooking(
+          {
+            partnerOne: row.partner_one,
+            partnerTwo: row.partner_two,
+            eventDate: row.event_date,
+            sample: flag(row.sample),
+            slug: row.slug,
+          },
+          rsvpWeddings,
+        ) !== null,
       // The booking rides along so a confirmation whose facts
       // have moved reads stale here exactly as it does on the
       // couple's card — read-time staleness, not the stored flag.

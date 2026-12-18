@@ -23,6 +23,7 @@ import {
   dietaryOptions,
   dietaryOptionsByKind,
   codesMatch,
+  bookingMatchesForWedding,
   emailSignsIntoAnotherWedding,
   findParty,
   guestEntry,
@@ -502,6 +503,16 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
       }
     }
     const created = await createRsvpWedding(data)
+    // The explicit link: when the names and date Martin typed belong
+    // to exactly one booking on the book, the new site carries that
+    // booking's slug, so the couple's portal finds this RSVP by link
+    // instead of hoping the name-and-date match lines up. Zero or
+    // two-plus matches write nothing — a link is never guessed.
+    const bookingMatches = bookingMatchesForWedding(
+      data,
+      await coupleBookings(),
+    )
+    const bookingSlug = bookingMatches.length === 1 ? bookingMatches[0] : ''
     const token = data.sendLink ? newToken() : ''
     const expires = new Date(Date.now() + 7 * 86_400_000).toISOString()
     // The site is brand new, but its second write still goes through
@@ -510,6 +521,7 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
       ...fresh,
       paid: true,
       priceCents: 0,
+      ...(bookingSlug ? { bookingSlug } : {}),
       ...(token ? { signInToken: token, signInExpires: expires } : {}),
     }))
     const wedding = saved.wedding
@@ -527,7 +539,12 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
       })
       mailed = sent.delivered
     }
-    return { ok: true as const, slug: wedding.slug, mailed }
+    return {
+      ok: true as const,
+      slug: wedding.slug,
+      mailed,
+      linked: bookingSlug !== '',
+    }
   })
 
 export const getRsvpHome = createServerFn({ method: 'GET' })

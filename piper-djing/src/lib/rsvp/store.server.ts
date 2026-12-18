@@ -811,13 +811,17 @@ export async function rsvpFooterClicks(): Promise<
 
 export async function coupleBookings(): Promise<CoupleBooking[]> {
   const rows = await query<{
+    slug: string
     partner_one: string
     partner_two: string
     email: string
     event_date: string
     sample: unknown
-  }>('SELECT partner_one, partner_two, email, event_date, sample FROM bookings')
+  }>(
+    'SELECT slug, partner_one, partner_two, email, event_date, sample FROM bookings',
+  )
   return rows.map((row) => ({
+    slug: row.slug,
     partnerOne: row.partner_one,
     partnerTwo: row.partner_two,
     email: row.email,

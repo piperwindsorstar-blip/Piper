@@ -318,6 +318,8 @@ export type CoupleBooking = {
   eventDate: string
   email: string
   sample: boolean
+  /** The booking's slug; '' on rows read before it was carried. */
+  slug: string
 }
 
 /** Address that hears about a confirmed reply. Never the sign-in address. */
@@ -351,6 +353,8 @@ export type BookingForWedding = {
   partnerTwo: string
   eventDate: string
   sample: boolean
+  /** The booking's own slug, when the caller has it: the explicit link. */
+  slug?: string
 }
 
 /** A CRM booking row carrying its stored plan, for wedding matching. */
@@ -405,15 +409,16 @@ export function registryHref(value: string): string {
 /**
  * The RSVP wedding that belongs to a CRM booking, when there is one.
  *
- * There is no working explicit link: the wedding record carries a
- * bookingSlug field, but no creation path ever fills it — it reads
- * '' for every real wedding, booked couples included. So this uses
- * the same match the codebase already trusts to route a couple's
- * reply emails (coupleReplyAddress above): the same wedding date
- * and the same two partner names, folded, in either order. Only
- * live weddings count — not samples, and not a checkout that was
- * started but never paid (that couple has no working RSVP to open).
- * When more than one wedding matches, the booking's own free RSVP
+ * The explicit link comes first: since Dec 18, 2026 the Desk's
+ * make-by-hand path writes the booking's slug into the wedding's
+ * bookingSlug, and a wedding carrying this booking's slug is the
+ * match whatever its names or date say. The fallback is the same
+ * match the codebase already trusts to route a couple's reply emails
+ * (coupleReplyAddress above): the same wedding date and the same two
+ * partner names, folded, in either order. Only live weddings count —
+ * not samples, and not a checkout that was started but never paid
+ * (that couple has no working RSVP to open). When more than one
+ * wedding matches by name and date, the booking's own free RSVP
  * (priceKind 'piper') wins, then the lowest slug, so the pick never
  * depends on read order.
  *
@@ -431,6 +436,21 @@ export function weddingForBooking(
   booking: BookingForWedding,
   weddings: RsvpWedding[],
 ): RsvpWedding | null {
+  // The explicit link wins: a wedding whose bookingSlug names this
+  // booking is that booking's RSVP, whatever its names or date say.
+  // The same wedding-side safety applies — a sample wedding or an
+  // unpaid checkout is never picked, even by its own link.
+  if (booking.slug) {
+    const linked = weddings
+      .filter(
+        (wedding) =>
+          wedding.bookingSlug === booking.slug &&
+          !wedding.sample &&
+          wedding.paid,
+      )
+      .sort((a, b) => a.slug.localeCompare(b.slug))
+    if (linked.length > 0) return linked[0]
+  }
   const one = foldName(booking.partnerOne)
   const two = foldName(booking.partnerTwo)
   if (!one || !two) return null
@@ -447,6 +467,36 @@ export function weddingForBooking(
       a.slug.localeCompare(b.slug),
   )
   return matches.at(0) ?? null
+}
+
+/**
+ * The bookings a wedding belongs to, by the fallback match: the same
+ * wedding date and the same two partner names, folded, in either
+ * order. The make-by-hand path and the one-time backfill write a
+ * wedding's bookingSlug only when this returns exactly one booking —
+ * zero or two-plus matches are both left unwritten, so a link is
+ * never guessed.
+ */
+export function bookingMatchesForWedding(
+  wedding: Pick<RsvpWedding, 'partnerOne' | 'partnerTwo' | 'eventDate'>,
+  bookings: readonly {
+    slug: string
+    partnerOne: string
+    partnerTwo: string
+    eventDate: string
+  }[],
+): string[] {
+  const one = foldName(wedding.partnerOne)
+  const two = foldName(wedding.partnerTwo)
+  if (!one || !two) return []
+  return bookings
+    .filter((booking) => {
+      if (booking.eventDate !== wedding.eventDate) return false
+      const left = foldName(booking.partnerOne)
+      const right = foldName(booking.partnerTwo)
+      return (left === one && right === two) || (left === two && right === one)
+    })
+    .map((booking) => booking.slug)
 }
 
 export type PriceQuote = {

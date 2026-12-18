@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { blankPlanning } from '../crm/planning.ts'
 import type { Planning } from '../crm/planning.ts'
-import { blankWedding, weddingForBooking } from '../rsvp/model.ts'
+import {
+  blankWedding,
+  bookingMatchesForWedding,
+  weddingForBooking,
+} from '../rsvp/model.ts'
 import type { RsvpGuest, RsvpParty, RsvpWedding } from '../rsvp/model.ts'
 import {
   handshakeFacts,
@@ -314,6 +318,94 @@ describe('finding a booking’s RSVP wedding', () => {
     })
     const own = wedding([], { slug: 'zzz-own' })
     assert.equal(weddingForBooking(booking, [standalone, own])?.slug, 'zzz-own')
+  })
+
+  it('prefers the explicit bookingSlug link over the name match', () => {
+    // The linked wedding's stored names and date no longer line up
+    // with the booking's (a name form changed on one side) — the
+    // link still finds it, where the name match alone would miss.
+    const linked = wedding([], {
+      slug: 'linked-wedding',
+      partnerOne: 'Samantha',
+      partnerTwo: 'Joseph',
+      eventDate: '2027-06-20',
+      bookingSlug: 'booking-slug-1',
+    })
+    const byName = wedding([], { slug: 'sam-and-jo' })
+    const withSlug = { ...booking, slug: 'booking-slug-1' }
+    assert.equal(
+      weddingForBooking(withSlug, [byName, linked])?.slug,
+      'linked-wedding',
+    )
+  })
+
+  it('never follows the link to a sample or unpaid wedding', () => {
+    const withSlug = { ...booking, slug: 'booking-slug-1' }
+    assert.equal(
+      weddingForBooking(withSlug, [
+        wedding([], { bookingSlug: 'booking-slug-1', sample: true }),
+      ]),
+      null,
+    )
+    assert.equal(
+      weddingForBooking(withSlug, [
+        wedding([], { bookingSlug: 'booking-slug-1', paid: false }),
+      ]),
+      null,
+    )
+  })
+
+  it('falls back to the name match when no wedding carries the link', () => {
+    const withSlug = { ...booking, slug: 'booking-slug-1' }
+    assert.equal(
+      weddingForBooking(withSlug, [wedding([])])?.slug,
+      'sam-and-jo',
+    )
+  })
+})
+
+describe('finding a wedding’s booking (the link writers)', () => {
+  const weddingsSide = {
+    partnerOne: 'Sam',
+    partnerTwo: 'Jo',
+    eventDate: EVENT_DATE,
+  }
+  const book = [
+    { slug: 'sam-jo', partnerOne: 'Sam', partnerTwo: 'Jo', eventDate: EVENT_DATE },
+    { slug: 'other', partnerOne: 'Pat', partnerTwo: 'Kim', eventDate: EVENT_DATE },
+  ]
+
+  it('returns the one booking whose names and date line up', () => {
+    assert.deepEqual(bookingMatchesForWedding(weddingsSide, book), ['sam-jo'])
+    assert.deepEqual(
+      bookingMatchesForWedding(
+        { ...weddingsSide, partnerOne: 'Jo', partnerTwo: 'Sam' },
+        book,
+      ),
+      ['sam-jo'],
+    )
+  })
+
+  it('returns every match, so an ambiguous pair is never guessed', () => {
+    const doubled = [
+      ...book,
+      { slug: 'sam-jo-2', partnerOne: 'Sam', partnerTwo: 'Jo', eventDate: EVENT_DATE },
+    ]
+    assert.deepEqual(bookingMatchesForWedding(weddingsSide, doubled), [
+      'sam-jo',
+      'sam-jo-2',
+    ])
+  })
+
+  it('returns nothing for another date or unreadable names', () => {
+    assert.deepEqual(
+      bookingMatchesForWedding({ ...weddingsSide, eventDate: '2027-06-20' }, book),
+      [],
+    )
+    assert.deepEqual(
+      bookingMatchesForWedding({ ...weddingsSide, partnerOne: '' }, book),
+      [],
+    )
   })
 })
 

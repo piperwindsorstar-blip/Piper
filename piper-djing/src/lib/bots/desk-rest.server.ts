@@ -1265,6 +1265,7 @@ function toBotRsvp(wedding: RsvpWedding) {
   const stats = overviewStats(wedding, Date.now())
   return {
     id: wedding.slug,
+    bookingSlug: wedding.bookingSlug,
     partnerOne: wedding.partnerOne,
     partnerTwo: wedding.partnerTwo,
     email: wedding.email,

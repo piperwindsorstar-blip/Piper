@@ -48,6 +48,8 @@ import {
 import type { BookingView, BotRole } from '../crm/store.server.ts'
 import { loadMoneySummary } from '../crm/money-summary.server.ts'
 import { sendSesTestEmail } from '../rsvp/mailer.server.ts'
+import { bookingMatchesForWedding } from '../rsvp/model.ts'
+import { listRsvps, updateRsvpWedding } from '../rsvp/store.server.ts'
 import { botSettings } from './settings.server.ts'
 import { travelFields } from './travel-fields.ts'
 import { pairNames } from '../crm/names.ts'
@@ -299,6 +301,41 @@ async function writeAction(
     }
     case 'send_invoice':
       return Response.json(await sendInvoice(idOf(body)))
+    case 'backfill_rsvp_booking_links': {
+      // One-time backfill (Dec 18, 2026): write bookingSlug onto the
+      // RSVP weddings that predate the explicit link, but only where
+      // the name-and-date match against the book is unambiguous —
+      // exactly one booking. Ambiguous and unmatched weddings are
+      // reported, never guessed. Weddings already carrying a link
+      // are left exactly as they are.
+      const [weddings, bookings] = await Promise.all([
+        listRsvps(),
+        listBookings(),
+      ])
+      const linked: { rsvp: string; booking: string }[] = []
+      const ambiguous: string[] = []
+      const unmatched: string[] = []
+      const alreadyLinked: string[] = []
+      for (const wedding of weddings) {
+        if (wedding.bookingSlug) {
+          alreadyLinked.push(wedding.slug)
+          continue
+        }
+        const matches = bookingMatchesForWedding(wedding, bookings)
+        if (matches.length === 1) {
+          await updateRsvpWedding(wedding.slug, (fresh) => ({
+            ...fresh,
+            bookingSlug: matches[0],
+          }))
+          linked.push({ rsvp: wedding.slug, booking: matches[0] })
+        } else if (matches.length > 1) {
+          ambiguous.push(wedding.slug)
+        } else {
+          unmatched.push(wedding.slug)
+        }
+      }
+      return Response.json({ linked, ambiguous, unmatched, alreadyLinked })
+    }
     case 'send_ses_test': {
       // One SES test send, fired by the desk so the SES road can be
       // proven end to end without flipping any mail stream's switch.

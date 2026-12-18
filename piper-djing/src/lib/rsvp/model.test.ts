@@ -103,6 +103,7 @@ describe('rsvp price and link', () => {
           eventDate: wedding.eventDate,
           email: 'couple@example.com',
           sample: false,
+          slug: 'a-booking',
         },
       ]),
       'couple@example.com',
@@ -115,6 +116,7 @@ describe('rsvp price and link', () => {
           eventDate: '2020-01-01',
           email: 'other@example.com',
           sample: false,
+          slug: 'a-booking',
         },
         {
           partnerOne: 'Sarah',
@@ -122,6 +124,7 @@ describe('rsvp price and link', () => {
           eventDate: wedding.eventDate,
           email: 'sample@example.com',
           sample: true,
+          slug: 'a-booking',
         },
       ]),
       '',
