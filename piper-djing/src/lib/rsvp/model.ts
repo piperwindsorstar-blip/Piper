@@ -1421,6 +1421,28 @@ export function applyHousehold(
   // are exactly as they were. The guest just gets their half-filled
   // form back when they return.
   if (patch.draft) {
+    // A draft written against a reply that has since been replaced
+    // is stale, not an edit: it was autosaved by a form filled in
+    // against an older revision and landed late — in flight or
+    // queued behind the debounce while its own Send (or the
+    // couple's hand-mark) was still travelling. Letting it land
+    // would resurrect the pre-send answers as a draft over the
+    // reply that now stands, and the form would reopen on them
+    // forever (Batch E2, Dec 17, 2026 — the guard Batch E took out
+    // with the first-reply-only rule, restored in revision terms).
+    // A draft naming the revision now on file is a genuine edit
+    // and lands; one naming no revision is an older client and
+    // lands the way it always did.
+    if (
+      party.lastRepliedAt !== '' &&
+      patch.baseRevision !== undefined &&
+      patch.baseRevision !== party.replyRevision
+    ) {
+      return {
+        ok: false,
+        error: 'That draft was written against a reply that has moved on.',
+      }
+    }
     // The draft rides on top of whatever is on file: ahead of the
     // party's first reply, and over a reply already sent (Batch E,
     // Dec 17, 2026 — Martin's ruling: edits stay drafts until Send,

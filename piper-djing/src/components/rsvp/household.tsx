@@ -143,10 +143,13 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
   // one chain — but silent: a failed draft save shows nothing and
   // is simply tried again on the next change, and a guest never
   // sees a conflict over a draft. Once a send is attempted it
-  // stops, so this form's own autosave can never write over the
-  // reply its send just landed.
+  // stops AND drains (see sendReply), so this form's own autosave
+  // can never land after the reply its send just landed — a draft
+  // that crossed its send in flight once resurrected itself over
+  // the sent reply (Batch E2).
   const canDraft = !data.locked
   const draftChain = useRef<Promise<unknown>>(Promise.resolve())
+  const draftTimer = useRef<number | null>(null)
   const draftBaseline = useRef('')
   const draftStopped = useRef(false)
   useEffect(() => {
@@ -159,6 +162,8 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
     }
     if (signature === draftBaseline.current) return
     const timer = window.setTimeout(() => {
+      if (draftStopped.current) return
+      draftTimer.current = null
       draftChain.current = draftChain.current.then(async () => {
         try {
           const result = await save(body)
@@ -168,7 +173,11 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         }
       })
     }, 900)
-    return () => window.clearTimeout(timer)
+    draftTimer.current = timer
+    return () => {
+      window.clearTimeout(timer)
+      if (draftTimer.current === timer) draftTimer.current = null
+    }
   })
 
   // A refusal clears the moment the guest fixes what it named: the
@@ -230,7 +239,18 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
       return { ok: false, message: '' }
     }
     setError('')
+    // The draft pipeline stops and drains before the final save
+    // goes out: cancel the queued autosave and wait for any draft
+    // save already in flight to land, so the final save is the
+    // last write from this form and spends whatever draft landed —
+    // a draft save crossing the send could otherwise land after
+    // it and reappear over the sent reply (Batch E2).
     draftStopped.current = true
+    if (draftTimer.current !== null) {
+      window.clearTimeout(draftTimer.current)
+      draftTimer.current = null
+    }
+    await draftChain.current
     const result = await save(patch(true, false, baseRevision))
     if (!result.ok) {
       if ('conflict' in result && result.conflict) {

@@ -589,6 +589,202 @@ describe('Batch E: an edit to a sent reply autosaves as a draft', () => {
   })
 })
 
+describe('Batch E2: a draft written before a send cannot reappear over it', () => {
+  // The defect (live on the test wedding, Dec 17, 2026): a guest
+  // edited a sent reply (Chicken → Vegetarian), the edit autosaved
+  // as a draft, they changed it back and pressed Send — the reply
+  // on file became Chicken and the send stamped, yet the form kept
+  // reopening on Vegetarian. A draft save initiated BEFORE the send
+  // (in flight or queued behind the form's debounce while the send
+  // — with its two emails — was still travelling) landed AFTER it,
+  // on the fresh post-send record, and resurrected the pre-send
+  // draft over the just-sent reply. Before Batch E the draft
+  // branch dropped any draft over a reply on file, which made the
+  // race harmless; Batch E let edit-drafts land and took the guard
+  // with it. The restored rule is narrower: a draft written
+  // against the CURRENT reply revision is a genuine edit and
+  // lands; a draft naming an older revision than the reply now on
+  // file was written before that reply landed and is dropped.
+  const SEND_NOW = '2026-10-12T16:00:00.000Z'
+
+  function repliedWedding() {
+    const sent = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(sent.ok)
+    return sent.wedding
+  }
+
+  const draftPatch = (
+    meal: string,
+    baseRevision?: number,
+  ): HouseholdPatch =>
+    patch({
+      draft: true,
+      final: false,
+      baseRevision,
+      now: SEND_NOW,
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal,
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+    })
+
+  const finalPatch = (meal: string, baseRevision?: number): HouseholdPatch =>
+    patch({
+      baseRevision,
+      now: SEND_NOW,
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal,
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+    })
+
+  it('the reported sequence: edit-draft, change back, Send — a late copy of the edit-draft is dropped', () => {
+    // Confirmed reply on file: Prime rib, revision 1.
+    const wedding = repliedWedding()
+    // The guest edits to Wild salmon; the edit autosaves as a draft
+    // written against revision 1.
+    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    assert.ok(drafted.ok)
+    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+    // They change their mind back to Prime rib and press Send: the
+    // reply on file is Prime rib again, the revision moves, and the
+    // draft is spent.
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      finalPatch('Prime rib', 1),
+    )
+    assert.ok(sent.ok)
+    const afterSend = thompson(sent.wedding)
+    assert.equal(afterSend.guests[0]?.meal, 'Prime rib')
+    assert.equal(afterSend.draftReply, null)
+    assert.equal(afterSend.replyRevision, 2)
+    assert.equal(afterSend.lastRepliedAt, SEND_NOW)
+    // The pre-send draft save now lands late (it was in flight when
+    // Send was pressed). It names revision 1 — the reply it was
+    // written against no longer stands — so it is dropped: no
+    // draft reappears over the sent reply.
+    const late = applyHousehold(
+      sent.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.equal(late.ok, false)
+    const standing = thompson(sent.wedding)
+    assert.equal(standing.draftReply, null)
+    assert.equal(standing.guests[0]?.meal, 'Prime rib')
+    assert.equal(standing.replyRevision, 2)
+    // And a fresh form load therefore shows exactly the confirmed
+    // reply: the payload's draft is the party's draftReply, null.
+    assert.equal(standing.draftReply, null)
+  })
+
+  it('send the edit itself: the late pre-send draft is dropped the same way', () => {
+    const wedding = repliedWedding()
+    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    assert.ok(drafted.ok)
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      finalPatch('Wild salmon', 1),
+    )
+    assert.ok(sent.ok)
+    const afterSend = thompson(sent.wedding)
+    assert.equal(afterSend.guests[0]?.meal, 'Wild salmon')
+    assert.equal(afterSend.draftReply, null)
+    assert.equal(afterSend.replyRevision, 2)
+    const late = applyHousehold(
+      sent.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.equal(late.ok, false)
+    assert.equal(thompson(sent.wedding).draftReply, null)
+    assert.equal(thompson(sent.wedding).guests[0]?.meal, 'Wild salmon')
+  })
+
+  it('a genuine edit after the send drafts against the new revision and lands', () => {
+    const wedding = repliedWedding()
+    const sent = applyHousehold(wedding, 'thompson', finalPatch('Prime rib', 1))
+    assert.ok(sent.ok)
+    const drafted = applyHousehold(
+      sent.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 2),
+    )
+    assert.ok(drafted.ok)
+    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+    assert.equal(thompson(drafted.wedding).guests[0]?.meal, 'Prime rib')
+  })
+
+  it('a draft naming no revision still lands over a reply, the way older clients always did', () => {
+    const wedding = repliedWedding()
+    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon'))
+    assert.ok(drafted.ok)
+    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+  })
+
+  it('a late draft over a couple hand-mark is dropped too', () => {
+    const wedding = repliedWedding()
+    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    assert.ok(drafted.ok)
+    // The couple marks the party by hand: revision 2, draft spent.
+    const marked = applyCoupleReply(
+      drafted.wedding,
+      'thompson',
+      [{ id: 'william', replies: { ceremony: 'declined' }, meal: '' }],
+      SEND_NOW,
+    )
+    assert.ok(marked.ok)
+    assert.equal(marked.party.draftReply, null)
+    // The guest's in-flight draft, written against revision 1,
+    // lands now — over the couple's mark it must not reappear.
+    const late = applyHousehold(
+      marked.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.equal(late.ok, false)
+    assert.equal(thompson(marked.wedding).draftReply, null)
+    assert.equal(thompson(marked.wedding).guests[0]?.replies.ceremony, 'declined')
+  })
+
+  it('the form drains its draft pipeline before a send and rechecks the stop inside the timer', () => {
+    const formSource = readFileSync(
+      new URL('../../components/rsvp/household.tsx', import.meta.url),
+      'utf8',
+    )
+    // The pending debounce is tracked so a send can cancel it…
+    assert.ok(formSource.includes('draftTimer'))
+    // …the timer callback re-checks the stop before saving…
+    assert.match(
+      formSource,
+      /setTimeout\(\(\) => \{\s*if \(draftStopped\.current\) return/,
+    )
+    // …and sendReply waits for any in-flight draft save to land
+    // before the final save goes out, so the two can never cross.
+    assert.ok(formSource.includes('await draftChain.current'))
+  })
+})
+
 describe('the guest form names the revision and offers the choice', () => {
   const formSource = readFileSync(
     new URL('../../components/rsvp/household.tsx', import.meta.url),
