@@ -134,15 +134,18 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
     }
   }
 
-  // Draft autosave: while no reply is on file yet, the form keeps a
-  // copy of the answers on the server as the guest fills it in, so
-  // closing the tab loses nothing. It runs in the style of the
-  // couple-side autosavers — debounced, serialized through one
-  // chain — but silent: a failed draft save shows nothing and is
-  // simply tried again on the next change, and a guest never sees a
-  // conflict over a draft. Once a send is attempted it stops, so a
-  // draft can never reappear over a reply that has landed.
-  const canDraft = !data.party.lastRepliedAt && !data.locked
+  // Draft autosave: the form keeps a copy of the answers on the
+  // server as the guest fills it in, so closing the tab loses
+  // nothing — ahead of a first reply, and over a reply already on
+  // file, where an edit stays a draft until Send and the reply on
+  // file stands untouched meanwhile (Batch E). It runs in the style
+  // of the couple-side autosavers — debounced, serialized through
+  // one chain — but silent: a failed draft save shows nothing and
+  // is simply tried again on the next change, and a guest never
+  // sees a conflict over a draft. Once a send is attempted it
+  // stops, so this form's own autosave can never write over the
+  // reply its send just landed.
+  const canDraft = !data.locked
   const draftChain = useRef<Promise<unknown>>(Promise.resolve())
   const draftBaseline = useRef('')
   const draftStopped = useRef(false)

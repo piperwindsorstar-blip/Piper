@@ -1421,11 +1421,15 @@ export function applyHousehold(
   // are exactly as they were. The guest just gets their half-filled
   // form back when they return.
   if (patch.draft) {
-    // A draft only exists ahead of the party's first reply. Once a
-    // reply is on file, a late draft autosave from a form opened
-    // earlier is simply dropped — the reply stands, and no draft
-    // can reappear over it.
-    if (!party.lastRepliedAt) party.draftReply = draftFromPatch(patch)
+    // The draft rides on top of whatever is on file: ahead of the
+    // party's first reply, and over a reply already sent (Batch E,
+    // Dec 17, 2026 — Martin's ruling: edits stay drafts until Send,
+    // same as a new reply). It pre-fills only the guest's own form;
+    // the confirmed reply is what every couple-facing surface
+    // reads, and a draft never touches it — the guests, the stamps
+    // and the revision above stay exactly as they were until a
+    // final send promotes the edit.
+    party.draftReply = draftFromPatch(patch)
     return { ok: true, wedding: next, party }
   }
   // A final send names the reply revision the form was filled in

@@ -5,6 +5,7 @@ import { sampleWedding } from './demo.ts'
 import {
   applyCoupleReply,
   applyHousehold,
+  catererCsv,
   overviewStats,
   parseWedding,
   replyOnFileLines,
@@ -26,6 +27,15 @@ import type { HouseholdPatch, RsvpParty, RsvpWedding } from './model.ts'
  * carries a reply revision; a final send names the revision it was
  * filled in against, and a stale one is refused with the reply on
  * file instead of overwriting it.
+ *
+ * Batch E (Dec 17, 2026) — Claim 19: a guest EDITING a reply
+ * already on file used to get no autosave at all: the draft path
+ * stopped at the first reply, so an edit in progress lived only in
+ * the open tab. Martin's ruling: edits stay drafts until Send,
+ * same as a new reply. A draft save now lands on a replied party
+ * too, as an edit-draft over the confirmed reply — the confirmed
+ * reply, its counts and its stamps do not move, and no email goes
+ * out, until the guest presses Send and the edit is promoted.
  */
 
 const NOW = '2026-10-11T23:00:00.000Z'
@@ -130,21 +140,26 @@ describe('a draft save is not a reply', () => {
     assert.ok(party.draftReply)
   })
 
-  it('a late draft autosave after a reply landed is dropped, not stored', () => {
+  it('a draft autosave after a reply landed is kept as an edit-draft (Batch E)', () => {
     const sent = applyHousehold(
       sampleWedding(),
       'thompson',
       patch({ baseRevision: 0 }),
     )
     assert.ok(sent.ok)
-    const lateDraft = applyHousehold(
+    const landedGuests = JSON.stringify(thompson(sent.wedding).guests)
+    const editDraft = applyHousehold(
       sent.wedding,
       'thompson',
-      patch({ draft: true, final: false, note: 'Stale half-form' }),
+      patch({ draft: true, final: false, note: 'Changing my mind' }),
     )
-    assert.ok(lateDraft.ok)
-    const party = thompson(lateDraft.wedding)
-    assert.equal(party.draftReply, null)
+    assert.ok(editDraft.ok)
+    const party = thompson(editDraft.wedding)
+    // The edit is on file as a draft…
+    assert.equal(party.draftReply?.note, 'Changing my mind')
+    // …and the reply it edits stands exactly as sent: same guests,
+    // same stamps, same revision.
+    assert.equal(JSON.stringify(party.guests), landedGuests)
     assert.equal(party.replyRevision, 1)
     assert.equal(party.lastRepliedAt, NOW)
   })
@@ -399,6 +414,178 @@ describe('the handler keeps the post-wedding refusal ahead of both new paths', (
   it('the payload carries the revision and the draft to the form', () => {
     assert.ok(functionsSource.includes('replyRevision: party.replyRevision'))
     assert.ok(functionsSource.includes('draft: party.draftReply'))
+  })
+})
+
+describe('Batch E: an edit to a sent reply autosaves as a draft', () => {
+  const EDIT_NOW = '2026-10-12T15:30:00.000Z'
+  const editPatch = (overrides: Partial<HouseholdPatch> = {}) =>
+    patch({
+      draft: true,
+      final: false,
+      now: EDIT_NOW,
+      note: 'Edited note',
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal: 'Wild salmon',
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+      ...overrides,
+    })
+
+  function repliedWedding() {
+    const sent = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(sent.ok)
+    return sent.wedding
+  }
+
+  it('stores the edit as a draft over the confirmed reply, which does not move', () => {
+    const wedding = repliedWedding()
+    const before = thompson(wedding)
+    const statsBefore = overviewStats(wedding, STATS_AT)
+    const csvBefore = catererCsv(wedding)
+    const result = applyHousehold(wedding, 'thompson', editPatch())
+    assert.ok(result.ok)
+    const party = thompson(result.wedding)
+    // The draft carries the edit…
+    assert.equal(party.draftReply?.note, 'Edited note')
+    assert.equal(party.draftReply?.guests[0]?.meal, 'Wild salmon')
+    // …while the confirmed reply is byte-for-byte the one that was
+    // sent: guests, party fields, stamps and revision all stand.
+    assert.deepEqual(party.guests, before.guests)
+    assert.equal(party.email, before.email)
+    assert.equal(party.note, before.note)
+    assert.equal(party.lastRepliedAt, NOW)
+    assert.equal(party.replyRevision, 1)
+    // And no couple-facing surface can see the edit yet: the
+    // counts and the caterer sheet still read the sent reply
+    // (Prime rib), not the draft's Wild salmon.
+    assert.deepEqual(overviewStats(result.wedding, STATS_AT), statsBefore)
+    assert.equal(catererCsv(result.wedding), csvBefore)
+    assert.match(csvBefore, /Prime rib/)
+    // The draft survives a save/load round trip.
+    const parsed = parseWedding(
+      JSON.parse(JSON.stringify(result.wedding)),
+      result.wedding.slug,
+    )
+    assert.ok(parsed)
+    assert.equal(thompson(parsed).draftReply?.note, 'Edited note')
+  })
+
+  it('a second edit-draft save updates the draft, not the reply', () => {
+    const first = applyHousehold(repliedWedding(), 'thompson', editPatch())
+    assert.ok(first.ok)
+    const second = applyHousehold(
+      first.wedding,
+      'thompson',
+      editPatch({ note: 'Edited again' }),
+    )
+    assert.ok(second.ok)
+    const party = thompson(second.wedding)
+    assert.equal(party.draftReply?.note, 'Edited again')
+    assert.equal(party.guests[0]?.meal, 'Prime rib')
+    assert.equal(party.replyRevision, 1)
+    assert.equal(party.lastRepliedAt, NOW)
+  })
+
+  it('Send promotes the edit: the reply becomes it and the draft clears', () => {
+    const drafted = applyHousehold(repliedWedding(), 'thompson', editPatch())
+    assert.ok(drafted.ok)
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      patch({
+        baseRevision: 1,
+        now: EDIT_NOW,
+        note: 'Edited note',
+        guests: [
+          {
+            id: 'william',
+            replies: { ceremony: 'attending' },
+            meal: 'Wild salmon',
+            dietary: [],
+            dietaryNote: '',
+            song: '',
+            plusOneName: '',
+          },
+        ],
+      }),
+    )
+    assert.ok(sent.ok)
+    const party = thompson(sent.wedding)
+    assert.equal(party.guests[0]?.meal, 'Wild salmon')
+    assert.equal(party.note, 'Edited note')
+    assert.equal(party.draftReply, null)
+    assert.equal(party.replyRevision, 2)
+    assert.equal(party.lastRepliedAt, EDIT_NOW)
+  })
+
+  it('the conflict panel still fires in the edit case: the couple marked meanwhile', () => {
+    // The guest opens the reply (revision 1), starts editing, and
+    // the draft autosaves over the reply on file.
+    const drafted = applyHousehold(repliedWedding(), 'thompson', editPatch())
+    assert.ok(drafted.ok)
+    // The couple then marks the party by hand from a phone call:
+    // the revision moves and the guest's draft is spent.
+    const marked = applyCoupleReply(
+      drafted.wedding,
+      'thompson',
+      [
+        {
+          id: 'william',
+          replies: { ceremony: 'declined' },
+          meal: '',
+        },
+      ],
+      EDIT_NOW,
+    )
+    assert.ok(marked.ok)
+    assert.equal(marked.party.replyRevision, 2)
+    assert.equal(marked.party.draftReply, null)
+    // The guest's Send still names the revision their form loaded
+    // (1): refused, with the reply now on file handed back for the
+    // panel — the couple's mark is what they would be replacing.
+    const stale = applyHousehold(
+      marked.wedding,
+      'thompson',
+      patch({ baseRevision: 1, now: EDIT_NOW }),
+    )
+    assert.equal(stale.ok, false)
+    if (stale.ok || !('conflict' in stale)) assert.fail('expected a conflict')
+    assert.equal(stale.party.replyRevision, 2)
+    assert.deepEqual(replyOnFileLines(stale.party), [
+      { name: 'William Thompson', detail: "Can't make it" },
+    ])
+    // Nothing of the guest's was written over the couple's mark.
+    assert.equal(thompson(marked.wedding).guests[0]?.replies.ceremony, 'declined')
+    assert.equal(thompson(marked.wedding).replyRevision, 2)
+  })
+
+  it('the form autosaves edits too: canDraft no longer stops at a reply on file', () => {
+    const formSource = readFileSync(
+      new URL('../../components/rsvp/household.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.ok(formSource.includes('const canDraft = !data.locked'))
+    assert.ok(!formSource.includes('!data.party.lastRepliedAt && !data.locked'))
+    // The save-as-you-go line rides the same gate, so it now shows
+    // on the edit form as well — and stays off a locked wedding,
+    // where the handler refuses every patch, drafts included,
+    // before any of them is applied (pinned above).
+    assert.match(
+      formSource,
+      /\{canDraft \? \(\s*<p[^>]*>\s*Your answers save as you go/,
+    )
   })
 })
 
