@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { afterResponse } from '../background.server.ts'
-import { emailLetter, emailOwner } from '../crm/mail.server.ts'
+import { emailOwner, emailSignInLetter } from '../crm/mail.server.ts'
 import { publicUrl } from '../crm/safe-origin.ts'
 import { torontoToday } from '../piper/rules.ts'
 import {
@@ -157,7 +157,7 @@ export const requestPortalSignInLink = createServerFn({ method: 'POST' })
     if (request.answer === 'issued') {
       const page = await coupleBySlug(request.slug)
       afterResponse(
-        emailLetter(
+        emailSignInLetter(
           request.email,
           signInLetter({
             url: publicUrl(`/portal/open/${request.token}`),

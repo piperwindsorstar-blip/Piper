@@ -11,7 +11,7 @@ import {
   shiftDate,
 } from './model.ts'
 import type { RsvpParty, RsvpWedding } from './model.ts'
-import { sendKey, sendRsvpEmail } from './mailer.server.ts'
+import { flushFailureAlerts, sendKey, sendRsvpEmail } from './mailer.server.ts'
 import { coupleBookings, updateRsvpWedding } from './store.server.ts'
 
 /** The one invitation link a party replies on. */
@@ -46,6 +46,8 @@ export async function mailParties(
     if (result.delivered) sent += 1
     else if (!result.duplicate) detail = result.detail
   }
+  // One alert for the whole round's failures, with the full count.
+  await flushFailureAlerts(wedding.slug)
   return { sent, detail }
 }
 
@@ -74,7 +76,12 @@ export async function deliverDueReminders(wedding: RsvpWedding): Promise<void> {
       remindedOn: today,
     }
   })
-  if (!reserved.wrote) return
+  if (!reserved.wrote) {
+    // The summary above may still have failed; its alert must not wait
+    // for a run that happens to have reminders due.
+    await flushFailureAlerts(wedding.slug)
+    return
+  }
   const landed = reserved.wedding
   const due = landed.parties.filter((party) => dueIds.includes(party.id))
 
@@ -92,6 +99,9 @@ export async function deliverDueReminders(wedding: RsvpWedding): Promise<void> {
       remindedIds: fresh.remindedIds.filter((id) => !failed.includes(id)),
     }))
   }
+  // The deadline summary rides along inside this run; one flush at the
+  // end covers its failures and the reminder round's together.
+  await flushFailureAlerts(wedding.slug)
 }
 
 /** The final counts on the deadline day, with the caterer CSV attached. */

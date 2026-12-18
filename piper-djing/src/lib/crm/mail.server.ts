@@ -21,6 +21,8 @@ import type { BookingView } from './store.server.ts'
 export type MailResult = {
   delivered: boolean
   detail: string
+  /** Which road carried (or refused) the send. Absent on older results. */
+  transport?: 'gmail' | 'ses'
 }
 
 export type SentMail = {
@@ -253,7 +255,38 @@ export async function emailLetter(
   return deliver(to, letter)
 }
 
+/**
+ * A sign-in link letter (portal or RSVP). Sign-in mail is its own SES
+ * stream and the last one that ever flips: while the RSVP_SES_SIGNIN
+ * switch is off — or the SES keys are not on the server — this is
+ * exactly the Gmail send it has always been. On SES it keeps its
+ * display name, comes from the house SES address, and replies still
+ * land with Martin.
+ */
+export async function emailSignInLetter(
+  to: string,
+  letter: Letter,
+): Promise<MailResult> {
+  const { sendSesEmail, sesConfigured, sesStreamEnabled } = await import(
+    './ses.server.ts'
+  )
+  if (sesStreamEnabled('SIGNIN') && sesConfigured()) {
+    return sendSesEmail({
+      to,
+      letter,
+      fromName: letter.fromName,
+      replyTo: [PUBLIC_EMAIL],
+    })
+  }
+  return deliver(to, letter)
+}
+
 async function deliver(to: string, letter: Letter): Promise<MailResult> {
+  const result = await deliverGmail(to, letter)
+  return { ...result, transport: 'gmail' }
+}
+
+async function deliverGmail(to: string, letter: Letter): Promise<MailResult> {
   const smtp = smtpConfig()
   if (!smtp) {
     const saved = process.env.DATABASE_URL

@@ -47,6 +47,7 @@ import {
 } from '../crm/store.server.ts'
 import type { BookingView, BotRole } from '../crm/store.server.ts'
 import { loadMoneySummary } from '../crm/money-summary.server.ts'
+import { sendSesTestEmail } from '../rsvp/mailer.server.ts'
 import { botSettings } from './settings.server.ts'
 import { travelFields } from './travel-fields.ts'
 import { pairNames } from '../crm/names.ts'
@@ -298,6 +299,18 @@ async function writeAction(
     }
     case 'send_invoice':
       return Response.json(await sendInvoice(idOf(body)))
+    case 'send_ses_test': {
+      // One SES test send, fired by the desk so the SES road can be
+      // proven end to end without flipping any mail stream's switch.
+      const to = str(body, 'to')
+      if (!to.includes('@')) {
+        return Response.json(
+          { error: 'Send a to address.' },
+          { status: 400 },
+        )
+      }
+      return Response.json(await sendSesTestEmail(to))
+    }
     case 'void_invoice':
       return Response.json({ booking: await voidBookingInvoice(idOf(body)) })
     case 'record_payment':
