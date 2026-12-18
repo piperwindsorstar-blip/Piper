@@ -65,9 +65,15 @@ const config = defineConfig({
               wrangler: {
                 name: 'piper-djing',
                 workers_dev: true,
-                // Keep variables set in the Cloudflare dashboard on every
-                // deploy. Without this, plain-text variables are wiped.
-                keep_vars: true,
+                // keep_vars stays OFF on purpose: the vars block below is
+                // the complete plain-text variable set for the Worker, so
+                // removing a var here removes it live on the next deploy.
+                // (With keep_vars on, live vars silently merged back and a
+                // removed switch stayed live — caught twice on Dec 17, 2026.)
+                // Dashboard-only values must be stored as secrets, never
+                // plain-text vars, or a deploy would wipe them: ORS_API_KEY
+                // is a secret binding for exactly this reason.
+                keep_vars: false,
                 // SES mail stream flips (Batch S built the roads; streams
                 // flip one at a time, in this config, sign-in links last).
                 // Only an explicit on-value flips a stream — ses.server.ts.
