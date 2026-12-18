@@ -49,6 +49,27 @@ describe("adults' meal choices — the kids' meal is not offered", () => {
     )
   })
 
+  it("the couple's Mark reply editor goes through the same filter", () => {
+    // Martin's follow-up ruling (Dec 17, 2026): the kids' meal is for
+    // children only, EVERYWHERE — the couple marking a reply by hand
+    // gets the same choices a guest gets, never the kids' meal for an
+    // adult.
+    const source = readFileSync(
+      new URL('../../components/rsvp/guest-paste.tsx', import.meta.url),
+      'utf8',
+    )
+    const markReply = source.slice(source.indexOf('function MarkReply'))
+    // The Mark reply meal picker filters the kids' meal out…
+    assert.match(markReply, /adultMealOptions\(meals\)\.map/)
+    // …and no unfiltered meal picker remains in the editor file.
+    assert.doesNotMatch(source, /\{meals\.map\(/)
+    // The picker only ever renders for a non-child in this editor —
+    // the child flag is how a row is told apart, and a child gets the
+    // kids' meal automatically (pinned above), so the filter can
+    // never take a child's meal away.
+    assert.match(markReply, /!guest\.isChild/)
+  })
+
   it('both adult pickers in the household form go through the filter', () => {
     const source = readFileSync(
       new URL('../../components/rsvp/household.tsx', import.meta.url),

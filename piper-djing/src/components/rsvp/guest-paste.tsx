@@ -5,6 +5,7 @@ import { useServerFn } from '@tanstack/react-start'
 import { useWeddingSave } from './wedding-save.ts'
 import { useRef, useState } from 'react'
 import {
+  adultMealOptions,
   countingDietaryNote,
   defaultPillKind,
   dietaryNoteCounts,
@@ -1054,7 +1055,7 @@ function MarkReply({
                       Meal
                     </legend>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {meals.map((meal) => {
+                      {adultMealOptions(meals).map((meal) => {
                         const on = guest.meal === meal
                         return (
                           <button
