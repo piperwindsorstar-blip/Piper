@@ -18,7 +18,7 @@
  */
 import type { Letter } from './mail-copy.ts'
 import type { MailResult } from './mail.server.ts'
-import { addressHeader, encodeWords } from './mime-header.ts'
+import { addressHeader } from './mime-header.ts'
 import { smtpData } from './smtp-edge.ts'
 
 export const SES_FROM_ADDRESS = 'rsvp@piperpweddingdj.services'
@@ -207,16 +207,31 @@ function base64Of(text: string): string {
   return btoa(binary)
 }
 
+/**
+ * The FromEmailAddress for the Simple road: the display name as RAW
+ * text. SES v2's API fields take the message itself, not wire headers —
+ * SES composes the MIME and does its own RFC 2047 encoding. Feeding it
+ * encoded-words (addressHeader's output, which is built for the raw
+ * MIME the SMTP road writes) double-encodes: a name long enough to
+ * fold into several words carries a literal CRLF into the field, the
+ * same corruption the reminder subject suffered (Batch S2). A name
+ * with header specials is quoted instead; line breaks never survive.
+ */
+function sesFromAddress(name: string | undefined): string {
+  const display = (name ?? '').replace(/[\r\n]+/gu, ' ').trim()
+  const shown = display || 'DJ Piper P'
+  if (/[()<>[\]:;@\\,."]/u.test(shown)) {
+    return `"${shown.replace(/["\\]/gu, (char) => `\\${char}`)}" <${SES_FROM_ADDRESS}>`
+  }
+  return `${shown} <${SES_FROM_ADDRESS}>`
+}
+
 /** The JSON body for one SES v2 SendEmail call. Exported for the tests. */
 export function sesRequestBody(input: SesSendInput): Record<string, unknown> {
   const to = (Array.isArray(input.to) ? input.to : [input.to]).filter(Boolean)
-  const from = addressHeader(
-    input.fromName?.trim() || 'DJ Piper P',
-    SES_FROM_ADDRESS,
-  )
   const replyTo = (input.replyTo ?? []).filter((item) => item.includes('@'))
   const base: Record<string, unknown> = {
-    FromEmailAddress: from,
+    FromEmailAddress: sesFromAddress(input.fromName),
     Destination: { ToAddresses: to },
     ...(replyTo.length > 0 ? { ReplyToAddresses: replyTo } : {}),
   }
@@ -224,9 +239,13 @@ export function sesRequestBody(input: SesSendInput): Record<string, unknown> {
   if (files.length > 0) {
     // Attachments travel as a raw MIME message — the same composer the
     // Gmail edge path sends through SMTP, so the two roads carry the
-    // same letter byte for byte.
+    // same letter byte for byte. Inside a real MIME header the
+    // encoded-word form is the correct one, so this road keeps it.
     const raw = smtpData({
-      from,
+      from: addressHeader(
+        input.fromName?.trim() || 'DJ Piper P',
+        SES_FROM_ADDRESS,
+      ),
       to: to.join(', '),
       replyTo: replyTo.length > 0 ? replyTo.join(', ') : null,
       letter: input.letter,
@@ -237,8 +256,13 @@ export function sesRequestBody(input: SesSendInput): Record<string, unknown> {
     ...base,
     Content: {
       Simple: {
+        // Raw subject text, never encoded-words: SES encodes the
+        // header itself when it composes the message. A pre-encoded
+        // subject long enough to fold (the RSVP reminder's) put a
+        // literal CRLF in this field and the composed message came
+        // out garbled — subject half-decoded, MIME source as the body.
         Subject: {
-          Data: encodeWords(input.letter.subject),
+          Data: input.letter.subject.replace(/[\r\n]+/gu, ' ').trim(),
           Charset: 'UTF-8',
         },
         Body: {
