@@ -1,7 +1,7 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
-import { GETTING_HOME_OPTIONS } from '../../lib/rsvp/model.ts'
+import { GETTING_HOME_OPTIONS, adultMealOptions } from '../../lib/rsvp/model.ts'
 import { mapLink } from '../../lib/rsvp/invite.ts'
 import type { RsvpStatus } from '../../lib/rsvp/model.ts'
 import {
@@ -443,7 +443,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                         Meal
                       </legend>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {data.meals.map((meal) => {
+                        {adultMealOptions(data.meals).map((meal) => {
                           const on = guest.meal === meal
                           return (
                             <button
@@ -939,7 +939,7 @@ function PlusOneFields({
             <fieldset>
               <legend className="text-sm text-[var(--text-muted)]">Meal</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {meals.map((meal) => {
+                {adultMealOptions(meals).map((meal) => {
                   const on = draft.meal === meal
                   return (
                     <button

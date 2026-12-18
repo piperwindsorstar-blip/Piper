@@ -762,6 +762,18 @@ export function isKidsMeal(meal: string): boolean {
   return name === 'kids' || name === 'kids meal' || name === "kids' meal"
 }
 
+/**
+ * The meal choices an adult may pick from: the couple's list with the
+ * kids' meal taken off. The kids' meal is for children only — a child
+ * gets it automatically and never sees a picker — so no adult picker
+ * (a named guest's, or a plus-one's) offers it. Stored answers are
+ * untouched: an adult who already picked it keeps the pick, and the
+ * caterer surfaces still count it once, under the one kids' name.
+ */
+export function adultMealOptions(meals: string[]): string[] {
+  return meals.filter((meal) => !isKidsMeal(meal))
+}
+
 /** What the caterer reads for this guest's plate: the kids' meal under its one name. */
 export function catererMealLabel(
   guest: Pick<RsvpGuest, 'meal' | 'isChild'>,
