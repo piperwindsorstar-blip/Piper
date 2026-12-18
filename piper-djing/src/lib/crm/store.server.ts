@@ -3915,7 +3915,14 @@ export async function coupleBySlug(slugValue: string) {
   )
   const row = rows.at(0)
   if (!row) return null
-  const view = await present(toView(row, await invoiceFor(row.id)))
+  // The invoice and the package offers are independent reads; fetch
+  // them together instead of one after the other (present() folded
+  // into its two steps so the offers ride along with the invoice).
+  const [invoice, offers] = await Promise.all([
+    invoiceFor(row.id),
+    listPackageOffers(),
+  ])
+  const view = namedView(toView(row, invoice), offers)
   const planning = parsePlanning(row.planning, planningSeed(row))
   return {
     partnerOne: view.partnerOne,

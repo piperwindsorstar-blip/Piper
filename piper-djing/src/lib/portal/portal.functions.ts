@@ -65,16 +65,22 @@ import { lookupSongs, resolveSongLink } from './song-search.ts'
 export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
   const slug = await coupleSlugFromCookie()
   if (!slug) return null
-  const page = await coupleBySlug(slug)
+  // The plan, its share settings and the master song map are three
+  // independent reads of the same slug; run them together instead of
+  // one after the other.
+  const [page, share, master] = await Promise.all([
+    coupleBySlug(slug),
+    readCoupleShare(slug),
+    readPortalMaster(),
+  ])
   if (!page) return null
   const today = torontoToday()
-  const share = await readCoupleShare(slug)
   return {
     ...page,
     slug,
     today,
     locked: isPlanLocked(page.planning),
-    master: await readPortalMaster(),
+    master,
     shareToken: share.token,
     shareOn: share.on,
     rsvpLine: await portalRsvpLine(page, today),
@@ -245,13 +251,21 @@ export const signOutPortal = createServerFn({ method: 'POST' }).handler(
 export const openPortalPasscode = createServerFn({ method: 'POST' })
   .validator((data: { passcode: string }) => data)
   .handler(async ({ data }) => {
-    if (await triesLocked('portal-passcode')) {
+    // The lockout check and the passcode lookup are both reads and
+    // independent; run them together. The answers are still decided
+    // in the same order as when they ran one after the other: a
+    // locked-out browser hears about the lockout, and its try is not
+    // counted, whether or not the passcode happened to be right.
+    const [locked, slug] = await Promise.all([
+      triesLocked('portal-passcode'),
+      coupleByPasscode(data.passcode),
+    ])
+    if (locked) {
       return {
         ok: false as const,
         error: 'Too many tries. Wait 15 minutes and try again.',
       }
     }
-    const slug = await coupleByPasscode(data.passcode)
     if (!slug) {
       await noteWrongTry('portal-passcode')
       return {
@@ -259,8 +273,12 @@ export const openPortalPasscode = createServerFn({ method: 'POST' })
         error: 'That passcode does not match a plan.',
       }
     }
-    await clearTries('portal-passcode')
-    await rememberCoupleSlug(slug)
+    // Clearing the tries and sealing the session are independent;
+    // run them together.
+    await Promise.all([
+      clearTries('portal-passcode'),
+      rememberCoupleSlug(slug),
+    ])
     return { ok: true as const }
   })
 

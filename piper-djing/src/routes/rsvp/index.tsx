@@ -138,14 +138,6 @@ function RsvpProduct() {
             >
               <div className="min-w-40 flex-1">
                 <p className="font-display text-4xl font-extrabold text-[#ff007f]">
-                  128
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
-                  parties RSVPed through one real Brantford-area wedding
-                </p>
-              </div>
-              <div className="min-w-40 flex-1">
-                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
                   {priceLabel(STANDALONE_RSVP_CENTS)}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">

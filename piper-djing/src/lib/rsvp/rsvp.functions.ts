@@ -561,6 +561,12 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
         kind: wedding.priceKind,
       }
     }
+    // The registry link and the day's timeline are independent reads;
+    // run them together instead of one after the other.
+    const [registryUrl, timeline] = await Promise.all([
+      coupleRegistryUrl(wedding),
+      readTimeline(wedding.slug),
+    ])
     return {
       entry,
       accessMode: wedding.accessMode,
@@ -584,12 +590,12 @@ export const getRsvpHome = createServerFn({ method: 'GET' })
       // settings, with their old portal-plan link as the fallback
       // (see coupleRegistryUrl). '' — and no registry section on the
       // page — until they paste a valid one.
-      registryUrl: await coupleRegistryUrl(wedding),
+      registryUrl,
       caterer: shortMonthDay(wedding.catererDeadline),
       // Shown when the couple has no timeline yet. It comes from their
       // events, which they can edit, so guests never see a made-up time.
       schedule: guestSchedule(wedding),
-      day: guestMoments(await readTimeline(wedding.slug), wedding.venue),
+      day: guestMoments(timeline, wedding.venue),
       notes: wedding.notes,
       showContact: wedding.showContact,
       contactPhone: wedding.showContact ? wedding.contactPhone : '',

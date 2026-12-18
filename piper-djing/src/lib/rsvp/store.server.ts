@@ -83,11 +83,23 @@ function whole(value: unknown): number {
   return Math.round(number)
 }
 
+let rsvpReady = false
+
+/**
+ * The weddings table and its email index, created once per Worker —
+ * the plans store's latch, mirrored. This used to run both DDL
+ * statements on every read and write of a wedding record, two Book
+ * round trips a call, and the guest page alone reads the record on
+ * every load. A failed first attempt leaves the latch unset, so the
+ * next call tries again.
+ */
 export async function ensureRsvp(): Promise<void> {
+  if (rsvpReady) return
   await query(TABLE)
   await query(
     'CREATE INDEX IF NOT EXISTS rsvp_weddings_email ON rsvp_weddings (lower(email))',
   )
+  rsvpReady = true
 }
 
 export function newToken(): string {
