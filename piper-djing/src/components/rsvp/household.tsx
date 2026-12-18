@@ -77,6 +77,41 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
   const tally = tallyGuests(data.events, guests)
   const [plus, setPlus] = useState(() => initialPlus(data))
 
+  // The seed this mount was filled from. A return navigation (the
+  // "Change my reply" link after a send is the common one) first
+  // renders this form from the router's cached loader payload —
+  // the pre-send answers, draft and all — and the fresh payload
+  // arrives a beat later as a new `data` prop. The state above was
+  // seeded once, at mount, and never re-derives from props, so
+  // without the bookkeeping here the form goes on showing the
+  // cached answers indefinitely (Batch E3, Dec 17, 2026 — the
+  // "sent reply reopens on the unsent draft" defect: the server
+  // record was right after every send; the resurrected draft was
+  // this mount's own seed). Three guards, one per road the stale
+  // seed could take:
+  //
+  //  - Every save from this mount names the SEEDED revision (see
+  //    patch), never the live prop's. A stale mount's autosave is
+  //    then a draft against a superseded revision, which the model
+  //    drops (Batch E2), and its send meets the conflict panel
+  //    instead of silently replacing the reply that landed since.
+  //  - The autosave signature is computed from that same seeded
+  //    revision, so a fresh payload arriving under a mounted form
+  //    no longer changes the signature by itself — before this, the
+  //    revision moving inside the patch body was enough to make
+  //    the stale form re-save its pre-send answers as a genuine
+  //    current-revision draft, resurrecting them on the server
+  //    where even a full reload then showed them.
+  //  - The reseed effect below: when a payload that differs from
+  //    the seed arrives and the guest has not changed anything
+  //    since seeding, the form is re-seeded from it — the return
+  //    visit shows the reply actually on file. A guest mid-edit is
+  //    never re-seeded: their work stays, and their send names the
+  //    seeded revision and meets the conflict panel.
+  const seedRevision = useRef(data.party.replyRevision)
+  const seedFingerprint = useRef(partyFingerprint(data))
+  const seedSignature = useRef('')
+
   function canBring(hostId: string) {
     const host = hosts.find((guest) => guest.id === hostId)
     if (!host) return false
@@ -89,7 +124,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
   function patch(
     final: boolean,
     draft = false,
-    baseRevision = data.party.replyRevision,
+    baseRevision = seedRevision.current,
   ) {
     return {
       data: {
@@ -158,6 +193,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
     const signature = JSON.stringify(body.data)
     if (!draftBaseline.current) {
       draftBaseline.current = signature
+      seedSignature.current = signature
       return
     }
     if (signature === draftBaseline.current) return
@@ -178,6 +214,44 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
       window.clearTimeout(timer)
       if (draftTimer.current === timer) draftTimer.current = null
     }
+  })
+
+  // Reseed on a fresher payload (Batch E3): when the party under a
+  // mounted form no longer matches the seed — the fresh loader
+  // payload arriving after a return navigation's cached one is the
+  // common case — and the guest has changed nothing since seeding
+  // (their form state still serializes exactly as it did at seed
+  // time, the signature the draft effect first records), the mount
+  // is showing a snapshot the server has moved past: re-seed from
+  // the fresh payload, so what the guest sees is the reply actually
+  // on file. A guest who HAS changed something is never re-seeded:
+  // their work stands, and because their saves name the seeded
+  // revision, a send meets the conflict panel instead of replacing
+  // the newer reply.
+  useEffect(() => {
+    const fingerprint = partyFingerprint(data)
+    if (fingerprint === seedFingerprint.current) return
+    if (!seedSignature.current) return
+    const signature = JSON.stringify(patch(false, true).data)
+    if (signature !== seedSignature.current) return
+    const freshDraft = data.party.draft
+    setGuests(initialGuests(data))
+    setEmail(freshDraft?.email ?? data.party.email)
+    setNote(freshDraft?.note ?? data.party.note)
+    setSeatingNote(freshDraft?.seatingNote ?? data.party.seatingNote)
+    setGettingHome(freshDraft?.gettingHome ?? data.party.gettingHome)
+    setPlus(initialPlus(data))
+    setError('')
+    setConflict(null)
+    if (draftTimer.current !== null) {
+      window.clearTimeout(draftTimer.current)
+      draftTimer.current = null
+    }
+    seedRevision.current = data.party.replyRevision
+    seedFingerprint.current = fingerprint
+    seedSignature.current = ''
+    draftBaseline.current = ''
+    draftStopped.current = false
   })
 
   // A refusal clears the moment the guest fixes what it named: the
@@ -287,7 +361,9 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
         </p>
         {data.guestPhotos ? (
           <section className="mt-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <h2 className="portal-display text-2xl">Got photos from the day?</h2>
+            <h2 className="portal-display text-2xl">
+              Got photos from the day?
+            </h2>
             <p className="mt-2 text-[var(--text-muted)]">
               {data.couple} would love to see the day through your eyes.
               {data.photoAlbumUrl
@@ -368,8 +444,8 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
           <h2 className="portal-display text-4xl">{data.party.name}</h2>
           {canDraft ? (
             <p className="mt-2 text-sm text-[var(--text-faint)]">
-              Your answers save as you go — you can close this and
-              pick up where you left off.
+              Your answers save as you go — you can close this and pick up where
+              you left off.
             </p>
           ) : null}
           <div className="mt-6 grid gap-4">
@@ -499,7 +575,9 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                         </legend>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {data.dietary
-                            .filter((diet) => !data.dietaryAllergies.includes(diet))
+                            .filter(
+                              (diet) => !data.dietaryAllergies.includes(diet),
+                            )
                             .map((diet) => {
                               const on = guest.dietary.includes(diet)
                               return (
@@ -538,7 +616,9 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                         {data.dietaryAllergies.length > 0 ? (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {data.dietary
-                              .filter((diet) => data.dietaryAllergies.includes(diet))
+                              .filter((diet) =>
+                                data.dietaryAllergies.includes(diet),
+                              )
                               .map((diet) => {
                                 const on = guest.dietary.includes(diet)
                                 return (
@@ -574,8 +654,8 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                           className="mt-3 block text-sm text-[var(--text-muted)]"
                           htmlFor={`${guest.id}-note`}
                         >
-                          Tell the caterer about any allergies — every
-                          allergy is treated as serious.
+                          Tell the caterer about any allergies — every allergy
+                          is treated as serious.
                         </label>
                         <textarea
                           id={`${guest.id}-note`}
@@ -747,10 +827,9 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
                 A reply is already in for your party
               </h3>
               <p className="mt-2 text-sm text-[var(--text-muted)]">
-                While you were filling this in, a reply was sent for
-                your party — by someone else in your household, or
-                marked by the couple from a phone call or a paper
-                card. Here is the reply on file:
+                While you were filling this in, a reply was sent for your party
+                — by someone else in your household, or marked by the couple
+                from a phone call or a paper card. Here is the reply on file:
               </p>
               <ul className="mt-3 grid gap-1.5 text-sm">
                 {conflict.current.map((line, index) => (
@@ -797,7 +876,7 @@ export function HouseholdForm({ data }: { data: HouseholdData }) {
             surface="dark"
             disabled={data.locked}
             disabledHint="Replies are closed."
-            onRun={() => sendReply(data.party.replyRevision)}
+            onRun={() => sendReply(seedRevision.current)}
           >
             Send replies
           </ActionButton>
@@ -825,6 +904,18 @@ type PlusDraft = {
   dietary: string[]
   dietaryNote: string
   id: string
+}
+
+/**
+ * The identity of the payload a form mount was seeded with. The
+ * party record is everything the form's starting state derives
+ * from — the saved answers, the guest's own draft over them, the
+ * party's email and notes, the revision — so its serialized shape
+ * changing under a mounted form means the record has moved past
+ * the seed (Batch E3).
+ */
+function partyFingerprint(data: HouseholdData): string {
+  return JSON.stringify(data.party)
 }
 
 /**

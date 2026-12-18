@@ -567,7 +567,10 @@ describe('Batch E: an edit to a sent reply autosaves as a draft', () => {
       { name: 'William Thompson', detail: "Can't make it" },
     ])
     // Nothing of the guest's was written over the couple's mark.
-    assert.equal(thompson(marked.wedding).guests[0]?.replies.ceremony, 'declined')
+    assert.equal(
+      thompson(marked.wedding).guests[0]?.replies.ceremony,
+      'declined',
+    )
     assert.equal(thompson(marked.wedding).replyRevision, 2)
   })
 
@@ -617,10 +620,7 @@ describe('Batch E2: a draft written before a send cannot reappear over it', () =
     return sent.wedding
   }
 
-  const draftPatch = (
-    meal: string,
-    baseRevision?: number,
-  ): HouseholdPatch =>
+  const draftPatch = (meal: string, baseRevision?: number): HouseholdPatch =>
     patch({
       draft: true,
       final: false,
@@ -661,9 +661,16 @@ describe('Batch E2: a draft written before a send cannot reappear over it', () =
     const wedding = repliedWedding()
     // The guest edits to Wild salmon; the edit autosaves as a draft
     // written against revision 1.
-    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    const drafted = applyHousehold(
+      wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
     assert.ok(drafted.ok)
-    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+    assert.equal(
+      thompson(drafted.wedding).draftReply?.guests[0]?.meal,
+      'Wild salmon',
+    )
     // They change their mind back to Prime rib and press Send: the
     // reply on file is Prime rib again, the revision moves, and the
     // draft is spent.
@@ -699,7 +706,11 @@ describe('Batch E2: a draft written before a send cannot reappear over it', () =
 
   it('send the edit itself: the late pre-send draft is dropped the same way', () => {
     const wedding = repliedWedding()
-    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    const drafted = applyHousehold(
+      wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
     assert.ok(drafted.ok)
     const sent = applyHousehold(
       drafted.wedding,
@@ -731,20 +742,34 @@ describe('Batch E2: a draft written before a send cannot reappear over it', () =
       draftPatch('Wild salmon', 2),
     )
     assert.ok(drafted.ok)
-    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+    assert.equal(
+      thompson(drafted.wedding).draftReply?.guests[0]?.meal,
+      'Wild salmon',
+    )
     assert.equal(thompson(drafted.wedding).guests[0]?.meal, 'Prime rib')
   })
 
   it('a draft naming no revision still lands over a reply, the way older clients always did', () => {
     const wedding = repliedWedding()
-    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon'))
+    const drafted = applyHousehold(
+      wedding,
+      'thompson',
+      draftPatch('Wild salmon'),
+    )
     assert.ok(drafted.ok)
-    assert.equal(thompson(drafted.wedding).draftReply?.guests[0]?.meal, 'Wild salmon')
+    assert.equal(
+      thompson(drafted.wedding).draftReply?.guests[0]?.meal,
+      'Wild salmon',
+    )
   })
 
   it('a late draft over a couple hand-mark is dropped too', () => {
     const wedding = repliedWedding()
-    const drafted = applyHousehold(wedding, 'thompson', draftPatch('Wild salmon', 1))
+    const drafted = applyHousehold(
+      wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
     assert.ok(drafted.ok)
     // The couple marks the party by hand: revision 2, draft spent.
     const marked = applyCoupleReply(
@@ -764,7 +789,10 @@ describe('Batch E2: a draft written before a send cannot reappear over it', () =
     )
     assert.equal(late.ok, false)
     assert.equal(thompson(marked.wedding).draftReply, null)
-    assert.equal(thompson(marked.wedding).guests[0]?.replies.ceremony, 'declined')
+    assert.equal(
+      thompson(marked.wedding).guests[0]?.replies.ceremony,
+      'declined',
+    )
   })
 
   it('the form drains its draft pipeline before a send and rechecks the stop inside the timer', () => {
@@ -801,5 +829,189 @@ describe('the guest form names the revision and offers the choice', () => {
     assert.ok(formSource.includes('A reply is already in for your party'))
     assert.ok(formSource.includes('Replace it with my answers'))
     assert.ok(formSource.includes('Keep the reply on file'))
+  })
+})
+
+describe('Batch E3: the resurrecting draft was the return mount’s own seed', () => {
+  // The defect, second live reproduction (Dec 17, 2026): Batch E2's
+  // guards held at the model — every save the sending form made was
+  // correct — yet the sent reply still reopened on the unsent draft.
+  // A browser harness driving the REAL form against a local build,
+  // logging every wire write in order, found the road: no write
+  // after a send ever carried the draft. The sequence the client
+  // actually produced in the failing phase was —
+  //
+  //   draft(B)@rev1 → draft(A)@rev1 → final(A)@rev1 → [send lands:
+  //   confirmed A, revision 2, draft spent] → getHousehold answers
+  //   the return navigation with revision 2, draft null, guests A.
+  //
+  // The resurrection happened entirely inside the RETURN mount: the
+  // router first rendered the form from its cached pre-send loader
+  // payload, the form seeded its state from that snapshot (draft B
+  // over the reply), and the fresh payload arriving as a new prop
+  // never re-seeded it. Worse, two writes could follow from that
+  // mount, because patch() named the LIVE prop's revision: the
+  // revision moving inside the patch body changed the autosave
+  // signature by itself, so a lingering guest's stale form re-saved
+  // its pre-send answers as a current-revision draft (which even a
+  // full reload then showed), and an untouched Send on that mount
+  // sent the stale answers naming the fresh revision and replaced
+  // the reply just sent. The fix is in the form (seeded revision +
+  // pristine reseed — pinned below); this block pins the model half
+  // of the contract the fix relies on: replaying the captured
+  // sequence, the record after the send is exactly the sent reply,
+  // and anything a stale mount can still name — its seeded
+  // revision — is refused or met with the conflict panel.
+  const SEND_NOW = '2026-10-12T18:00:00.000Z'
+
+  const draftPatch = (meal: string, baseRevision?: number): HouseholdPatch =>
+    patch({
+      draft: true,
+      final: false,
+      baseRevision,
+      now: SEND_NOW,
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal,
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+    })
+
+  const finalPatch = (meal: string, baseRevision?: number): HouseholdPatch =>
+    patch({
+      baseRevision,
+      now: SEND_NOW,
+      guests: [
+        {
+          id: 'william',
+          replies: { ceremony: 'attending' },
+          meal,
+          dietary: [],
+          dietaryNote: '',
+          song: '',
+          plusOneName: '',
+        },
+      ],
+    })
+
+  it('the captured sequence leaves exactly the sent reply standing', () => {
+    // A reply is already on file: Prime rib, revision 1.
+    const first = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(first.ok)
+    // The guest edits to Wild salmon; the edit autosaves (draft B).
+    const drafted = applyHousehold(
+      first.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.ok(drafted.ok)
+    // They change back to Prime rib; that autosaves too (draft A) —
+    // the harness captured this save, so the change-back is not a
+    // silent no-op on the client.
+    const backAgain = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      draftPatch('Prime rib', 1),
+    )
+    assert.ok(backAgain.ok)
+    assert.equal(
+      thompson(backAgain.wedding).draftReply?.guests[0]?.meal,
+      'Prime rib',
+    )
+    // They press Send: the reply on file is Prime rib, the revision
+    // moves, the draft is spent. Nothing in this sequence — the
+    // whole write history of the defect — leaves a draft behind.
+    const sent = applyHousehold(
+      backAgain.wedding,
+      'thompson',
+      finalPatch('Prime rib', 1),
+    )
+    assert.ok(sent.ok)
+    const party = thompson(sent.wedding)
+    assert.equal(party.guests[0]?.meal, 'Prime rib')
+    assert.equal(party.draftReply, null)
+    assert.equal(party.replyRevision, 2)
+    assert.equal(party.lastRepliedAt, SEND_NOW)
+  })
+
+  it('a stale mount naming its seeded revision can neither draft nor send over the reply', () => {
+    const first = applyHousehold(
+      sampleWedding(),
+      'thompson',
+      patch({ baseRevision: 0 }),
+    )
+    assert.ok(first.ok)
+    const drafted = applyHousehold(
+      first.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.ok(drafted.ok)
+    const sent = applyHousehold(
+      drafted.wedding,
+      'thompson',
+      finalPatch('Prime rib', 1),
+    )
+    assert.ok(sent.ok)
+    // The return mount, seeded from the cached pre-send payload,
+    // still names revision 1 in everything it saves (Batch E3 locks
+    // the form to its seed). Its autosave of the pre-send answers
+    // is a stale draft: dropped.
+    const staleDraft = applyHousehold(
+      sent.wedding,
+      'thompson',
+      draftPatch('Wild salmon', 1),
+    )
+    assert.equal(staleDraft.ok, false)
+    // Its untouched Send of those answers is not a silent
+    // replacement either: it meets the conflict refusal, with the
+    // reply on file handed back.
+    const staleSend = applyHousehold(
+      sent.wedding,
+      'thompson',
+      finalPatch('Wild salmon', 1),
+    )
+    assert.equal(staleSend.ok, false)
+    if (staleSend.ok || !('conflict' in staleSend)) {
+      assert.fail('expected the conflict refusal')
+    }
+    assert.equal(thompson(sent.wedding).guests[0]?.meal, 'Prime rib')
+    assert.equal(thompson(sent.wedding).draftReply, null)
+    assert.equal(thompson(sent.wedding).replyRevision, 2)
+  })
+
+  it('the form locks its saves to the seeded revision and reseeds when pristine', () => {
+    const formSource = readFileSync(
+      new URL('../../components/rsvp/household.tsx', import.meta.url),
+      'utf8',
+    )
+    // patch() defaults to the revision the mount was seeded with,
+    // not the live prop's — so a payload arriving under a mounted
+    // form can neither rename its saves nor change the autosave
+    // signature by itself.
+    assert.ok(formSource.includes('baseRevision = seedRevision.current'))
+    // The Send button names that same seeded revision; only the
+    // conflict panel's replace names a newer one, explicitly.
+    assert.ok(formSource.includes('sendReply(seedRevision.current)'))
+    assert.ok(formSource.includes('sendReply(conflict.revision)'))
+    // The seed is fingerprinted and the pristine form re-seeds from
+    // a fresher payload: state re-derives from the new data, and
+    // the seed bookkeeping moves with it.
+    assert.ok(formSource.includes('partyFingerprint(data)'))
+    assert.ok(formSource.includes('seedSignature'))
+    assert.ok(formSource.includes('setGuests(initialGuests(data))'))
+    assert.ok(
+      formSource.includes('seedRevision.current = data.party.replyRevision'),
+    )
   })
 })
