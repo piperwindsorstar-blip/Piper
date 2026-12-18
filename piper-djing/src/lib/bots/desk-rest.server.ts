@@ -18,6 +18,7 @@ import {
   listBots,
   listBookingPlanning,
   listBookings,
+  listCouplePortals,
   listSongPlans,
   listExternalDates,
   listVenues,
@@ -245,6 +246,24 @@ export async function deskGlanceResponse(
   const dates = [...taken, ...stag, ...external].sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
   )
+  // Couples who tapped "something's changed" on their plan and have
+  // not been cleared yet — the same handshake state the Desk Couples
+  // panel reads (listCouplePortals / handshakeStateOf), carried here
+  // so the morning brief can surface a flag the day it is set instead
+  // of waiting for the panel to be opened. A failed read leaves the
+  // list empty rather than breaking the glance.
+  const portalState = await listCouplePortals().catch(() => null)
+  const changeFlags = (portalState?.portals ?? []).flatMap((portal) =>
+    portal.handshake.kind === 'flagged'
+      ? [
+          {
+            couple: pairNames(portal.partnerOne, portal.partnerTwo),
+            date: portal.eventDate,
+            flaggedAt: portal.handshake.at,
+          },
+        ]
+      : [],
+  )
   // The guest-page footer credit ("RSVP by DJ Piper P") counts its taps
   // per wedding; the glance carries the tally so it can be read here and
   // in every Desk backup without opening the site.
@@ -252,6 +271,7 @@ export async function deskGlanceResponse(
   return botJson({
     book: 'piperpweddingdj.services',
     asOf: torontoToday(),
+    changeFlags,
     counts: {
       taken: taken.length,
       stag: stag.length,
