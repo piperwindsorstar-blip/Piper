@@ -35,7 +35,7 @@ export const FAQ_SECTIONS: FaqSection[] = [
       },
       {
         q: 'What is the deposit?',
-        a: 'For The Main Event, a full wedding day, or The After Party, reception only, the deposit is $400. The Pre-Party, a stag and doe on its own, is a flat $350 deposit. The Aisle, ceremony only, is $350, paid in full. The Main Event booked with The Pre-Party, a full wedding day with a stag and doe, is a flat $500 deposit. A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit. A non-wedding event deposit is set at Piper\'s discretion.',
+        a: 'For The Main Event or The After Party, the deposit is a flat $400. The Aisle is $350. That is its full price, paid in full. A stag and doe on its own is a $350 deposit. Add a stag and doe to a full wedding day and the deposit is $500. A custom event is 30% of the agreed price, unless Piper sets a different deposit. A non-wedding event is priced per event, and Piper sets the deposit when he quotes it.',
       },
     ],
   },

@@ -11,7 +11,13 @@ describe('faq page', () => {
 
   it('gives the deposit by package, in the visible answer and the structured data', () => {
     const answer = FAQ_SECTIONS.flatMap((s) => s.items).find((item) => item.q === 'What is the deposit?')?.a
-    assert.match(String(answer), /^For The Main Event, a full wedding day, or The After Party, reception only, the deposit is \$400\./)
+    // Every case a couple can hit, stated plainly: no flat claim stands alone.
+    assert.match(String(answer), /For The Main Event or The After Party, the deposit is a flat \$400\./)
+    assert.match(String(answer), /The Aisle is \$350\. That is its full price, paid in full\./)
+    assert.match(String(answer), /A stag and doe on its own is a \$350 deposit\./)
+    assert.match(String(answer), /Add a stag and doe to a full wedding day and the deposit is \$500\./)
+    assert.match(String(answer), /A custom event is 30% of the agreed price/)
+    assert.match(String(answer), /A non-wedding event is priced per event/)
     const ld = JSON.parse(faqJsonLd()).mainEntity.find((q: { name: string }) => q.name === 'What is the deposit?')
     assert.equal(ld.acceptedAnswer.text, answer)
   })
