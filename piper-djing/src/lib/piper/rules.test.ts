@@ -5,11 +5,14 @@ import {
   FULL_PLUS_STAG_DEPOSIT_CENTS,
   HOLD_DAYS,
   UPLIGHT_CENTS,
+  WEDDING_DEPOSIT_CENTS,
   applyDiscount,
   deposit30,
+  depositForTotal,
   holdCovers,
   quote,
   requiredDeposit,
+  weddingDeposit,
   STAG_DEPOSIT_CENTS,
   torontoToday,
   travelCents,
@@ -29,6 +32,45 @@ describe('deposit30', () => {
   it('rounds an exact half down', () => {
     // 30% of 162500 cents is 48750, which is exactly halfway between $475 and $500.
     assert.equal(deposit30(162500), 47500)
+  })
+})
+
+describe('wedding deposit', () => {
+  it('is a flat $400 on a standard wedding package', () => {
+    assert.equal(WEDDING_DEPOSIT_CENTS, 40000)
+    const full = quote({ packageId: 'full', withStag: false, uplights: 0, venueKm: [] })
+    assert.equal(full.totalCents, 165000)
+    assert.equal(full.depositCents, 40000)
+    assert.equal(full.depositCents + (full.totalCents - full.depositCents), full.totalCents)
+    const reception = quote({ packageId: 'reception', withStag: false, uplights: 0, venueKm: [] })
+    assert.equal(reception.totalCents, 155000)
+    assert.equal(reception.depositCents, 40000)
+  })
+
+  it('is $400 on the Mon–Wed full day at $1,250', () => {
+    const weekday = quote(
+      { packageId: 'full', withStag: false, uplights: 0, venueKm: [] },
+      { full: 125000, reception: 155000, stag: 70000, ceremony: 35000, custom: 0 },
+    )
+    assert.equal(weekday.totalCents, 125000)
+    assert.equal(weekday.depositCents, 40000)
+  })
+
+  it('caps at the total: The Aisle at $350 deposits its full price', () => {
+    assert.equal(weddingDeposit(35000), 35000)
+    assert.equal(weddingDeposit(30000), 30000)
+    assert.equal(weddingDeposit(165000), 40000)
+    const aisle = quote({ packageId: 'ceremony', withStag: false, uplights: 0, venueKm: [] })
+    assert.equal(aisle.totalCents, 35000)
+    assert.equal(aisle.depositCents, 35000)
+  })
+
+  it('depositForTotal agrees, and extras move only the balance', () => {
+    assert.equal(depositForTotal(165000, { packageId: 'full', withStag: false }), 40000)
+    assert.equal(depositForTotal(155000, { packageId: 'reception', withStag: false }), 40000)
+    const withTravel = quote({ packageId: 'full', withStag: false, uplights: 0, venueKm: [80] })
+    assert.equal(withTravel.totalCents, 165000 + 11000)
+    assert.equal(withTravel.depositCents, 40000)
   })
 })
 
@@ -160,7 +202,7 @@ describe('packages', () => {
       withStag: false,
     })
     assert.equal(discounted.totalCents, 155000)
-    assert.equal(discounted.depositCents, 47500)
+    assert.equal(discounted.depositCents, 40000)
     const ceremony = quote({
       packageId: 'ceremony',
       withStag: false,

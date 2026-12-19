@@ -30,7 +30,7 @@ const blank = {
 }
 
 describe('custom discounts', { skip: liveBook }, () => {
-  it('lowers the total and deposit, and a later edit can clear it', async () => {
+  it('lowers the total and the flat $400 wedding deposit holds, and a later edit can clear it', async () => {
     setLegacyDateReader(async () => 'open')
     const before = await countedTotal()
     const saved = await createBooking({
@@ -43,7 +43,7 @@ describe('custom discounts', { skip: liveBook }, () => {
     })
     assert.equal(saved.discountCents, 10000)
     assert.equal(saved.totalCents, 155000)
-    assert.equal(saved.depositCents, 47500)
+    assert.equal(saved.depositCents, 40000)
     assert.equal(saved.invoice?.totalCents, 155000)
     assert.equal(await countedTotal(), before)
     const cleared = await updateBooking({
@@ -57,7 +57,7 @@ describe('custom discounts', { skip: liveBook }, () => {
     })
     assert.equal(cleared.discountCents, 0)
     assert.equal(cleared.totalCents, 165000)
-    assert.equal(cleared.depositCents, 50000)
+    assert.equal(cleared.depositCents, 40000)
     assert.equal(cleared.status, 'open')
   })
 

@@ -11,7 +11,7 @@ describe('faq page', () => {
 
   it('gives the deposit by package, in the visible answer and the structured data', () => {
     const answer = FAQ_SECTIONS.flatMap((s) => s.items).find((item) => item.q === 'What is the deposit?')?.a
-    assert.match(String(answer), /^For The Main Event, a full wedding day, or The After Party, reception only, the deposit is 30% of the total\./)
+    assert.match(String(answer), /^For The Main Event, a full wedding day, or The After Party, reception only, the deposit is \$400\./)
     const ld = JSON.parse(faqJsonLd()).mainEntity.find((q: { name: string }) => q.name === 'What is the deposit?')
     assert.equal(ld.acceptedAnswer.text, answer)
   })

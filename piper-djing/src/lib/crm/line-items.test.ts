@@ -46,7 +46,7 @@ describe('custom invoice lines', () => {
       ],
     })
     assert.equal(figures.totalCents, 165000 + 3000 + 15000 - 5000 - 10000)
-    assert.equal(figures.depositCents, 50000)
+    assert.equal(figures.depositCents, 40000)
   })
 
   it('no lines leaves every figure exactly as before', () => {

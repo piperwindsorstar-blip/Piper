@@ -32,6 +32,9 @@ export const STAG_DEPOSIT_CENTS = 35000
 /** A full wedding day plus a stag is one booking, deposited at $500. */
 export const FULL_PLUS_STAG_DEPOSIT_CENTS = 50000
 
+/** A wedding booking (full day or reception) is a flat $400 deposit. */
+export const WEDDING_DEPOSIT_CENTS = 40000
+
 /**
  * One-way driving distance. Under 50 km is included. 50–100 km is $110.
  * Over 100 km, up to 200 km, is $250. Over 200 km is $250 plus a hotel.
@@ -66,6 +69,17 @@ export function deposit30(totalCents: number): number {
   const remainder = valueTenths - steps * stepTenths
   const rounded = remainder * 2 > stepTenths ? steps + 1 : steps
   return rounded * DEPOSIT_STEP_CENTS
+}
+
+/**
+ * The deposit on a wedding total: a flat $400, and never more than the
+ * total itself — a total under $400 (The Aisle at $350) is its own cap.
+ */
+export function weddingDeposit(totalCents: number): number {
+  if (!Number.isInteger(totalCents) || totalCents < 0) {
+    throw new Error('Money is whole cents.')
+  }
+  return Math.min(WEDDING_DEPOSIT_CENTS, totalCents)
 }
 
 export function uplightCents(count: number): number {
@@ -243,7 +257,7 @@ export function quote(
         ? Math.min(STAG_DEPOSIT_CENTS, totalCents)
         : input.packageId === 'full' && input.withStag
           ? Math.min(FULL_PLUS_STAG_DEPOSIT_CENTS, totalCents)
-          : deposit30(totalCents)
+          : weddingDeposit(totalCents)
   return { totalCents, depositCents, hotel: travel.hotel }
 }
 
@@ -255,7 +269,7 @@ export function depositForTotal(totalCents: number, shape: { packageId: PackageI
       ? Math.min(STAG_DEPOSIT_CENTS, totalCents)
       : shape.packageId === 'full' && shape.withStag
         ? Math.min(FULL_PLUS_STAG_DEPOSIT_CENTS, totalCents)
-        : deposit30(totalCents)
+        : weddingDeposit(totalCents)
 }
 
 /** A custom discount comes off the quoted total. The deposit is calculated again. */
@@ -284,6 +298,6 @@ export function applyDiscount(
         ? Math.min(STAG_DEPOSIT_CENTS, totalCents)
         : shape.packageId === 'full' && shape.withStag
           ? Math.min(FULL_PLUS_STAG_DEPOSIT_CENTS, totalCents)
-          : deposit30(totalCents)
+          : weddingDeposit(totalCents)
   return { totalCents, depositCents, discountCents, hotel: quoted.hotel }
 }

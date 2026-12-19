@@ -367,3 +367,40 @@ describe('non-wedding custom deposit', () => {
     assert.equal(figuresFor({ ...base, customTotalCents: 30000, customDepositCents: 50000 }).depositCents, 30000)
   })
 })
+
+describe('custom event deposit stays at 30%', () => {
+  const base = {
+    partnerOne: 'Dana Quinn', partnerTwo: '', eventDate: '2026-12-18', stagDate: null,
+    packageId: 'custom' as const, withStag: false, uplights: 0, venueKm: [],
+    venueName: '', venueStreet: '', sample: false,
+  }
+  it('an unset custom deposit is 30% of the total, to the nearest $25', () => {
+    const figures = figuresFor({ ...base, customTotalCents: 100000 })
+    assert.equal(figures.totalCents, 100000)
+    assert.equal(figures.depositCents, 30000)
+    assert.equal(figures.depositCents + (figures.totalCents - figures.depositCents), figures.totalCents)
+  })
+})
+
+describe('wedding deposit is a flat $400', () => {
+  const base = {
+    partnerOne: 'Dana Quinn', partnerTwo: 'Sam Lee', eventDate: '2027-09-18', stagDate: null,
+    withStag: false, uplights: 0, venueKm: [],
+    venueName: '', venueStreet: '', sample: false,
+  }
+  it('the full wedding day deposits $400 of $1,650', () => {
+    const figures = figuresFor({ ...base, packageId: 'full' as const })
+    assert.equal(figures.totalCents, 165000)
+    assert.equal(figures.depositCents, 40000)
+  })
+  it('the reception deposits $400 of $1,550', () => {
+    const figures = figuresFor({ ...base, packageId: 'reception' as const })
+    assert.equal(figures.totalCents, 155000)
+    assert.equal(figures.depositCents, 40000)
+  })
+  it('The Aisle deposits its full $350 and no more', () => {
+    const figures = figuresFor({ ...base, packageId: 'ceremony' as const })
+    assert.equal(figures.totalCents, 35000)
+    assert.equal(figures.depositCents, 35000)
+  })
+})
