@@ -748,6 +748,16 @@ button:focus-visible,
   .home.bp {
     background: #000;
     color: #fff;
+    /* Confetti field (P4, Martin's pick Dec 19, 2026; mockup r14-p4):
+       a 260px tile of splashes, dots, dashes and rings — splashes in
+       muted plum #4e2d3a, the rest in greys — tiled over the black as
+       the root's background layer, so it sits under every section and
+       never over the cover photo. Homepage only: the tile lives on
+       .home.bp, which no other page carries. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cpath d='M0 -9 C2 -4 4 -3 8 -5 C6 -1 7 2 10 3 C5 4 4 6 5 9 C1 6 -1 6 -4 9 C-4 5 -6 3 -9 4 C-6 0 -7 -2 -10 -3 C-5 -4 -3 -6 -4 -9 C-1 -6 1 -6 0 -9 Z' transform='translate(29 26) rotate(0) scale(0.95)' fill='%234e2d3a'/%3E%3Ccircle cx='100' cy='24' r='2.9' fill='%235d5952'/%3E%3Crect x='-7.5' y='-1.8' width='15' height='3.6' rx='1.8' transform='translate(163 30) rotate(-25)' fill='%235d574f'/%3E%3Ccircle cx='219' cy='32' r='5.5' fill='none' stroke='%23655e55' stroke-width='2'/%3E%3Crect x='-7.5' y='-1.8' width='15' height='3.6' rx='1.8' transform='translate(24 96) rotate(-50)' fill='%235d574f'/%3E%3Ccircle cx='89' cy='90' r='2.9' fill='%235d5952'/%3E%3Cpath d='M0 -9 C2 -4 4 -3 8 -5 C6 -1 7 2 10 3 C5 4 4 6 5 9 C1 6 -1 6 -4 9 C-4 5 -6 3 -9 4 C-6 0 -7 -2 -10 -3 C-5 -4 -3 -6 -4 -9 C-1 -6 1 -6 0 -9 Z' transform='translate(161 103) rotate(80) scale(0.95)' fill='%234e2d3a'/%3E%3Ccircle cx='220' cy='92' r='2.9' fill='%235d5952'/%3E%3Ccircle cx='34' cy='170' r='5.5' fill='none' stroke='%23655e55' stroke-width='2'/%3E%3Crect x='-7.5' y='-1.8' width='15' height='3.6' rx='1.8' transform='translate(98 160) rotate(-15)' fill='%235d574f'/%3E%3Ccircle cx='171' cy='154' r='2.9' fill='%235d5952'/%3E%3Cpath d='M0 -9 C2 -4 4 -3 8 -5 C6 -1 7 2 10 3 C5 4 4 6 5 9 C1 6 -1 6 -4 9 C-4 5 -6 3 -9 4 C-6 0 -7 -2 -10 -3 C-5 -4 -3 -6 -4 -9 C-1 -6 1 -6 0 -9 Z' transform='translate(233 158) rotate(-40) scale(0.95)' fill='%234e2d3a'/%3E%3Ccircle cx='26' cy='220' r='2.9' fill='%236e4453'/%3E%3Cpath d='M0 -9 C2 -4 4 -3 8 -5 C6 -1 7 2 10 3 C5 4 4 6 5 9 C1 6 -1 6 -4 9 C-4 5 -6 3 -9 4 C-6 0 -7 -2 -10 -3 C-5 -4 -3 -6 -4 -9 C-1 -6 1 -6 0 -9 Z' transform='translate(94 233) rotate(-60) scale(0.95)' fill='%234e2d3a'/%3E%3Crect x='-7.5' y='-1.8' width='15' height='3.6' rx='1.8' transform='translate(156 228) rotate(10)' fill='%235d574f'/%3E%3Ccircle cx='230' cy='225' r='2.9' fill='%236e4453'/%3E%3C/svg%3E");
+    background-size: 260px 260px;
+    background-position: center top;
+    background-repeat: repeat;
   }
 
   .bp-h1,

@@ -330,3 +330,28 @@ describe('Album Sleeve homepage: link preview image', () => {
     assert.ok(!indexRoute.includes('WEDDING_OG_IMAGE'))
   })
 })
+
+describe('Album Sleeve homepage: the confetti field', () => {
+  it("Martin's P4 texture tiles the homepage black, and no other page's", () => {
+    // The tile rides the .home.bp root as a background layer over the
+    // black: a 260px SVG of splashes, dots, dashes and rings, the
+    // splashes in muted plum #4e2d3a (mockup r14-p4, picked Dec 19,
+    // 2026). Under every section, never over the cover photo.
+    const rootAt = styles.indexOf('.home.bp {')
+    assert.ok(rootAt > -1)
+    const rootBlock = styles.slice(rootAt, styles.indexOf('}', rootAt))
+    assert.ok(rootBlock.includes('background: #000'))
+    assert.ok(
+      rootBlock.includes('background-image: url("data:image/svg+xml,'),
+    )
+    assert.ok(rootBlock.includes("viewBox='0 0 260 260'"))
+    assert.ok(rootBlock.includes("fill='%234e2d3a'"))
+    assert.ok(rootBlock.includes('background-size: 260px 260px'))
+    assert.ok(rootBlock.includes('background-position: center top'))
+    assert.ok(rootBlock.includes('background-repeat: repeat'))
+    // Exactly one SVG tile in the whole stylesheet, and it is this
+    // one: no other page picks the pattern up.
+    const tiles = styles.match(/data:image\/svg\+xml/g) ?? []
+    assert.equal(tiles.length, 1)
+  })
+})
