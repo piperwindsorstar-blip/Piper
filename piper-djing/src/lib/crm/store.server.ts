@@ -4617,6 +4617,73 @@ export async function listBookingPlanning(): Promise<
   })
 }
 
+export type BookingGalleryQrExport = {
+  bookingId: number
+  slug: string
+  sample: boolean
+  status: string
+  eventDate: string
+  /**
+   * The stored HitchPics gallery QR: metadata plus the image bytes as
+   * base64. Null when the booking has no QR on file. The bytes live in
+   * their own rows (booking_gallery_qr_parts); the bookings resource
+   * carries the metadata only, so without this export a Desk backup
+   * would restore the record and lose the image itself.
+   */
+  galleryQr: {
+    mime: string
+    version: string
+    bytes: number
+    dataBase64: string
+  } | null
+}
+
+/**
+ * Every booking's gallery QR, bytes included, for the Bots API backup
+ * export — the companion to listBookingPlanning. What is stored is
+ * what comes back: the reassembled image, base64-encoded for JSON, so
+ * a restore can write the exact bytes back. A booking whose metadata
+ * says a QR is stored but whose byte rows cannot be reassembled fails
+ * loudly rather than exporting a silent gap — a backup that drops an
+ * image without saying so is worse than no backup.
+ */
+export async function listBookingGalleryQrs(): Promise<
+  BookingGalleryQrExport[]
+> {
+  await ensureGalleryQrColumns()
+  const rows = await query<BookingRow>(
+    'SELECT * FROM bookings ORDER BY event_date, id',
+  )
+  const out: BookingGalleryQrExport[] = []
+  for (const row of rows) {
+    const meta = galleryQrMetaOf(row)
+    let galleryQr: BookingGalleryQrExport['galleryQr'] = null
+    if (meta) {
+      const served = await readBookingGalleryQr(row.slug)
+      if (!served) {
+        throw new Error(
+          `The gallery QR stored for booking ${row.slug} could not be read back.`,
+        )
+      }
+      galleryQr = {
+        mime: served.mime,
+        version: served.version,
+        bytes: served.bytes.length,
+        dataBase64: encodeBase64(served.bytes),
+      }
+    }
+    out.push({
+      bookingId: whole(row.id, 'Booking'),
+      slug: row.slug,
+      sample: flag(row.sample),
+      status: row.status,
+      eventDate: row.event_date,
+      galleryQr,
+    })
+  }
+  return out
+}
+
 export type PlanProgress = {
   bookingId: number
   slug: string

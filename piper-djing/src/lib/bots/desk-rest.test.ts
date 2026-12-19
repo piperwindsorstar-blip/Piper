@@ -6,9 +6,11 @@ import {
   createBooking,
   inviteBot,
   listPackageOffers,
+  saveBookingGalleryQr,
   saveCouplePlanning,
 } from '../crm/store.server.ts'
 import { sampleWedding } from '../rsvp/demo.ts'
+import { decodeBase64 } from '../rsvp/photo.ts'
 import { deleteRsvp, readRsvp, writeRsvp } from '../rsvp/store.server.ts'
 import { deskBotResponse } from './desk-rest.server.ts'
 import { deskBotTarget } from './desk-rest.ts'
@@ -610,6 +612,107 @@ describe('planning export', { skip: liveBook }, () => {
 
     const write = await deskBotResponse(
       new Request('http://localhost/api/bots/v1/planning-export', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${writer.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      }),
+      async () => 'no',
+    )
+    assert.equal(write.status, 405)
+  })
+})
+
+describe('gallery QR export routing', () => {
+  it('the start middleware lets the path reach the bots handler', () => {
+    // Same trap as the planning export: src/start.ts decides which
+    // paths are bots traffic before the router sees them — pin the
+    // gate here so the endpoint cannot fall through to the website.
+    const start = readFileSync('src/start.ts', 'utf8')
+    assert.ok(start.includes('isGalleryQrExportPath(url.pathname)'))
+  })
+})
+
+describe('gallery QR export', { skip: liveBook }, () => {
+  it('hands a writer every booking’s gallery QR bytes and refuses a reader', async () => {
+    const reader = await inviteBot('Gallery Reader', 'reader')
+    const writer = await inviteBot('Gallery Writer', 'writer')
+    const booking = await createBooking({
+      partnerOne: 'Gallery',
+      partnerTwo: 'Export',
+      email: 'gallery-export@example.com',
+      phone: '555-0100',
+      eventDate: '2028-07-15',
+      stagDate: null,
+      packageId: 'full',
+      withStag: false,
+      uplights: 0,
+      venueKm: [],
+      venueName: "River's Edge",
+      venueStreet: '',
+      venueTwoName: '',
+      venueTwoStreet: '',
+      sample: true,
+      notes: '',
+    })
+    // A 1x1 PNG stands in for the HitchPics QR download.
+    const png = decodeBase64(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    )!
+    const meta = await saveBookingGalleryQr(booking.slug, {
+      mime: 'image/png',
+      bytes: png,
+    })
+
+    const anon = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/gallery-qr-export'),
+      async () => 'no',
+    )
+    assert.equal(anon.status, 401)
+
+    const denied = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/gallery-qr-export', {
+        headers: { authorization: `Bearer ${reader.token}` },
+      }),
+      async () => 'no',
+    )
+    assert.equal(denied.status, 403)
+
+    const ok = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/gallery-qr-export', {
+        headers: { authorization: `Bearer ${writer.token}` },
+      }),
+      async () => 'no',
+    )
+    assert.equal(ok.status, 200)
+    const body = (await ok.json()) as {
+      bookings: number
+      withGalleryQr: number
+      qrs: {
+        slug: string
+        bookingId: number
+        galleryQr: {
+          mime: string
+          version: string
+          bytes: number
+          dataBase64: string
+        } | null
+      }[]
+    }
+    assert.ok(body.bookings >= 1)
+    assert.ok(body.withGalleryQr >= 1)
+    const mine = body.qrs.find((row) => row.slug === booking.slug)
+    assert.ok(mine)
+    assert.equal(mine.bookingId, booking.id)
+    assert.equal(mine.galleryQr?.mime, 'image/png')
+    assert.equal(mine.galleryQr?.version, meta.version)
+    assert.equal(mine.galleryQr?.bytes, png.length)
+    assert.deepEqual(decodeBase64(mine.galleryQr?.dataBase64 ?? ''), png)
+
+    const write = await deskBotResponse(
+      new Request('http://localhost/api/bots/v1/gallery-qr-export', {
         method: 'POST',
         headers: {
           authorization: `Bearer ${writer.token}`,

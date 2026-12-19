@@ -5,6 +5,7 @@ import { decodeBase64 } from '../rsvp/photo.ts'
 import {
   clearBookingGalleryQr,
   createBooking,
+  listBookingGalleryQrs,
   listBookings,
   listCouplePortals,
   readBookingGalleryQr,
@@ -111,6 +112,30 @@ describe('the booking gallery QR, end to end in the store', { skip: liveBook }, 
     const portal = await portalFor(booking.slug)
     assert.equal(portal?.galleryQr, null)
     assert.equal(portal?.galleryNotSetUp, false)
+  })
+
+  it('exports the QR bytes for the backup, and null where none is stored', async () => {
+    const withQr = await makeBooking('2028-10-20')
+    const withoutQr = await makeBooking('2028-11-02')
+    const meta = await saveBookingGalleryQr(withQr.slug, {
+      mime: 'image/png',
+      bytes: PNG,
+    })
+
+    const rows = await listBookingGalleryQrs()
+    const mine = rows.find((row) => row.slug === withQr.slug)
+    assert.equal(mine?.bookingId, withQr.id)
+    assert.equal(mine?.galleryQr?.mime, 'image/png')
+    assert.equal(mine?.galleryQr?.version, meta.version)
+    assert.equal(mine?.galleryQr?.bytes, PNG.length)
+    // The export's base64 is the stored image, byte for byte — a
+    // restore writes back exactly what was uploaded.
+    assert.deepEqual(
+      decodeBase64(mine?.galleryQr?.dataBase64 ?? ''),
+      PNG,
+    )
+    const bare = rows.find((row) => row.slug === withoutQr.slug)
+    assert.equal(bare?.galleryQr, null)
   })
 
   it('refuses to store a QR for a booking that is not on the book', async () => {

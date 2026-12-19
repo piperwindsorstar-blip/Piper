@@ -77,6 +77,18 @@ export function isPlanningExportPath(pathname: string): boolean {
   return bareBotPath(pathname) === '/api/bots/v1/planning-export'
 }
 
+/**
+ * /api/bots/v1/gallery-qr-export — every booking's HitchPics gallery
+ * QR image, bytes included, for backups. The bookings resource carries
+ * the QR's metadata only (never the bytes), so without this path a
+ * backup would restore the record and lose the image. Read-only, and
+ * gated to writer/CEO bots in the handler — never public, never
+ * couple-facing.
+ */
+export function isGalleryQrExportPath(pathname: string): boolean {
+  return bareBotPath(pathname) === '/api/bots/v1/gallery-qr-export'
+}
+
 const RSVP_SLUG = '([a-z0-9]+(?:-[a-z0-9]+)*)'
 const RSVP_TOKEN = '([A-Za-z0-9_-]+)'
 

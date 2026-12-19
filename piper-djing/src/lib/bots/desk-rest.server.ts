@@ -16,6 +16,7 @@ import {
   getTerms,
   inviteBot,
   listBots,
+  listBookingGalleryQrs,
   listBookingPlanning,
   listBookings,
   listCouplePortals,
@@ -94,6 +95,7 @@ import { selectLeads, toBotLead } from './desk-leads.ts'
 import {
   deskBotTarget,
   hubFeedKey,
+  isGalleryQrExportPath,
   isImportedPlansPath,
   isPlanningExportPath,
   rsvpBotTarget,
@@ -144,7 +146,15 @@ export async function deskBotResponse(
   const hubKey = hubFeedKey(pathname)
   const importedPlans = isImportedPlansPath(pathname)
   const planningExport = isPlanningExportPath(pathname)
-  if (!target && !nested && !hubKey && !importedPlans && !planningExport) {
+  const galleryQrExport = isGalleryQrExportPath(pathname)
+  if (
+    !target &&
+    !nested &&
+    !hubKey &&
+    !importedPlans &&
+    !planningExport &&
+    !galleryQrExport
+  ) {
     return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
   const token = bearer(request)
@@ -178,6 +188,7 @@ export async function deskBotResponse(
     hubKey,
     importedPlans,
     planningExport,
+    galleryQrExport,
   )
   if (writing && key && response.status < 500) {
     await remember(token, key, response)
@@ -320,6 +331,7 @@ async function dispatch(
   hubKey: string | null = null,
   importedPlans = false,
   planningExport = false,
+  galleryQrExport = false,
 ): Promise<Response> {
   const method = request.method
   if (
@@ -340,6 +352,7 @@ async function dispatch(
     if (hubKey) return await hubFeed(method, hubKey, body)
     if (importedPlans) return await importedPlansRoute(method, body)
     if (planningExport) return await planningExportRoute(method, role)
+    if (galleryQrExport) return await galleryQrExportRoute(method, role)
     if (nested) return await rsvpNested(method, nested, body)
     if (!target) {
       return botJson({ error: 'That resource is not on the desk.' }, 404)
@@ -446,6 +459,36 @@ async function planningExportRoute(
     bookings: plans.length,
     withPlanning: plans.filter((plan) => plan.planning !== null).length,
     plans,
+  })
+}
+
+/**
+ * GET /api/bots/v1/gallery-qr-export — every booking's HitchPics
+ * gallery QR, image bytes included as base64, so the Desk backup can
+ * carry the image itself. The bookings resource carries the QR's
+ * metadata only, so this export is the only copy of the bytes a backup
+ * makes. Read-only, and a reader bot is not enough: the full set of
+ * couples' gallery images goes to writer/CEO bots only, same as the
+ * planning export.
+ */
+async function galleryQrExportRoute(
+  method: string,
+  role: BotRole,
+): Promise<Response> {
+  if (method !== 'GET') {
+    return botJson({ error: 'Gallery QRs are exported read-only here.' }, 405)
+  }
+  if (!canWrite(role)) {
+    return botJson(
+      { error: 'The gallery QR export needs a writer or CEO bot.' },
+      403,
+    )
+  }
+  const qrs = await listBookingGalleryQrs()
+  return botJson({
+    bookings: qrs.length,
+    withGalleryQr: qrs.filter((row) => row.galleryQr !== null).length,
+    qrs,
   })
 }
 
