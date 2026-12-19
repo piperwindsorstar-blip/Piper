@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { query } from '../db.server.ts'
+import { decodeBase64 } from '../rsvp/photo.ts'
+import {
+  clearBookingGalleryQr,
+  createBooking,
+  listBookingGalleryQrs,
+  listBookings,
+  listCouplePortals,
+  readBookingGalleryQr,
+  saveBookingGalleryQr,
+} from './store.server.ts'
+
+const liveBook = Boolean(process.env.DATABASE_URL)
+
+/** A 1x1 PNG, the smallest real image a QR upload could be. */
+const PNG = decodeBase64(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+)!
+
+describe('the booking gallery QR, end to end in the store', { skip: liveBook }, () => {
+  async function makeBooking(eventDate: string, sample = false) {
+    const booking = await createBooking({
+      partnerOne: 'Gallery',
+      partnerTwo: 'Probe',
+      email: 'gallery@example.com',
+      phone: '555-0100',
+      eventDate,
+      stagDate: null,
+      packageId: 'full',
+      withStag: false,
+      uplights: 0,
+      venueKm: [],
+      venueName: 'The Hall',
+      venueStreet: '12 Chapel Lane',
+      venueTwoName: '',
+      venueTwoStreet: '',
+      sample,
+      notes: '',
+    })
+    await query("UPDATE bookings SET status = 'booked' WHERE id = $1", [
+      booking.id,
+    ])
+    return booking
+  }
+
+  async function portalFor(slug: string) {
+    const { portals } = await listCouplePortals()
+    return portals.find((portal) => portal.slug === slug)
+  }
+
+  it('flags an upcoming booked wedding, stores the QR, and clears the flag', async () => {
+    const booking = await makeBooking('2028-08-12')
+
+    const before = await portalFor(booking.slug)
+    assert.equal(before?.galleryQr, null)
+    assert.equal(before?.galleryNotSetUp, true)
+    assert.equal(await readBookingGalleryQr(booking.slug), null)
+
+    const meta = await saveBookingGalleryQr(booking.slug, {
+      mime: 'image/png',
+      bytes: PNG,
+    })
+    assert.equal(meta.mime, 'image/png')
+    assert.equal(meta.bytes, PNG.length)
+    assert.notEqual(meta.version, '')
+
+    // The store/serve round-trip: the bytes that come back are the
+    // bytes that went in, with the metadata the route keys its
+    // cache on.
+    const served = await readBookingGalleryQr(booking.slug)
+    assert.equal(served?.mime, 'image/png')
+    assert.equal(served?.version, meta.version)
+    assert.deepEqual(served?.bytes, PNG)
+
+    const after = await portalFor(booking.slug)
+    assert.deepEqual(after?.galleryQr, meta)
+    assert.equal(after?.galleryNotSetUp, false)
+
+    // The Bots booking record carries the field too.
+    const view = (await listBookings()).find((item) => item.slug === booking.slug)
+    assert.deepEqual(view?.galleryQr, meta)
+
+    // Clearing takes the image and the metadata together, and the
+    // flag comes back.
+    await clearBookingGalleryQr(booking.slug)
+    assert.equal(await readBookingGalleryQr(booking.slug), null)
+    const cleared = await portalFor(booking.slug)
+    assert.equal(cleared?.galleryQr, null)
+    assert.equal(cleared?.galleryNotSetUp, true)
+  })
+
+  it('replacing the QR keeps one image, at the new version', async () => {
+    const booking = await makeBooking('2028-09-02')
+    const first = await saveBookingGalleryQr(booking.slug, {
+      mime: 'image/png',
+      bytes: PNG,
+    })
+    const second = await saveBookingGalleryQr(booking.slug, {
+      mime: 'image/jpeg',
+      bytes: PNG,
+    })
+    assert.notEqual(second.version, first.version)
+    const served = await readBookingGalleryQr(booking.slug)
+    assert.equal(served?.mime, 'image/jpeg')
+    assert.deepEqual(served?.bytes, PNG)
+  })
+
+  it('never flags a past wedding, even with no QR stored', async () => {
+    const booking = await makeBooking('2020-01-04')
+    const portal = await portalFor(booking.slug)
+    assert.equal(portal?.galleryQr, null)
+    assert.equal(portal?.galleryNotSetUp, false)
+  })
+
+  it('exports the QR bytes for the backup, and null where none is stored', async () => {
+    const withQr = await makeBooking('2028-10-20')
+    const withoutQr = await makeBooking('2028-11-02')
+    const meta = await saveBookingGalleryQr(withQr.slug, {
+      mime: 'image/png',
+      bytes: PNG,
+    })
+
+    const rows = await listBookingGalleryQrs()
+    const mine = rows.find((row) => row.slug === withQr.slug)
+    assert.equal(mine?.bookingId, withQr.id)
+    assert.equal(mine?.galleryQr?.mime, 'image/png')
+    assert.equal(mine?.galleryQr?.version, meta.version)
+    assert.equal(mine?.galleryQr?.bytes, PNG.length)
+    // The export's base64 is the stored image, byte for byte — a
+    // restore writes back exactly what was uploaded.
+    assert.deepEqual(
+      decodeBase64(mine?.galleryQr?.dataBase64 ?? ''),
+      PNG,
+    )
+    const bare = rows.find((row) => row.slug === withoutQr.slug)
+    assert.equal(bare?.galleryQr, null)
+  })
+
+  it('refuses to store a QR for a booking that is not on the book', async () => {
+    await assert.rejects(
+      saveBookingGalleryQr('no-such-booking', {
+        mime: 'image/png',
+        bytes: PNG,
+      }),
+      /not on the book/,
+    )
+    await assert.rejects(
+      clearBookingGalleryQr('no-such-booking'),
+      /not on the book/,
+    )
+  })
+})

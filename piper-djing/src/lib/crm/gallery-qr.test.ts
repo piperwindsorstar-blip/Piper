@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { encodeBase64 } from '../rsvp/photo.ts'
+import {
+  galleryNotSetUp,
+  galleryQrMetaOf,
+  parseGalleryQrUpload,
+} from './gallery-qr.ts'
+
+const TODAY = '2026-12-19'
+
+describe('the gallery-not-set-up flag', () => {
+  const base = {
+    nonWedding: false,
+    sample: false,
+    status: 'booked',
+    eventDate: '2027-06-05',
+    hasQr: false,
+  }
+
+  it('flags an upcoming booked Piper wedding with no QR stored', () => {
+    assert.equal(galleryNotSetUp(base, TODAY), true)
+  })
+
+  it('still flags on the wedding day itself', () => {
+    assert.equal(
+      galleryNotSetUp({ ...base, eventDate: TODAY }, TODAY),
+      true,
+    )
+  })
+
+  it('does not flag once a QR is stored', () => {
+    assert.equal(galleryNotSetUp({ ...base, hasQr: true }, TODAY), false)
+  })
+
+  it('does not flag a past wedding', () => {
+    assert.equal(
+      galleryNotSetUp({ ...base, eventDate: '2026-12-18' }, TODAY),
+      false,
+    )
+  })
+
+  it('does not flag a hold or an open date — not a booking yet', () => {
+    assert.equal(galleryNotSetUp({ ...base, status: 'hold' }, TODAY), false)
+    assert.equal(galleryNotSetUp({ ...base, status: 'open' }, TODAY), false)
+  })
+
+  it('does not flag a cancelled or released booking', () => {
+    assert.equal(
+      galleryNotSetUp({ ...base, status: 'cancelled' }, TODAY),
+      false,
+    )
+    assert.equal(
+      galleryNotSetUp({ ...base, status: 'released' }, TODAY),
+      false,
+    )
+  })
+
+  it('does not flag a non-wedding event', () => {
+    assert.equal(galleryNotSetUp({ ...base, nonWedding: true }, TODAY), false)
+  })
+
+  it('does not flag a test sample', () => {
+    assert.equal(galleryNotSetUp({ ...base, sample: true }, TODAY), false)
+  })
+})
+
+describe('gallery QR metadata off a booking row', () => {
+  it('reads a full row back as metadata', () => {
+    assert.deepEqual(
+      galleryQrMetaOf({
+        gallery_qr_mime: 'image/png',
+        gallery_qr_version: '12345',
+        gallery_qr_bytes: 2048,
+      }),
+      { version: '12345', mime: 'image/png', bytes: 2048 },
+    )
+  })
+
+  it('reads an untouched row as no QR', () => {
+    assert.equal(
+      galleryQrMetaOf({
+        gallery_qr_mime: '',
+        gallery_qr_version: '',
+        gallery_qr_bytes: 0,
+      }),
+      null,
+    )
+    assert.equal(galleryQrMetaOf({}), null)
+  })
+
+  it('reads a partial row as no QR', () => {
+    assert.equal(
+      galleryQrMetaOf({ gallery_qr_mime: 'image/png' }),
+      null,
+    )
+  })
+})
+
+describe('the gallery QR upload parse', () => {
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
+
+  it('accepts a PNG data URL and returns its bytes', () => {
+    const parsed = parseGalleryQrUpload(
+      `data:image/png;base64,${encodeBase64(png)}`,
+    )
+    assert.equal(parsed.ok, true)
+    if (parsed.ok) {
+      assert.equal(parsed.mime, 'image/png')
+      assert.deepEqual(parsed.bytes, png)
+    }
+  })
+
+  it('refuses a file type the site will not store', () => {
+    const parsed = parseGalleryQrUpload(
+      `data:image/gif;base64,${encodeBase64(png)}`,
+    )
+    assert.equal(parsed.ok, false)
+  })
+
+  it('refuses something that is not a data URL', () => {
+    assert.equal(parseGalleryQrUpload('https://example.com/qr.png').ok, false)
+    assert.equal(parseGalleryQrUpload('').ok, false)
+    assert.equal(parseGalleryQrUpload(undefined).ok, false)
+  })
+
+  it('refuses an image over the store ceiling', () => {
+    const big = new Uint8Array(600 * 1024).fill(7)
+    const parsed = parseGalleryQrUpload(
+      `data:image/png;base64,${encodeBase64(big)}`,
+    )
+    assert.equal(parsed.ok, false)
+  })
+})

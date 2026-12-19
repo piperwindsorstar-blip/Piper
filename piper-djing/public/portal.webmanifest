@@ -1,0 +1,30 @@
+{
+  "background_color": "#0D0D0D",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/icons/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "/portal",
+  "name": "Your Wedding Plan · DJ Piper P",
+  "scope": "/portal",
+  "short_name": "Wedding Plan",
+  "start_url": "/portal",
+  "theme_color": "#0D0D0D"
+}
