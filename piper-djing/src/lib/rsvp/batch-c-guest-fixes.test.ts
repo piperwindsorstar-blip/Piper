@@ -220,8 +220,11 @@ describe('G12 — the confirmation email repeats the song request back', () => {
     )
     // The plus-one's song is read back too, under his own name.
     assert.match(email.text, /Jordan Lee — .*Song: Dancing Queen – ABBA/)
-    assert.match(email.html, /Song: September – Earth, Wind &amp; Fire/)
-    assert.match(email.html, /Song: Dancing Queen – ABBA/)
+    // In the card the song is a labelled row in the guest's panel:
+    // the Song label, then the song itself as the row's value.
+    assert.match(email.html, />Song</)
+    assert.match(email.html, />September – Earth, Wind &amp; Fire</)
+    assert.match(email.html, />Dancing Queen – ABBA</)
   })
 
   it('a declined guest’s song is not read back', () => {
@@ -250,6 +253,6 @@ describe('G12 — the confirmation email repeats the song request back', () => {
       url,
     )
     assert.doesNotMatch(email.text, /Song:/)
-    assert.doesNotMatch(email.html, /Song:/)
+    assert.doesNotMatch(email.html, />Song</)
   })
 })

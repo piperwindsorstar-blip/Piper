@@ -71,9 +71,10 @@ export function YourPage({ data }: { data: ReadyManage }) {
       >
         <p className="mb-4 text-sm text-[var(--text-muted)]">
           Pick a style and colour, make the words yours, and add a photo. Guests
-          open it from an envelope with their names on it. The emails and the
-          RSVP pages wear the same style — the advanced controls live here too,
-          in the wording and text boxes.
+          open it from an envelope with their names on it. Your emails wear a
+          design of their own, picked in the Email design section at the
+          bottom — the advanced controls live here too, in the wording and
+          text boxes.
         </p>
         <Design data={data} embedded />
       </Row>

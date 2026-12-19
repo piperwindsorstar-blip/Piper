@@ -55,7 +55,7 @@ describe('invitation style', () => {
     )
   })
 
-  it('builds a cream-card invitation with the code and guest names', () => {
+  it('builds an email-card invitation with the code and guest names', () => {
     const wedding = sampleWedding()
     const party = wedding.parties[0]
     assert.ok(party)
@@ -70,7 +70,7 @@ describe('invitation style', () => {
     assert.match(email.html, /Georgia/)
     assert.match(email.html, /letter-spacing/)
     assert.match(email.html, /max-width:600px/)
-    assert.match(email.html, /brand\/dj-piper-p\.png/)
+    assert.match(email.html, /brand\/logo-ring-card\.png/)
     assert.match(email.html, new RegExp(url))
     assert.match(email.text, /request the pleasure of your company/)
     assert.match(email.text, /Saturday, June 12, 2027/)
@@ -80,56 +80,42 @@ describe('invitation style', () => {
     assert.doesNotMatch(email.html, /fonts\.googleapis/)
   })
 
-  it('dresses the card in the couple template', () => {
+  it('dresses the card in the email theme, not the invitation template', () => {
     const wedding = sampleWedding()
     const party = wedding.parties[0]
     assert.ok(party)
+    // The default email theme is Ivory: white card, cream panels, the
+    // darker gold that passes on the panel — whatever template and
+    // tint the web invitation wears.
     const ivory = invitationEmail(wedding, party, url)
-    assert.match(ivory.html, /#A8844A/)
+    assert.match(ivory.html, /background-color:#FFFFFF/)
     assert.match(ivory.html, /background:#FBF6EC/)
-    assert.match(ivory.html, /invite-art\/ivory-0\.png/)
-    wedding.template = 'minimal'
-    const minimal = invitationEmail(wedding, party, url)
-    assert.match(minimal.html, /background:#FFFFFF/)
-    assert.match(minimal.html, /border:1px solid #111111/)
-    assert.match(minimal.html, /Helvetica/)
-    wedding.template = 'blush'
-    const blush = invitationEmail(wedding, party, url)
-    assert.match(blush.html, /background:#FFF6F3/)
-    assert.match(blush.html, /Snell Roundhand/)
-    assert.match(blush.html, /&#10047;/)
-    wedding.template = 'kraft'
-    const kraft = invitationEmail(wedding, party, url)
-    assert.match(kraft.html, /background:#E6D7BA/)
-    assert.match(kraft.html, /border:2px dashed #BFAE8A/)
-    assert.match(kraft.html, /border:1px solid #D3C4A2/)
+    assert.match(ivory.html, /#7E6131/)
+    assert.doesNotMatch(ivory.html, /#A8844A/)
+    assert.doesNotMatch(ivory.html, /invite-art\//)
     wedding.template = 'black-tie'
-    const black = invitationEmail(wedding, party, url)
-    assert.match(black.html, /background:#0F0F10/)
-    assert.match(black.html, /#C9A227/)
-    assert.match(black.html, /&#9670;/)
-    for (const letter of [ivory, minimal, blush, kraft, black]) {
+    wedding.tint = 2
+    const stillIvory = invitationEmail(wedding, party, url)
+    assert.match(stillIvory.html, /background:#FBF6EC/)
+    assert.match(stillIvory.html, /#7E6131/)
+    assert.doesNotMatch(stillIvory.html, /#0F0F10/)
+    // The email theme is its own choice on the record.
+    wedding.emailTheme = 'slate'
+    const slate = invitationEmail(wedding, party, url)
+    assert.match(slate.html, /background:#DDE1E7/)
+    assert.match(slate.html, /background:#F0F2F5/)
+    assert.match(slate.html, /#3E4A5C/)
+    for (const letter of [ivory, stillIvory, slate]) {
       assert.doesNotMatch(letter.html, /fonts\.googleapis/)
       assert.match(letter.html, /max-width:600px/)
       assert.match(letter.html, /Open your invitation<\/a>/)
     }
   })
 
-  it('wears the new styles, the colourway and the couple wording', () => {
+  it('carries the couple wording in the card, in its places', () => {
     const wedding = sampleWedding()
     const party = wedding.parties[0]
     assert.ok(party)
-    for (const template of ['deco', 'garden', 'after-dark'] as const) {
-      wedding.template = template
-      const letter = invitationEmail(wedding, party, url)
-      assert.match(letter.html, new RegExp(`invite-art/${template}-0\\.png`))
-      assert.match(letter.html, /max-width:600px/)
-    }
-    wedding.template = 'ivory'
-    wedding.tint = 1
-    const sage = invitationEmail(wedding, party, url)
-    assert.match(sage.html, /#7D8C6A/)
-    assert.match(sage.html, /invite-art\/ivory-1\.png/)
     wedding.wording = {
       host: 'With joyful hearts',
       request: 'invite you to celebrate their wedding',
@@ -143,17 +129,27 @@ describe('invitation style', () => {
     assert.match(words.html, /invite you to celebrate their wedding/)
     assert.match(words.html, /Bring your dancing shoes!/)
     assert.doesNotMatch(words.html, /Dinner and dancing to follow/)
-    assert.match(words.html, /Saturday, June 12, 2027/)
+    // The day is a labelled panel now: the date in full, the time as
+    // the couple entered it — not written out in words.
+    assert.match(words.html, />Saturday, June 12, 2027</)
+    assert.match(words.html, />4:00 PM</)
     assert.doesNotMatch(words.html, /twelfth|two thousand/)
-    assert.match(words.html, /four o&#39;clock in the afternoon|four o'clock in the afternoon/)
-    assert.match(words.html, />S &amp; M</)
+    assert.doesNotMatch(words.html, /four o&#39;clock|four o'clock/)
+    // The monogram was a template-card ornament; the email card's
+    // corners carry the theme motif instead.
+    assert.doesNotMatch(words.html, />S &amp; M</)
     assert.match(words.text, /With joyful hearts/)
     assert.match(words.text, /Bring your dancing shoes!/)
     wedding.wording = {
       ...wedding.wording,
       boxes: [
         { id: 'a', text: 'Cocktail attire', size: 'large', place: 'top' },
-        { id: 'b', text: 'Adults only, please', size: 'normal', place: 'details' },
+        {
+          id: 'b',
+          text: 'Adults only, please',
+          size: 'normal',
+          place: 'details',
+        },
         { id: 'c', text: '#SarahAndMichael', size: 'small', place: 'bottom' },
         { id: 'd', text: '', size: 'normal', place: 'details' },
       ],
@@ -162,14 +158,15 @@ describe('invitation style', () => {
     assert.match(boxed.html, /Cocktail attire/)
     assert.match(boxed.html, /Adults only, please/)
     assert.match(boxed.html, /#SarahAndMichael/)
-    assert.ok(boxed.html.indexOf('Cocktail attire') < boxed.html.indexOf('Sarah &amp; Michael</p>'))
+    assert.ok(
+      boxed.html.indexOf('Cocktail attire') <
+        boxed.html.indexOf('Sarah &amp; Michael</p>'),
+    )
     assert.match(boxed.text, /Cocktail attire\nSarah & Michael/)
     assert.match(boxed.text, /Adults only, please/)
-    wedding.monogram = false
-    assert.doesNotMatch(invitationEmail(wedding, party, url).html, />S &amp; M</)
   })
 
-  it('puts the couple photo at the top of the invitation once they add one', () => {
+  it('puts the couple photo on the invitation only, in the mat slot', () => {
     const wedding = sampleWedding()
     const party = wedding.parties[0]
     assert.ok(party)
@@ -185,19 +182,23 @@ describe('invitation style', () => {
     }
     const withPhoto = invitationEmail(wedding, party, url)
     assert.match(withPhoto.html, /\/api\/rsvp\/sarah-and-michael\/photo\?v=42/)
-    assert.match(withPhoto.html, /alt="Sarah &amp; Michael photo"/)
-    // a square photo is drawn square on the 600px card
-    assert.match(withPhoto.html, /width="600" height="600"/)
-    // the template still reads complete without one
-    const plain = sampleWedding()
-    plain.photo = null
-    assert.match(invitationEmail(plain, party, url).html, /background:#FBF6EC/)
+    // The slot is the fixed 4:3 frame with its mat and alt text.
+    assert.match(withPhoto.html, /width="352" height="264"/)
+    assert.match(withPhoto.html, /alt="The couple’s photo"/)
+    // …and the photo rides on no other card letter.
+    const stats = overviewStats(wedding, Date.now())
+    for (const letter of [
+      confirmationEmail(wedding, party, url),
+      reminderEmail(wedding, party, url),
+      replyNoticeEmail(wedding, party, stats, url),
+    ]) {
+      assert.doesNotMatch(letter.html, /\/api\/rsvp\//)
+    }
   })
 
-  it('shows the whole photo, never cropped, on every letter', () => {
+  it('shows the whole photo, never cropped, on the welcome letter', () => {
     const wedding = sampleWedding()
-    const party = wedding.parties[0]
-    assert.ok(party)
+    assert.ok(wedding.parties[0])
     // a tall portrait: 1000 x 1250
     wedding.photo = {
       version: '77',
@@ -205,46 +206,42 @@ describe('invitation style', () => {
       height: 1250,
       bytes: 90_000,
     }
-    const letters = [
-      invitationEmail(wedding, party, url),
-      reminderEmail(wedding, party, url),
-      confirmationEmail(wedding, party, url),
-      welcomeEmail(wedding, {
-        amountLabel: '$20.00',
-        dashboardUrl: url,
-        guestUrl: url,
-      }),
-    ]
-    for (const letter of letters) {
-      // the whole photo, and never a shaped rendition
-      assert.match(letter.html, /\/api\/rsvp\/sarah-and-michael\/photo\?v=77/)
-      assert.doesNotMatch(letter.html, /shape=/)
-      assert.doesNotMatch(letter.html, /border-radius:50%|border-radius:500px/)
-      // a 1000x1250 portrait caps at 800 high and stays in proportion
-      assert.match(letter.html, /width="600" height="750"/)
-      assert.match(letter.html, /max-width:100%|width:100%/)
-    }
+    const letter = welcomeEmail(wedding, {
+      amountLabel: '$20.00',
+      dashboardUrl: url,
+      guestUrl: url,
+    })
+    // The welcome keeps the template layout: the whole photo, and
+    // never a shaped rendition.
+    assert.match(letter.html, /\/api\/rsvp\/sarah-and-michael\/photo\?v=77/)
+    assert.doesNotMatch(letter.html, /shape=/)
+    assert.doesNotMatch(letter.html, /border-radius:50%|border-radius:500px/)
+    // a 1000x1250 portrait caps at 800 high and stays in proportion
+    assert.match(letter.html, /width="600" height="750"/)
+    assert.match(letter.html, /max-width:100%|width:100%/)
   })
 
   it('caps a very tall portrait at 800px high and scales it down', () => {
     const wedding = sampleWedding()
-    const party = wedding.parties[0]
-    assert.ok(party)
+    assert.ok(wedding.parties[0])
     wedding.photo = {
       version: '9',
       width: 900,
       height: 2400,
       bytes: 90_000,
     }
-    const html = invitationEmail(wedding, party, url).html
+    const html = welcomeEmail(wedding, {
+      amountLabel: '$20.00',
+      dashboardUrl: url,
+      guestUrl: url,
+    }).html
     assert.match(html, /width="300" height="800"/)
     assert.doesNotMatch(html, /height="2400"/)
   })
 
   it('never asks for a shaped rendition, whatever a record held before', () => {
     const wedding = sampleWedding()
-    const party = wedding.parties[0]
-    assert.ok(party)
+    assert.ok(wedding.parties[0])
     // exactly what the store hands back for an old arch upload with a crop
     wedding.photo = parsePhoto({
       shape: 'arch',
@@ -255,7 +252,11 @@ describe('invitation style', () => {
       cropVersion: '3',
       crop: { zoom: 2, panX: 1, panY: -1 },
     })
-    const html = invitationEmail(wedding, party, url).html
+    const html = welcomeEmail(wedding, {
+      amountLabel: '$20.00',
+      dashboardUrl: url,
+      guestUrl: url,
+    }).html
     assert.match(html, /\/api\/rsvp\/sarah-and-michael\/photo\?v=3/)
     assert.doesNotMatch(html, /shape=/)
     assert.match(html, /width="600" height="750"/)
@@ -386,9 +387,15 @@ describe('the other guest emails', () => {
     // email in their inbox needs to know where the sign-in links
     // come from before they go hunting.
     assert.match(email.text, /landed in spam or Promotions/)
-    assert.match(email.text, /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/)
+    assert.match(
+      email.text,
+      /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/,
+    )
     assert.match(email.html, /landed in spam or Promotions/)
-    assert.match(email.html, /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/)
+    assert.match(
+      email.html,
+      /RSVP by DJ Piper P \(PiperPWeddingDJ@gmail\.com\)/,
+    )
   })
 
   it('attaches the caterer CSV to the deadline summary', () => {
@@ -428,9 +435,18 @@ describe('who RSVP emails are from', () => {
     const party = wedding.parties[0]
     assert.ok(party)
     const url = 'https://piperpweddingdj.services/rsvp/x/p/y'
-    assert.equal(invitationEmail(wedding, party, url).fromName, 'Mark & Mya · RSVP')
-    assert.equal(confirmationEmail(wedding, party, url).fromName, 'Mark & Mya · RSVP')
-    assert.equal(reminderEmail(wedding, party, url).fromName, 'Mark & Mya · RSVP')
+    assert.equal(
+      invitationEmail(wedding, party, url).fromName,
+      'Mark & Mya · RSVP',
+    )
+    assert.equal(
+      confirmationEmail(wedding, party, url).fromName,
+      'Mark & Mya · RSVP',
+    )
+    assert.equal(
+      reminderEmail(wedding, party, url).fromName,
+      'Mark & Mya · RSVP',
+    )
     const stats = overviewStats(wedding, Date.now())
     assert.equal(
       replyNoticeEmail(wedding, party, stats, url).fromName,
@@ -442,7 +458,11 @@ describe('who RSVP emails are from', () => {
     )
     assert.equal(signInEmail(url).fromName, 'RSVP by DJ Piper P')
     assert.equal(
-      welcomeEmail(wedding, { amountLabel: '$20', dashboardUrl: url, guestUrl: url }).fromName,
+      welcomeEmail(wedding, {
+        amountLabel: '$20',
+        dashboardUrl: url,
+        guestUrl: url,
+      }).fromName,
       'RSVP by DJ Piper P',
     )
   })

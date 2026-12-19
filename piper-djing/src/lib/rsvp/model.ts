@@ -8,6 +8,13 @@ import {
 } from './templates.ts'
 import { DEFAULT_WORDING, parseWording } from './invite-words.ts'
 import type { InviteWording } from './invite-words.ts'
+import {
+  DEFAULT_EMAIL_BORDER,
+  DEFAULT_EMAIL_THEME,
+  parseEmailBorder,
+  parseEmailTheme,
+} from './email-design.ts'
+import type { EmailBorderId, EmailThemeId } from './email-design.ts'
 import { startTime } from './invite.ts'
 import type { RsvpPhoto, RsvpTemplateId } from './templates.ts'
 
@@ -235,6 +242,20 @@ export type RsvpWedding = {
   photo: RsvpPhoto | null
   /** Which of the style's three colourways: 0, 1 or 2. */
   tint: number
+  /**
+   * The couple's email-card theme (Ivory, Sage, Blush, Slate,
+   * Terracotta) — the colours of the RSVP emails only; the web
+   * invitation keeps the template above. Added with the email-card
+   * redesign (Dec 18, 2026); records written before it have no field
+   * stored and read as the default, Ivory.
+   */
+  emailTheme: EmailThemeId
+  /**
+   * The couple's email-card border (one of the five borders, or
+   * 'none'). A chosen border retires the theme's corner motif in the
+   * emails. Same vintage as emailTheme; missing reads as 'none'.
+   */
+  emailBorder: EmailBorderId
   /** The words on the invitation card. */
   wording: InviteWording
   /** Show the couple's initials as a monogram on the card and the seal. */
@@ -698,8 +719,7 @@ export function addTestParty(
     { first: firstNameOf(wedding.partnerOne), last: '' },
     { first: firstNameOf(wedding.partnerTwo), last: '' },
   ].filter((person) => person.first)
-  const people =
-    names.length > 0 ? names : [{ first: 'Test', last: 'Guest' }]
+  const people = names.length > 0 ? names : [{ first: 'Test', last: 'Guest' }]
   const party: RsvpParty = {
     id: fresh(),
     name: 'Test party',
@@ -2533,7 +2553,9 @@ function clockMinutes(raw: string): number | null {
     const hour = Number(twelve[1])
     const minute = Number(twelve[2] ?? '0')
     if (hour < 1 || hour > 12 || minute > 59) return null
-    return ((hour % 12) + (twelve[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + minute
+    return (
+      ((hour % 12) + (twelve[3].toLowerCase() === 'p' ? 12 : 0)) * 60 + minute
+    )
   }
   const plain = /^(\d{1,2}):(\d{2})$/.exec(text)
   if (plain) {
@@ -2562,7 +2584,8 @@ function dayEndMinutes(
     const parts = raw.split(/\s[–-]\s/)
     const parsed = clockMinutes(parts[parts.length - 1] ?? '')
     if (parsed === null) return
-    const rolled = parsed <= start && parsed <= 4 * 60 ? parsed + 24 * 60 : parsed
+    const rolled =
+      parsed <= start && parsed <= 4 * 60 ? parsed + 24 * 60 : parsed
     if (rolled > start && (end === null || rolled > end)) end = rolled
   }
   for (const event of wedding.events) {
@@ -2714,6 +2737,8 @@ export function blankWedding(input: {
     template: DEFAULT_TEMPLATE,
     photo: null,
     tint: 0,
+    emailTheme: DEFAULT_EMAIL_THEME,
+    emailBorder: DEFAULT_EMAIL_BORDER,
     wording: { ...DEFAULT_WORDING },
     monogram: true,
     envelope: true,
@@ -2853,6 +2878,8 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.template = parseTemplateId(record.template)
   base.photo = parsePhoto(record.photo)
   base.tint = parseTint(record.tint)
+  base.emailTheme = parseEmailTheme(record.emailTheme)
+  base.emailBorder = parseEmailBorder(record.emailBorder)
   base.wording = parseWording(record.wording)
   base.monogram = record.monogram === false ? false : true
   base.envelope = record.envelope === false ? false : true

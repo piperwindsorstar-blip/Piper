@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useWeddingSave } from './wedding-save.ts'
 import { inviteView } from '../../lib/rsvp/invite.ts'
 import {
@@ -30,7 +30,18 @@ import {
   photoSizeLabel,
 } from '../../lib/rsvp/photo.ts'
 import {
+  EMAIL_BORDER_IDS,
+  EMAIL_BORDER_NAMES,
+  EMAIL_THEMES,
+} from '../../lib/rsvp/email-design.ts'
+import type {
+  EmailBorderId,
+  EmailThemeId,
+} from '../../lib/rsvp/email-design.ts'
+import {
   clearRsvpPhoto,
+  previewRsvpInvitationEmail,
+  saveRsvpEmailDesign,
   saveRsvpInvite,
   saveRsvpPhoto,
 } from '../../lib/rsvp/rsvp.functions.ts'
@@ -63,10 +74,20 @@ type InviteDraft = {
   envelope: boolean
 }
 
+type EmailDraft = {
+  emailTheme: EmailThemeId
+  emailBorder: EmailBorderId
+}
+
 /**
  * The invitation studio: the couple picks a style and its colourway, sets the
  * wording, adds a photo, and watches the card and its envelope change as they
  * go. Every change saves itself; what they see is exactly what guests get.
+ *
+ * The last section is the emails' own design — theme and border for
+ * the letters, with the invitation email itself as the preview. It
+ * shares the studio because it shares the photo and the save guard,
+ * but it writes only its own two fields on the record.
  *
  * The photo is always the whole picture at its own proportions: no cropping,
  * no shape to choose and nothing to reposition.
@@ -111,6 +132,69 @@ export function Design({
           conflict: 'conflict' in result ? result.conflict : undefined,
         }
   }, 600)
+
+  // The emails' own design: theme and border, saved through the same
+  // guard as everything else in the studio, on its own line — a
+  // couple can restyle their letters without touching the invitation.
+  const saveEmailDesign = useWeddingSave(useServerFn(saveRsvpEmailDesign))
+  const [emailDesign, setEmailDesign] = useState<EmailDraft>(() => ({
+    emailTheme: wedding.emailTheme,
+    emailBorder: wedding.emailBorder,
+  }))
+  const emailAutosave = useAutosave<EmailDraft>(async (next) => {
+    const result = await saveEmailDesign(next)
+    return result.ok
+      ? { ok: true }
+      : {
+          ok: false,
+          error: result.error,
+          conflict: 'conflict' in result ? result.conflict : undefined,
+        }
+  }, 600)
+  function changeEmail(patch: Partial<EmailDraft>) {
+    const next = { ...emailDesign, ...patch }
+    setEmailDesign(next)
+    emailAutosave.schedule(next)
+  }
+
+  // The invitation email itself, rendered by the very code that sends
+  // it, with the design currently on screen — saved or not. The photo
+  // rides along from the record, so saving or removing it above
+  // refreshes the letter too.
+  const fetchEmailPreview = useServerFn(previewRsvpInvitationEmail)
+  const previewFn = useRef(fetchEmailPreview)
+  previewFn.current = fetchEmailPreview
+  const [emailPreview, setEmailPreview] = useState('')
+  const [emailPreviewNote, setEmailPreviewNote] = useState('')
+  const previewTicket = useRef(0)
+  const photoVersion = data.photo?.version ?? ''
+  useEffect(() => {
+    const ticket = (previewTicket.current += 1)
+    const timer = window.setTimeout(() => {
+      void previewFn
+        .current({
+          data: {
+            emailTheme: emailDesign.emailTheme,
+            emailBorder: emailDesign.emailBorder,
+          },
+        })
+        .then((result) => {
+          if (ticket !== previewTicket.current) return
+          if (result.ok) {
+            setEmailPreview(result.html)
+            setEmailPreviewNote('')
+          } else {
+            setEmailPreviewNote(result.error)
+          }
+        })
+        .catch(() => {
+          if (ticket === previewTicket.current) {
+            setEmailPreviewNote('The preview could not load just now.')
+          }
+        })
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [emailDesign.emailTheme, emailDesign.emailBorder, photoVersion])
 
   function change(patch: Partial<InviteDraft>) {
     const next = { ...invite, ...patch }
@@ -254,8 +338,9 @@ export function Design({
             <h1 className="portal-display text-4xl">Your invitation</h1>
             <p className="mt-2 max-w-2xl text-[var(--text-muted)]">
               Pick a style and colour, make the words yours, and add a photo.
-              Guests open it from an envelope with their names on it. The emails
-              and the RSVP pages wear the same style.
+              Guests open it from an envelope with their names on it. Your
+              emails wear a design of their own — it is the last section on
+              this page.
             </p>
           </div>
         )}
@@ -658,6 +743,134 @@ export function Design({
               ) : null}
             </div>
           </section>
+
+          <section className={section} aria-labelledby="email-design-heading">
+            <h2 id="email-design-heading" className={legend}>
+              Email design
+            </h2>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              Your invitation, reminder and confirmation emails wear a design
+              of their own — it never changes the page above. Pick the colours
+              and the frame, and watch the invitation email itself change
+              below. Your photo above sits at the top of the invitation email;
+              the other emails run without it.
+            </p>
+            <fieldset className="mt-5">
+              <legend className="text-sm font-semibold">Colours</legend>
+              <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3">
+                {EMAIL_THEMES.map((theme) => {
+                  const on = theme.id === emailDesign.emailTheme
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => changeEmail({ emailTheme: theme.id })}
+                      className={`grid min-w-0 content-start gap-2 rounded-2xl border-2 p-2 text-left transition ${
+                        on
+                          ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
+                          : 'border-transparent hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span
+                        className="pointer-events-none block rounded-lg p-2"
+                        style={{ background: theme.backdrop }}
+                        aria-hidden="true"
+                      >
+                        <span
+                          className="block rounded-md bg-white p-1.5"
+                          style={{ border: `1px solid ${theme.border}` }}
+                        >
+                          <span
+                            className="block h-2 rounded-sm"
+                            style={{ background: theme.panel }}
+                          />
+                          <span
+                            className="mt-1 block h-1 w-2/3 rounded-sm"
+                            style={{ background: theme.accent }}
+                          />
+                          <span
+                            className="mt-1 block h-1 w-1/2 rounded-sm"
+                            style={{ background: theme.border }}
+                          />
+                        </span>
+                      </span>
+                      <span className="text-sm font-semibold">
+                        {theme.name}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <fieldset className="mt-5">
+              <legend className="text-sm font-semibold">Frame</legend>
+              <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3">
+                {EMAIL_BORDER_IDS.map((border) => {
+                  const on = border === emailDesign.emailBorder
+                  return (
+                    <button
+                      key={border}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => changeEmail({ emailBorder: border })}
+                      className={`grid min-w-0 content-start gap-2 rounded-2xl border-2 p-2 text-left transition ${
+                        on
+                          ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
+                          : 'border-transparent hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span
+                        className="pointer-events-none block h-14 rounded-lg bg-white p-1"
+                        aria-hidden="true"
+                      >
+                        <BorderSwatch border={border} />
+                      </span>
+                      <span className="text-sm font-semibold">
+                        {EMAIL_BORDER_NAMES[border]}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-3 text-sm text-[var(--text-muted)]">
+                Pick a frame and the card&apos;s corner motif steps aside —
+                the two never share a corner.
+              </p>
+            </fieldset>
+            <p className="mt-4 flex min-h-11 flex-wrap items-center gap-3 text-sm text-[var(--text-muted)]">
+              Changes save on their own.
+              <SaveStatus
+                phase={emailAutosave.phase}
+                error={emailAutosave.error}
+              />
+            </p>
+            <div className="mt-2 grid gap-2">
+              <p className="text-sm font-semibold">Your invitation email</p>
+              {emailPreview ? (
+                <div className="overflow-hidden rounded-2xl border border-[var(--border)]">
+                  <iframe
+                    title="Your invitation email, as guests receive it"
+                    srcDoc={emailPreview}
+                    sandbox=""
+                    className="block h-[720px] w-full"
+                  />
+                </div>
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">
+                  {emailPreviewNote || 'Loading the preview…'}
+                </p>
+              )}
+              {emailPreview && emailPreviewNote ? (
+                <p role="alert" className="text-sm text-rose-400">
+                  {emailPreviewNote}
+                </p>
+              ) : null}
+              <p className="text-xs text-[var(--text-faint)]">
+                {`Addressed to ${firstParty} here. Each guest's email carries their own party's name and private link.`}
+              </p>
+            </div>
+          </section>
         </div>
 
         <aside
@@ -726,6 +939,91 @@ export function Design({
         </aside>
       </div>
     </div>
+  )
+}
+
+/**
+ * A pocket drawing of an email frame option, in the Manage page's
+ * own neutrals. It only has to tell the six apart — the preview
+ * under the picker shows the frame itself, in the couple's colours.
+ */
+function BorderSwatch({ border }: { border: EmailBorderId }) {
+  const stroke = '#8A8175'
+  if (border === 'none') {
+    return (
+      <span className="block h-full w-full rounded-md border border-[#D8D2C4] bg-white" />
+    )
+  }
+  if (border === 'double-rule') {
+    return (
+      <span
+        className="block h-full w-full rounded-md bg-white p-[3px]"
+        style={{ border: `1px solid ${stroke}` }}
+      >
+        <span
+          className="block h-full rounded-[4px]"
+          style={{ border: `1px solid ${stroke}` }}
+        />
+      </span>
+    )
+  }
+  if (border === 'pearl-dot') {
+    return (
+      <span
+        className="block h-full w-full rounded-md bg-white"
+        style={{ border: `3px dotted ${stroke}` }}
+      />
+    )
+  }
+  const corners =
+    border === 'deco-corners' ? (
+      <>
+        <path d="M8 26 L8 12 Q8 8 12 8 L26 8" />
+        <path d="M14 28 L14 16 Q14 14 16 14 L28 14" />
+        <path d="M20 15 L24 19 L20 23 L16 19 Z" />
+        <g transform="translate(96 56) scale(-1 -1)">
+          <path d="M8 26 L8 12 Q8 8 12 8 L26 8" />
+          <path d="M14 28 L14 16 Q14 14 16 14 L28 14" />
+          <path d="M20 15 L24 19 L20 23 L16 19 Z" />
+        </g>
+      </>
+    ) : border === 'vine-corners' ? (
+      <>
+        <path d="M4 38 Q6 14 32 6" />
+        <path d="M10 26 Q16 22 22 24" />
+        <path d="M14 14 Q20 12 24 15" />
+        <circle cx="17" cy="19" r="2.2" fill={stroke} stroke="none" />
+        <g transform="translate(96 56) scale(-1 -1)">
+          <path d="M4 38 Q6 14 32 6" />
+          <path d="M10 26 Q16 22 22 24" />
+          <path d="M14 14 Q20 12 24 15" />
+          <circle cx="17" cy="19" r="2.2" fill={stroke} stroke="none" />
+        </g>
+      </>
+    ) : (
+      <>
+        <path d="M6 54 L6 16" />
+        <path d="M90 54 L90 16" />
+        <path d="M6 16 Q48 -8 90 16" />
+        <circle cx="48" cy="7" r="2" fill={stroke} stroke="none" />
+      </>
+    )
+  return (
+    <svg
+      viewBox="0 0 96 56"
+      className="block h-full w-full"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <g
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      >
+        {corners}
+      </g>
+    </svg>
   )
 }
 

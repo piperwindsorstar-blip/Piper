@@ -25,6 +25,8 @@ const SAMPLE: RsvpWedding = {
   template: 'ivory',
   photo: null,
   tint: 0,
+  emailTheme: 'ivory',
+  emailBorder: 'none',
   wording: { ...DEFAULT_WORDING },
   monogram: true,
   envelope: true,

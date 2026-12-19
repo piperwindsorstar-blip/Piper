@@ -24,7 +24,7 @@ import {
  * checkbox, got "✓ Saved", and overwrote the newer value.
  *
  * The fix is a seam in the store, saveCoupleRsvpWedding — the only
- * road coupleSave (and so all sixteen couple handlers) may take —
+ * road coupleSave (and so all eighteen couple handlers) may take —
  * which refuses a call with no base version outright, the same
  * conflict a stale version earns. These pins hold that refusal at
  * the seam the handlers actually use, and hold the handlers to the
@@ -227,7 +227,7 @@ describe('the couple seam refuses what the guard cannot check', () => {
  * themselves need the Start request context and cannot be invoked
  * from this harness, so the pin is two-layer, the send-targets way:
  * behaviourally, the seam they all funnel through refuses (above);
- * by source, each of the sixteen handler blocks reaches the record
+ * by source, each of the eighteen handler blocks reaches the record
  * ONLY through coupleSave — none calls a store write directly — and
  * coupleSave itself calls only the refusing seam.
  */
@@ -237,6 +237,7 @@ const COUPLE_HANDLERS = [
   'saveRsvpInvite',
   'saveRsvpPhoto',
   'clearRsvpPhoto',
+  'saveRsvpEmailDesign',
   'saveRsvpGuestList',
   'saveRsvpMeals',
   'saveRsvpDietary',
@@ -263,7 +264,7 @@ function blockOf(source: string, marker: string): string {
   return source.slice(start, next === -1 ? undefined : next)
 }
 
-describe('all sixteen couple handlers funnel through the refusing seam', () => {
+describe('all eighteen couple handlers funnel through the refusing seam', () => {
   for (const name of COUPLE_HANDLERS) {
     it(`${name} saves only through coupleSave`, () => {
       const block = blockOf(functionsSource, `export const ${name} `)
@@ -286,7 +287,7 @@ describe('all sixteen couple handlers funnel through the refusing seam', () => {
     })
   }
 
-  it('there are exactly seventeen coupleSave call sites, one per handler', () => {
+  it('there are exactly eighteen coupleSave call sites, one per handler', () => {
     const calls = functionsSource.match(/await coupleSave\(/g) ?? []
     assert.equal(calls.length, COUPLE_HANDLERS.length)
   })

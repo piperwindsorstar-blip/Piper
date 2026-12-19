@@ -54,6 +54,7 @@ import type {
   CsvKind,
   HouseholdGuestPatch,
   PriceKind,
+  RsvpParty,
   RsvpStatus,
   RsvpWedding,
   SongStatus,
@@ -77,6 +78,7 @@ import {
   welcomeEmail,
 } from './emails.ts'
 import type { RsvpEmail } from './emails.ts'
+import { parseEmailBorder, parseEmailTheme } from './email-design.ts'
 import { listRsvpEmails, sendKey, sendRsvpEmail } from './mailer.server.ts'
 import { requestRsvpSignInLink } from './signin-request.server.ts'
 import { parsePhotoUpload } from './photo.ts'
@@ -1344,6 +1346,123 @@ export const clearRsvpPhoto = createServerFn({ method: 'POST' })
     }))
     if ('conflict' in saved) return conflictAnswer()
     return { ok: true as const, version: saved.wedding.version }
+  })
+
+/**
+ * The couple's email design: the colour theme and the border their
+ * invitation, reminder and confirmation emails wear (the email-card
+ * set, Dec 18, 2026). The web invitation keeps its own style above —
+ * these two fields dress the letters only, and a wedding that never
+ * picks reads as the defaults, Ivory and No border. Each value is
+ * parsed here; the browser is never trusted for any of it.
+ */
+export const saveRsvpEmailDesign = createServerFn({ method: 'POST' })
+  .validator(
+    (data: {
+      emailTheme?: unknown
+      emailBorder?: unknown
+      baseVersion?: unknown
+      saveId?: unknown
+    }) => ({
+      emailTheme: parseEmailTheme(data.emailTheme),
+      emailBorder: parseEmailBorder(data.emailBorder),
+      ...guardFields(data as Record<string, unknown>),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    if (await readOnlyAfterWedding(wedding)) {
+      return { ok: false as const, error: READ_ONLY_AFTER_WEDDING }
+    }
+    const saved = await coupleSave(wedding.slug, data, (fresh) => ({
+      ...fresh,
+      emailTheme: data.emailTheme,
+      emailBorder: data.emailBorder,
+    }))
+    if ('conflict' in saved) return conflictAnswer()
+    return {
+      ok: true as const,
+      emailTheme: saved.wedding.emailTheme,
+      emailBorder: saved.wedding.emailBorder,
+      version: saved.wedding.version,
+    }
+  })
+
+/**
+ * The stand-in party the email preview is addressed to when the
+ * couple has no parties yet: the letter still renders, addressed to
+ * "Your guests", the way the studio's card preview addresses its
+ * sample. Never stored, never sent anywhere.
+ */
+function previewParty(): RsvpParty {
+  return {
+    id: '',
+    name: 'Your guests',
+    email: '',
+    note: '',
+    seatingNote: '',
+    gettingHome: '',
+    token: '',
+    lastRepliedAt: '',
+    phoneReply: false,
+    isTest: false,
+    replyOverwroteHandMarkAt: '',
+    handMarkSnapshot: null,
+    lateReplyAt: '',
+    replyRevision: 0,
+    draftReply: null,
+    plusOneAllowed: false,
+    eventIds: [],
+    guests: [],
+  }
+}
+
+/**
+ * The invitation email itself, rendered by the very code that sends
+ * it, with the design the couple is looking at — saved or not — so
+ * the picker's preview is the letter exactly as a guest receives it.
+ * A read, never a send: nothing is mailed, logged or stored, and the
+ * couple's photo rides along from the record, as it does in the real
+ * send.
+ */
+export const previewRsvpInvitationEmail = createServerFn({ method: 'GET' })
+  .validator(
+    (data: { emailTheme?: unknown; emailBorder?: unknown } | undefined) => ({
+      emailTheme: parseEmailTheme(data?.emailTheme),
+      emailBorder: parseEmailBorder(data?.emailBorder),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const wedding = await ownedWedding()
+    const desk = await isDesk()
+    if (!wedding || (!wedding.paid && !desk)) {
+      return {
+        ok: false as const,
+        error: 'Open your RSVP from the sign-in link.',
+      }
+    }
+    const party =
+      wedding.parties.find((item) => item.name.trim()) ?? previewParty()
+    const url = party.token
+      ? partyLink(wedding, party)
+      : publicUrl(rsvpPath(wedding.slug))
+    const email = invitationEmail(
+      {
+        ...wedding,
+        emailTheme: data.emailTheme,
+        emailBorder: data.emailBorder,
+      },
+      party,
+      url,
+    )
+    return { ok: true as const, subject: email.subject, html: email.html }
   })
 
 export const getRsvpManage = createServerFn({ method: 'GET' }).handler(
