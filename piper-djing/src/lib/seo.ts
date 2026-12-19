@@ -282,6 +282,15 @@ export function townLocalBusinessJsonLd(town: {
   })
 }
 
+/**
+ * The homepage's own business node — and the one node that carries the
+ * aggregateRating (Martin's ruling, Dec 19, 2026). Google's own numbers:
+ * 5.0 from 8 reviews, the same figures the page's badge shows. The live
+ * Google reviews feed used to emit this markup until the Album Sleeve
+ * rebuild replaced the feed with the curated review block; the rating
+ * is restored here as invisible markup only. The root business node
+ * stays rating-free, so the homepage serves exactly one aggregateRating.
+ */
 export function homeLocalBusinessJsonLd(): string {
   return JSON.stringify({
     '@context': 'https://schema.org',
@@ -304,6 +313,13 @@ export function homeLocalBusinessJsonLd(): string {
       .concat({ '@type': 'AdministrativeArea', name: 'Brant County' }),
     sameAs: SAME_AS,
     memberOf: CPDJA,
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: '5.0',
+      reviewCount: 8,
+      bestRating: '5',
+      worstRating: '1',
+    },
   })
 }
 
