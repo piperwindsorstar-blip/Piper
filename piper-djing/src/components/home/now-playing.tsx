@@ -1,28 +1,32 @@
 import { Link } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import type { PackageId } from '../../lib/crm/defaults.ts'
 import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
 import { PACKAGE_CENTS } from '../../lib/piper/rules.ts'
 import { DateChecker } from './date-checker.tsx'
-import { LINKS, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content.ts'
+import { LINKS, LOGO_ALT, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content.ts'
 
 /**
- * The NP2 "Tracklist" homepage (Martin's pick, Dec 18–19, 2026; built from
- * the approved true mockup homepage-np2-final-2026-12-18.pdf). One calm
- * column: the booth readout with the OG photo whole, the play-button date
- * check, the packages as a tracklist, one review standing plain, the
- * venues, and the two commitment lines over a matching play-control close.
- * Copy is Martin's ruled wording — short sentences, few dashes, no claims
- * the business can't back.
+ * The Album Sleeve homepage (M1 makeover, Martin's pick Dec 19, 2026,
+ * built from the r9-m1 mockup with Claude's three fixes). The playlist
+ * concept stays — readout, tracklist, play-button date checks — but the
+ * page is shaped like a record release: the splatter logo as title art
+ * on black above the booth photo as the cover, the readout under it,
+ * the packages as the back-cover tracklist, the towns as the credits,
+ * Todd's review set big, the venues as "Played at", and a sticky play
+ * bar that keeps the date check one tap away.
  *
- * The T2-trimmed pass (Dec 19, 2026, Claude's critique, Martin's ruling)
- * compresses the rhythm to the r8 takes (20px section gaps, heading to
- * content ~12px) and keeps exactly three pink devices: the bigger track
- * numbers, the pink rule under the header (in page.tsx), and the pink
- * band behind the commitment lines — with the splatter logo standing as
- * a divider just before the band. Sections carry pb-0 so bp-pad's shared
- * bottom padding doesn't silently widen the gaps past the set rhythm.
+ * Claude's fixes, baked in: the whole-day line sits in the readout at
+ * lead size, not in the credits; the title art stands on black above
+ * the photo and never overlays it; and the sticky bar's hide rule (it
+ * shows only while no in-page play button and no footer is on screen)
+ * means screen one always carries a date check — if the readout's play
+ * button starts below the fold, the bar is there from the start.
+ * Copy is Martin's ruled wording — short sentences, few dashes, no
+ * claims the business can't back. Sections carry pb-0 so bp-pad's
+ * shared bottom padding doesn't widen the set 20px rhythm.
  */
 
 export const WHOLE_DAY_LINE =
@@ -123,6 +127,78 @@ function PlayCheck({ onOpen }: { onOpen: () => void }) {
   )
 }
 
+/**
+ * The sticky play bar: a mini player pinned to the bottom of the
+ * screen (tiny cover thumb, "Your wedding · Piper P", a play button
+ * that opens the same date-check dialog). The hide rule is Claude's:
+ * the bar shows only while NO in-page play button is visible and the
+ * footer is not on screen, so it never doubles up an ask already in
+ * view — and on a first screen too tall to reach the readout's play
+ * button, the bar is showing from the start. The page root carries
+ * bottom padding (page.tsx) so the bar never covers content, and the
+ * slide respects reduced motion.
+ */
+function StickyBar({ onOpen }: { onOpen: () => void }) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const plays = document.querySelectorAll('[data-np-play]')
+    const footer = document.querySelector('.home footer')
+    if (plays.length === 0) return
+    const seen = new Map<Element, boolean>()
+    const update = () => {
+      let anyPlay = false
+      let footerSeen = false
+      seen.forEach((isIntersecting, el) => {
+        if (footer && el === footer) footerSeen = isIntersecting
+        else if (isIntersecting) anyPlay = true
+      })
+      setVisible(!anyPlay && !footerSeen)
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        seen.set(entry.target, entry.isIntersecting)
+      }
+      update()
+    })
+    plays.forEach((el) => observer.observe(el))
+    if (footer) observer.observe(footer)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div
+      data-np-bar
+      aria-hidden={!visible}
+      className={`fixed inset-x-0 bottom-0 z-50 flex h-16 items-center gap-3 border-t-2 border-neon bg-black px-4 transition-transform duration-200 motion-reduce:transition-none ${
+        visible ? 'translate-y-0' : 'invisible translate-y-full'
+      }`}
+    >
+      <img
+        src={PORTRAIT_SRC}
+        alt=""
+        width={720}
+        height={961}
+        loading="lazy"
+        className="h-11 w-auto flex-none"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm leading-[1.2] font-bold">Your wedding</p>
+        <p className="text-xs leading-[1.25] text-[#a8a8a8]">Piper P</p>
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label="Check a date"
+        tabIndex={visible ? 0 : -1}
+        className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-neon focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
+      >
+        <svg width="17" height="19" viewBox="0 0 20 22" aria-hidden="true">
+          <polygon points="2,1 19,11 2,21" fill="#000" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
 export function NowPlaying({
   reviews,
   packages = [],
@@ -143,54 +219,66 @@ export function NowPlaying({
   const todd = reviews.find((review) => review.names === 'Todd Munroe')
   return (
     <>
-      {/* The readout: the OG photo whole, exactly as it is. */}
+      {/* The sleeve front: the eyebrow, the splatter title art on black
+          above the cover, and the OG photo whole as the cover — the
+          title art never overlays the photo. */}
       <section className="bp-pad pt-5 pb-0">
         <div className="mx-auto max-w-3xl">
           <p className="bp-k bp-pink">Brantford wedding DJ</p>
-          <div className="mt-3 flex items-start gap-3 min-[400px]:gap-4">
+          <div className="mt-3.5 flex justify-center">
             <img
-              src={PORTRAIT_SRC}
-              alt={PORTRAIT_ALT}
-              width={720}
-              height={961}
+              src={LOGO_SRC}
+              alt={LOGO_ALT}
+              width={600}
+              height={412}
               fetchPriority="high"
-              className="h-auto w-[108px] flex-none min-[400px]:w-[124px] sm:w-[150px]"
+              className="h-24 w-auto"
             />
-            <div className="min-w-0">
-              <h1 className="font-display text-[27px] leading-[1.05] font-extrabold">
-                Your wedding
-              </h1>
-              <p className="mt-0.5 text-[17px]">Piper P</p>
-              <p className="mt-[5px] text-[17px] leading-[1.4]">
-                {WHOLE_DAY_LINE}
-              </p>
-              <dl className="mt-1.5">
-                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
-                  <dt className="text-[#a8a8a8]">Date</dt>
-                  <dd className="text-right font-semibold whitespace-nowrap">
-                    Yours to pick
-                  </dd>
-                </div>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
-                  <dt className="text-[#a8a8a8]">Rating</dt>
-                  <dd className="text-right font-semibold whitespace-nowrap">
-                    {RATING_LINE}
-                  </dd>
-                </div>
-              </dl>
-            </div>
           </div>
-          <div className="mt-4">
-            <PlayCheck onOpen={onCheckDate} />
-          </div>
-          <p className="mt-3 text-[17px] leading-[1.42]">{TOWNS_LINE}</p>
-          <p className={`mt-1.5 ${SMALL_ON_BLACK}`}>
-            Member, Canadian Professional DJ Association
-          </p>
+          <img
+            src={PORTRAIT_SRC}
+            alt={PORTRAIT_ALT}
+            width={720}
+            height={961}
+            fetchPriority="high"
+            className="mt-4 h-auto w-full"
+          />
         </div>
       </section>
 
-      {/* The packages as a tracklist. */}
+      {/* The readout under the cover: title, artist, the whole-day
+          line at lead size, the label rows, and the play-button date
+          check. */}
+      <section className="bp-pad mt-4 pb-0">
+        <div className="mx-auto max-w-3xl">
+          <h1 className="font-display text-[30px] leading-[1.05] font-extrabold">
+            Your wedding
+          </h1>
+          <p className="mt-0.5 text-[17px]">Piper P</p>
+          <p className="mt-[5px] text-[20px] leading-[1.3]">
+            {WHOLE_DAY_LINE}
+          </p>
+          <dl className="mt-1.5">
+            <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
+              <dt className="text-[#a8a8a8]">Date</dt>
+              <dd className="text-right font-semibold whitespace-nowrap">
+                Yours to pick
+              </dd>
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
+              <dt className="text-[#a8a8a8]">Rating</dt>
+              <dd className="text-right font-semibold whitespace-nowrap">
+                {RATING_LINE}
+              </dd>
+            </div>
+          </dl>
+          <div data-np-play className="mt-4">
+            <PlayCheck onOpen={onCheckDate} />
+          </div>
+        </div>
+      </section>
+
+      {/* The back cover: the packages as a tracklist. */}
       <section
         id="packages"
         aria-labelledby="np-packages-title"
@@ -223,7 +311,7 @@ export function NowPlaying({
               to="/weddings"
               className="flex min-h-11 items-center gap-3 border-t border-[#a8a8a8]/35 py-[9px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
             >
-              <span aria-hidden="true" className="w-[34px] flex-none" />
+              <span aria-hidden="true" className="w-[46px] flex-none" />
               <span className="text-[20px] leading-[1.25] font-semibold text-neon">
                 What’s included
               </span>
@@ -232,11 +320,24 @@ export function NowPlaying({
         </div>
       </section>
 
-      {/* One review, standing plain — clearly past the packages section. */}
+      {/* The credits: the towns and the association line in small type,
+          under their own hairline. The whole-day line is NOT here — it
+          sits in the readout (Claude's fix). */}
+      <section className="bp-pad mt-5 pb-0">
+        <div className="mx-auto max-w-3xl border-t border-[#a8a8a8]/35 pt-2.5">
+          <p className={SMALL_ON_BLACK}>{TOWNS_LINE}</p>
+          <p className={`mt-[5px] ${SMALL_ON_BLACK}`}>
+            Member, Canadian Professional DJ Association
+          </p>
+        </div>
+      </section>
+
+      {/* One review, set big and standing plain — no label over it;
+          the quote and its byline speak for themselves. */}
       {todd ? (
         <section id="reviews" className="bp-pad mt-5 pb-0 scroll-mt-24">
-          <div className="mx-auto max-w-3xl border-t border-white/10 pt-2.5">
-            <blockquote className="text-[17px] leading-[1.42]">
+          <div className="mx-auto max-w-3xl">
+            <blockquote className="text-[23px] leading-[1.35] font-semibold">
               {`“${todd.quote}”`}
             </blockquote>
             <p className={`mt-1.5 ${SMALL_ON_BLACK}`}>{TODD_BYLINE}</p>
@@ -255,7 +356,7 @@ export function NowPlaying({
       <section aria-labelledby="np-venues-title" className="bp-pad mt-5 pb-0">
         <div className="mx-auto max-w-3xl">
           <h2 id="np-venues-title" className="bp-k bp-pink">
-            Venues I’ve played
+            Played at
           </h2>
           <div className="mt-2">
             {VENUES.map((venue) => (
@@ -267,27 +368,25 @@ export function NowPlaying({
         </div>
       </section>
 
-      {/* The splatter divider: the real logo asset standing alone,
-          never behind text, just before the commitment band. */}
-      <div className="bp-pad mt-5 pb-0" aria-hidden="true">
-        <div className="mx-auto flex max-w-3xl justify-center">
-          <img src={LOGO_SRC} alt="" className="h-16 w-auto" loading="lazy" />
-        </div>
-      </div>
-
-      {/* The two commitment lines on their pink band, and the matching
-          play-control close. */}
+      {/* The close: both commitment lines standing plain, the splatter
+          divider after them, then the matching play-control close. */}
       <section className="bp-pad mt-5 pb-0">
         <div className="mx-auto max-w-3xl">
-          <div className="mx-[-14px] bg-neon px-[14px] py-[13px] text-black">
-            <p className="text-[20px] leading-[1.3] font-semibold">
-              I reply personally within one business day.
-            </p>
-            <p className="mt-2.5 text-[20px] leading-[1.3] font-semibold">
-              I follow up after your wedding.
-            </p>
+          <p className="text-[20px] leading-[1.3] font-semibold">
+            I reply personally within one business day.
+          </p>
+          <p className="mt-2.5 text-[20px] leading-[1.3] font-semibold">
+            I follow up after your wedding.
+          </p>
+          <div className="mt-4 flex justify-center" aria-hidden="true">
+            <img
+              src={LOGO_SRC}
+              alt=""
+              className="h-16 w-auto"
+              loading="lazy"
+            />
           </div>
-          <div className="mt-4">
+          <div data-np-play className="mt-3">
             <PlayCheck onOpen={onCheckDate} />
           </div>
           <a
@@ -298,6 +397,10 @@ export function NowPlaying({
           </a>
         </div>
       </section>
+
+      {/* The sticky play bar (see StickyBar): the date check stays one
+          tap away between the in-page play buttons. */}
+      <StickyBar onOpen={onCheckDate} />
 
       {/* The real date checker, in a dialog the play buttons open. */}
       <dialog
@@ -329,7 +432,7 @@ function TrackBody({ track, price }: { track: Track; price: string }) {
     <>
       <span
         aria-hidden="true"
-        className={`w-[34px] flex-none font-display text-[22px] leading-[1.25] font-extrabold ${
+        className={`w-[46px] flex-none font-display text-[28px] leading-[1.25] font-extrabold ${
           track.hot ? 'text-black' : 'text-neon'
         }`}
       >

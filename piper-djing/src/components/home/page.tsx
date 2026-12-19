@@ -7,10 +7,12 @@ import { NowPlaying } from './now-playing.tsx'
 import { SiteFooter } from './site-footer.tsx'
 
 /**
- * The homepage is the NP2 "Tracklist" page (Martin's pick, Dec 18–19,
- * 2026): the Now Playing composition replaces the old tabbed sections.
- * The header's Check a date button and the page's two play buttons all
- * open the one date-check dialog NowPlaying renders.
+ * The homepage is the Album Sleeve page (M1 makeover, Martin's pick,
+ * Dec 19, 2026): the Now Playing composition shaped like a record
+ * release. The header's Check a date button, the page's two play
+ * buttons and the sticky play bar all open the one date-check dialog
+ * NowPlaying renders. The root carries bottom padding so the fixed
+ * play bar never covers the footer.
  */
 export function HomePage({
   reviews,
@@ -26,7 +28,7 @@ export function HomePage({
     if (dialog && !dialog.open) dialog.showModal()
   }
   return (
-    <div className="home bp overflow-x-clip">
+    <div className="home bp overflow-x-clip pb-[84px]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: personJsonLd() }}
