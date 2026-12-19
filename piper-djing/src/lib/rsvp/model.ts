@@ -520,6 +520,36 @@ export function bookingMatchesForWedding(
     .map((booking) => booking.slug)
 }
 
+/**
+ * The planning portal a couple's RSVP points back to — the slug their
+ * Manage home's "Your wedding plan" link opens. The explicit link
+ * wins, but only while it names a booking still on the book;
+ * otherwise the same exact-one name-and-date match the Desk writes
+ * links by. Zero matches, or two or more, answer empty: a link is
+ * never guessed, and a couple with no booking sees nothing extra.
+ */
+export function portalSlugForWedding(
+  wedding: Pick<
+    RsvpWedding,
+    'partnerOne' | 'partnerTwo' | 'eventDate' | 'bookingSlug'
+  >,
+  bookings: readonly {
+    slug: string
+    partnerOne: string
+    partnerTwo: string
+    eventDate: string
+  }[],
+): string {
+  if (
+    wedding.bookingSlug &&
+    bookings.some((booking) => booking.slug === wedding.bookingSlug)
+  ) {
+    return wedding.bookingSlug
+  }
+  const matches = bookingMatchesForWedding(wedding, bookings)
+  return matches.length === 1 ? (matches[0] ?? '') : ''
+}
+
 export type PriceQuote = {
   cents: number
   kind: PriceKind

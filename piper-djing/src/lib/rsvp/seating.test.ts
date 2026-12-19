@@ -29,11 +29,15 @@ import {
   pruneSeating,
   removeTable,
   resizeTable,
+  resizeTableSides,
   seatLabelLines,
   seatParty,
   seatPositions,
   seatableGuests,
   seatingChartCsv,
+  sideTotal,
+  sidesFor,
+  tableSize,
   validateSeating,
 } from './seating.ts'
 import type { LabelRect, SeatingPlan } from './seating.ts'
@@ -363,6 +367,256 @@ describe('the floor plan', () => {
     assert.equal(plan.tables[0]?.y, 720)
     assert.deepEqual(Object.keys(plan.seats), ['liz'])
     assert.deepEqual(plan.notices, [])
+  })
+})
+
+describe('seats per side', () => {
+  const rect = {
+    id: 'r',
+    name: '5',
+    shape: 'rectangle' as const,
+    seats: 8,
+    x: 300,
+    y: 300,
+    w: 120,
+    h: 36,
+    rotation: 0,
+  }
+  const banquet = {
+    id: 'h',
+    name: 'Head table',
+    shape: 'banquet' as const,
+    seats: 8,
+    x: 300,
+    y: 100,
+    w: 240,
+    h: 30,
+    rotation: 0,
+  }
+
+  it('derives the sides an old single-count table has always had', () => {
+    assert.deepEqual(sidesFor(rect), { top: 4, right: 0, bottom: 4, left: 0 })
+    assert.deepEqual(sidesFor({ ...rect, seats: 7 }), {
+      top: 4,
+      right: 0,
+      bottom: 3,
+      left: 0,
+    })
+    // A banquet of twelve or fewer seats everyone along the back.
+    assert.deepEqual(sidesFor(banquet), { top: 8, right: 0, bottom: 0, left: 0 })
+    assert.deepEqual(sidesFor({ ...banquet, seats: 14 }), {
+      top: 7,
+      right: 0,
+      bottom: 7,
+      left: 0,
+    })
+    assert.equal(sidesFor({ ...rect, shape: 'round' }), null)
+    assert.equal(sidesFor({ ...rect, shape: 'square' }), null)
+  })
+
+  it('keeps an old table’s seat spots identical, derived or stored', () => {
+    for (const table of [rect, banquet, { ...banquet, seats: 14 }]) {
+      const legacy = seatPositions(table.shape, table.seats, table.w, table.h)
+      const derived = seatPositions(
+        table.shape,
+        table.seats,
+        table.w,
+        table.h,
+        sidesFor(table)!,
+      )
+      assert.deepEqual(derived, legacy, `${table.shape} ${table.seats}`)
+      const stored = { ...table, sides: sidesFor(table)! }
+      assert.deepEqual(placedSeats(stored), placedSeats(table))
+    }
+  })
+
+  it('places per-side seats on all four sides, numbered in order', () => {
+    const sides = { top: 2, right: 1, bottom: 2, left: 1 }
+    const spots = seatPositions('rectangle', 6, 120, 60, sides)
+    assert.equal(spots.length, 6)
+    // Top side above the table, bottom below, ends out past the edges.
+    assert.ok(spots.slice(0, 2).every((spot) => spot.y < -30))
+    assert.equal(spots[2]?.x, 120 / 2 + 14)
+    assert.ok(spots.slice(3, 5).every((spot) => spot.y > 30))
+    assert.equal(spots[5]?.x, -120 / 2 - 14)
+    // The long sides read left to right, as the single-count layout does.
+    assert.ok((spots[0]?.x ?? 0) < (spots[1]?.x ?? 0))
+    assert.ok((spots[3]?.x ?? 0) < (spots[4]?.x ?? 0))
+  })
+
+  it('sizes a table off its longest sides', () => {
+    // No sides set: the sizes these shapes have always started at.
+    assert.deepEqual(tableSize('rectangle', 8), { w: 120, h: 36 })
+    assert.deepEqual(tableSize('banquet', 8), { w: 240, h: 30 })
+    assert.deepEqual(tableSize('banquet', 14), { w: 210, h: 30 })
+    // Ends with seats deepen the table; a fuller long side lengthens it.
+    assert.deepEqual(
+      tableSize('rectangle', 8, { top: 3, right: 2, bottom: 3, left: 0 }),
+      { w: 90, h: 60 },
+    )
+    assert.deepEqual(
+      tableSize('banquet', 10, { top: 10, right: 0, bottom: 0, left: 0 }),
+      { w: 300, h: 30 },
+    )
+  })
+
+  it('sets sides on a table and keeps its seat count as their sum', () => {
+    const plan = { ...emptySeating(), tables: [rect] }
+    const changed = resizeTableSides(plan, 'r', {
+      top: 3,
+      right: 1,
+      bottom: 3,
+      left: 1,
+    })
+    assert.ok(changed.ok)
+    const table = changed.ok ? changed.plan.tables[0] : undefined
+    assert.equal(table?.seats, 8)
+    assert.deepEqual(table?.sides, { top: 3, right: 1, bottom: 3, left: 1 })
+    assert.equal(sideTotal(table!.sides!), table!.seats)
+    // One seat at an end fits the depth the table already has.
+    assert.equal(table?.h, 36)
+    const deeper = resizeTableSides(plan, 'r', {
+      top: 3,
+      right: 2,
+      bottom: 3,
+      left: 2,
+    })
+    assert.ok(deeper.ok)
+    const deepTable = deeper.ok ? deeper.plan.tables[0] : undefined
+    assert.equal(deepTable?.seats, 10)
+    assert.equal(deepTable?.h, 60)
+    // A hand-enlarged table never shrinks back.
+    const big = { ...rect, w: 300, h: 120 }
+    const kept = resizeTableSides({ ...plan, tables: [big] }, 'r', {
+      top: 2,
+      right: 0,
+      bottom: 2,
+      left: 0,
+    })
+    assert.ok(kept.ok)
+    const keptTable = kept.ok ? kept.plan.tables[0] : undefined
+    assert.equal(keptTable?.w, 300)
+    assert.equal(keptTable?.h, 120)
+  })
+
+  it('refuses to side-shrink a table under the guests sitting at it', () => {
+    const plan = seatParty(
+      { ...emptySeating(), tables: [{ ...rect, seats: 8 }] },
+      ['liz', 'david'],
+      'r',
+    )
+    assert.ok(plan.ok)
+    const refused = resizeTableSides(plan.ok ? plan.plan : emptySeating(), 'r', {
+      top: 1,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    })
+    assert.equal(refused.ok, false)
+  })
+
+  it('grows a full sides table on its last seated side', () => {
+    const sides = { top: 2, right: 0, bottom: 2, left: 0 }
+    const table = { ...rect, seats: 4, sides }
+    let plan: SeatingPlan = { ...emptySeating(), tables: [table] }
+    const seated = seatParty(plan, ['liz', 'david', 'nora', 'sam'], 'r')
+    assert.ok(seated.ok)
+    plan = seated.ok ? seated.plan : plan
+    const grown = assignGuest(plan, 'pat', 'r')
+    assert.ok(grown.ok)
+    const after = grown.ok ? grown.plan.tables[0] : undefined
+    assert.equal(after?.seats, 5)
+    // The new seat is the bottom side's third, numbered last, so every
+    // seated guest keeps their number and their side; the top side's
+    // chairs sit exactly where they did.
+    assert.deepEqual(after?.sides, { top: 2, right: 0, bottom: 3, left: 0 })
+    assert.equal(grown.ok ? grown.plan.seats['pat']?.seat : -1, 4)
+    const before = placedSeats(table)
+    const spots = after ? placedSeats(after) : []
+    assert.deepEqual(spots.slice(0, 2), before.slice(0, 2))
+    assert.equal(spots.length, 5)
+  })
+
+  it('trims sides from the end when the seat count shrinks', () => {
+    const sides = { top: 3, right: 1, bottom: 3, left: 1 }
+    const table = { ...rect, seats: 8, sides }
+    const plan = { ...emptySeating(), tables: [table] }
+    const shrunk = resizeTable(plan, 'r', 5)
+    assert.ok(shrunk.ok)
+    const after = shrunk.ok ? shrunk.plan.tables[0] : undefined
+    assert.equal(after?.seats, 5)
+    assert.deepEqual(after?.sides, { top: 3, right: 1, bottom: 1, left: 0 })
+  })
+
+  it('reads stored sides back, and drops them for round and square', () => {
+    const plan = parseSeating({
+      tables: [
+        {
+          id: 'r',
+          name: '5',
+          shape: 'rectangle',
+          seats: 99,
+          sides: { top: 3, right: 1, bottom: 3, left: 1 },
+          x: 100,
+          y: 100,
+        },
+        {
+          id: 'o',
+          name: '6',
+          shape: 'round',
+          seats: 8,
+          sides: { top: 8, right: 0, bottom: 0, left: 0 },
+          x: 300,
+          y: 100,
+        },
+        {
+          id: 'b',
+          name: 'Head table',
+          shape: 'banquet',
+          seats: 6,
+          sides: { top: 40, right: 0, bottom: 0, left: 0 },
+          x: 200,
+          y: 40,
+        },
+      ],
+    })
+    // The stored sum wins over the stored count.
+    assert.equal(plan.tables[0]?.seats, 8)
+    assert.deepEqual(plan.tables[0]?.sides, {
+      top: 3,
+      right: 1,
+      bottom: 3,
+      left: 1,
+    })
+    assert.equal(plan.tables[1]?.sides, undefined)
+    assert.equal(plan.tables[1]?.seats, 8)
+    // Over the 30-seat limit, sides trim from the last side backwards.
+    assert.equal(plan.tables[2]?.seats, 30)
+    assert.deepEqual(plan.tables[2]?.sides, {
+      top: 30,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    })
+    // A plan saved before sides existed round-trips untouched.
+    const old = parseSeating({
+      tables: [
+        { id: 'r', name: '5', shape: 'rectangle', seats: 8, x: 100, y: 100 },
+      ],
+    })
+    assert.equal(old.tables[0]?.sides, undefined)
+    assert.equal(old.tables[0]?.seats, 8)
+  })
+
+  it('keeps sides through a save validation', () => {
+    const sides = { top: 4, right: 1, bottom: 4, left: 1 }
+    const table = { ...rect, seats: 10, sides }
+    const plan = { ...emptySeating(), tables: [table] }
+    const checked = validateSeating(plan, sampleWedding())
+    assert.ok(checked.ok)
+    const after = checked.ok ? checked.plan.tables[0] : undefined
+    assert.deepEqual(after?.sides, sides)
+    assert.equal(after?.seats, 10)
   })
 })
 

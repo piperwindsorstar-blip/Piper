@@ -35,12 +35,30 @@ export const TABLE_SHAPES: { id: TableShape; label: string }[] = [
   { id: 'banquet', label: 'Long banquet' },
 ]
 
+/**
+ * Seats per side of a rectangle or banquet table, in the order seats are
+ * numbered: along the top, down the right end, along the bottom, up the
+ * left end. A table only carries this once the couple sets the sides
+ * themselves; a table saved with a single seat count has none, and its
+ * sides are derived from that count (see sidesFor) so it renders and
+ * behaves exactly as it always did. When a table carries sides, `seats`
+ * on the table is always their sum.
+ */
+export type TableSides = {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 export type SeatTable = {
   id: string
   /** "1", "2", "Head table". Unique on the plan. */
   name: string
   shape: TableShape
   seats: number
+  /** Per-side seat counts for a rectangle or banquet table, when set. */
+  sides?: TableSides
   /** Centre of the table on the floor plan, in inches from the room's corner. */
   x: number
   y: number
@@ -244,6 +262,90 @@ export function normalAngle(degrees: number): number {
   return whole < 0 ? whole + 360 : whole
 }
 
+/** Every seat at a table whose sides are set, added up. */
+export function sideTotal(sides: TableSides): number {
+  return sides.top + sides.right + sides.bottom + sides.left
+}
+
+const SIDE_ORDER = ['top', 'right', 'bottom', 'left'] as const
+
+/**
+ * Sides that sum to no more than `max`, trimmed from the last side
+ * backwards (left end first, the top last) so the earliest seats — the
+ * ones already numbered — keep their counts. A max below 1 still seats
+ * one, along the top.
+ */
+export function fitSides(sides: TableSides, max: number): TableSides {
+  const next = { ...sides }
+  for (const key of SIDE_ORDER) {
+    next[key] = clamp(Math.round(next[key]) || 0, 0, MAX_SEATS)
+  }
+  let total = sideTotal(next)
+  for (const key of [...SIDE_ORDER].reverse()) {
+    if (total <= Math.max(1, max)) break
+    const cut = Math.min(next[key], total - Math.max(1, max))
+    next[key] -= cut
+    total -= cut
+  }
+  if (total < 1) next.top = 1
+  return next
+}
+
+/**
+ * Sides summing to exactly `total`: growth lands on the last side that
+ * has seats, so the new seat numbers sit at the end of the numbering
+ * and every seated guest keeps their number and their side (the grown
+ * side's chairs re-space evenly, as they always have when a table
+ * grows). A trim takes from the last side backwards for the same
+ * reason.
+ */
+export function fitSidesToTotal(sides: TableSides, total: number): TableSides {
+  const size = clamp(Math.round(total), 1, MAX_SEATS)
+  const next = { ...sides }
+  let sum = sideTotal(next)
+  if (sum < size) {
+    const last =
+      [...SIDE_ORDER].reverse().find((key) => next[key] > 0) ?? 'top'
+    next[last] += size - sum
+    sum = size
+  }
+  for (const key of [...SIDE_ORDER].reverse()) {
+    if (sum <= size) break
+    const cut = Math.min(next[key], sum - size)
+    next[key] -= cut
+    sum -= cut
+  }
+  return next
+}
+
+/**
+ * The sides a rectangle or banquet table seats along. A table carrying
+ * its own sides answers with them; a table saved with a single seat
+ * count derives the layout it has always had — a rectangle splits its
+ * seats across the top and bottom, a banquet seats everyone along the
+ * back until it passes twelve and then splits the same way — so an old
+ * chart's seats sit in exactly the spots they always did. Round and
+ * square tables have no sides to set.
+ */
+export function sidesFor(
+  table: Pick<SeatTable, 'shape' | 'seats' | 'sides'>,
+): TableSides | null {
+  if (table.shape !== 'rectangle' && table.shape !== 'banquet') return null
+  if (table.sides) return table.sides
+  if (table.shape === 'banquet' && table.seats <= 12) {
+    return { top: table.seats, right: 0, bottom: 0, left: 0 }
+  }
+  const top = Math.ceil(table.seats / 2)
+  return { top, right: 0, bottom: table.seats - top, left: 0 }
+}
+
+/** A table at a new seat count, its sides kept in step when it has them. */
+export function tableWithSeats(table: SeatTable, total: number): SeatTable {
+  const size = clamp(Math.round(total), 1, MAX_SEATS)
+  if (!table.sides) return { ...table, seats: size }
+  return { ...table, seats: size, sides: fitSidesToTotal(table.sides, size) }
+}
+
 export function isShape(value: unknown): value is TableShape {
   return (
     value === 'round' ||
@@ -287,6 +389,19 @@ export function fitTableSize(
   return { w: width, h: height }
 }
 
+/** Stored per-side counts, or null when they are absent or all zero. */
+function parseSides(value: unknown): TableSides | null {
+  const record = asRecord(value)
+  if (!record) return null
+  const sides: TableSides = {
+    top: clamp(Math.round(asNumber(record.top, 0)), 0, MAX_SEATS),
+    right: clamp(Math.round(asNumber(record.right, 0)), 0, MAX_SEATS),
+    bottom: clamp(Math.round(asNumber(record.bottom, 0)), 0, MAX_SEATS),
+    left: clamp(Math.round(asNumber(record.left, 0)), 0, MAX_SEATS),
+  }
+  return sideTotal(sides) >= 1 ? sides : null
+}
+
 /** Reads a stored or posted plan, dropping anything malformed. */
 export function parseSeating(raw: unknown): SeatingPlan {
   const record = asRecord(raw)
@@ -302,12 +417,17 @@ export function parseSeating(raw: unknown): SeatingPlan {
       if (!id || ids.has(id)) continue
       ids.add(id)
       const shape = isShape(table.shape) ? table.shape : 'round'
-      const seats = clamp(
-        Math.round(asNumber(table.seats, DEFAULT_SEATS)),
-        1,
-        MAX_SEATS,
-      )
-      const auto = tableSize(shape, seats)
+      // Per-side counts only live on rectangles and banquet tables;
+      // when they are stored, their sum is the table's seat count.
+      const parsedSides =
+        shape === 'rectangle' || shape === 'banquet'
+          ? parseSides(table.sides)
+          : null
+      const sides = parsedSides ? fitSides(parsedSides, MAX_SEATS) : undefined
+      const seats = sides
+        ? sideTotal(sides)
+        : clamp(Math.round(asNumber(table.seats, DEFAULT_SEATS)), 1, MAX_SEATS)
+      const auto = tableSize(shape, seats, sides)
       const size = fitTableSize(
         shape,
         asNumber(table.w, auto.w),
@@ -318,6 +438,7 @@ export function parseSeating(raw: unknown): SeatingPlan {
         name: asText(table.name, 30),
         shape,
         seats,
+        ...(sides ? { sides } : {}),
         x: clamp(Math.round(asNumber(table.x, room.width / 2)), 0, room.width),
         y: clamp(
           Math.round(asNumber(table.y, room.length / 2)),
@@ -506,10 +627,18 @@ export function declinedGuests(wedding: RsvpWedding): SeatableGuest[] {
   return guests
 }
 
-/** The starting size for a new table of this shape and seat count, in inches. */
+/**
+ * The starting size for a new table of this shape and seat count, in
+ * inches. A rectangle or banquet table sizes off its longest sides:
+ * the length fits the fuller of its two long sides, and the depth
+ * grows past the usual table depth only when the ends carry seats.
+ * With no sides set, the derived sides (see sidesFor) give exactly
+ * the sizes these shapes have always started at.
+ */
 export function tableSize(
   shape: TableShape,
   seats: number,
+  sides?: TableSides,
 ): { w: number; h: number } {
   if (shape === 'round') {
     // A 60″ round seats 8; each extra chair adds about 7″.
@@ -520,25 +649,30 @@ export function tableSize(
     const side = Math.max(60, Math.ceil(seats / 4) * 30)
     return { w: side, h: side }
   }
+  const per = sidesFor({ shape, seats, sides }) ?? {
+    top: seats,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  }
+  const along = Math.max(per.top, per.bottom)
+  const ends = Math.max(per.right, per.left)
   if (shape === 'rectangle') {
-    return { w: Math.max(72, Math.ceil(seats / 2) * 30), h: 36 }
+    return { w: Math.max(72, along * 30), h: Math.max(36, ends * 30) }
   }
-  const oneSide = seats <= 12
-  return {
-    w: Math.max(96, (oneSide ? seats : Math.ceil(seats / 2)) * 30),
-    h: 30,
-  }
+  return { w: Math.max(96, along * 30), h: Math.max(30, ends * 30) }
 }
 
 /** A table's own size, or its starting size for one saved without one. */
 export function tableDims(table: {
   shape: TableShape
   seats: number
+  sides?: TableSides
   w?: number
   h?: number
 }): { w: number; h: number } {
   if (table.w && table.h) return fitTableSize(table.shape, table.w, table.h)
-  return tableSize(table.shape, table.seats)
+  return tableSize(table.shape, table.seats, table.sides)
 }
 
 /** Seat centres sit this far past the table's edge. */
@@ -554,8 +688,9 @@ export function seatPositions(
   seats: number,
   width?: number,
   height?: number,
+  sides?: TableSides,
 ): { x: number; y: number }[] {
-  const auto = tableSize(shape, seats)
+  const auto = tableSize(shape, seats, sides)
   const w = width ?? auto.w
   const h = shape === 'round' || shape === 'square' ? w : (height ?? auto.h)
   if (shape === 'round') {
@@ -585,6 +720,19 @@ export function seatPositions(
         .map((y) => ({ x: -w / 2 - SEAT_GAP, y })),
     ]
   }
+  if (sides && (shape === 'rectangle' || shape === 'banquet')) {
+    // Seats the couple placed side by side: numbered along the top,
+    // down the right end, along the bottom, then up the left end —
+    // the long sides in the same left-to-right order the single-count
+    // layout has always used, so a table converted with the same
+    // counts keeps every seat in its spot.
+    return [
+      ...along(sides.top, w).map((x) => ({ x, y: -h / 2 - SEAT_GAP })),
+      ...along(sides.right, h).map((y) => ({ x: w / 2 + SEAT_GAP, y })),
+      ...along(sides.bottom, w).map((x) => ({ x, y: h / 2 + SEAT_GAP })),
+      ...along(sides.left, h).map((y) => ({ x: -w / 2 - SEAT_GAP, y })),
+    ]
+  }
   if (shape === 'banquet' && seats <= 12) {
     // A head table faces the room: everyone sits along the back.
     return along(seats, w).map((x) => ({ x, y: -h / 2 - SEAT_GAP }))
@@ -610,12 +758,16 @@ export function rotatePoint(
 
 /** Seats around a placed table, in room coordinates. */
 export function placedSeats(table: SeatTable): { x: number; y: number }[] {
-  return seatPositions(table.shape, table.seats, table.w, table.h).map(
-    (spot) => {
-      const turned = rotatePoint(spot, table.rotation)
-      return { x: table.x + turned.x, y: table.y + turned.y }
-    },
-  )
+  return seatPositions(
+    table.shape,
+    table.seats,
+    table.w,
+    table.h,
+    table.sides,
+  ).map((spot) => {
+    const turned = rotatePoint(spot, table.rotation)
+    return { x: table.x + turned.x, y: table.y + turned.y }
+  })
 }
 
 /**
@@ -624,7 +776,13 @@ export function placedSeats(table: SeatTable): { x: number; y: number }[] {
  */
 export function crowdingWarning(table: SeatTable): string {
   if (table.seats < 2) return ''
-  const spots = seatPositions(table.shape, table.seats, table.w, table.h)
+  const spots = seatPositions(
+    table.shape,
+    table.seats,
+    table.w,
+    table.h,
+    table.sides,
+  )
   let tightest = Number.POSITIVE_INFINITY
   for (let i = 0; i < spots.length; i += 1) {
     for (let j = i + 1; j < spots.length; j += 1) {
@@ -1594,7 +1752,7 @@ export function assignGuest(
       plan: {
         ...plan,
         tables: plan.tables.map((item) =>
-          item.id === tableId ? { ...item, seats: grown } : item,
+          item.id === tableId ? tableWithSeats(item, grown) : item,
         ),
         seats: { ...plan.seats, [guestId]: { tableId, seat: table.seats } },
       },
@@ -1652,7 +1810,7 @@ export function seatParty(
       plan: {
         ...plan,
         tables: plan.tables.map((item) =>
-          item.id === tableId ? { ...item, seats: needed } : item,
+          item.id === tableId ? tableWithSeats(item, needed) : item,
         ),
         seats,
       },
@@ -1673,28 +1831,22 @@ export function unseat(plan: SeatingPlan, guestId: string): SeatingPlan {
 }
 
 /**
- * Changes a table's seat count. Guests sitting past the new last seat move to
- * the free seats that remain; if there are none, the change is refused.
+ * A table swapped for its resized self, with the guests who sat past
+ * the new last seat moved into the free seats that remain. Shared by
+ * the seat-count and per-side resizes, which refuse the same way when
+ * more guests sit at the table than the new size holds.
  */
-export function resizeTable(
+function resizedPlan(
   plan: SeatingPlan,
-  tableId: string,
-  seats: number,
-): Change {
-  const table = plan.tables.find((item) => item.id === tableId)
-  if (!table) return { ok: false, error: 'That table is not on the plan.' }
-  const size = clamp(Math.round(seats), 1, MAX_SEATS)
-  const sitting = guestsAt(plan, tableId)
-  if (sitting.length > size) {
-    return {
-      ok: false,
-      error: `${sitting.length} guests sit at ${tableLabel(table.name)}. Move ${sitting.length - size} before making it ${size} seat${size === 1 ? '' : 's'}.`,
-    }
-  }
+  table: SeatTable,
+  replacement: SeatTable,
+): SeatingPlan {
+  const size = replacement.seats
+  const sitting = guestsAt(plan, table.id)
   const next: SeatingPlan = {
     ...plan,
     tables: plan.tables.map((item) =>
-      item.id === tableId ? { ...item, seats: size } : item,
+      item.id === table.id ? replacement : item,
     ),
     seats: { ...plan.seats },
   }
@@ -1709,10 +1861,77 @@ export function resizeTable(
   for (const guestId of sitting) {
     const spot = next.seats[guestId]
     if (spot && spot.seat >= size) {
-      next.seats[guestId] = { tableId, seat: open.shift() ?? 0 }
+      next.seats[guestId] = { tableId: table.id, seat: open.shift() ?? 0 }
     }
   }
-  return { ok: true, plan: next }
+  return next
+}
+
+function shrinkRefusal(table: SeatTable, sitting: number, size: number) {
+  return {
+    ok: false as const,
+    error: `${sitting} guests sit at ${tableLabel(table.name)}. Move ${sitting - size} before making it ${size} seat${size === 1 ? '' : 's'}.`,
+  }
+}
+
+/**
+ * Changes a table's seat count. Guests sitting past the new last seat move to
+ * the free seats that remain; if there are none, the change is refused.
+ */
+export function resizeTable(
+  plan: SeatingPlan,
+  tableId: string,
+  seats: number,
+): Change {
+  const table = plan.tables.find((item) => item.id === tableId)
+  if (!table) return { ok: false, error: 'That table is not on the plan.' }
+  const size = clamp(Math.round(seats), 1, MAX_SEATS)
+  const sitting = guestsAt(plan, tableId)
+  if (sitting.length > size) return shrinkRefusal(table, sitting.length, size)
+  return {
+    ok: true,
+    plan: resizedPlan(plan, table, tableWithSeats(table, size)),
+  }
+}
+
+/**
+ * Sets a rectangle or banquet table's seats side by side. The table
+ * gains the sides as its own (a table saved with one count converts
+ * the first time its sides are set), its seat count becomes their
+ * sum, and it grows — never shrinks — to the starting size those
+ * sides call for, so new end seats have a table edge to sit at.
+ * Guests are remapped the way a seat-count resize remaps them.
+ */
+export function resizeTableSides(
+  plan: SeatingPlan,
+  tableId: string,
+  sides: TableSides,
+): Change {
+  const table = plan.tables.find((item) => item.id === tableId)
+  if (!table) return { ok: false, error: 'That table is not on the plan.' }
+  if (table.shape !== 'rectangle' && table.shape !== 'banquet') {
+    return resizeTable(plan, tableId, sideTotal(sides))
+  }
+  const fitted = fitSides(sides, MAX_SEATS)
+  const size = sideTotal(fitted)
+  const sitting = guestsAt(plan, tableId)
+  if (sitting.length > size) return shrinkRefusal(table, sitting.length, size)
+  const auto = tableSize(table.shape, size, fitted)
+  const grown = fitTableSize(
+    table.shape,
+    Math.max(table.w, auto.w),
+    Math.max(table.h, auto.h),
+  )
+  return {
+    ok: true,
+    plan: resizedPlan(plan, table, {
+      ...table,
+      seats: size,
+      sides: fitted,
+      w: grown.w,
+      h: grown.h,
+    }),
+  }
 }
 
 /** Table names are required and must be unique (case and spacing ignored). */

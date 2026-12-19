@@ -361,7 +361,7 @@ export function Design({
         <div className="grid min-w-0 gap-5">
           <fieldset className={section}>
             <legend className={`${legend} float-left w-full`}>Style</legend>
-            <div className="clear-both grid grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
+            <div className="clear-both grid grid-cols-2 gap-4 pt-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
               {RSVP_TEMPLATES.map((template) => {
                 const on = template.id === invite.template
                 return (
@@ -370,14 +370,14 @@ export function Design({
                     type="button"
                     aria-pressed={on}
                     onClick={() => change({ template: template.id, tint: 0 })}
-                    className={`grid min-w-0 content-start gap-2 rounded-2xl border-2 p-2 text-left transition ${
+                    className={`grid min-w-0 content-start gap-3 rounded-2xl border-2 p-3 text-left transition ${
                       on
                         ? 'border-[var(--pink)] bg-[var(--pink-tint)]'
                         : 'border-transparent hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span
-                      className="pointer-events-none block h-44 overflow-hidden rounded-lg"
+                      className="pointer-events-none block overflow-hidden rounded-lg"
                       aria-hidden="true"
                     >
                       <InvitationCard

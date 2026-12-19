@@ -26,8 +26,10 @@ import {
   removeTable,
   resizeRoom,
   resizeTable,
+  resizeTableSides,
   seatParty,
   seatingProgress,
+  sidesFor,
   tableLabel,
   tableNameProblem,
   tableSize,
@@ -43,6 +45,7 @@ import type {
   SeatableGuest,
   SeatingNotice,
   SeatingPlan,
+  TableSides,
 } from '../../lib/rsvp/seating.ts'
 import {
   allergyParts,
@@ -680,23 +683,46 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                     }
                   />
                 </label>
-                <NumberBox
-                  label="Change size — seats"
-                  value={openView.table.seats}
-                  min={1}
-                  max={MAX_SEATS}
-                  onCommit={(value) =>
+                {sidesFor(openView.table) ? null : (
+                  <NumberBox
+                    label="Change size — seats"
+                    value={openView.table.seats}
+                    min={1}
+                    max={MAX_SEATS}
+                    onCommit={(value) =>
+                      change(
+                        resizeTable(
+                          planRef.current,
+                          openView.table.id,
+                          Math.round(value),
+                        ),
+                      )
+                    }
+                  />
+                )}
+              </div>
+            </div>
+
+            {sidesFor(openView.table) ? (
+              <div className="mt-3 flex flex-wrap items-end gap-3 [&>label]:w-24">
+                <span className="text-sm font-semibold">Change size — seats per side</span>
+                <SideSeatFields
+                  table={openView.table}
+                  onSides={(sides) =>
                     change(
-                      resizeTable(
+                      resizeTableSides(
                         planRef.current,
                         openView.table.id,
-                        Math.round(value),
+                        sides,
                       ),
                     )
                   }
                 />
+                <span className="text-sm text-[var(--text-muted)]">
+                  {`${openView.table.seats} seats in all`}
+                </span>
               </div>
-            </div>
+            ) : null}
 
             {openView.guests.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--text-faint)]">
@@ -1341,6 +1367,11 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 onSeats={(seats) =>
                   change(resizeTable(planRef.current, pickedTable.id, seats))
                 }
+                onSides={(sides) =>
+                  change(
+                    resizeTableSides(planRef.current, pickedTable.id, sides),
+                  )
+                }
                 onSeatGuest={seatGuest}
                 onRemove={() => {
                   commit(removeTable(planRef.current, pickedTable.id), true)
@@ -1875,6 +1906,47 @@ function RemoveButton({
   )
 }
 
+/**
+ * The per-side seat counts of a rectangle or banquet table, one box
+ * per side. A table saved with a single seat count shows the sides
+ * that count has always meant (see sidesFor); setting any side gives
+ * the table sides of its own. Renders nothing for round and square
+ * tables, whose seats stay a single count.
+ */
+function SideSeatFields({
+  table,
+  onSides,
+}: {
+  table: SeatTable
+  onSides: (sides: TableSides) => void
+}) {
+  const sides = sidesFor(table)
+  if (!sides) return null
+  const banquet = table.shape === 'banquet'
+  const fields: { key: keyof TableSides; label: string }[] = [
+    { key: 'top', label: banquet ? 'Along the back' : 'Top side' },
+    { key: 'bottom', label: banquet ? 'Along the front' : 'Bottom side' },
+    { key: 'left', label: 'Left end' },
+    { key: 'right', label: 'Right end' },
+  ]
+  return (
+    <>
+      {fields.map((field) => (
+        <NumberBox
+          key={field.key}
+          label={field.label}
+          value={sides[field.key]}
+          min={0}
+          max={MAX_SEATS}
+          onCommit={(value) =>
+            onSides({ ...sides, [field.key]: Math.round(value) })
+          }
+        />
+      ))}
+    </>
+  )
+}
+
 function TablePanel({
   table,
   plan,
@@ -1882,6 +1954,7 @@ function TablePanel({
   unit,
   onPatch,
   onSeats,
+  onSides,
   onSeatGuest,
   onRemove,
   onClose,
@@ -1892,6 +1965,7 @@ function TablePanel({
   unit: FloorUnit
   onPatch: (patch: Partial<SeatTable>) => void
   onSeats: (seats: number) => void
+  onSides: (sides: TableSides) => void
   onSeatGuest: (guestId: string, tableId: string) => void
   onRemove: () => void
   onClose: () => void
@@ -1934,7 +2008,15 @@ function TablePanel({
             onChange={(event) => {
               const shape = event.target.value
               if (!isShape(shape)) return
-              onPatch({ shape, ...fitTableSize(shape, table.w, table.h) })
+              onPatch({
+                shape,
+                // Per-side counts belong to rectangles and banquet
+                // tables; a round or square table leaves them behind.
+                ...(shape === 'round' || shape === 'square'
+                  ? { sides: undefined }
+                  : {}),
+                ...fitTableSize(shape, table.w, table.h),
+              })
             }}
           >
             {TABLE_SHAPES.map((shape) => (
@@ -1944,24 +2026,26 @@ function TablePanel({
             ))}
           </select>
         </label>
-        <NumberBox
-          label="Seats"
-          value={table.seats}
-          min={1}
-          max={MAX_SEATS}
-          onCommit={(value) => onSeats(Math.round(value))}
-        />
         {even ? (
-          <NumberBox
-            label={`${table.shape === 'round' ? 'Diameter' : 'Side'} (${sizeLabel})`}
-            value={fromInches(table.w, unit, 'table')}
-            min={1}
-            max={unit === 'm' ? 1500 : 600}
-            onCommit={(value) => {
-              const inches = toInches(value, unit, 'table')
-              onPatch(fitTableSize(table.shape, inches, inches))
-            }}
-          />
+          <>
+            <NumberBox
+              label="Seats"
+              value={table.seats}
+              min={1}
+              max={MAX_SEATS}
+              onCommit={(value) => onSeats(Math.round(value))}
+            />
+            <NumberBox
+              label={`${table.shape === 'round' ? 'Diameter' : 'Side'} (${sizeLabel})`}
+              value={fromInches(table.w, unit, 'table')}
+              min={1}
+              max={unit === 'm' ? 1500 : 600}
+              onCommit={(value) => {
+                const inches = toInches(value, unit, 'table')
+                onPatch(fitTableSize(table.shape, inches, inches))
+              }}
+            />
+          </>
         ) : (
           <>
             <NumberBox
@@ -1994,6 +2078,10 @@ function TablePanel({
                 )
               }
             />
+            <SideSeatFields table={table} onSides={onSides} />
+            <p className="col-span-2 text-sm text-[var(--text-muted)]">
+              {`${table.seats} seats in all — set each side on its own.`}
+            </p>
           </>
         )}
       </div>

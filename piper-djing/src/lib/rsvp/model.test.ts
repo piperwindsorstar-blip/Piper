@@ -27,6 +27,7 @@ import {
   partiesWaiting,
   parseWedding,
   photoAlbumHref,
+  portalSlugForWedding,
   quoteRsvp,
   registryHref,
   renameSlugProblem,
@@ -802,6 +803,41 @@ describe('rsvp registry link', () => {
       'a-slug',
     )
     assert.equal(bookingForWedding(wedding, []), null)
+  })
+
+  it('points a wedding back at its portal only on an exact link', () => {
+    const wedding = sampleWedding()
+    const booking = (slug: string) => ({
+      slug,
+      partnerOne: wedding.partnerTwo,
+      partnerTwo: wedding.partnerOne,
+      eventDate: wedding.eventDate,
+    })
+    // No booking on the book: no link.
+    assert.equal(portalSlugForWedding(wedding, []), '')
+    // The exact-one name-and-date match links, either partner order.
+    assert.equal(portalSlugForWedding(wedding, [booking('b-slug')]), 'b-slug')
+    // Two matches is a guess, and a guess shows nothing.
+    assert.equal(
+      portalSlugForWedding(wedding, [booking('b-slug'), booking('c-slug')]),
+      '',
+    )
+    // A different date never matches.
+    assert.equal(
+      portalSlugForWedding(wedding, [
+        { ...booking('b-slug'), eventDate: '2020-01-01' },
+      ]),
+      '',
+    )
+    // The stored link wins over the name match…
+    const linked = { ...wedding, bookingSlug: 'z-slug' }
+    assert.equal(
+      portalSlugForWedding(linked, [booking('b-slug'), booking('z-slug')]),
+      'z-slug',
+    )
+    // …but only while that booking is still on the book.
+    assert.equal(portalSlugForWedding(linked, [booking('b-slug')]), 'b-slug')
+    assert.equal(portalSlugForWedding(linked, []), '')
   })
 })
 

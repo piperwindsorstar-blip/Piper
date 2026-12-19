@@ -24,6 +24,7 @@ import {
   dietaryOptionsByKind,
   codesMatch,
   bookingMatchesForWedding,
+  portalSlugForWedding,
   emailSignsIntoAnotherWedding,
   findParty,
   guestEntry,
@@ -1117,6 +1118,7 @@ async function manageView(
   wedding: RsvpWedding,
   desk: boolean,
   replyTarget: string,
+  portalSlug: string,
 ) {
   const copy = structuredClone(wedding)
   copy.signInToken = ''
@@ -1154,6 +1156,12 @@ async function manageView(
     path: rsvpPath(copy.slug),
     publicLink: publicUrl(rsvpPath(copy.slug)),
     replyTarget,
+    /**
+     * The couple's planning portal, when their RSVP belongs to a
+     * booking: the Manage home's way back to it. Empty for a couple
+     * with no linked booking — they see nothing extra.
+     */
+    portalSlug,
     reminderManual: {
       allowed: manualReminderAllowed(copy.remindedManualAt),
       lastAt: copy.remindedManualAt,
@@ -1487,10 +1495,12 @@ export const getRsvpManage = createServerFn({ method: 'GET' }).handler(
         path: rsvpPath(current.slug),
       }
     }
+    const bookings = await coupleBookings()
     return manageView(
       current,
       desk,
-      coupleReplyAddress(current, await coupleBookings()),
+      coupleReplyAddress(current, bookings),
+      portalSlugForWedding(current, bookings),
     )
   },
 )

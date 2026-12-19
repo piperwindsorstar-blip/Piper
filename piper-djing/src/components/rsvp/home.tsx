@@ -491,9 +491,42 @@ function FinalHome({ data, after }: { data: ReadyManage; after: boolean }) {
   )
 }
 
+/**
+ * The way back to the couple's planning portal, for a couple whose
+ * RSVP belongs to a booking. It sits under every home phase — the
+ * portal is a standing place in their planning, not a step — and a
+ * couple with no linked booking (portalSlug empty) sees nothing here.
+ */
+function PortalCard({ data }: { data: ReadyManage }) {
+  if (!data.portalSlug) return null
+  return (
+    <a
+      href={`/c/${data.portalSlug}`}
+      className="mt-6 flex items-start gap-3 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5"
+    >
+      <span className="min-w-0">
+        <span className="font-semibold">Your wedding plan</span>
+        <span className="mt-0.5 block text-sm text-[var(--text-muted)]">
+          Your songs, your timeline and the rest of your planning live in
+          your wedding plan — pick up right where you left off.
+        </span>
+      </span>
+    </a>
+  )
+}
+
 export function ManageHome({ data }: { data: ReadyManage }) {
   const phase = manageHomePhase(data.wedding, data.stats, data.today)
-  if (phase === 'final-week') return <FinalHome data={data} after={false} />
-  if (phase === 'after') return <FinalHome data={data} after />
-  return <StepsHome data={data} phase={phase} />
+  return (
+    <>
+      {phase === 'final-week' ? (
+        <FinalHome data={data} after={false} />
+      ) : phase === 'after' ? (
+        <FinalHome data={data} after />
+      ) : (
+        <StepsHome data={data} phase={phase} />
+      )}
+      <PortalCard data={data} />
+    </>
+  )
 }
