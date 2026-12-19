@@ -10,7 +10,7 @@ export function SiteFooter() {
         <div>
           <img src={LOGO_SRC} alt="" className="h-16 w-auto" loading="lazy" />
           <p className="mt-3 font-bold text-white">DJ Piper P</p>
-          <p>Wedding & event DJ · Brantford, Ontario</p>
+          <p>Wedding DJ · Brantford, Ontario</p>
           <div className="mt-3">
             <CpdjaBadge />
           </div>
@@ -22,9 +22,6 @@ export function SiteFooter() {
           <Link to="/wedding-vendors">Vendors</Link>
           <Link to="/promos">Promos</Link>
           <Link to="/contact">Contact</Link>
-          <a href={LINKS.review} target="_blank" rel="noreferrer">
-            Google reviews
-          </a>
         </nav>
         <nav aria-labelledby="footer-couples" className="flex flex-col items-start">
           <h2 id="footer-couples">Couples</h2>
@@ -36,7 +33,9 @@ export function SiteFooter() {
           <a
             href={`mailto:${LINKS.email}`}
             className="inline-flex min-h-11 items-center break-all text-white normal-case underline underline-offset-4"
-          >{`Email Piper: ${LINKS.email ?? ''}`}</a>
+          >
+            {LINKS.email}
+          </a>
           <a href={LINKS.insta} target="_blank" rel="noreferrer">
             @DJ_PIPERP
           </a>

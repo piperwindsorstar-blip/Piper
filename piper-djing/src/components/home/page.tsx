@@ -1,40 +1,30 @@
+import { useRef } from 'react'
 import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
-import type {
-  GoogleReviews,
-  ReviewDisplay,
-} from '../../lib/crm/google-reviews.ts'
-import { BrandStrip } from '../brand-strip.tsx'
-import type { PublicBrand } from '../../lib/crm/brands.ts'
 import { homeLocalBusinessJsonLd, personJsonLd } from '../../lib/seo.ts'
-import { EventCards } from './event-cards.tsx'
-import { FinalCta } from './final-cta.tsx'
 import { Header } from './header.tsx'
-import { Hero } from './hero.tsx'
-import { HomeTabs } from './home-tabs.tsx'
-import { InstagramStrip } from './instagram-strip.tsx'
-import { PromiseTabs } from './promise-tabs.tsx'
+import { NowPlaying } from './now-playing.tsx'
 import { SiteFooter } from './site-footer.tsx'
-import { VenueBand } from './venue-band.tsx'
 
+/**
+ * The homepage is the NP2 "Tracklist" page (Martin's pick, Dec 18–19,
+ * 2026): the Now Playing composition replaces the old tabbed sections.
+ * The header's Check a date button and the page's two play buttons all
+ * open the one date-check dialog NowPlaying renders.
+ */
 export function HomePage({
   reviews,
-  google = null,
-  display = 'both',
-  brands = [],
   packages = [],
 }: {
   reviews: PublicReview[]
-  google?: GoogleReviews | null
-  display?: ReviewDisplay
-  brands?: PublicBrand[]
   /** Desk package prices; the built-in prices stand in when empty. */
   packages?: PackageOffer[]
 }) {
-  // "Google only" with nothing from Google still shows the site's own
-  // reviews, so the page never loses its reviews or the #reviews anchor.
-  const googleShown = Boolean(google && google.reviews.length > 0)
-  const showMine = display !== 'google' || !googleShown
+  const dateDialog = useRef<HTMLDialogElement>(null)
+  const openDate = () => {
+    const dialog = dateDialog.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }
   return (
     <div className="home bp overflow-x-clip">
       <script
@@ -45,22 +35,14 @@ export function HomePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: homeLocalBusinessJsonLd() }}
       />
-      <Header />
+      <Header onCheckDate={openDate} />
       <main>
-        <Hero />
-        <VenueBand />
-        <BrandStrip brands={brands} tone="dark" />
-        <HomeTabs
-          packages={packages}
+        <NowPlaying
           reviews={reviews}
-          google={google}
-          display={display}
-          showMine={showMine}
+          packages={packages}
+          dialogRef={dateDialog}
+          onCheckDate={openDate}
         />
-        <PromiseTabs />
-        <EventCards />
-        <InstagramStrip />
-        <FinalCta />
       </main>
       <SiteFooter />
     </div>

@@ -14,7 +14,14 @@ const MENU = [
   ['Couples Sign In', '/portal'],
 ] as const
 
-export function Header({ anchorBase = '' }: { anchorBase?: '' | '/' }) {
+export function Header({
+  anchorBase = '',
+  onCheckDate,
+}: {
+  anchorBase?: '' | '/'
+  /** When given, Check a date opens this instead of following the anchor. */
+  onCheckDate?: () => void
+}) {
   const [open, setOpen] = useState(false)
   const links = NAV.map((item) => ({
     label: item.label,
@@ -41,12 +48,22 @@ export function Header({ anchorBase = '' }: { anchorBase?: '' | '/' }) {
           ))}
         </nav>
         <div className="bp-header__actions">
-          <a
-            href={anchorBase ? `${anchorBase}#check-a-date` : '#check-a-date'}
-            className="bp-btn bp-btn--small whitespace-nowrap"
-          >
-            Check a date
-          </a>
+          {onCheckDate ? (
+            <button
+              type="button"
+              onClick={onCheckDate}
+              className="bp-btn bp-btn--small whitespace-nowrap"
+            >
+              Check a date
+            </button>
+          ) : (
+            <a
+              href={anchorBase ? `${anchorBase}#check-a-date` : '#check-a-date'}
+              className="bp-btn bp-btn--small whitespace-nowrap"
+            >
+              Check a date
+            </a>
+          )}
           <button
             type="button"
             className="bp-menu-button"

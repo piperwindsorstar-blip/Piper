@@ -34,6 +34,13 @@ export const WEDDING_DESCRIPTION =
 
 export const WEDDING_OG_IMAGE = `${site.url}/og-card.jpg`
 
+/**
+ * The homepage's link preview image (Martin's ruling, Dec 18, 2026): the
+ * OG booth photo of Martin, whole and uncropped — the same photo the NP2
+ * homepage runs as its cover. 720 × 961.
+ */
+export const HOME_OG_IMAGE = `${site.url}/photos/dj-piper-at-the-booth.jpg`
+
 export function publicHead(opts: {
   path:
     | '/'
