@@ -895,7 +895,7 @@ function normalize(input: BookingInput) {
     notes: optional(input.notes, 2000),
     discountCents: discountAmount(input.discountCents),
     customTotalCents: wholeOrZero(input.customTotalCents),
-    // A non-wedding event with no deposit typed takes the flat $350.
+    // A non-wedding event with no deposit typed stays unset, so the 30% rule decides.
     customDepositCents:
       input.nonWedding && input.customDepositCents === undefined
         ? undefined

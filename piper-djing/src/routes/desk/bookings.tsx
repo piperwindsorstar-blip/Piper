@@ -2295,7 +2295,7 @@ function dollarsOrZero(form: FormData, name: string): number {
   return raw ? dollarsToCents(raw) : 0
 }
 
-/** A non-wedding deposit typed in dollars; blank means the flat $350. */
+/** A non-wedding deposit typed in dollars; blank means 30% of the price. */
 function eventDeposit(form: FormData): number | undefined {
   if (!form.has('customDeposit')) return undefined
   const raw = String(form.get('customDeposit') ?? '').trim()
@@ -3557,7 +3557,7 @@ function BookingFields({
           <input
             name="customDeposit"
             inputMode="decimal"
-            placeholder="350.00"
+            placeholder="30% if blank"
             defaultValue={defaults?.depositCents ? (defaults.depositCents / 100).toFixed(2) : ''}
           />
         </label>

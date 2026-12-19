@@ -5,7 +5,6 @@ import {
   CEREMONY_DEPOSIT_CENTS,
   deposit30,
   FULL_PLUS_STAG_DEPOSIT_CENTS,
-  NON_WEDDING_DEPOSIT_CENTS,
   STAG_DEPOSIT_CENTS,
   holdCovers,
   isBlockedDate,
@@ -39,7 +38,7 @@ export type WeddingInput = {
   /** A Custom booking carries the owner's agreed total and deposit. */
   customTotalCents?: number
   customDepositCents?: number
-  /** A non-wedding event: deposited like the Pre-Party (a flat $350). */
+  /** A non-wedding event: deposited like a Custom booking (30%, or a set figure). */
   nonWedding?: boolean
   /** A non-wedding event's distance fee, set by hand and added to the price. */
   distanceFeeCents?: number
@@ -172,11 +171,11 @@ export function figuresFor(
     if (discountCents > totalCents) {
       throw new Error('That discount is larger than the total.')
     }
-    // A non-wedding event takes a flat deposit.
-    // Piper can set a non-wedding deposit; it never exceeds the price.
+    // A non-wedding event follows the Custom rule: 30% of the price when
+    // Piper has not set a deposit. His set figure never exceeds the price.
     const depositCents = input.nonWedding
       ? Math.min(
-          input.customDepositCents != null ? Math.max(0, input.customDepositCents) : NON_WEDDING_DEPOSIT_CENTS,
+          input.customDepositCents != null ? Math.max(0, input.customDepositCents) : deposit30(totalCents),
           totalCents - discountCents,
         )
       : input.customDepositCents != null

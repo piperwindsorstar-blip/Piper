@@ -344,13 +344,18 @@ describe('non-wedding events', () => {
     venueStreet: '',
     sample: false,
   }
-  it('take the stag and doe deposit: a flat $350', () => {
+  it('with no deposit set, take 30% of the price, to the nearest $25', () => {
     const figures = figuresFor({ ...base, customTotalCents: 90000, nonWedding: true })
     assert.equal(figures.totalCents, 90000)
-    assert.equal(figures.depositCents, 35000)
+    assert.equal(figures.depositCents, 27500)
   })
-  it('a price under $350 is the whole deposit', () => {
-    assert.equal(figuresFor({ ...base, customTotalCents: 25000, nonWedding: true }).depositCents, 25000)
+  it('a small price takes 30% of it, not a flat figure', () => {
+    assert.equal(figuresFor({ ...base, customTotalCents: 25000, nonWedding: true }).depositCents, 7500)
+  })
+  it('the 30% never takes more than a discount leaves', () => {
+    const figures = figuresFor({ ...base, customTotalCents: 30000, discountCents: 25000, nonWedding: true })
+    assert.equal(figures.totalCents, 5000)
+    assert.equal(figures.depositCents, 5000)
   })
 })
 

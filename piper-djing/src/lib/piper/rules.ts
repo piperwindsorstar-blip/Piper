@@ -29,9 +29,6 @@ export const CEREMONY_DEPOSIT_CENTS = PACKAGE_CENTS.ceremony
 /** The Pre-Party on its own is a flat $400 deposit. */
 export const STAG_DEPOSIT_CENTS = 40000
 
-/** A non-wedding event's unset deposit stays a flat $350. */
-export const NON_WEDDING_DEPOSIT_CENTS = 35000
-
 /** A full wedding day plus a stag is one booking, deposited at $500. */
 export const FULL_PLUS_STAG_DEPOSIT_CENTS = 50000
 
