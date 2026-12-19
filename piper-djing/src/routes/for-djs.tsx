@@ -64,7 +64,7 @@ function ForDjs() {
               </a>
             </p>
             <p className="mt-2.5 text-[13px] text-[#6f6a64]">
-              The tutorial is the same one my couples get — seven short lessons,
+              The tutorial is the same one my couples get — eight short lessons,
               no sales pitch.
             </p>
 
@@ -115,7 +115,7 @@ function ForDjs() {
                 <section className={card}>
                   <h3 className={cardTitle}>A tutorial that teaches it</h3>
                   <p className={cardText}>
-                    Seven short video lessons walk the couple through the whole
+                    Eight short video lessons walk the couple through the whole
                     thing, so you’re not the tech support line. Most couples
                     never ask a single how-do-I question.
                   </p>
@@ -168,7 +168,7 @@ function ForDjs() {
                 </div>
                 <div className="min-w-40 flex-1">
                   <p className="font-display text-4xl font-extrabold text-[#ff007f]">
-                    7 lessons
+                    8 lessons
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
                     The video tutorial is included — your couples teach

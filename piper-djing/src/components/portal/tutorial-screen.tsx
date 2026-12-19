@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 
-/* The seven-lesson portal tutorial Martin approved from the mockup on
-   Nov 27, 2026: the same recipe as the RSVP tutorial — a drawn screen, three
-   plain steps and a narrated video under a minute per lesson — but living
-   inside the portal, in the portal's own dark theme. */
+/* The eight-lesson portal tutorial: the same recipe as the RSVP tutorial —
+   a drawn screen, three plain steps and a narrated video per lesson — but
+   living inside the portal, in the portal's own dark theme. Scripts
+   approved by Martin Dec 18–19, 2026; produced Dec 19, 2026 against the
+   live product (phased home, songs for the moments, drafts-until-Send). */
 export const PORTAL_LESSONS: {
   n: number
   title: string
@@ -17,7 +18,7 @@ export const PORTAL_LESSONS: {
     title: 'Getting in',
     blurb:
       'Your passcode, your emailed link, and how this device remembers you.',
-    length: '0:40',
+    length: '0:37',
     steps: [
       <>
         Open the <strong>link in your email</strong> from Piper, then type the{' '}
@@ -36,31 +37,42 @@ export const PORTAL_LESSONS: {
   },
   {
     n: 2,
-    title: 'Your plan in three steps',
-    blurb: 'Details, music, timeline — the checklist runs the show.',
-    length: '0:26',
+    title: 'Your plan, phase by phase',
+    blurb:
+      'The checklist runs the show — and home changes shape as the day gets close.',
+    length: '1:03',
     steps: [
       <>
-        Your home page is a <strong>checklist</strong>: Your details, Your
-        music, Your timeline.
+        Home opens on <strong>Overview</strong>: your countdown, how much is{' '}
+        <strong>planned</strong>, and a <strong>finish-by</strong> date — with{' '}
+        <strong>Your plan in three steps</strong> below it:{' '}
+        <strong>Your details</strong>, <strong>Your music</strong>,{' '}
+        <strong>Your timeline</strong>. Each step counts its{' '}
+        <strong>essentials</strong> — “4 of 9 essentials” — and the step
+        you're on lights up.
       </>,
       <>
-        The numbers are <strong>live</strong> — they count what you've answered
-        as you go.
+        In the <strong>last 14 days</strong>, a new card leads the page:{' '}
+        <strong>Here's your day as Martin has it</strong>. Check it over and
+        tap <strong>Looks right</strong> — or{' '}
+        <strong>Something's changed</strong> if a fact is off.
       </>,
       <>
-        When all three are done, <strong>Review &amp; send</strong> lights up.
-        You can peek at it any time.
+        In the <strong>last 7 days</strong>, home becomes your wedding-week
+        page: <strong>Here's your day</strong> — the day itself up top, your
+        DJ, and one tap to <strong>Message Martin</strong>.
       </>,
     ],
   },
   {
     n: 3,
-    title: 'Your details',
+    title: 'Event details',
     blurb: 'One screen of cards. Tap to answer — it saves as you type.',
-    length: '0:28',
+    length: '0:51',
     steps: [
       <>
+        Open <strong>Event details</strong> — the{' '}
+        <strong>Your details</strong> step on your home checklist.
         Everything's on <strong>one screen</strong>, in cards. Tap a card to
         open it — it <strong>saves as you type</strong>.
       </>,
@@ -69,8 +81,10 @@ export const PORTAL_LESSONS: {
         already told Piper. Check it; fix anything there.
       </>,
       <>
-        Cards marked as <strong>extras</strong> are nice-to-haves — the count
-        only tracks what matters.
+        Only the <strong>essentials</strong> count toward your plan; the rest
+        are nice to have. And if you booked ceremony music only —{' '}
+        <strong>The Aisle</strong> — your portal is a shorter set of cards,
+        made for the ceremony.
       </>,
     ],
   },
@@ -78,7 +92,7 @@ export const PORTAL_LESSONS: {
     n: 4,
     title: 'Your music',
     blurb: 'The vibe, must-play and do-not-play lists, and pasting a song link.',
-    length: '0:47',
+    length: '0:51',
     steps: [
       <>
         Start with the <strong>vibe</strong>: tap the styles you like, then add
@@ -90,23 +104,57 @@ export const PORTAL_LESSONS: {
         fills itself in.
       </>,
       <>
-        Stuck on a song spot? Tap <strong>Need a suggestion?</strong> for ideas.
+        Stuck on a song spot? Tap <strong>Need a Suggestion?</strong> for
+        ideas. Each list holds <strong>200 songs</strong> — fill one and the
+        screen says so: “That's 200 songs, the most this list holds. Take one
+        off to add another.”
       </>,
     ],
   },
   {
     n: 5,
-    title: 'Your timeline',
-    blurb: 'Every moment of the day, in order — drag, edit, or fold away.',
-    length: '0:39',
+    title: 'Songs for the moments',
+    blurb:
+      'The songs that belong to a moment — arrivals, cocktails, entrances, parent dances.',
+    length: '0:57',
     steps: [
       <>
-        Tap a moment to open it — set the <strong>time at the top</strong>,
-        then the song and details.
+        Moments carry their own song spots. Open{' '}
+        <strong>Guest arrival &amp; seating</strong> or{' '}
+        <strong>Cocktail hour</strong> on your timeline and you'll find{' '}
+        <strong>“Any songs you'd love to hear?”</strong> — those are extras;
+        they don't count toward your essentials.
       </>,
       <>
-        <strong>Drag a card</strong>, or use Move up / Move down, to change the
-        order inside its part of the day.
+        The <strong>First parent dance</strong> and{' '}
+        <strong>Second parent dance</strong> ask for the song{' '}
+        <strong>and who's dancing</strong> — add their names, and the{' '}
+        <strong>names print</strong> on your plan.
+      </>,
+      <>
+        <strong>Special playlists</strong> are lists of your own for a part of
+        the day — a dinner set, a cocktail set: paste a playlist link, or type
+        the songs out. Fill them and the screen says: “Your special playlists
+        are full. Take one off to add another.”
+      </>,
+    ],
+  },
+  {
+    n: 6,
+    title: 'Your timeline',
+    blurb: 'Every moment of the day, in order — drag, edit, or fold away.',
+    length: '0:50',
+    steps: [
+      <>
+        Your moments run in the order of the day, grouped into{' '}
+        <strong>Ceremony</strong>, <strong>Cocktail hour</strong>,{' '}
+        <strong>Reception</strong> and <strong>Dancing</strong>. Tap a moment
+        to open it — set the <strong>time at the top</strong>, then the song
+        and details.
+      </>,
+      <>
+        <strong>Drag a card</strong>, or use Move up / Move down, to change
+        the order inside its part of the day.
       </>,
       <>
         Not having a moment? <strong>“Not part of our day”</strong> folds it
@@ -115,30 +163,35 @@ export const PORTAL_LESSONS: {
     ],
   },
   {
-    n: 6,
+    n: 7,
     title: 'Review & send',
-    blurb: 'Check it over, send it to Martin — change things later if you need.',
-    length: '0:58',
+    blurb:
+      'Check it over, send it to Martin — and know what sending actually does.',
+    length: '0:49',
     steps: [
       <>
         Review shows your <strong>whole plan</strong> the way Martin sees it —
-        read it through.
+        read it through. Tap <strong>Send my plan</strong> when you're happy;
+        sending locks your plan so Piper can build your night from it.
       </>,
       <>
-        Tap <strong>send</strong> when you're happy. Martin builds your day
-        from it.
+        Changed your mind after sending? Come back and edit — but an edit is a{' '}
+        <strong>draft</strong> until you send again.{' '}
+        <strong>
+          Nothing reaches Martin, and the counts on your home page don't move,
+          until you do.
+        </strong>
       </>,
       <>
-        Changed your mind after sending? Come back, edit, and{' '}
-        <strong>send again</strong>.
+        Send again, and the new version is the one Martin works from.
       </>,
     ],
   },
   {
-    n: 7,
+    n: 8,
     title: 'Your plan & invoice',
     blurb: 'The sheet Martin works from on the day, and paying your balance.',
-    length: '0:56',
+    length: '0:45',
     steps: [
       <>
         <strong>Our plan</strong> is that same sheet, always up to date — print
@@ -187,13 +240,13 @@ export function TutorialScreen() {
   return (
     <PortalColumns
       railTitle="Tutorial"
-      railSubtitle="Seven short lessons"
+      railSubtitle="Eight short lessons"
       rail={<LessonRail />}
     >
       <MobileQuestionBar
         section="Tutorial"
         subsection=""
-        count="7 lessons"
+        count="8 lessons"
         current="overview"
       />
       <p className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
@@ -203,7 +256,7 @@ export function TutorialScreen() {
         How your planner works
       </h1>
       <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
-        Seven short lessons, each under a minute. Watch them in order, or jump
+        Eight short lessons, each a minute or so. Watch them in order, or jump
         to the one you need — everything is also written out in three steps.
       </p>
       <a
@@ -247,7 +300,7 @@ export function TutorialScreen() {
             className="mt-14 scroll-mt-6 border-t border-[var(--border)] pt-8"
           >
             <p className="text-[12px] font-bold tracking-[0.18em] text-[var(--pink)] uppercase">
-              {`Lesson ${lesson.n} of 7`}
+              {`Lesson ${lesson.n} of 8`}
             </p>
             <h2
               id={`lesson-${lesson.n}-title`}
