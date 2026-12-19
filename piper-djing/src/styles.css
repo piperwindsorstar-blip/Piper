@@ -1372,6 +1372,12 @@ button:focus-visible,
   outline-color: #000;
 }
 
+/* Homepage only (NP2 T2-trimmed, Dec 19, 2026): the shared footer's top
+   padding tightens to the tracklist rhythm. Other pages keep .bp-pad. */
+.home .bp-footer {
+  padding-top: 22px;
+}
+
 /* ---------------------------------------------------------------------------
    Town pages: the weddings sections in the home page's bold, dark look. The
    theme colours are swapped for dark ones here, so the shared wedding sections

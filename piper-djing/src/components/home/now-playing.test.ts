@@ -24,6 +24,10 @@ const seo = readFileSync(
   new URL('../../lib/seo.ts', import.meta.url),
   'utf8',
 )
+const styles = readFileSync(
+  new URL('../../styles.css', import.meta.url),
+  'utf8',
+)
 
 describe('NP2 homepage: composition', () => {
   it('the page composes NowPlaying and none of the old sections', () => {
@@ -143,7 +147,7 @@ describe('NP2 homepage: ruled copy', () => {
 
 describe('NP2 homepage: mockup rhythm', () => {
   it('the readout rows run at the mockup size and the values never wrap', () => {
-    const rows = nowPlaying.match(/text-\[12\.5px\] leading-\[1\.45\]/g) ?? []
+    const rows = nowPlaying.match(/text-\[12\.5px\] leading-\[1\.4\]/g) ?? []
     assert.equal(rows.length, 2)
     const nowrap = nowPlaying.match(/whitespace-nowrap/g) ?? []
     assert.equal(nowrap.length, 2)
@@ -154,11 +158,116 @@ describe('NP2 homepage: mockup rhythm', () => {
     assert.ok(nowPlaying.includes('min-[400px]:gap-4'))
   })
 
-  it('the review break totals the mockup gap, hairline kept', () => {
-    assert.ok(nowPlaying.includes('className="bp-pad mt-6 scroll-mt-24"'))
-    assert.ok(nowPlaying.includes('border-t border-white/10 pt-4'))
+  it('the review break is 20px to the hairline, the quote 10px under it', () => {
+    assert.ok(nowPlaying.includes('className="bp-pad mt-5 pb-0 scroll-mt-24"'))
+    assert.ok(nowPlaying.includes('border-t border-white/10 pt-2.5'))
     assert.ok(!nowPlaying.includes('mt-14'))
     assert.ok(!nowPlaying.includes('pt-10'))
+  })
+})
+
+describe('NP2 homepage: T2 trimmed (Dec 19, 2026)', () => {
+  it('section gaps run at 20px, with bp-pad bottom padding neutralised', () => {
+    // Every NowPlaying section carries pb-0 so the shared bp-pad bottom
+    // padding cannot widen the set rhythm; gaps are margins only.
+    const sections = nowPlaying.match(/className="bp-pad [^"]*pb-0/g) ?? []
+    assert.equal(sections.length, 6)
+    assert.ok(!nowPlaying.includes('bp-pad mt-10'))
+    assert.ok(!nowPlaying.includes('bp-pad mt-6'))
+  })
+
+  it('line-heights run at the compressed takes: body 1.42, small 1.4, lead 1.3', () => {
+    assert.ok(nowPlaying.includes("'text-sm leading-[1.4] text-[#a8a8a8]'"))
+    assert.ok(nowPlaying.includes('mt-3 text-[17px] leading-[1.42]'))
+    assert.ok(nowPlaying.includes('text-[17px] leading-[1.42]'))
+    assert.ok(!nowPlaying.includes('leading-[1.45]'))
+    assert.ok(!nowPlaying.includes('leading-[1.5]'))
+    assert.ok(!nowPlaying.includes('leading-[1.35]'))
+  })
+
+  it('track rows run 9px tall, the hot track 11px, numbers at 22px', () => {
+    assert.ok(nowPlaying.includes('py-[9px]'))
+    assert.ok(nowPlaying.includes('py-[11px]'))
+    assert.ok(nowPlaying.includes('text-[22px] leading-[1.25]'))
+    assert.ok(!nowPlaying.includes('py-[15px]'))
+  })
+
+  it("What's included is the tracklist's last row, not a standalone link", () => {
+    const included = nowPlaying.match(/What’s included/g) ?? []
+    assert.equal(included.length, 1)
+    // The row sits inside the tracks container, after The Aisle and
+    // before the review section, hairline above it, number column empty.
+    const rowAt = nowPlaying.indexOf('What’s included')
+    assert.ok(rowAt > nowPlaying.indexOf('The Aisle'))
+    assert.ok(rowAt < nowPlaying.indexOf('id="reviews"'))
+    assert.ok(
+      nowPlaying.includes(
+        'className="flex min-h-11 items-center gap-3 border-t border-[#a8a8a8]/35 py-[9px]',
+      ),
+    )
+    assert.ok(
+      nowPlaying.includes(
+        '<span aria-hidden="true" className="w-[34px] flex-none" />',
+      ),
+    )
+    // The old standalone link under the tracklist is gone.
+    assert.ok(!nowPlaying.includes('mt-3.5 inline-block'))
+  })
+
+  it('the commitment lines sit on the pink band, black type', () => {
+    const bandAt = nowPlaying.indexOf(
+      'mx-[-14px] bg-neon px-[14px] py-[13px] text-black',
+    )
+    assert.ok(bandAt > -1)
+    const replyAt = nowPlaying.indexOf(
+      'I reply personally within one business day.',
+    )
+    const followAt = nowPlaying.indexOf('I follow up after your wedding.')
+    assert.ok(bandAt < replyAt && replyAt < followAt)
+  })
+
+  it('the splatter divider stands alone between the venues and the band', () => {
+    assert.ok(nowPlaying.includes("LINKS, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC"))
+    const venuesAt = nowPlaying.indexOf('Earth to Table: The Farm')
+    const dividerAt = nowPlaying.indexOf('The splatter divider')
+    const bandAt = nowPlaying.indexOf(
+      'mx-[-14px] bg-neon px-[14px] py-[13px] text-black',
+    )
+    assert.ok(venuesAt > -1 && venuesAt < dividerAt && dividerAt < bandAt)
+    assert.ok(
+      nowPlaying.includes(
+        '<img src={LOGO_SRC} alt="" className="h-16 w-auto" loading="lazy" />',
+      ),
+    )
+  })
+
+  it('the pink rule under the header is homepage-only, in page.tsx', () => {
+    assert.ok(page.includes('className="h-[2px] bg-neon"'))
+  })
+
+  it("the footer's top padding tightens on the homepage only", () => {
+    assert.ok(styles.includes('.home .bp-footer'))
+    assert.ok(styles.includes('padding-top: 22px'))
+  })
+
+  it('the cut pink devices stay out: no pink venue markers, no review bar', () => {
+    const venuesBlock = nowPlaying.slice(
+      nowPlaying.indexOf('Venues I’ve played'),
+      nowPlaying.indexOf('Earth to Table: The Farm'),
+    )
+    assert.ok(!venuesBlock.includes('bg-neon'))
+    const reviewBlock = nowPlaying.slice(
+      nowPlaying.indexOf('id="reviews"'),
+      nowPlaying.indexOf('Read them on Google'),
+    )
+    assert.ok(!reviewBlock.includes('border-l'))
+    assert.ok(!reviewBlock.includes('bg-neon'))
+    // Track hairlines stay the neutral grey.
+    assert.ok(nowPlaying.includes('border-[#a8a8a8]/35'))
+  })
+
+  it('both play buttons keep a 44px-plus tap target', () => {
+    assert.ok(nowPlaying.includes('h-[60px] w-[60px]'))
   })
 })
 

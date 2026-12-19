@@ -36,6 +36,9 @@ export function HomePage({
         dangerouslySetInnerHTML={{ __html: homeLocalBusinessJsonLd() }}
       />
       <Header onCheckDate={openDate} />
+      {/* NP2 T2-trimmed (Dec 19, 2026): the one pink rule under the
+          header, homepage only — the shared Header stays untouched. */}
+      <div aria-hidden="true" className="h-[2px] bg-neon" />
       <main>
         <NowPlaying
           reviews={reviews}

@@ -5,7 +5,7 @@ import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
 import { PACKAGE_CENTS } from '../../lib/piper/rules.ts'
 import { DateChecker } from './date-checker.tsx'
-import { LINKS, PORTRAIT_ALT, PORTRAIT_SRC } from './content.ts'
+import { LINKS, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content.ts'
 
 /**
  * The NP2 "Tracklist" homepage (Martin's pick, Dec 18–19, 2026; built from
@@ -15,6 +15,14 @@ import { LINKS, PORTRAIT_ALT, PORTRAIT_SRC } from './content.ts'
  * venues, and the two commitment lines over a matching play-control close.
  * Copy is Martin's ruled wording — short sentences, few dashes, no claims
  * the business can't back.
+ *
+ * The T2-trimmed pass (Dec 19, 2026, Claude's critique, Martin's ruling)
+ * compresses the rhythm to the r8 takes (20px section gaps, heading to
+ * content ~12px) and keeps exactly three pink devices: the bigger track
+ * numbers, the pink rule under the header (in page.tsx), and the pink
+ * band behind the commitment lines — with the splatter logo standing as
+ * a divider just before the band. Sections carry pb-0 so bp-pad's shared
+ * bottom padding doesn't silently widen the gaps past the set rhythm.
  */
 
 export const WHOLE_DAY_LINE =
@@ -85,7 +93,7 @@ const TRACKS: readonly Track[] = [
   },
 ]
 
-const SMALL_ON_BLACK = 'text-sm leading-[1.45] text-[#a8a8a8]'
+const SMALL_ON_BLACK = 'text-sm leading-[1.4] text-[#a8a8a8]'
 
 function PlayCheck({ onOpen }: { onOpen: () => void }) {
   return (
@@ -107,7 +115,7 @@ function PlayCheck({ onOpen }: { onOpen: () => void }) {
         <span className="block text-[20px] leading-[1.25] font-bold">
           Check a date
         </span>
-        <span className={`mt-1 block ${SMALL_ON_BLACK}`}>
+        <span className={`mt-0.5 block ${SMALL_ON_BLACK}`}>
           Free · no commitment
         </span>
       </span>
@@ -136,10 +144,10 @@ export function NowPlaying({
   return (
     <>
       {/* The readout: the OG photo whole, exactly as it is. */}
-      <section className="bp-pad pt-5">
+      <section className="bp-pad pt-5 pb-0">
         <div className="mx-auto max-w-3xl">
           <p className="bp-k bp-pink">Brantford wedding DJ</p>
-          <div className="mt-4 flex items-start gap-3 min-[400px]:gap-4">
+          <div className="mt-3 flex items-start gap-3 min-[400px]:gap-4">
             <img
               src={PORTRAIT_SRC}
               alt={PORTRAIT_ALT}
@@ -152,18 +160,18 @@ export function NowPlaying({
               <h1 className="font-display text-[27px] leading-[1.05] font-extrabold">
                 Your wedding
               </h1>
-              <p className="mt-1 text-[17px]">Piper P</p>
-              <p className="mt-1.5 text-[17px] leading-[1.45]">
+              <p className="mt-0.5 text-[17px]">Piper P</p>
+              <p className="mt-[5px] text-[17px] leading-[1.4]">
                 {WHOLE_DAY_LINE}
               </p>
-              <dl className="mt-2">
-                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.45] min-[400px]:gap-3">
+              <dl className="mt-1.5">
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
                   <dt className="text-[#a8a8a8]">Date</dt>
                   <dd className="text-right font-semibold whitespace-nowrap">
                     Yours to pick
                   </dd>
                 </div>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.45] min-[400px]:gap-3">
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
                   <dt className="text-[#a8a8a8]">Rating</dt>
                   <dd className="text-right font-semibold whitespace-nowrap">
                     {RATING_LINE}
@@ -175,8 +183,8 @@ export function NowPlaying({
           <div className="mt-4">
             <PlayCheck onOpen={onCheckDate} />
           </div>
-          <p className="mt-[22px] text-[17px] leading-[1.5]">{TOWNS_LINE}</p>
-          <p className={`mt-2.5 ${SMALL_ON_BLACK}`}>
+          <p className="mt-3 text-[17px] leading-[1.42]">{TOWNS_LINE}</p>
+          <p className={`mt-1.5 ${SMALL_ON_BLACK}`}>
             Member, Canadian Professional DJ Association
           </p>
         </div>
@@ -186,7 +194,7 @@ export function NowPlaying({
       <section
         id="packages"
         aria-labelledby="np-packages-title"
-        className="bp-pad mt-10 scroll-mt-24"
+        className="bp-pad mt-5 pb-0 scroll-mt-24"
       >
         <div className="mx-auto max-w-3xl">
           <h2
@@ -195,42 +203,48 @@ export function NowPlaying({
           >
             Packages
           </h2>
-          <div className="mt-2">
+          <div className="mt-3">
             {TRACKS.map((track, index) => (
               <div
                 key={track.id}
                 className={
                   track.hot
-                    ? 'mx-[-14px] mt-2 flex gap-[14px] bg-neon px-[14px] py-[15px] text-black'
-                    : `flex gap-[14px] py-[15px] ${index > 0 ? 'border-t border-[#a8a8a8]/35' : ''}`
+                    ? 'mx-[-14px] flex gap-3 bg-neon px-[14px] py-[11px] text-black'
+                    : `flex gap-3 py-[9px] ${index > 0 ? 'border-t border-[#a8a8a8]/35' : ''}`
                 }
               >
                 <TrackBody track={track} price={priceFor(track.id)} />
               </div>
             ))}
+            {/* What's included is the tracklist's last row (Martin's
+                ruling, Dec 19, 2026): same row shape, number column left
+                empty, the whole row the link to the Weddings page. */}
+            <Link
+              to="/weddings"
+              className="flex min-h-11 items-center gap-3 border-t border-[#a8a8a8]/35 py-[9px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+            >
+              <span aria-hidden="true" className="w-[34px] flex-none" />
+              <span className="text-[20px] leading-[1.25] font-semibold text-neon">
+                What’s included
+              </span>
+            </Link>
           </div>
-          <Link
-            to="/weddings"
-            className="mt-3.5 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
-          >
-            What’s included
-          </Link>
         </div>
       </section>
 
       {/* One review, standing plain — clearly past the packages section. */}
       {todd ? (
-        <section id="reviews" className="bp-pad mt-6 scroll-mt-24">
-          <div className="mx-auto max-w-3xl border-t border-white/10 pt-4">
-            <blockquote className="text-[17px] leading-[1.5]">
+        <section id="reviews" className="bp-pad mt-5 pb-0 scroll-mt-24">
+          <div className="mx-auto max-w-3xl border-t border-white/10 pt-2.5">
+            <blockquote className="text-[17px] leading-[1.42]">
               {`“${todd.quote}”`}
             </blockquote>
-            <p className={`mt-2 ${SMALL_ON_BLACK}`}>{TODD_BYLINE}</p>
+            <p className={`mt-1.5 ${SMALL_ON_BLACK}`}>{TODD_BYLINE}</p>
             <a
               href={LINKS.review}
               target="_blank"
               rel="noreferrer"
-              className="mt-3.5 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+              className="mt-2.5 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
             >
               Read them on Google
             </a>
@@ -238,14 +252,14 @@ export function NowPlaying({
         </section>
       ) : null}
 
-      <section aria-labelledby="np-venues-title" className="bp-pad mt-10">
+      <section aria-labelledby="np-venues-title" className="bp-pad mt-5 pb-0">
         <div className="mx-auto max-w-3xl">
           <h2 id="np-venues-title" className="bp-k bp-pink">
             Venues I’ve played
           </h2>
-          <div className="mt-3">
+          <div className="mt-2">
             {VENUES.map((venue) => (
-              <p key={venue} className="mt-2 text-[17px] leading-[1.5]">
+              <p key={venue} className="mt-[5px] text-[17px] leading-[1.42]">
                 {venue}
               </p>
             ))}
@@ -253,21 +267,32 @@ export function NowPlaying({
         </div>
       </section>
 
-      {/* The two commitment lines and the matching play-control close. */}
-      <section className="bp-pad mt-10">
+      {/* The splatter divider: the real logo asset standing alone,
+          never behind text, just before the commitment band. */}
+      <div className="bp-pad mt-5 pb-0" aria-hidden="true">
+        <div className="mx-auto flex max-w-3xl justify-center">
+          <img src={LOGO_SRC} alt="" className="h-16 w-auto" loading="lazy" />
+        </div>
+      </div>
+
+      {/* The two commitment lines on their pink band, and the matching
+          play-control close. */}
+      <section className="bp-pad mt-5 pb-0">
         <div className="mx-auto max-w-3xl">
-          <p className="text-[20px] leading-[1.35] font-semibold">
-            I reply personally within one business day.
-          </p>
-          <p className="mt-3.5 text-[20px] leading-[1.35] font-semibold">
-            I follow up after your wedding.
-          </p>
-          <div className="mt-[22px]">
+          <div className="mx-[-14px] bg-neon px-[14px] py-[13px] text-black">
+            <p className="text-[20px] leading-[1.3] font-semibold">
+              I reply personally within one business day.
+            </p>
+            <p className="mt-2.5 text-[20px] leading-[1.3] font-semibold">
+              I follow up after your wedding.
+            </p>
+          </div>
+          <div className="mt-4">
             <PlayCheck onOpen={onCheckDate} />
           </div>
           <a
             href={`mailto:${LINKS.email}`}
-            className="mt-[18px] inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+            className="mt-3 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
           >
             {LINKS.email}
           </a>
@@ -304,28 +329,28 @@ function TrackBody({ track, price }: { track: Track; price: string }) {
     <>
       <span
         aria-hidden="true"
-        className={`w-[34px] flex-none font-display text-[20px] leading-[1.3] font-extrabold ${
+        className={`w-[34px] flex-none font-display text-[22px] leading-[1.25] font-extrabold ${
           track.hot ? 'text-black' : 'text-neon'
         }`}
       >
         {track.num}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[20px] leading-[1.3] font-bold">{track.name}</p>
+        <p className="text-[20px] leading-[1.25] font-bold">{track.name}</p>
         <p
-          className={`mt-1 ${track.hot ? 'text-sm leading-[1.45] text-black' : SMALL_ON_BLACK}`}
+          className={`mt-[3px] ${track.hot ? 'text-sm leading-[1.4] text-black' : SMALL_ON_BLACK}`}
         >
           {track.len}
         </p>
         {track.planning ? (
           <p
-            className={`mt-1.5 ${track.hot ? 'text-sm leading-[1.45] text-black' : SMALL_ON_BLACK}`}
+            className={`mt-[5px] ${track.hot ? 'text-sm leading-[1.4] text-black' : SMALL_ON_BLACK}`}
           >
             {PLANNING_LINE}
           </p>
         ) : null}
       </div>
-      <p className="text-right text-[20px] leading-[1.3] font-bold">{price}</p>
+      <p className="text-right text-[20px] leading-[1.25] font-bold">{price}</p>
     </>
   )
 }
