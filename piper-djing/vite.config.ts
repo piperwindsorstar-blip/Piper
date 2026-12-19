@@ -81,6 +81,7 @@ const config = defineConfig({
                   RSVP_SES_CONFIRMATIONS: 'on',
                   RSVP_SES_REPLY_NOTICES: 'on',
                   RSVP_SES_REMINDERS: 'on',
+                  RSVP_SES_INVITATIONS: 'on',
                 },
                 durable_objects: {
                   bindings: [{ name: 'BOOK', class_name: 'Book' }],
