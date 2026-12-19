@@ -67,6 +67,37 @@ describe('NP2 homepage: ruled copy', () => {
     assert.ok(nowPlaying.includes('Brantford wedding DJ'))
   })
 
+  it('the tracks run in the approved order, numbered 01 to 04', () => {
+    const ids = [...nowPlaying.matchAll(/id: '(full|reception|stag|ceremony)'/g)].map(
+      (m) => m[1],
+    )
+    assert.deepEqual(ids, ['full', 'reception', 'stag', 'ceremony'])
+    const names = [...nowPlaying.matchAll(/name: '(The [^']+)'/g)].map(
+      (m) => m[1],
+    )
+    assert.deepEqual(names, [
+      'The Main Event',
+      'The After Party',
+      'The Pre-Party',
+      'The Aisle',
+    ])
+    const nums = [...nowPlaying.matchAll(/num: '(\d{2})'/g)].map((m) => m[1])
+    assert.deepEqual(nums, ['01', '02', '03', '04'])
+    // The planning flags ride with their packages through the reorder:
+    // Main Event, Pre-Party and Aisle carry it; The After Party does not.
+    const planningById = [
+      ...nowPlaying.matchAll(
+        /id: '(full|reception|stag|ceremony)',[\s\S]*?planning: (true|false)/g,
+      ),
+    ].map((m) => [m[1], m[2]])
+    assert.deepEqual(planningById, [
+      ['full', 'true'],
+      ['reception', 'false'],
+      ['stag', 'true'],
+      ['ceremony', 'true'],
+    ])
+  })
+
   it('the planning line sits on exactly the three packages Martin named', () => {
     const planningFlags = nowPlaying.match(/planning: (true|false)/g) ?? []
     assert.deepEqual(planningFlags, [
@@ -107,6 +138,27 @@ describe('NP2 homepage: ruled copy', () => {
       nowPlaying.includes('I reply personally within one business day.'),
     )
     assert.ok(nowPlaying.includes('I follow up after your wedding.'))
+  })
+})
+
+describe('NP2 homepage: mockup rhythm', () => {
+  it('the readout rows run at the mockup size and the values never wrap', () => {
+    const rows = nowPlaying.match(/text-\[12\.5px\] leading-\[1\.45\]/g) ?? []
+    assert.equal(rows.length, 2)
+    const nowrap = nowPlaying.match(/whitespace-nowrap/g) ?? []
+    assert.equal(nowrap.length, 2)
+    // Below 400px the cover and gaps step down a notch so the rating
+    // value still fits its row on one line; at 400px and up the mockup's
+    // 124px cover and full gaps stand.
+    assert.ok(nowPlaying.includes('min-[400px]:w-[124px]'))
+    assert.ok(nowPlaying.includes('min-[400px]:gap-4'))
+  })
+
+  it('the review break totals the mockup gap, hairline kept', () => {
+    assert.ok(nowPlaying.includes('className="bp-pad mt-6 scroll-mt-24"'))
+    assert.ok(nowPlaying.includes('border-t border-white/10 pt-4'))
+    assert.ok(!nowPlaying.includes('mt-14'))
+    assert.ok(!nowPlaying.includes('pt-10'))
   })
 })
 

@@ -70,17 +70,17 @@ const TRACKS: readonly Track[] = [
     planning: false,
   },
   {
-    id: 'ceremony',
+    id: 'stag',
     num: '03',
-    name: 'The Aisle',
-    len: 'Ceremony, paid in full',
+    name: 'The Pre-Party',
+    len: 'Stag and doe',
     planning: true,
   },
   {
-    id: 'stag',
+    id: 'ceremony',
     num: '04',
-    name: 'The Pre-Party',
-    len: 'Stag and doe',
+    name: 'The Aisle',
+    len: 'Ceremony, paid in full',
     planning: true,
   },
 ]
@@ -139,14 +139,14 @@ export function NowPlaying({
       <section className="bp-pad pt-5">
         <div className="mx-auto max-w-3xl">
           <p className="bp-k bp-pink">Brantford wedding DJ</p>
-          <div className="mt-4 flex items-start gap-4">
+          <div className="mt-4 flex items-start gap-3 min-[400px]:gap-4">
             <img
               src={PORTRAIT_SRC}
               alt={PORTRAIT_ALT}
               width={720}
               height={961}
               fetchPriority="high"
-              className="h-auto w-[124px] flex-none sm:w-[150px]"
+              className="h-auto w-[108px] flex-none min-[400px]:w-[124px] sm:w-[150px]"
             />
             <div className="min-w-0">
               <h1 className="font-display text-[27px] leading-[1.05] font-extrabold">
@@ -157,18 +157,22 @@ export function NowPlaying({
                 {WHOLE_DAY_LINE}
               </p>
               <dl className="mt-2">
-                <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm">
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.45] min-[400px]:gap-3">
                   <dt className="text-[#a8a8a8]">Date</dt>
-                  <dd className="text-right font-semibold">Yours to pick</dd>
+                  <dd className="text-right font-semibold whitespace-nowrap">
+                    Yours to pick
+                  </dd>
                 </div>
-                <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm">
+                <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.45] min-[400px]:gap-3">
                   <dt className="text-[#a8a8a8]">Rating</dt>
-                  <dd className="text-right font-semibold">{RATING_LINE}</dd>
+                  <dd className="text-right font-semibold whitespace-nowrap">
+                    {RATING_LINE}
+                  </dd>
                 </div>
               </dl>
             </div>
           </div>
-          <div className="mt-5">
+          <div className="mt-4">
             <PlayCheck onOpen={onCheckDate} />
           </div>
           <p className="mt-[22px] text-[17px] leading-[1.5]">{TOWNS_LINE}</p>
@@ -207,7 +211,7 @@ export function NowPlaying({
           </div>
           <Link
             to="/weddings"
-            className="mt-4 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+            className="mt-3.5 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
           >
             What’s included
           </Link>
@@ -216,8 +220,8 @@ export function NowPlaying({
 
       {/* One review, standing plain — clearly past the packages section. */}
       {todd ? (
-        <section id="reviews" className="bp-pad mt-14 scroll-mt-24">
-          <div className="mx-auto max-w-3xl border-t border-white/10 pt-10">
+        <section id="reviews" className="bp-pad mt-6 scroll-mt-24">
+          <div className="mx-auto max-w-3xl border-t border-white/10 pt-4">
             <blockquote className="text-[17px] leading-[1.5]">
               {`“${todd.quote}”`}
             </blockquote>
@@ -226,7 +230,7 @@ export function NowPlaying({
               href={LINKS.review}
               target="_blank"
               rel="noreferrer"
-              className="mt-4 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+              className="mt-3.5 inline-block text-[17px] font-semibold text-neon focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
             >
               Read them on Google
             </a>
