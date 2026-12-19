@@ -72,7 +72,7 @@ export function usageDocument(packages: UsagePackage[]) {
       payments:
         'POST /api/bots/v1/payments with {bookingId, cents, paidOn, method}. paidOn is YYYY-MM-DD and method is e-transfer, cash, or card. PATCH /api/bots/v1/payments/{id} with {cents, note, paidOn, method}. A payment edit can book a date; it never unbooks one. A refund is a payment with negative cents. To see what a couple still owes, read GET /api/bots/v1/money.',
       travel:
-        'Travel is worked out from the main venue address: one-way driving km from Brantford (Google Routes). Bookings and invoices include distanceKm, travelFee (dollars), travelFeeCents, travelTier (included, near, far, hotel, ceremony), hotelRequired and travelSource (auto, manual, failed, or empty). Changing venueStreet on a booking works it out again unless Piper set it by hand or the invoice has a payment.',
+        'Travel is worked out from the main venue address: one-way driving km from Brantford (OpenRouteService first, Google Routes only as a backup). Bookings and invoices include distanceKm, travelFee (dollars), travelFeeCents, travelTier (included, near, far, hotel, ceremony), hotelRequired, travelSource (auto, manual, failed, or empty) and travelProvider (ors, google, or empty: which service worked an automatic distance out). Changing venueStreet on a booking works it out again unless Piper set it by hand or the invoice has a payment.',
       terms:
         'PATCH /api/bots/v1/terms with {body}. CEO only. There is one document. Change it. Do not delete it.',
       settings:

@@ -54,7 +54,7 @@ import type {
   PlanningSeed,
 } from './planning.ts'
 import { addressKey, travelFromKm } from './travel.ts'
-import type { TravelSource, TravelTier } from './travel.ts'
+import type { TravelProvider, TravelSource, TravelTier } from './travel.ts'
 import { drivingKm } from './travel.server.ts'
 import {
   findDuplicateReview,
@@ -193,6 +193,8 @@ export type TravelView = {
   hotel: boolean
   /** auto, manual, failed, or '' when not worked out yet. */
   source: TravelSource
+  /** Which service worked an automatic distance out (ors or google); '' otherwise. */
+  provider: TravelProvider | ''
   /** Why the last automatic try failed. */
   error: string
   /** The venue address changed since the distance was worked out. */
@@ -285,6 +287,7 @@ type BookingRow = {
   travel_fee_cents?: unknown
   travel_hotel?: unknown
   travel_source?: string | null
+  travel_provider?: string | null
   travel_address?: string | null
   travel_error?: string | null
 }
@@ -395,6 +398,11 @@ function travelSourceOf(row: BookingRow): TravelSource {
     : ''
 }
 
+function travelProviderOf(row: BookingRow): TravelProvider | '' {
+  const value = row.travel_provider ?? ''
+  return value === 'ors' || value === 'google' ? value : ''
+}
+
 function nullableWhole(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const number = Number(value)
@@ -436,6 +444,7 @@ function travelViewOf(row: BookingRow): TravelView {
     tier: figure?.tier ?? null,
     hotel: flag(row.travel_hotel),
     source,
+    provider: travelProviderOf(row),
     error: row.travel_error ?? '',
     stale:
       (source === 'auto' || source === 'failed') &&
@@ -630,6 +639,7 @@ async function ensureTravelColumns(): Promise<void> {
     ['travel_fee_cents', 'integer'],
     ['travel_hotel', 'integer NOT NULL DEFAULT 0'],
     ['travel_source', "text NOT NULL DEFAULT ''"],
+    ['travel_provider', "text NOT NULL DEFAULT ''"],
     ['travel_address', "text NOT NULL DEFAULT ''"],
     ['travel_error', "text NOT NULL DEFAULT ''"],
   ] as const) {
@@ -1560,6 +1570,7 @@ export async function refreshTravel(
       feeCents: null,
       hotel: false,
       source: '',
+      provider: '',
       address: '',
       error: '',
     })
@@ -1588,6 +1599,7 @@ export async function refreshTravel(
       feeCents: figure.feeCents,
       hotel: figure.hotel,
       source: 'auto',
+      provider: found.provider,
       address: key,
       error: '',
     })
@@ -1597,6 +1609,7 @@ export async function refreshTravel(
       feeCents: null,
       hotel: false,
       source: 'failed',
+      provider: '',
       address: key,
       error: found.detail,
     })
@@ -1615,9 +1628,10 @@ export async function setTravelManual(
   input: { km: number | null; feeCents: number | null },
 ): Promise<BookingView> {
   if (input.km == null && input.feeCents == null) {
-    await query("UPDATE bookings SET travel_source = '' WHERE id = $1", [
-      bookingId,
-    ])
+    await query(
+      "UPDATE bookings SET travel_source = '', travel_provider = '' WHERE id = $1",
+      [bookingId],
+    )
     return refreshTravel(bookingId, { force: true })
   }
   if (
@@ -1643,6 +1657,7 @@ export async function setTravelManual(
     feeCents,
     hotel: figure?.hotel ?? false,
     source: 'manual',
+    provider: '',
     address: addressKey(row.venue_street ?? ''),
     error: '',
   })
@@ -1659,6 +1674,7 @@ async function writeTravel(
     feeCents: number | null
     hotel: boolean
     source: TravelSource
+    provider: TravelProvider | ''
     address: string
     error: string
   },
@@ -1666,8 +1682,8 @@ async function writeTravel(
   await ensureTravelColumns()
   await query(
     `UPDATE bookings SET travel_km_tenths = $1, travel_fee_cents = $2, travel_hotel = $3,
-       travel_source = $4, travel_address = $5, travel_error = $6
-     WHERE id = $7`,
+       travel_source = $4, travel_address = $5, travel_error = $6, travel_provider = $7
+     WHERE id = $8`,
     [
       travel.km == null ? null : Math.round(travel.km * 10),
       travel.feeCents,
@@ -1675,6 +1691,7 @@ async function writeTravel(
       travel.source,
       travel.address,
       travel.error.slice(0, 300),
+      travel.provider,
       bookingId,
     ],
   )

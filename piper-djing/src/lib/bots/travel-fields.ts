@@ -10,5 +10,6 @@ export function travelFields(booking: Pick<BookingView, 'travel'>) {
     travelTier: travel?.tier ?? null,
     hotelRequired: travel?.hotel ?? false,
     travelSource: travel?.source ?? '',
+    travelProvider: travel?.provider ?? '',
   }
 }

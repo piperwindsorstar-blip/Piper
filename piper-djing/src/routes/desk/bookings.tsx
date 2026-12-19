@@ -86,8 +86,12 @@ import { joinNames, daysUntil } from '../../lib/desk-console.ts'
 import { deskHead } from '../../lib/desk-head.ts'
 import { dollarsToCents, cad } from '../../lib/crm/money.ts'
 import { DESK_TRAVEL_COPY } from '../../lib/crm/travel-copy.ts'
-import { TRAVEL_FAILED_TEXT, distanceLabel } from '../../lib/crm/travel.ts'
-import type { TravelSource } from '../../lib/crm/travel.ts'
+import {
+  TRAVEL_FAILED_TEXT,
+  TRAVEL_PROVIDER_LABEL,
+  distanceLabel,
+} from '../../lib/crm/travel.ts'
+import type { TravelProvider, TravelSource } from '../../lib/crm/travel.ts'
 import {
   applyDiscount,
   deposit30,
@@ -2408,6 +2412,7 @@ function BookingCard({
       tier: string | null
       hotel: boolean
       source: string
+      provider: string
       error: string
       stale: boolean
     }
@@ -3053,6 +3058,7 @@ function TravelPanel({
       tier: string | null
       hotel: boolean
       source: string
+      provider: string
       error: string
       stale: boolean
     }
@@ -3065,7 +3071,11 @@ function TravelPanel({
   const [notice, setNotice] = useState<string | null>(null)
   const travel = booking.travel
   const paid = (booking.invoice?.receivedCents ?? 0) > 0
-  const label = distanceLabel(travel.km, travel.source as TravelSource)
+  const label = distanceLabel(
+    travel.km,
+    travel.source as TravelSource,
+    travel.provider as TravelProvider | '',
+  )
   const fee =
     travel.feeCents == null
       ? '—'
@@ -3222,7 +3232,7 @@ function DistanceCheck() {
               return { ok: false, message: TRAVEL_FAILED_TEXT }
             }
             const fee = reply.feeCents === 0 ? 'included' : cad(reply.feeCents)
-            const text = `${reply.km.toFixed(1)} km one way · travel ${fee}${reply.hotel ? ' · hotel required' : ''}`
+            const text = `${reply.km.toFixed(1)} km one way · travel ${fee}${reply.hotel ? ' · hotel required' : ''} · via ${TRAVEL_PROVIDER_LABEL[reply.provider]}`
             setResult(text)
             return { ok: true, message: text }
           }}

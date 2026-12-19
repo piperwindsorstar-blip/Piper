@@ -20,6 +20,14 @@ export type TravelTier = 'included' | 'near' | 'far' | 'hotel' | 'ceremony'
 
 export type TravelSource = '' | 'auto' | 'manual' | 'failed'
 
+/** Which service worked an automatic distance out: ORS first, Google as backup. */
+export type TravelProvider = 'ors' | 'google'
+
+export const TRAVEL_PROVIDER_LABEL: Record<TravelProvider, string> = {
+  ors: 'OpenRouteService',
+  google: 'Google Routes',
+}
+
 export type TravelFigure = {
   /** One-way km to one decimal, or null when it could not be found. */
   km: number | null
@@ -113,13 +121,21 @@ export function kmFromRoutes(body: unknown): number | null {
 
 export const TRAVEL_FAILED_TEXT = "Couldn't find distance, enter manually."
 
-/** "Distance: 82.4 km (auto)" for the desk. */
-export function distanceLabel(km: number | null, source: TravelSource): string {
+/** "Distance: 82.4 km (auto, Google Routes)" for the desk. */
+export function distanceLabel(
+  km: number | null,
+  source: TravelSource,
+  provider?: TravelProvider | '',
+): string {
   if (source === 'failed' || km == null) {
     return source === 'failed' ? TRAVEL_FAILED_TEXT : 'Distance: not worked out yet'
   }
   const how = source === 'manual' ? 'manual' : 'auto'
-  return `Distance: ${km.toFixed(1)} km (${how})`
+  const by =
+    source === 'auto' && provider
+      ? `, ${TRAVEL_PROVIDER_LABEL[provider]}`
+      : ''
+  return `Distance: ${km.toFixed(1)} km (${how}${by})`
 }
 
 /* OpenRouteService (OpenStreetMap): the first choice, with Google as backup. */

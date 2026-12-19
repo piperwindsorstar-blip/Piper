@@ -1372,6 +1372,7 @@ export const checkDistance = createServerFn({ method: 'POST' })
       ok: true as const,
       km: found.km,
       cached: found.cached,
+      provider: found.provider,
       feeCents: figure.feeCents ?? 0,
       tier: figure.tier,
       hotel: figure.hotel,

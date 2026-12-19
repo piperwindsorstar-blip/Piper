@@ -1,4 +1,5 @@
 import { query } from '../db.server.ts'
+import type { TravelProvider } from './travel.ts'
 import {
   HOME_ADDRESS,
   addressKey,
@@ -25,15 +26,36 @@ const CACHE = `CREATE TABLE IF NOT EXISTS travel_cache (
   km_tenths integer,
   ok integer NOT NULL DEFAULT 0,
   detail text NOT NULL DEFAULT '',
+  provider text NOT NULL DEFAULT '',
   fetched_at bigint NOT NULL DEFAULT 0
 )`
+
+/** Older cache tables predate the provider column; add it once per Worker. */
+let cacheProviderReady = false
+
+async function ensureCacheProvider(): Promise<void> {
+  if (cacheProviderReady) return
+  try {
+    await query(
+      "ALTER TABLE travel_cache ADD COLUMN provider text NOT NULL DEFAULT ''",
+    )
+  } catch {
+    // Already there, or the table is missing (the CREATE above runs first in
+    // drivingKm, so this is belt and braces). The cache never blocks.
+  }
+  cacheProviderReady = true
+}
+
+function providerOf(value: unknown): TravelProvider | '' {
+  return value === 'ors' || value === 'google' ? value : ''
+}
 
 const DAY_MS = 86_400_000
 const KEEP_FOUND_MS = 30 * DAY_MS
 const KEEP_MISS_MS = DAY_MS
 
 export type DistanceResult =
-  | { ok: true; km: number; cached: boolean }
+  | { ok: true; km: number; cached: boolean; provider: TravelProvider }
   | { ok: false; reason: 'no-key' | 'no-address' | 'not-found' | 'error'; detail: string }
 
 function orsKey(): string {
@@ -60,20 +82,25 @@ export async function drivingKm(address: string, now = Date.now()): Promise<Dist
   const cacheKey = addressKey(address)
   try {
     await query(CACHE)
+    await ensureCacheProvider()
     const rows = await query<{
       km_tenths: unknown
       ok: unknown
       detail: string
+      provider?: unknown
       fetched_at: unknown
-    }>('SELECT km_tenths, ok, detail, fetched_at FROM travel_cache WHERE address_key = $1', [
+    }>('SELECT km_tenths, ok, detail, provider, fetched_at FROM travel_cache WHERE address_key = $1', [
       cacheKey,
     ])
     const row = rows.at(0)
     if (row) {
       const age = now - Number(row.fetched_at ?? 0)
       const found = Number(row.ok) === 1
-      if (found && age < KEEP_FOUND_MS) {
-        return { ok: true, km: Number(row.km_tenths) / 10, cached: true }
+      const provider = providerOf(row.provider)
+      // A found row with no provider on record predates the logging: work it
+      // out again rather than guess which service answered.
+      if (found && provider && age < KEEP_FOUND_MS) {
+        return { ok: true, km: Number(row.km_tenths) / 10, cached: true, provider }
       }
       if (!found && age < KEEP_MISS_MS) {
         return { ok: false, reason: 'not-found', detail: row.detail || 'No route found.' }
@@ -95,16 +122,18 @@ export async function drivingKm(address: string, now = Date.now()): Promise<Dist
   if (result.ok || result.reason === 'not-found') {
     try {
       await query(
-        `INSERT INTO travel_cache (address_key, km_tenths, ok, detail, fetched_at)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO travel_cache (address_key, km_tenths, ok, detail, provider, fetched_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (address_key) DO UPDATE SET
            km_tenths = EXCLUDED.km_tenths, ok = EXCLUDED.ok,
-           detail = EXCLUDED.detail, fetched_at = EXCLUDED.fetched_at`,
+           detail = EXCLUDED.detail, provider = EXCLUDED.provider,
+           fetched_at = EXCLUDED.fetched_at`,
         [
           cacheKey,
           result.ok ? Math.round(result.km * 10) : null,
           result.ok ? 1 : 0,
           result.ok ? '' : result.detail,
+          result.ok ? result.provider : '',
           now,
         ],
       )
@@ -167,7 +196,7 @@ async function orsKm(address: string, key: string): Promise<DistanceResult> {
     const request = orsRouteRequest(from, to, key)
     const reply = await orsJson(request.url, request.init)
     const km = reply.ok ? kmFromOrsRoute(reply.body) : null
-    if (km != null) return { ok: true, km, cached: false }
+    if (km != null) return { ok: true, km, cached: false, provider: 'ors' as const }
     if (reply.ok || reply.status === 404) {
       return { ok: false, reason: 'not-found', detail: 'No driving route to that address.' }
     }
@@ -189,7 +218,7 @@ async function googleKm(address: string, key: string): Promise<DistanceResult> {
     const response = await fetch(request.url, request.init)
     const body = (await response.json().catch(() => null)) as unknown
     const km = response.ok ? kmFromRoutes(body) : null
-    if (km != null) return { ok: true, km, cached: false }
+    if (km != null) return { ok: true, km, cached: false, provider: 'google' as const }
     if (response.ok) {
       return { ok: false, reason: 'not-found', detail: 'Google found no driving route to that address.' }
     }
