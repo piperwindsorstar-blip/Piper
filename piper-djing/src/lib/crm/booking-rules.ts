@@ -5,6 +5,7 @@ import {
   CEREMONY_DEPOSIT_CENTS,
   deposit30,
   FULL_PLUS_STAG_DEPOSIT_CENTS,
+  NON_WEDDING_DEPOSIT_CENTS,
   STAG_DEPOSIT_CENTS,
   holdCovers,
   isBlockedDate,
@@ -171,11 +172,11 @@ export function figuresFor(
     if (discountCents > totalCents) {
       throw new Error('That discount is larger than the total.')
     }
-    // A non-wedding event takes the stag and doe terms: a flat deposit.
+    // A non-wedding event takes a flat deposit.
     // Piper can set a non-wedding deposit; it never exceeds the price.
     const depositCents = input.nonWedding
       ? Math.min(
-          input.customDepositCents != null ? Math.max(0, input.customDepositCents) : STAG_DEPOSIT_CENTS,
+          input.customDepositCents != null ? Math.max(0, input.customDepositCents) : NON_WEDDING_DEPOSIT_CENTS,
           totalCents - discountCents,
         )
       : input.customDepositCents != null

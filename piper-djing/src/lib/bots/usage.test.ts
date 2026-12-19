@@ -23,6 +23,8 @@ describe('desk usage', () => {
     assert.doesNotMatch(text, /prices stay locked/)
     assert.match(text, /CJ and Laura 2027-03-12 total 100000 deposit 30000/)
     assert.match(text, /These four packages stay/)
+    assert.match(text, /The Pre-Party on its own is a flat 40000 cent deposit/)
+    assert.match(text, /The Pre-Party on its own keeps its \$400 deposit/)
     assert.match(text, /DELETE \/api\/bots\/v1\/bookings/)
     assert.match(text, /DELETE \/api\/bots\/v1\/externals/)
     assert.match(text, /discountCents or discountDollars/)

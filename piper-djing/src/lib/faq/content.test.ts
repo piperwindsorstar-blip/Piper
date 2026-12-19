@@ -14,7 +14,7 @@ describe('faq page', () => {
     // Every case a couple can hit, stated plainly: no flat claim stands alone.
     assert.match(String(answer), /For The Main Event or The After Party, the deposit is a flat \$400\./)
     assert.match(String(answer), /The Aisle is \$350\. That is its full price, paid in full\./)
-    assert.match(String(answer), /A stag and doe on its own is a \$350 deposit\./)
+    assert.match(String(answer), /A stag and doe on its own is a \$400 deposit\./)
     assert.match(String(answer), /Add a stag and doe to a full wedding day and the deposit is \$500\./)
     assert.match(String(answer), /A custom event is 30% of the agreed price/)
     assert.match(String(answer), /A non-wedding event is priced per event/)

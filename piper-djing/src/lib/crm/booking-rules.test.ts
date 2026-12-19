@@ -130,27 +130,27 @@ describe('status', () => {
     assert.equal(dateIsTaken([paid.booking], paid.booking.eventDate, '2026-10-13'), false)
   })
 
-  it('books a stag only after the flat $350 deposit', () => {
+  it('books a stag only after the flat $400 deposit', () => {
     const booking: BookingState = {
       ...base(),
       packageId: 'stag',
       withStag: false,
       stagDate: null,
       totalCents: 81000,
-      depositCents: 35000,
+      depositCents: 40000,
       status: 'hold',
       holdStartedOn: '2027-01-01',
     }
     const invoice: InvoiceState = {
       status: 'sent',
       totalCents: 81000,
-      depositCents: 35000,
+      depositCents: 40000,
       receivedCents: 0,
     }
     const short = recordMoney(booking, invoice, 20000)
     assert.equal(short.newlyBooked, false)
     assert.equal(short.booking.status, 'hold')
-    const covered = recordMoney(booking, invoice, 35000)
+    const covered = recordMoney(booking, invoice, 40000)
     assert.equal(covered.newlyBooked, true)
     assert.equal(covered.booking.status, 'booked')
   })
@@ -402,5 +402,17 @@ describe('wedding deposit is a flat $400', () => {
     const figures = figuresFor({ ...base, packageId: 'ceremony' as const })
     assert.equal(figures.totalCents, 35000)
     assert.equal(figures.depositCents, 35000)
+  })
+  it('the stag and doe on its own deposits $400 of $700', () => {
+    const figures = figuresFor({ ...base, packageId: 'stag' as const })
+    assert.equal(figures.totalCents, 70000)
+    assert.equal(figures.depositCents, 40000)
+    assert.equal(figures.depositCents + (figures.totalCents - figures.depositCents), figures.totalCents)
+  })
+  it('a full day plus a stag deposits $500 of $2,350', () => {
+    const figures = figuresFor({ ...base, packageId: 'full' as const, withStag: true })
+    assert.equal(figures.totalCents, 235000)
+    assert.equal(figures.depositCents, 50000)
+    assert.equal(figures.depositCents + (figures.totalCents - figures.depositCents), figures.totalCents)
   })
 })

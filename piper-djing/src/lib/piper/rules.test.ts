@@ -102,7 +102,7 @@ describe('travel and uplights', () => {
     assert.throws(() => travelForVenues([1, 2, 3]), /Two venues/)
   })
 
-  it('includes travel on ceremony only and deposits a stag at $350', () => {
+  it('includes travel on ceremony only and deposits a stag at $400', () => {
     const ceremony = quote({
       packageId: 'ceremony',
       withStag: false,
@@ -119,7 +119,9 @@ describe('travel and uplights', () => {
       venueKm: [80],
     })
     assert.equal(stag.totalCents, 70000 + 11000)
+    assert.equal(STAG_DEPOSIT_CENTS, 40000)
     assert.equal(stag.depositCents, STAG_DEPOSIT_CENTS)
+    assert.equal(stag.depositCents + (stag.totalCents - stag.depositCents), stag.totalCents)
     assert.equal(stag.hotel, false)
     const far = quote({
       packageId: 'full',
@@ -187,7 +189,9 @@ describe('packages', () => {
       venueKm: [],
     })
     assert.equal(quoted.totalCents, 165000 + 70000)
+    assert.equal(FULL_PLUS_STAG_DEPOSIT_CENTS, 50000)
     assert.equal(quoted.depositCents, FULL_PLUS_STAG_DEPOSIT_CENTS)
+    assert.equal(quoted.depositCents + (quoted.totalCents - quoted.depositCents), quoted.totalCents)
   })
 
   it('takes a custom discount off the total and calculates the deposit again', () => {
