@@ -75,6 +75,7 @@ import { Route as PortalTutorialRouteImport } from './routes/portal/tutorial'
 import { Route as RsvpIndexRouteImport } from './routes/rsvp/index'
 import { Route as RsvpByRouteImport } from './routes/rsvp/by'
 import { Route as RsvpManageRouteRouteImport } from './routes/rsvp/manage/route'
+import { Route as RsvpSeatingTutorialRouteImport } from './routes/rsvp/seating-tutorial'
 import { Route as RsvpSignInRouteImport } from './routes/rsvp/sign-in'
 import { Route as RsvpTutorialRouteImport } from './routes/rsvp/tutorial'
 import { Route as ShareTokenRouteImport } from './routes/share/$token'
@@ -435,6 +436,11 @@ const RsvpManageRouteRoute = RsvpManageRouteRouteImport.update({
   path: '/rsvp/manage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RsvpSeatingTutorialRoute = RsvpSeatingTutorialRouteImport.update({
+  id: '/rsvp/seating-tutorial',
+  path: '/rsvp/seating-tutorial',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RsvpSignInRoute = RsvpSignInRouteImport.update({
   id: '/rsvp/sign-in',
   path: '/rsvp/sign-in',
@@ -645,6 +651,7 @@ export interface FileRoutesByFullPath {
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/by': typeof RsvpByRoute
+  '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -739,6 +746,7 @@ export interface FileRoutesByTo {
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/by': typeof RsvpByRoute
+  '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -837,6 +845,7 @@ export interface FileRoutesById {
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
   '/rsvp/by': typeof RsvpByRoute
+  '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
   '/rsvp/tutorial': typeof RsvpTutorialRoute
   '/share/$token': typeof ShareTokenRoute
@@ -936,6 +945,7 @@ export interface FileRouteTypes {
     | '/portal/timeline'
     | '/portal/tutorial'
     | '/rsvp/by'
+    | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -1030,6 +1040,7 @@ export interface FileRouteTypes {
     | '/portal/timeline'
     | '/portal/tutorial'
     | '/rsvp/by'
+    | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -1127,6 +1138,7 @@ export interface FileRouteTypes {
     | '/portal/timeline'
     | '/portal/tutorial'
     | '/rsvp/by'
+    | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
     | '/rsvp/tutorial'
     | '/share/$token'
@@ -1196,6 +1208,7 @@ export interface RootRouteChildren {
   PSlugRoute: typeof PSlugRoute
   PayReturnRoute: typeof PayReturnRoute
   RsvpByRoute: typeof RsvpByRoute
+  RsvpSeatingTutorialRoute: typeof RsvpSeatingTutorialRoute
   RsvpSignInRoute: typeof RsvpSignInRoute
   RsvpTutorialRoute: typeof RsvpTutorialRoute
   ShareTokenRoute: typeof ShareTokenRoute
@@ -1678,6 +1691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpManageRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rsvp/seating-tutorial': {
+      id: '/rsvp/seating-tutorial'
+      path: '/rsvp/seating-tutorial'
+      fullPath: '/rsvp/seating-tutorial'
+      preLoaderRoute: typeof RsvpSeatingTutorialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rsvp/sign-in': {
       id: '/rsvp/sign-in'
       path: '/rsvp/sign-in'
@@ -2039,6 +2059,7 @@ const rootRouteChildren: RootRouteChildren = {
   PSlugRoute: PSlugRoute,
   PayReturnRoute: PayReturnRoute,
   RsvpByRoute: RsvpByRoute,
+  RsvpSeatingTutorialRoute: RsvpSeatingTutorialRoute,
   RsvpSignInRoute: RsvpSignInRoute,
   RsvpTutorialRoute: RsvpTutorialRoute,
   ShareTokenRoute: ShareTokenRoute,

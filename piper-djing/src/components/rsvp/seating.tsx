@@ -506,6 +506,17 @@ export function SeatingChart({ data }: { data: SeatingData }) {
                 ? 'How it works: open a table, then add a party to it — parties sit together. The floor plan lives under Arrange room.'
                 : 'Drag tables to match your venue. Tap a guest, then tap their table — or drag a name onto a seat.'}
             </p>
+            <p className="mt-1 text-sm">
+              <Link
+                to="/rsvp/seating-tutorial"
+                className="font-semibold text-[var(--pink)] underline"
+              >
+                Watch the seating tutorial
+              </Link>{' '}
+              <span className="text-[var(--text-muted)]">
+                — six short lessons, from tables to the printed chart.
+              </span>
+            </p>
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
               {/* "✓ Saved" shows only once a save has actually been
                   confirmed by the server in this session (SaveStatus,

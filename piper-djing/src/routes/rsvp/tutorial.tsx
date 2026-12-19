@@ -8,12 +8,12 @@ export const Route = createFileRoute('/rsvp/tutorial')({
   component: RsvpTutorial,
 })
 
-/* The nine-lesson tutorial Martin approved from the mockup on Nov 26, 2026:
-   every lesson pairs the same graphic the video opens on with plain steps
-   and a short narrated video. Public on purpose — it teaches
-   couples and shows buyers how the product works. Re-presented Dec 14, 2026
-   in the couples portal tutorial's dark style (numbered rows, prev/next),
-   same lessons, titles, blurbs and lengths. */
+/* The eleven-lesson tutorial: every lesson pairs the same graphic the
+   video opens on with plain steps and a short narrated video. Public on
+   purpose — it teaches couples and shows buyers how the product works.
+   Seating has its own series (/rsvp/seating-tutorial); this page keeps a
+   pointer to it. Scripts approved by Martin Dec 18–19, 2026; produced
+   Dec 19, 2026 against the live product (email design picker included). */
 const LESSONS: {
   n: number
   title: string
@@ -25,19 +25,21 @@ const LESSONS: {
     n: 1,
     title: 'Getting in',
     blurb: 'Your email link is your key. No password, ever.',
-    length: '0:56',
+    length: '0:38',
     steps: [
       <>
         Open the <strong>sign-in link</strong> in your welcome email — it works
         for 7 days.
       </>,
       <>
-        After that, this device <strong>remembers you for 30 days</strong>. Just
-        open the page.
+        After that, this device <strong>remembers you for 30 days</strong>.
+        Just open the page.
       </>,
       <>
         On a new device? Enter your email on the sign-in page and a{' '}
-        <strong>fresh link</strong> is on its way.
+        <strong>fresh link</strong> is on its way. Your partner can get in the
+        same way — add their email under <strong>Partner's email</strong> in
+        Site settings.
       </>,
     ],
   },
@@ -45,7 +47,7 @@ const LESSONS: {
     n: 2,
     title: 'Add your guests',
     blurb: 'Paste your list, one party per line.',
-    length: '0:43',
+    length: '0:41',
     steps: [
       <>
         <strong>Paste your list</strong> — one party per line, commas between
@@ -56,71 +58,105 @@ const LESSONS: {
         <strong>plus-one</strong>. Extras live under “More for this party”.
       </>,
       <>
-        Tap <strong>Save guest list</strong>.
+        Tap <strong>Save guest list</strong>. The list holds{' '}
+        <strong>500 names</strong> in all — paste more than that and the
+        screen tells you, in so many words, and the rest aren't added.
       </>,
     ],
   },
   {
     n: 3,
     title: 'Dinner choices',
-    blurb: 'The meals your guests pick from.',
-    length: '0:51',
+    blurb:
+      'The meals your guests pick from — and the dietary answers, kept separate on purpose.',
+    length: '0:44',
     steps: [
       <>
         Open <strong>Your page</strong> and tap the{' '}
-        <strong>Meal options</strong> row.
+        <strong>Meal options</strong> row. <strong>One meal per box</strong> —
+        these are exactly what guests pick from.
       </>,
       <>
-        <strong>One meal per box</strong> — these are exactly what guests pick
-        from.
+        Now the <strong>Dietary options</strong> row. It holds two different
+        things: <strong>Dietary</strong> preferences, like vegetarian or
+        dairy-free — and <strong>Allergies</strong>.
       </>,
       <>
-        No save button: <strong>changes save on their own</strong>.
+        They're kept separate on purpose: guests answer each on its own, and{' '}
+        <strong>every allergy is treated as serious</strong> — allergies reach
+        your caterer by name. No save button:{' '}
+        <strong>changes save on their own</strong>.
       </>,
     ],
   },
   {
     n: 4,
-    title: 'Share your link',
-    blurb: 'One link for everyone. The code rides inside it.',
-    length: '0:55',
+    title: 'Make it yours: look, photo & email design',
+    blurb:
+      "Your page's style, your photo, and a design of their own for your emails.",
+    length: '1:01',
     steps: [
       <>
-        On the <strong>Replies</strong> step, find the{' '}
-        <strong>Your guest link</strong> card and tap <strong>Copy link</strong>.
+        Open <strong>Your page</strong> and tap <strong>Look &amp; theme</strong>:
+        pick a style and colour for the page, make the words yours, and add{' '}
+        <strong>your photo</strong>.
       </>,
       <>
-        Tap <strong>Open</strong> beside it to see your page the way guests
-        see it.
+        Scroll to the <strong>Email design</strong> section at the bottom.
+        Pick your <strong>Colours</strong> — Ivory, Sage, Blush, Slate or
+        Terracotta — and a <strong>Frame</strong>: No Border, Double Rule,
+        Pearl Dot, Deco Corners, Vine Corners or Arch Top. Pick a frame and
+        the card's corner motif steps aside — the two never share a corner.
       </>,
       <>
-        Send it anywhere — wedding website, texts, email.{' '}
-        <strong>The code rides inside it.</strong>
-      </>,
-      <>
-        A party lost theirs? Their own <strong>Copy link</strong> is on their
-        card, on the Guests page.
+        Your photo sits at the top of the <strong>invitation email</strong>{' '}
+        only — the reminder and confirmation run without it. The preview under{' '}
+        <strong>Your invitation email</strong> shows the real email as you
+        pick, and <strong>changes save on their own</strong>.
       </>,
     ],
   },
   {
     n: 5,
+    title: 'Share your link',
+    blurb:
+      'One link for everyone — plus a QR code for the invite, and an address you can change.',
+    length: '0:52',
+    steps: [
+      <>
+        On the <strong>Replies</strong> step, find the{' '}
+        <strong>Your guest link</strong> card and tap <strong>Copy link</strong>.
+        Tap <strong>Open</strong> beside it to see your page the way guests
+        see it.
+      </>,
+      <>
+        Putting the link on a digital invitation? Tap{' '}
+        <strong>Download QR code</strong> on the same card, add the code to
+        the invite, and make it tappable with the same link — guests can't
+        scan their own screen.
+      </>,
+      <>
+        Want a better address? It's under <strong>Site settings</strong>{' '}
+        (through <strong>More</strong>): type the new one and tap{' '}
+        <strong>Change address</strong>. Your old address{' '}
+        <strong>keeps working</strong> — it sends guests to the new one.
+      </>,
+    ],
+  },
+  {
+    n: 6,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '2:33',
+    length: '0:42',
     steps: [
       <>
         The <strong>Replies</strong> step shows the counts,{' '}
         <strong>Latest replies</strong>, and who's <strong>still to reply</strong>.
       </>,
       <>
-        Tap <strong>Send a reminder to all</strong> — one round every 24 hours,
-        to every waiting party with an email. Rounds keep working{' '}
-        <strong>after the deadline</strong>.
-      </>,
-      <>
-        The <strong>automatic reminder</strong> emails each waiting party{' '}
-        <strong>once</strong>, in the last 7 days before the deadline.
+        Every answer lands in the counts as it comes in —{' '}
+        <strong>meals, dietary answers and songs included</strong> — so what
+        you see is always current.
       </>,
       <>
         The deadline is a due date, not a closing door:{' '}
@@ -130,17 +166,39 @@ const LESSONS: {
     ],
   },
   {
-    n: 6,
-    title: 'Mark a reply by hand',
-    blurb: 'For answers that arrive by phone or paper.',
-    length: '1:01',
+    n: 7,
+    title: 'Reminders',
+    blurb: 'One tap nudges everyone still deciding — once a day, never more.',
+    length: '1:00',
     steps: [
       <>
-        Open the party's card.
+        On the <strong>Replies</strong> step, tap{' '}
+        <strong>Send a reminder to all</strong> — one round goes to every
+        waiting party with an email, each with their own private link.
       </>,
       <>
+        One round every <strong>24 hours</strong> — if one went out recently,
+        the button says when the next can go. Rounds keep working{' '}
+        <strong>after the deadline</strong>.
+      </>,
+      <>
+        The <strong>automatic reminder</strong> emails each waiting party{' '}
+        <strong>once</strong>, in the last 7 days before the deadline. A party
+        with <strong>no email</strong> can't be reached either way — their{' '}
+        <strong>Guests card</strong> carries their link to send by text.
+      </>,
+    ],
+  },
+  {
+    n: 8,
+    title: 'Mark a reply by hand',
+    blurb: 'For answers that arrive by phone or paper.',
+    length: '0:37',
+    steps: [
+      <>Open the party's card.</>,
+      <>
         Open <strong>Mark their reply</strong> — set each person attending or
-        not, pick dinners.
+        not, pick their meals and dietary answers.
       </>,
       <>
         <strong>Save.</strong> It counts everywhere, and no email is sent.
@@ -148,70 +206,80 @@ const LESSONS: {
     ],
   },
   {
-    n: 7,
-    title: 'Seat everyone',
-    blurb: 'Tables first: open one, add a party, done.',
-    length: '1:26',
-    steps: [
-      <>
-        The top shows how many coming guests <strong>still need a seat</strong>.
-        Tap a <strong>table</strong> to open it.
-      </>,
-      <>
-        Tap <strong>Add</strong> to seat a <strong>whole party</strong>{' '}
-        together. If a party won't fit, the screen says so.
-      </>,
-      <>
-        Split a party with <strong>Move</strong> — one guest at a time.
-      </>,
-      <>
-        <strong>Arrange room</strong> holds the floor plan. It{' '}
-        <strong>saves as you go</strong>, and there's an <strong>Undo</strong>{' '}
-        for the last change.
-      </>,
-    ],
-  },
-  {
-    n: 8,
+    n: 9,
     title: 'Caterer numbers',
-    blurb: 'One report with every count your caterer needs.',
-    length: '1:16',
+    blurb:
+      "One sheet with every count your caterer needs — marked Draft until it's truly final.",
+    length: '1:02',
     steps: [
       <>
-        Open <strong>Hand-offs</strong> and download the{' '}
-        <strong>caterer sheet</strong>.
+        Open <strong>Hand-offs</strong> and <strong>Download</strong> or{' '}
+        <strong>Print</strong> the <strong>Caterer sheet</strong>.
       </>,
       <>
         It carries the totals, <strong>adults and kids</strong>, every{' '}
-        <strong>meal count</strong>, and every <strong>allergy by name</strong>.
+        <strong>meal count</strong>, and the{' '}
+        <strong>allergies in their own columns, allergy guests first</strong>{' '}
+        — and it's stamped <strong>Made</strong> with the date, the time, and
+        how many are coming. While anyone coming is still unseated, the screen
+        calls it a <strong>Draft</strong>; it turns <strong>Final</strong>{' '}
+        once every coming guest has a seat.
       </>,
       <>
-        Parties that replied since your last download are marked{' '}
-        <strong>Changed since last export: Yes</strong>. The mark clears after
-        the next download.
-      </>,
-      <>
-        If a reply comes in after you've sent the caterer sheet,{' '}
-        <strong>send it again</strong>.
+        If replies change after a download, Hand-offs says so —{' '}
+        <strong>“N parties changed since your last caterer sheet.”</strong>{' '}
+        Send the sheet again. Printed it? When it reaches your caterer, tap{' '}
+        <strong>Mark as sent</strong> and the count starts over.
       </>,
     ],
   },
   {
-    n: 9,
-    title: 'What your guests see',
-    blurb: "Find your name, tap your meal, send. Show them it's easy.",
-    length: '0:54',
+    n: 10,
+    title: 'Hand-offs: lists, songs & escort cards',
+    blurb: 'Every other file your people will ask you for, in one place.',
+    length: '0:57',
     steps: [
       <>
-        They tap your link and <strong>find their own name</strong> — no
-        account, no code.
+        Open <strong>Hand-offs</strong>. The <strong>Escort cards</strong>{' '}
+        file gives each guest's name and table, ready to print, and the{' '}
+        <strong>Song list</strong> gathers every guest's song request for the
+        DJ.
       </>,
       <>
-        One screen: coming or not, <strong>tap a meal</strong>, add a dietary
-        note, request a song.
+        Under <strong>More downloads</strong>: the{' '}
+        <strong>Full guest list</strong> — every guest, every event, their
+        status and contact email.
       </>,
       <>
-        <strong>Send replies</strong> — done in about a minute, on any phone.
+        Also there: the <strong>Seating chart</strong> (download it, or print
+        the chart itself) and the <strong>Timeline</strong> — every moment of
+        the day, for you and the DJ. Every file opens in Excel or Google
+        Sheets, and downloads work any time.
+      </>,
+    ],
+  },
+  {
+    n: 11,
+    title: 'What your guests see',
+    blurb: "Find your name, tap your meal, send. Show them it's easy.",
+    length: '0:51',
+    steps: [
+      <>
+        They tap your link. How they get in depends on the way you picked in{' '}
+        <strong>Site settings</strong>: with <strong>Invite link</strong>, the
+        code rides inside the link — tap and they're in. With{' '}
+        <strong>Name check-in</strong>, they find their own name on your list.
+        With <strong>Open link</strong>, anyone with the link can open it.
+      </>,
+      <>
+        One screen per person: coming or not, <strong>tap a meal</strong>,
+        then <strong>Dietary preference</strong> and{' '}
+        <strong>Allergies</strong> — two separate picks, and every allergy is
+        treated as serious.
+      </>,
+      <>
+        They can add a song request, then tap <strong>Send replies</strong> —
+        done in about a minute, on any phone.
       </>,
     ],
   },
@@ -238,7 +306,7 @@ function RsvpTutorial() {
           Your RSVP, step by step.
         </h1>
         <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
-          Nine short lessons, each a minute or so — a picture, three plain
+          Eleven short lessons, each a minute or so — a picture, three plain
           steps, and a narrated video. Watch them in order the first time;
           after that, jump to the one you need.
         </p>
@@ -285,7 +353,7 @@ function RsvpTutorial() {
               className="mt-14 scroll-mt-6 border-t border-[var(--border)] pt-8"
             >
               <p className="text-[12px] font-bold tracking-[0.18em] text-[var(--pink)] uppercase">
-                {`Lesson ${lesson.n} of 9`}
+                {`Lesson ${lesson.n} of 11`}
               </p>
               <h2
                 id={`lesson-${lesson.n}-title`}
@@ -358,6 +426,25 @@ function RsvpTutorial() {
         })}
 
         <section className="mt-16 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-7 py-8">
+          <h2 className="portal-display text-3xl">
+            Seating has its own tutorial
+          </h2>
+          <p className="mt-2 max-w-xl leading-relaxed text-[var(--text-muted)]">
+            The table chart maker gets six short lessons of its own — tables
+            first, seating a party, arranging the room, and printing the
+            chart.
+          </p>
+          <p className="mt-5">
+            <Link
+              to="/rsvp/seating-tutorial"
+              className="inline-flex min-h-11 items-center rounded-full bg-[var(--pink)] px-6 text-sm font-bold text-[#0d0d0d]"
+            >
+              Watch the seating tutorial
+            </Link>
+          </p>
+        </section>
+
+        <section className="mt-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-7 py-8">
           <h2 className="portal-display text-3xl">Don't have your RSVP yet?</h2>
           <p className="mt-2 max-w-xl leading-relaxed text-[var(--text-muted)]">
             It's free with a DJ Piper P booking, or $79 on its own. Five
