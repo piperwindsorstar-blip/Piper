@@ -97,6 +97,7 @@ import { Route as RsvpManageSettingsRouteImport } from './routes/rsvp/manage/set
 import { Route as RsvpManageSongsRouteImport } from './routes/rsvp/manage/songs'
 import { Route as RsvpManageTimelineRouteImport } from './routes/rsvp/manage/timeline'
 import { Route as RsvpOpenTokenRouteImport } from './routes/rsvp/open/$token'
+import { Route as ApiPortalSlugGalleryQrRouteImport } from './routes/api/portal/$slug/gallery-qr'
 import { Route as ApiRsvpSlugPhotoRouteImport } from './routes/api/rsvp/$slug/photo'
 import { Route as DeskPortalsSlugIndexRouteImport } from './routes/desk/portals/$slug/index'
 import { Route as DeskPortalsSlugPlanRouteImport } from './routes/desk/portals/$slug/plan'
@@ -544,6 +545,11 @@ const RsvpOpenTokenRoute = RsvpOpenTokenRouteImport.update({
   path: '/rsvp/open/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPortalSlugGalleryQrRoute = ApiPortalSlugGalleryQrRouteImport.update({
+  id: '/api/portal/$slug/gallery-qr',
+  path: '/api/portal/$slug/gallery-qr',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRsvpSlugPhotoRoute = ApiRsvpSlugPhotoRouteImport.update({
   id: '/api/rsvp/$slug/photo',
   path: '/api/rsvp/$slug/photo',
@@ -664,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/desk/portals/': typeof DeskPortalsIndexRoute
   '/rsvp/$slug/': typeof RsvpSlugIndexRoute
   '/rsvp/manage/': typeof RsvpManageIndexRoute
+  '/api/portal/$slug/gallery-qr': typeof ApiPortalSlugGalleryQrRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug/': typeof DeskPortalsSlugIndexRoute
@@ -757,6 +764,7 @@ export interface FileRoutesByTo {
   '/desk/portals': typeof DeskPortalsIndexRoute
   '/rsvp/$slug': typeof RsvpSlugIndexRoute
   '/rsvp/manage': typeof RsvpManageIndexRoute
+  '/api/portal/$slug/gallery-qr': typeof ApiPortalSlugGalleryQrRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug': typeof DeskPortalsSlugIndexRoute
@@ -854,6 +862,7 @@ export interface FileRoutesById {
   '/desk/portals/': typeof DeskPortalsIndexRoute
   '/rsvp/$slug/': typeof RsvpSlugIndexRoute
   '/rsvp/manage/': typeof RsvpManageIndexRoute
+  '/api/portal/$slug/gallery-qr': typeof ApiPortalSlugGalleryQrRoute
   '/api/rsvp/$slug/photo': typeof ApiRsvpSlugPhotoRoute
   '/desk/portals/$slug/plan': typeof DeskPortalsSlugPlanRoute
   '/desk/portals/$slug/': typeof DeskPortalsSlugIndexRoute
@@ -952,6 +961,7 @@ export interface FileRouteTypes {
     | '/desk/portals/'
     | '/rsvp/$slug/'
     | '/rsvp/manage/'
+    | '/api/portal/$slug/gallery-qr'
     | '/api/rsvp/$slug/photo'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug/'
@@ -1045,6 +1055,7 @@ export interface FileRouteTypes {
     | '/desk/portals'
     | '/rsvp/$slug'
     | '/rsvp/manage'
+    | '/api/portal/$slug/gallery-qr'
     | '/api/rsvp/$slug/photo'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug'
@@ -1141,6 +1152,7 @@ export interface FileRouteTypes {
     | '/desk/portals/'
     | '/rsvp/$slug/'
     | '/rsvp/manage/'
+    | '/api/portal/$slug/gallery-qr'
     | '/api/rsvp/$slug/photo'
     | '/desk/portals/$slug/plan'
     | '/desk/portals/$slug/'
@@ -1195,6 +1207,7 @@ export interface RootRouteChildren {
   RsvpSlugFindRoute: typeof RsvpSlugFindRoute
   RsvpOpenTokenRoute: typeof RsvpOpenTokenRoute
   RsvpSlugIndexRoute: typeof RsvpSlugIndexRoute
+  ApiPortalSlugGalleryQrRoute: typeof ApiPortalSlugGalleryQrRoute
   ApiRsvpSlugPhotoRoute: typeof ApiRsvpSlugPhotoRoute
   RsvpSlugPTokenDoneRoute: typeof RsvpSlugPTokenDoneRoute
   RsvpSlugPTokenReviewRoute: typeof RsvpSlugPTokenReviewRoute
@@ -1819,6 +1832,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpOpenTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/portal/$slug/gallery-qr': {
+      id: '/api/portal/$slug/gallery-qr'
+      path: '/api/portal/$slug/gallery-qr'
+      fullPath: '/api/portal/$slug/gallery-qr'
+      preLoaderRoute: typeof ApiPortalSlugGalleryQrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rsvp/$slug/photo': {
       id: '/api/rsvp/$slug/photo'
       path: '/api/rsvp/$slug/photo'
@@ -2030,6 +2050,7 @@ const rootRouteChildren: RootRouteChildren = {
   RsvpSlugFindRoute: RsvpSlugFindRoute,
   RsvpOpenTokenRoute: RsvpOpenTokenRoute,
   RsvpSlugIndexRoute: RsvpSlugIndexRoute,
+  ApiPortalSlugGalleryQrRoute: ApiPortalSlugGalleryQrRoute,
   ApiRsvpSlugPhotoRoute: ApiRsvpSlugPhotoRoute,
   RsvpSlugPTokenDoneRoute: RsvpSlugPTokenDoneRoute,
   RsvpSlugPTokenReviewRoute: RsvpSlugPTokenReviewRoute,

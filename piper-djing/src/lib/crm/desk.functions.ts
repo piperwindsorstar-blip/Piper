@@ -8,6 +8,7 @@ import {
   searchGooglePlaces,
 } from './google-reviews.server.ts'
 import { forgetPublicSite } from './public-memory.ts'
+import { parseGalleryQrUpload } from './gallery-qr.ts'
 import { readFinancials } from '../fin/fin.server.ts'
 import { mondayOf, shiftHours, weeklyHours } from '../fin/fin.ts'
 import { gigDaySnapshot, readHubFeed } from '../hub-feed.server.ts'
@@ -52,6 +53,8 @@ import {
   listPlanContacts,
   setCoupleEmail,
   saveCouplePasscode,
+  saveBookingGalleryQr,
+  clearBookingGalleryQr,
   saveCouplePlanning,
   saveDeskPlanning,
   savePortalDeskFields,
@@ -1168,6 +1171,49 @@ export const saveCouplePasscodeDesk = createServerFn({ method: 'POST' })
         ok: true as const,
         passcode: await saveCouplePasscode(data.slug, data.passcode),
       }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/**
+ * The booking's HitchPics gallery QR, set from the Desk: Martin
+ * uploads the QR image he downloaded from HitchPics, and it is stored
+ * on the booking for the portal to serve. Setting one clears the
+ * couple's "Gallery: not set up" flag.
+ */
+export const saveGalleryQrDesk = createServerFn({ method: 'POST' })
+  .validator(
+    (data: { slug?: unknown; dataUrl?: unknown }) => ({
+      slug: typeof data.slug === 'string' ? data.slug : '',
+      dataUrl: typeof data.dataUrl === 'string' ? data.dataUrl : '',
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireDesk()
+    const parsed = parseGalleryQrUpload(data.dataUrl)
+    if (!parsed.ok) return { ok: false as const, error: parsed.error }
+    try {
+      const galleryQr = await saveBookingGalleryQr(data.slug, {
+        mime: parsed.mime,
+        bytes: parsed.bytes,
+      })
+      return { ok: true as const, galleryQr }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/** Clears a booking's stored gallery QR from the Desk. */
+export const clearGalleryQrDesk = createServerFn({ method: 'POST' })
+  .validator((data: { slug?: unknown }) => ({
+    slug: typeof data.slug === 'string' ? data.slug : '',
+  }))
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      await clearBookingGalleryQr(data.slug)
+      return { ok: true as const }
     } catch (error) {
       return fail(error)
     }

@@ -17,7 +17,9 @@ const forms: { file: string; buttons: number }[] = [
   { file: 'src/routes/desk/portals/$slug/index.tsx', buttons: 1 },
   // The portals list route (src/routes/desk/portals/index.tsx) is a thin
   // wrapper; its saving buttons live in the CouplesPanel it renders.
-  { file: 'src/components/desk/couples-panel.tsx', buttons: 4 },
+  // Five since the gallery QR clear joined the panel; the QR upload
+  // itself is a file picker, not a save button.
+  { file: 'src/components/desk/couples-panel.tsx', buttons: 5 },
   { file: 'src/routes/desk/questions.tsx', buttons: 2 },
   { file: 'src/routes/desk/reviews.tsx', buttons: 2 },
 ]

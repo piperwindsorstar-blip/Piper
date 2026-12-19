@@ -5,6 +5,14 @@ import { query, queryBatch, usesEdgeBook } from '../db.server.ts'
 import { weddingForBooking } from '../rsvp/model.ts'
 import { listRsvps } from '../rsvp/store.server.ts'
 import {
+  chunkBase64,
+  decodeBase64,
+  encodeBase64,
+  joinBase64,
+} from '../rsvp/photo.ts'
+import { galleryNotSetUp, galleryQrMetaOf } from './gallery-qr.ts'
+import type { GalleryQrMeta } from './gallery-qr.ts'
+import {
   assertBookableDate,
   assertBookableNames,
   cancelBooking,
@@ -180,6 +188,12 @@ export type BookingView = {
   stagReleased: boolean
   notes: string
   travel: TravelView
+  /**
+   * The booking's HitchPics gallery QR image metadata, or null when no
+   * QR is stored. The bytes themselves are served from the gallery QR
+   * route, never carried in this view.
+   */
+  galleryQr: GalleryQrMeta | null
   invoice: InvoiceView | null
 }
 
@@ -281,6 +295,10 @@ type BookingRow = {
   booked_on?: string | null
   /** Anniversary-playlist opt-in: null until answered, 1 yes, 0 no. */
   anniversary_playlist?: unknown
+  /** HitchPics gallery QR metadata; the bytes live in their own rows. */
+  gallery_qr_mime?: string | null
+  gallery_qr_version?: string | null
+  gallery_qr_bytes?: unknown
   stag_released: unknown
   notes: string
   travel_km_tenths?: unknown
@@ -525,6 +543,7 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
     stagReleased: state.stagReleased,
     notes: row.notes,
     travel: travelViewOf(row),
+    galleryQr: galleryQrMetaOf(row),
     invoice: invoice ? toInvoiceView(invoice) : null,
   }
 }
@@ -4431,6 +4450,7 @@ export async function listCouplePortals() {
   await ensurePlanningColumn()
   await ensurePortalColumns()
   await ensureCustomColumns()
+  await ensureGalleryQrColumns()
   const master = await readPortalMaster()
   // The RSVP weddings, read once for the panel's linked marks. A
   // failed read leaves every couple unmarked rather than breaking
@@ -4509,6 +4529,23 @@ export async function listCouplePortals() {
       // signature of a formatting bug, not a race. Just the flag;
       // the handshake_refusals row is where to look first.
       refusedTwice: (refusalsBySlug.get(row.slug) ?? 0) >= 2,
+      // The booking's HitchPics gallery QR, when one is stored.
+      galleryQr: galleryQrMetaOf(row),
+      // The gallery flag Martin works from: an upcoming booked
+      // wedding with no QR stored still needs its two-minute
+      // HitchPics setup. (Every row here is a wedding — non-wedding
+      // events are skipped above — and Pynx bookings never enter
+      // this book at all.)
+      galleryNotSetUp: galleryNotSetUp(
+        {
+          nonWedding: flag(row.non_wedding),
+          sample: flag(row.sample),
+          status: row.status,
+          eventDate: row.event_date,
+          hasQr: galleryQrMetaOf(row) !== null,
+        },
+        torontoToday(),
+      ),
       // The booking rides along so a confirmation whose facts
       // have moved reads stale here exactly as it does on the
       // couple's card — read-time staleness, not the stored flag.
@@ -4714,6 +4751,104 @@ export async function listPlanContacts(): Promise<PlanContact[]> {
         next: firstUnanswered(planning, master, { ceremonyOnly })?.rail ?? '',
       }
     })
+}
+
+const ensureGalleryQrColumns = once(ensureGalleryQrColumnsStep)
+async function ensureGalleryQrColumnsStep(): Promise<void> {
+  for (const [name, definition] of [
+    ['gallery_qr_mime', "text NOT NULL DEFAULT ''"],
+    ['gallery_qr_version', "text NOT NULL DEFAULT ''"],
+    ['gallery_qr_bytes', 'integer NOT NULL DEFAULT 0'],
+  ] as const) {
+    try {
+      await query(`SELECT ${name} FROM bookings LIMIT 0`)
+    } catch {
+      try {
+        await query(`ALTER TABLE bookings ADD COLUMN ${name} ${definition}`)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (!/duplicate column|already exists/i.test(message)) throw error
+      }
+    }
+  }
+  await query(
+    `CREATE TABLE IF NOT EXISTS booking_gallery_qr_parts (
+       slug text NOT NULL,
+       idx integer NOT NULL,
+       data text NOT NULL,
+       PRIMARY KEY (slug, idx)
+     )`,
+  )
+}
+
+/**
+ * Stores a booking's HitchPics gallery QR image, replacing any QR
+ * already on file. The metadata lands on the booking row; the base64
+ * is written in rows of its own, so an image never has to fit in one
+ * row — the same shape as the RSVP couple photo. Returns the stored
+ * metadata.
+ */
+export async function saveBookingGalleryQr(
+  slugValue: string,
+  input: { mime: string; bytes: Uint8Array },
+): Promise<GalleryQrMeta> {
+  await ensureGalleryQrColumns()
+  const version = String(Date.now())
+  const rows = chunkBase64(encodeBase64(input.bytes))
+  const updated = await query<{ id: number }>(
+    `UPDATE bookings
+        SET gallery_qr_mime = $1, gallery_qr_version = $2, gallery_qr_bytes = $3
+      WHERE slug = $4 RETURNING id`,
+    [input.mime, version, input.bytes.length, slugValue],
+  )
+  if (updated.length === 0) throw new Error('That booking is not on the book.')
+  await queryBatch([
+    {
+      sql: 'DELETE FROM booking_gallery_qr_parts WHERE slug = $1',
+      params: [slugValue],
+    },
+    ...rows.map((data, index) => ({
+      sql: 'INSERT INTO booking_gallery_qr_parts (slug, idx, data) VALUES ($1, $2, $3)',
+      params: [slugValue, index, data],
+    })),
+  ])
+  return { version, mime: input.mime, bytes: input.bytes.length }
+}
+
+/** The stored gallery QR for a booking, reassembled from its rows. */
+export async function readBookingGalleryQr(
+  slugValue: string,
+): Promise<{ mime: string; version: string; bytes: Uint8Array } | null> {
+  await ensureGalleryQrColumns()
+  const rows = await query<BookingRow>(
+    'SELECT gallery_qr_mime, gallery_qr_version, gallery_qr_bytes FROM bookings WHERE slug = $1',
+    [slugValue],
+  )
+  const meta = rows.length > 0 ? galleryQrMetaOf(rows[0]) : null
+  if (!meta) return null
+  const parts = await query<{ data: string }>(
+    'SELECT data FROM booking_gallery_qr_parts WHERE slug = $1 ORDER BY idx',
+    [slugValue],
+  )
+  if (parts.length === 0) return null
+  const bytes = decodeBase64(joinBase64(parts.map((row) => row.data)))
+  if (!bytes || bytes.length === 0) return null
+  return { mime: meta.mime, version: meta.version, bytes }
+}
+
+/** Clears a booking's gallery QR: metadata and byte rows together. */
+export async function clearBookingGalleryQr(slugValue: string): Promise<void> {
+  await ensureGalleryQrColumns()
+  const updated = await query<{ id: number }>(
+    `UPDATE bookings
+        SET gallery_qr_mime = '', gallery_qr_version = '', gallery_qr_bytes = 0
+      WHERE slug = $1 RETURNING id`,
+    [slugValue],
+  )
+  if (updated.length === 0) throw new Error('That booking is not on the book.')
+  await query('DELETE FROM booking_gallery_qr_parts WHERE slug = $1', [
+    slugValue,
+  ])
 }
 
 /** The couple's email on their booking, from the desk. Blank clears it. */

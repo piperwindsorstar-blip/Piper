@@ -11,10 +11,12 @@ import {
 } from '../desk-ui.tsx'
 import { longDate } from '../../lib/crm/dates.ts'
 import {
+  clearGalleryQrDesk,
   clearPlanChangeFlagDesk,
   getPortalDesk,
   saveCoupleEmailDesk,
   saveCouplePasscodeDesk,
+  saveGalleryQrDesk,
   savePlanRemindersDesk,
   savePortalMasterDesk,
 } from '../../lib/crm/desk.functions.ts'
@@ -69,6 +71,9 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
                 {portal.refusedTwice ? (
                   <Chip tone="pink">Card refused twice, same facts</Chip>
                 ) : null}
+                {portal.galleryNotSetUp ? (
+                  <Chip tone="amber">Gallery: not set up</Chip>
+                ) : null}
               </div>
               <p className="text-sm text-white/70">
                 {`${longDate(portal.eventDate) ?? ''} · ${portal.percent ?? ''}% planned · ${portal.answered ?? ''} of ${portal.total ?? ''}`}
@@ -83,6 +88,7 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
               </p>
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
+              <GalleryQrField slug={portal.slug} qr={portal.galleryQr} />
               <div className="flex flex-wrap gap-2">
                 <Link
                   to="/desk/portals/$slug"
@@ -387,6 +393,101 @@ function PasscodeField({ slug, passcode }: { slug: string; passcode: string }) {
       </ActionButton>
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
     </form>
+  )
+}
+
+/**
+ * The couple's HitchPics gallery QR, on the booking. Martin uploads
+ * the QR image he downloaded from HitchPics when he created the
+ * gallery; until he does, an upcoming booked wedding carries the
+ * "Gallery: not set up" chip above. The stored image is served from
+ * the portal's gallery QR route, which is also the thumbnail's source.
+ */
+function GalleryQrField({
+  slug,
+  qr,
+}: {
+  slug: string
+  qr: PortalDeskData['portals'][number]['galleryQr']
+}) {
+  const save = useServerFn(saveGalleryQrDesk)
+  const clear = useServerFn(clearGalleryQrDesk)
+  const router = useRouter()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function onFile(file: File | undefined) {
+    if (!file) return
+    setError('')
+    setBusy(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      void (async () => {
+        const result = await save({
+          data: { slug, dataUrl: typeof reader.result === 'string' ? reader.result : '' },
+        })
+        setBusy(false)
+        if (!result.ok) {
+          setError(result.error)
+          return
+        }
+        await router.invalidate()
+      })()
+    }
+    reader.onerror = () => {
+      setBusy(false)
+      setError('That file could not be read.')
+    }
+    reader.readAsDataURL(file)
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-sm text-white/70">Gallery QR</p>
+      {qr ? (
+        <>
+          <img
+            src={`/api/portal/${slug}/gallery-qr?v=${qr.version}`}
+            alt="The couple's HitchPics gallery QR code"
+            className="h-16 w-16 rounded bg-white p-1"
+          />
+          <span className="text-sm text-white/85">On file</span>
+        </>
+      ) : (
+        <span className="text-sm text-white/55">None yet</span>
+      )}
+      <label className={`${deskGhost} cursor-pointer`}>
+        {busy ? 'Saving…' : qr ? 'Replace QR' : 'Add QR image'}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          disabled={busy}
+          onChange={(event) => {
+            onFile(event.target.files?.[0])
+            event.target.value = ''
+          }}
+        />
+      </label>
+      {qr ? (
+        <ActionButton
+          className={deskGhost}
+          busy="Clearing…"
+          done="Cleared"
+          surface={deskSurface}
+          onRun={async (): Promise<RunResult> => {
+            const result = await clear({ data: { slug } })
+            if (result.ok) await router.invalidate()
+            return result.ok
+              ? { ok: true, message: 'Gallery QR cleared.' }
+              : { ok: false, message: result.error }
+          }}
+        >
+          Clear QR
+        </ActionButton>
+      ) : null}
+      {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+    </div>
   )
 }
 
