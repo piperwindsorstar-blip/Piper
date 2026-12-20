@@ -73,6 +73,7 @@ import { Route as PortalReviewRouteImport } from './routes/portal/review'
 import { Route as PortalTimelineRouteImport } from './routes/portal/timeline'
 import { Route as PortalTutorialRouteImport } from './routes/portal/tutorial'
 import { Route as RsvpIndexRouteImport } from './routes/rsvp/index'
+import { Route as RsvpBuyRouteImport } from './routes/rsvp/buy'
 import { Route as RsvpByRouteImport } from './routes/rsvp/by'
 import { Route as RsvpManageRouteRouteImport } from './routes/rsvp/manage/route'
 import { Route as RsvpSeatingTutorialRouteImport } from './routes/rsvp/seating-tutorial'
@@ -426,6 +427,11 @@ const RsvpIndexRoute = RsvpIndexRouteImport.update({
   path: '/rsvp/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RsvpBuyRoute = RsvpBuyRouteImport.update({
+  id: '/rsvp/buy',
+  path: '/rsvp/buy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RsvpByRoute = RsvpByRouteImport.update({
   id: '/rsvp/by',
   path: '/rsvp/by',
@@ -650,6 +656,7 @@ export interface FileRoutesByFullPath {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/buy': typeof RsvpBuyRoute
   '/rsvp/by': typeof RsvpByRoute
   '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
@@ -745,6 +752,7 @@ export interface FileRoutesByTo {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/buy': typeof RsvpBuyRoute
   '/rsvp/by': typeof RsvpByRoute
   '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
@@ -844,6 +852,7 @@ export interface FileRoutesById {
   '/portal/review': typeof PortalReviewRoute
   '/portal/timeline': typeof PortalTimelineRoute
   '/portal/tutorial': typeof PortalTutorialRoute
+  '/rsvp/buy': typeof RsvpBuyRoute
   '/rsvp/by': typeof RsvpByRoute
   '/rsvp/seating-tutorial': typeof RsvpSeatingTutorialRoute
   '/rsvp/sign-in': typeof RsvpSignInRoute
@@ -944,6 +953,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/buy'
     | '/rsvp/by'
     | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
@@ -1039,6 +1049,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/buy'
     | '/rsvp/by'
     | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
@@ -1137,6 +1148,7 @@ export interface FileRouteTypes {
     | '/portal/review'
     | '/portal/timeline'
     | '/portal/tutorial'
+    | '/rsvp/buy'
     | '/rsvp/by'
     | '/rsvp/seating-tutorial'
     | '/rsvp/sign-in'
@@ -1207,6 +1219,7 @@ export interface RootRouteChildren {
   CSlugRoute: typeof CSlugRoute
   PSlugRoute: typeof PSlugRoute
   PayReturnRoute: typeof PayReturnRoute
+  RsvpBuyRoute: typeof RsvpBuyRoute
   RsvpByRoute: typeof RsvpByRoute
   RsvpSeatingTutorialRoute: typeof RsvpSeatingTutorialRoute
   RsvpSignInRoute: typeof RsvpSignInRoute
@@ -1677,6 +1690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RsvpIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rsvp/buy': {
+      id: '/rsvp/buy'
+      path: '/rsvp/buy'
+      fullPath: '/rsvp/buy'
+      preLoaderRoute: typeof RsvpBuyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rsvp/by': {
       id: '/rsvp/by'
       path: '/rsvp/by'
@@ -2058,6 +2078,7 @@ const rootRouteChildren: RootRouteChildren = {
   CSlugRoute: CSlugRoute,
   PSlugRoute: PSlugRoute,
   PayReturnRoute: PayReturnRoute,
+  RsvpBuyRoute: RsvpBuyRoute,
   RsvpByRoute: RsvpByRoute,
   RsvpSeatingTutorialRoute: RsvpSeatingTutorialRoute,
   RsvpSignInRoute: RsvpSignInRoute,
@@ -2080,13 +2101,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

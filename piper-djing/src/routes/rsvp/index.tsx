@@ -1,28 +1,11 @@
-import { Link, useRouter, createFileRoute } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
-import { useEffect, useState } from 'react'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { DateCalendarDialog } from '../../components/weddings/date-calendar.tsx'
 import { DateDraftProvider } from '../../components/weddings/date-draft.tsx'
 import { Header } from '../../components/weddings/header.tsx'
 import { SiteFooter } from '../../components/weddings/site-footer.tsx'
-import { PUBLIC_EMAIL } from '../../lib/crm/defaults.ts'
-import { cad } from '../../lib/crm/money.ts'
-import { PIPER_RSVP_CENTS, STANDALONE_RSVP_CENTS, priceLabel } from '../../lib/rsvp/model.ts'
+import { RsvpPurchaseCard } from '../../components/rsvp/purchase-card.tsx'
+import { getRsvpSale } from '../../lib/rsvp/rsvp.functions.ts'
 import { rsvpHead } from '../../lib/rsvp/head.ts'
-import { rsvpHstLabel } from '../../lib/rsvp/purchase.ts'
-import type { RsvpQuote } from '../../lib/rsvp/purchase.ts'
-import {
-  getRsvpSale,
-  openRsvpPurchase,
-  quoteRsvpCard,
-  startRsvpCard,
-} from '../../lib/rsvp/rsvp.functions.ts'
-import {
-  Field,
-  rsvpButton,
-  rsvpField,
-  rsvpGhost,
-} from '../../components/rsvp/shell.tsx'
 
 export const Route = createFileRoute('/rsvp/')({
   // Private page: its data loading rides in the same lazy chunk as its
@@ -42,9 +25,13 @@ export const Route = createFileRoute('/rsvp/')({
   component: RsvpProduct,
 })
 
-/* Mockup C, "Stop chasing RSVPs" — Martin's pick, Nov 26, 2026. Light site
-   style like /promos; the buy form keeps its own portal light theme inside
-   its card, so its logic and field styling are untouched. */
+/* Outcome-first rebuild (Martin's ruling, Dec 20, 2026, mockup set v3
+   approved): the outcome headline leads, the free-with-a-Piper-P-booking
+   perk comes first, the full feature list sits below the first screen,
+   and the $79 standalone purchase lives on its own page (/rsvp/buy), out
+   of the main couple path. This page still renders the purchase card for
+   the Stripe return — the checkout success URL points at
+   /rsvp?session=… — so a completed purchase resolves exactly as before. */
 function RsvpProduct() {
   const sale = Route.useLoaderData()
   const { session } = Route.useSearch()
@@ -55,26 +42,147 @@ function RsvpProduct() {
         <DateCalendarDialog />
         <main className="bg-white text-[#1a1816]">
           <div className="mx-auto w-full max-w-[880px] px-5 py-16">
+            {session ? (
+              <div className="mb-14">
+                <RsvpPurchaseCard session={session} card={sale.card} />
+              </div>
+            ) : null}
             <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
               Wedding RSVP · DJ Piper P
             </p>
             <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance uppercase md:text-6xl">
-              Stop chasing RSVPs.
+              Your guests reply. You&apos;re done.
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
-              You know how it goes: reply cards lost, cousins who never
-              answer, a spreadsheet that's wrong by Friday. This replaces all
-              of it — guests reply on their own link, and you watch the list
-              fill itself in.
+              One link for every guest. Replies, meals and song requests
+              land in one tidy list. No reply cards to chase, no
+              spreadsheet to fix.
             </p>
-            <p className="mt-7">
-              <a
-                href="#get-rsvp"
-                className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
+
+            <section
+              aria-label="Free with a Piper P booking"
+              className="mt-10 rounded-[4px] border border-[#e3ddd4] bg-white p-6 md:p-8"
+            >
+              <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                Free with a Piper P booking
+              </p>
+              <p className="mt-3 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+                Book DJ Piper P for your wedding and your RSVP page is{' '}
+                <strong>included</strong>. No charge, and no code to enter.
+              </p>
+              <p className="mt-6">
+                <Link
+                  to="/book"
+                  className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
+                >
+                  Check your date
+                </Link>
+              </p>
+            </section>
+            <p className="mt-6 text-[15px] text-[#2e2926]">
+              Booked with a different DJ? You can still get the RSVP page{' '}
+              <Link
+                to="/rsvp/buy"
+                className="font-bold text-[#ff007f] underline underline-offset-4"
               >
-                Get your RSVP page
-              </a>
+                on its own →
+              </Link>
             </p>
+
+            <section aria-labelledby="features" className="mt-14">
+              <h2
+                id="features"
+                className="font-display text-3xl font-extrabold tracking-tight uppercase"
+              >
+                Everything it handles
+              </h2>
+              <ul className="mt-4">
+                {[
+                  [
+                    'Your guest list, one link each',
+                    'Every party gets a private reply link. No accounts, nothing to install.',
+                  ],
+                  [
+                    'Meals, plus-ones, allergies',
+                    'Choices and flags come back on every reply, per guest.',
+                  ],
+                  [
+                    'Song requests',
+                    'Guests can ask for a song as they reply.',
+                  ],
+                  [
+                    'Stragglers get nudged',
+                    'Automatic reminders. Not an awkward text from you.',
+                  ],
+                  [
+                    'The seating chart creator',
+                    "Lay tables over your venue's floor plan and drag guests into their seats.",
+                  ],
+                  [
+                    'One clean export',
+                    'Headcount, meals and seating, ready for your caterer, venue and DJ.',
+                  ],
+                ].map(([head, line], index) => (
+                  <li
+                    key={head}
+                    className="flex gap-4 border-b border-[#e3ddd4] py-4"
+                  >
+                    <span
+                      aria-hidden
+                      className="font-display text-lg font-extrabold text-[#ff007f]"
+                    >
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <span>
+                      <strong className="font-display text-lg font-extrabold tracking-tight">
+                        {head}
+                      </strong>
+                      <span className="mt-0.5 block text-[15px] leading-relaxed text-[#2e2926]">
+                        {line}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-labelledby="seating" className="mt-14">
+              <div className="grid items-start gap-8 md:grid-cols-2">
+                <div>
+                  <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                    Included
+                  </p>
+                  <h2
+                    id="seating"
+                    className="mt-2 font-display text-3xl font-extrabold tracking-tight uppercase"
+                  >
+                    The seating chart creator
+                  </h2>
+                  <p className="mt-3 leading-relaxed text-[#2e2926]">
+                    The part couples love most. Lay your tables over your
+                    venue's floor plan, seat guests by dragging them in, and
+                    hand your caterer a chart where every seat already knows
+                    its meal.
+                  </p>
+                  <ul className="mt-4 grid gap-2.5">
+                    {[
+                      'Round, rectangle and head tables',
+                      'Trace any floor plan your venue gives you',
+                      "Kids' meals and allergies flagged per seat",
+                    ].map((item) => (
+                      <li key={item} className="flex gap-3">
+                        <span aria-hidden className="font-bold text-[#ff007f]">
+                          —
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <FloorPlan />
+              </div>
+            </section>
+
             <section aria-labelledby="how-it-works" className="mt-14">
               <h2
                 id="how-it-works"
@@ -117,99 +225,15 @@ function RsvpProduct() {
                   to="/rsvp/tutorial"
                   className="font-bold text-[#ff007f] underline underline-offset-4"
                 >
-                  See it in action — the nine-lesson tutorial →
+                  See it in action — the tutorial →
                 </Link>
               </p>
             </section>
 
-            <section
-              aria-label="Why couples use it"
-              className="mt-12 flex flex-wrap gap-8 bg-[#1a1816] px-7 py-7 text-[#f4f1ec]"
-            >
-              <div className="min-w-40 flex-1">
-                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
-                  {priceLabel(STANDALONE_RSVP_CENTS)}
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
-                  flat, on its own — {priceLabel(PIPER_RSVP_CENTS).toLowerCase()}{' '}
-                  with a DJ Piper P booking (deposit paid)
-                </p>
-              </div>
-              <div className="min-w-40 flex-1">
-                <p className="font-display text-4xl font-extrabold text-[#ff007f]">
-                  5 min
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[#cfc9c0]">
-                  from paying to your page being live, most couples
-                </p>
-              </div>
-            </section>
-
-            <section aria-labelledby="seating" className="mt-14">
-              <div className="grid items-start gap-8 md:grid-cols-2">
-                <div>
-                  <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
-                    Included
-                  </p>
-                  <h2
-                    id="seating"
-                    className="mt-2 font-display text-3xl font-extrabold tracking-tight uppercase"
-                  >
-                    The seating chart creator
-                  </h2>
-                  <p className="mt-3 leading-relaxed text-[#2e2926]">
-                    The part couples love most. Lay your tables over your
-                    venue's floor plan, seat guests by dragging them in, and
-                    hand your caterer a chart where every seat already knows
-                    its meal.
-                  </p>
-                  <ul className="mt-4 grid gap-2.5">
-                    {[
-                      'Round, rectangle and head tables',
-                      'Trace any floor plan your venue gives you',
-                      "Kids' meals and allergies flagged per seat",
-                    ].map((item) => (
-                      <li key={item} className="flex gap-3">
-                        <span aria-hidden className="font-bold text-[#ff007f]">
-                          —
-                        </span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <FloorPlan />
-              </div>
-            </section>
-
-            <section aria-labelledby="get-rsvp-heading" className="mt-14">
-              <h2
-                id="get-rsvp-heading"
-                className="font-display text-3xl font-extrabold tracking-tight uppercase"
-              >
-                Get your RSVP page
-              </h2>
-              <div
-                id="get-rsvp"
-                className="portal light mt-6 scroll-mt-24 rounded-[4px] border border-[#e3ddd4] p-6 md:p-8"
-                style={{ minHeight: 'auto' }}
-              >
-                {session ? (
-                  <Welcome session={session} />
-                ) : sale.card ? (
-                  <BuyForm />
-                ) : (
-                  <ContactUs />
-                )}
-              </div>
-              <p className="mt-3 text-sm text-[#6f6a64]">
-                Prices in CAD. Paying by card adds no fee.
-              </p>
-              <p className="mt-2 text-sm text-[#6f6a64]">
-                Questions come straight to Martin, the DJ who runs this — not
-                a help desk.
-              </p>
-            </section>
+            <p className="mt-14 text-sm text-[#6f6a64]">
+              Questions come straight to Martin, the DJ who runs this — not
+              a help desk.
+            </p>
           </div>
         </main>
         <SiteFooter />
@@ -246,235 +270,5 @@ function FloorPlan() {
         Dance floor
       </span>
     </div>
-  )
-}
-
-/** Back from Stripe: wait for the site, then straight into the dashboard. */
-function Welcome({ session }: { session: string }) {
-  const open = useServerFn(openRsvpPurchase)
-  const router = useRouter()
-  const [state, setState] = useState<'waiting' | 'email'>('waiting')
-  useEffect(() => {
-    let tries = 0
-    let stopped = false
-    const check = async () => {
-      if (stopped) return
-      tries += 1
-      const result = await open({ data: { session } }).catch(() => ({
-        state: 'waiting' as const,
-      }))
-      if (stopped) return
-      if (result.state === 'ready') {
-        await router.navigate({ to: '/rsvp/manage' })
-        return
-      }
-      if (result.state === 'email' || tries >= 15) {
-        setState('email')
-        return
-      }
-      window.setTimeout(() => void check(), 2000)
-    }
-    void check()
-    return () => {
-      stopped = true
-    }
-  }, [open, router, session])
-  return (
-    <div className="grid w-full max-w-xl gap-4" role="status">
-      <h2 className="portal-display text-3xl">Thank you!</h2>
-      {state === 'waiting' ? (
-        <p className="text-[var(--text-muted)]">
-          Your payment went through. Setting up your RSVP page…
-        </p>
-      ) : (
-        <>
-          <p className="text-[var(--text-muted)]">
-            Your payment went through. We emailed you a sign-in link to your
-            RSVP dashboard. It works once. If it&apos;s not in your inbox,
-            check spam or Promotions — it comes from RSVP by DJ Piper P.
-          </p>
-          <Link to="/rsvp/sign-in" className={rsvpGhost}>
-            Send a new sign-in link
-          </Link>
-        </>
-      )}
-    </div>
-  )
-}
-
-function ContactUs() {
-  return (
-    <div className="grid w-full max-w-xl gap-4">
-      <h2 className="portal-display text-3xl">Get your RSVP page</h2>
-      <p className="text-[var(--text-muted)]">
-        Contact us and we will set up your RSVP page for you.
-      </p>
-      <a
-        id="rsvp-contact"
-        className={rsvpButton}
-        href={`mailto:${PUBLIC_EMAIL}?subject=${encodeURIComponent('RSVP page')}`}
-      >
-        Contact us
-      </a>
-      <Link
-        to="/rsvp/sign-in"
-        className="min-h-11 text-sm text-[var(--pink-soft)]"
-      >
-        Already have one? Sign in
-      </Link>
-    </div>
-  )
-}
-
-function BuyForm() {
-  const quote = useServerFn(quoteRsvpCard)
-  const pay = useServerFn(startRsvpCard)
-  const [form, setForm] = useState({
-    partnerOne: '',
-    partnerTwo: '',
-    email: '',
-    eventDate: '',
-    bookingRef: '',
-  })
-  const [price, setPrice] = useState<RsvpQuote | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [off, setOff] = useState(false)
-  const [sent, setSent] = useState(false)
-  if (off) return <ContactUs />
-  if (sent) {
-    return (
-      <div className="grid w-full max-w-xl gap-4" aria-live="polite">
-        <h2 className="portal-display text-3xl">Check your email</h2>
-        <p className="text-[var(--text-muted)]">{`Your RSVP page comes free with your Piper booking. We sent the sign-in link to ${form.email ?? ''}. If it's not in your inbox, check spam or Promotions — it comes from RSVP by DJ Piper P.`}</p>
-      </div>
-    )
-  }
-  const free = price !== null && price.chargeCents === 0
-  const update = (key: keyof typeof form) => (event: { target: { value: string } }) => {
-    setForm((current) => ({ ...current, [key]: event.target.value }))
-    // Any change asks for a fresh price.
-    setPrice(null)
-  }
-  return (
-    <form
-      className="grid w-full max-w-xl gap-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        setBusy(true)
-        setError('')
-        if (!price) {
-          void quote({ data: form }).then((result) => {
-            setBusy(false)
-            if (!result.ok) {
-              if ('off' in result && result.off) setOff(true)
-              setError(result.error)
-              return
-            }
-            setPrice(result.quote)
-          })
-          return
-        }
-        void pay({ data: form }).then((result) => {
-          if (!result.ok) {
-            setBusy(false)
-            setError(result.error)
-            return
-          }
-          if ('free' in result) {
-            setBusy(false)
-            setSent(true)
-            return
-          }
-          window.location.assign(result.url)
-        })
-      }}
-    >
-      <h2 className="portal-display text-3xl">Get your RSVP page</h2>
-      <p className="text-sm text-[var(--text-muted)]">
-        Pay by card and your page is ready right away. We email you a sign-in
-        link to your dashboard.
-      </p>
-      <Field id="one" label="First partner">
-        <input id="one" required className={rsvpField} value={form.partnerOne} onChange={update('partnerOne')} />
-      </Field>
-      <Field id="two" label="Second partner">
-        <input id="two" required className={rsvpField} value={form.partnerTwo} onChange={update('partnerTwo')} />
-      </Field>
-      <Field id="email" label="Your email">
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          className={rsvpField}
-          value={form.email}
-          onChange={update('email')}
-        />
-      </Field>
-      <Field id="date" label="Wedding date">
-        <input id="date" type="date" required className={rsvpField} value={form.eventDate} onChange={update('eventDate')} />
-      </Field>
-      <Field id="ref" label="Booked with DJ Piper P? Booking email or invoice code (optional)">
-        <input
-          id="ref"
-          className={rsvpField}
-          placeholder="you@example.com or the code from your invoice link"
-          value={form.bookingRef}
-          onChange={update('bookingRef')}
-        />
-      </Field>
-      {price && free ? (
-        <p className="rounded-2xl border border-[var(--pink)] p-4 text-sm" aria-live="polite">
-          Free with your Piper booking. No payment needed.
-        </p>
-      ) : price ? (
-        <dl className="grid gap-1 rounded-2xl border border-[var(--border)] p-4 text-sm" aria-live="polite">
-          <div className="flex justify-between gap-3">
-            <dt className="text-[var(--text-muted)]">{price.label}</dt>
-            <dd className="tabular-nums">{cad(price.baseCents)}</dd>
-          </div>
-          {price.hstCents > 0 ? (
-            <div className="flex justify-between gap-3">
-              <dt className="text-[var(--text-muted)]">{rsvpHstLabel(price.baseCents)}</dt>
-              <dd className="tabular-nums">{cad(price.hstCents)}</dd>
-            </div>
-          ) : null}
-          <div className="flex justify-between gap-3 border-t border-[var(--border)] pt-2 font-semibold">
-            <dt>Total (CAD)</dt>
-            <dd className="tabular-nums">{cad(price.chargeCents)}</dd>
-          </div>
-        </dl>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-[var(--pink-soft)]">
-          {error}
-        </p>
-      ) : null}
-      <button className={rsvpButton} type="submit" disabled={busy}>
-        {busy
-          ? price
-            ? free
-              ? 'Making your page…'
-              : 'Opening secure checkout…'
-            : 'Working out your price…'
-          : price
-            ? free
-              ? 'Get my free page'
-              : `Pay ${cad(price.chargeCents)} by card`
-            : 'See my price'}
-      </button>
-      {price && !free ? (
-        <p className="text-xs text-[var(--text-faint)]">
-          You pay on Stripe's secure page, in Canadian dollars.
-        </p>
-      ) : null}
-      <Link to="/rsvp/sign-in" className="min-h-11 text-sm text-[var(--pink-soft)]">
-        Already have one? Sign in
-      </Link>
-      <Link to="/book" className="text-sm text-[var(--text-muted)]">
-        New couple? Check a date →
-      </Link>
-    </form>
   )
 }

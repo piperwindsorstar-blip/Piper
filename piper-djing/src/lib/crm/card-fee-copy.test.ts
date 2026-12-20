@@ -19,6 +19,8 @@ describe('no surface states a card fee (source pins)', () => {
   const surfaces: [string, string][] = [
     ['balance reminder email', './balance-nudges.ts'],
     ['public /rsvp page', '../../routes/rsvp/index.tsx'],
+    ['public /rsvp/buy page', '../../routes/rsvp/buy.tsx'],
+    ['RSVP purchase card', '../../components/rsvp/purchase-card.tsx'],
     ['public Rescue page', '../../routes/guest-list-rescue.tsx'],
     ['Desk RSVP copy', '../../routes/desk/rsvp.tsx'],
     ['Desk settings copy', '../../routes/desk/settings.tsx'],
@@ -40,8 +42,10 @@ describe('no surface states a card fee (source pins)', () => {
   })
 
   it('the public pages say paying by card adds no fee', () => {
+    // The standalone purchase moved to /rsvp/buy on Dec 20, 2026; the
+    // no-fee line moved with the form.
     assert.ok(
-      source('../../routes/rsvp/index.tsx').includes(
+      source('../../routes/rsvp/buy.tsx').includes(
         'Paying by card adds no fee.',
       ),
     )
@@ -58,7 +62,8 @@ describe('no surface states a card fee (source pins)', () => {
   })
 
   it('the RSVP buy form only renders its on-top row when there is one', () => {
-    const text = source('../../routes/rsvp/index.tsx')
+    // The buy form lives in the shared purchase card since Dec 20, 2026.
+    const text = source('../../components/rsvp/purchase-card.tsx')
     assert.ok(text.includes('price.hstCents > 0'))
   })
 })
