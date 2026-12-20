@@ -62,7 +62,6 @@ describe('portal progress', () => {
         'mustPlay',
         'doNotPlay',
         'playlists',
-        'anniversaryPlaylist',
       ],
     )
     assert.equal(sectionProgress(planning, 'timeline').total, 15)
@@ -130,15 +129,16 @@ describe('portal progress', () => {
     assert.equal(withSkipped(skipped, first.id), skipped)
     const all = overallProgress(planning)
     const extras = extrasProgress(planning)
-    // Nice-to-haves a blank plan can see: requests, dedications, the
-    // one Playlists question and the anniversary playlist. The planner
-    // email waits behind its Yes/No gate and the uplight colours
-    // behind a booking with uplights. (Was 5 until Dec 15, 2026, when
-    // the two playlist boxes merged into the one Playlists question;
-    // was 5 again briefly on Dec 16, 2026, while the gift registry
-    // link was a portal question — it moved to RSVP Manage the same
-    // day and the count dropped back.)
-    assert.equal(extras.total, 4)
+    // Nice-to-haves a blank plan can see: requests, dedications and
+    // the one Playlists question. The planner email waits behind its
+    // Yes/No gate and the uplight colours behind a booking with
+    // uplights. (Was 5 until Dec 15, 2026, when the two playlist
+    // boxes merged into the one Playlists question; was 5 again
+    // briefly on Dec 16, 2026, while the gift registry link was a
+    // portal question — it moved to RSVP Manage the same day and the
+    // count dropped back. Was 4 until Dec 20, 2026, when the
+    // anniversary playlist question was removed.)
+    assert.equal(extras.total, 3)
     assert.ok(all.total > 0)
     const details = sectionProgress(planning, 'details')
     // 19 detail questions, minus the three a blank plan cannot see (the

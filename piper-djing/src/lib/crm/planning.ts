@@ -277,9 +277,10 @@ export type Planning = {
   /** Every playlist link in one box, replacing the four per-part links. */
   playlistLinks: string
   /**
-   * "Yes" when the couple wants their playlist emailed back on their
-   * first anniversary; blank until asked, "No" when they decline. The
-   * answer is mirrored onto the booking itself (anniversary_playlist).
+   * Retired: the first-anniversary playlist opt-in was removed on
+   * Dec 20, 2026 (Martin's ruling) — nothing asks this any more and
+   * nothing sends. The field stays so a stored answer ("Yes" / "No" /
+   * blank) survives in the couple's plan untouched.
    */
   anniversaryPlaylist: string
   /** Who filled in an answer, when the couple said: question id → name + time. */

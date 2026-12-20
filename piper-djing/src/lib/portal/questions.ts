@@ -377,22 +377,6 @@ const MUSIC_QUESTIONS: Question[] = [
     helper: 'One link for each part of the day — plus room for special ones.',
     rail: 'Playlists',
   },
-  {
-    id: 'anniversaryPlaylist',
-    section: 'music',
-    subsection: 'After the wedding',
-    group: 'After the wedding',
-    type: 'choice',
-    label: 'Want your playlist sent back to you on your first anniversary?',
-    helper:
-      "Say yes and, a year after the wedding, I'll email you the songs from your night — your first dance and the ones that filled the floor. Just a keepsake, nothing else.",
-    options: YES_NO,
-    djReplies: {
-      Yes: "Done — it's on the list. A year after the wedding, your songs land in your inbox.",
-      No: 'No problem at all.',
-    },
-    rail: 'Anniversary playlist',
-  },
 ]
 
 export const SONG_HELPER =
@@ -444,7 +428,6 @@ export const OPTIONAL_QUESTIONS = new Set([
   'requests',
   'dedications',
   'playlists',
-  'anniversaryPlaylist',
   // Retired playlist boxes: no longer asked, still never counted.
   // Their fields live on as the combined Playlists question's storage.
   'preCeremony',
@@ -466,9 +449,8 @@ export function isOptional(question: Pick<Question, 'id'>): boolean {
  * would introduce at the reception, and uplight colours. Everything
  * else stays — the basics, the venue and ceremony address, the
  * wedding party, setup logistics, the all-day lists (must play /
- * never play), the one Playlists question (its pre-ceremony preset
- * is ceremony music; the rest covers the whole day) and the
- * anniversary keepsake all cover
+ * never play) and the one Playlists question (its pre-ceremony preset
+ * is ceremony music; the rest covers the whole day) all cover
  * the ceremony or the whole day. The MC question stays too: it is the
  * closest call (the ceremony package itself has no MC — the officiant
  * conducts), but an MC can still make ceremony announcements, and
@@ -672,8 +654,6 @@ export function textValue(planning: Planning, id: string): string {
       return playlistsText(planning)
     case 'playlistLinks':
       return planning.playlistLinks
-    case 'anniversaryPlaylist':
-      return planning.anniversaryPlaylist
     case 'outside':
       return planning.outside
     case 'power':

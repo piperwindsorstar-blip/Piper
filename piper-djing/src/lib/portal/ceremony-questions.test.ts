@@ -47,12 +47,11 @@ const CEREMONY_KEPT_QUESTIONS = [
   'requests',
   // Music: the vibe, the all-day lists, the one Playlists question
   // (kept for The Aisle — its Pre-ceremony and Ceremony presets are
-  // ceremony music), the anniversary keepsake.
+  // ceremony music).
   'genres',
   'mustPlay',
   'doNotPlay',
   'playlists',
-  'anniversaryPlaylist',
 ]
 
 describe('ceremony-only Details and Music filtering', () => {
