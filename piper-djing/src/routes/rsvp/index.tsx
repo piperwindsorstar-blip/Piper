@@ -40,46 +40,51 @@ function RsvpProduct() {
       <div className="weddings min-h-screen overflow-x-clip bg-paper font-sans text-ink">
         <Header sectionBase="/weddings" />
         <DateCalendarDialog />
-        <main className="bg-white text-[#1a1816]">
+        <main className="bg-[#eceae6] text-[#1d1a16]">
           <div className="mx-auto w-full max-w-[880px] px-5 py-16">
             {session ? (
               <div className="mb-14">
                 <RsvpPurchaseCard session={session} card={sale.card} />
               </div>
             ) : null}
-            <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+            <p className="text-xs font-bold tracking-[0.22em] text-[#8a8175] uppercase">
               Wedding RSVP · DJ Piper P
             </p>
-            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance uppercase md:text-6xl">
-              Your guests reply. You&apos;re done.
+            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance md:text-6xl">
+              Your guests reply.{' '}
+              <em className="font-serif font-normal text-[#ff007f] italic">
+                You&apos;re done.
+              </em>
             </h1>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#57503f]">
               One link for every guest. Replies, meals and song requests
               land in one tidy list. No reply cards to chase, no
               spreadsheet to fix.
             </p>
 
+            <ManageWindow />
+
             <section
               aria-label="Free with a Piper P booking"
-              className="mt-10 rounded-[4px] border border-[#e3ddd4] bg-white p-6 md:p-8"
+              className="mt-10 rounded-2xl bg-[#1d1a16] p-6 text-[#faf7f2] md:p-8"
             >
-              <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+              <p className="text-xs font-bold tracking-[0.22em] text-[#ff5ca8] uppercase">
                 Free with a Piper P booking
               </p>
-              <p className="mt-3 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+              <p className="mt-3 max-w-2xl text-lg leading-relaxed text-[#faf7f2]">
                 Book DJ Piper P for your wedding and your RSVP page is{' '}
                 <strong>included</strong>. No charge, and no code to enter.
               </p>
               <p className="mt-6">
                 <Link
                   to="/book"
-                  className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[#ff007f] px-6 text-[15px] font-bold text-white transition hover:opacity-85"
                 >
                   Check your date
                 </Link>
               </p>
             </section>
-            <p className="mt-6 text-[15px] text-[#2e2926]">
+            <p className="mt-6 text-center text-[15px] text-[#57503f]">
               Booked with a different DJ? You can still get the RSVP page{' '}
               <Link
                 to="/rsvp/buy"
@@ -92,11 +97,11 @@ function RsvpProduct() {
             <section aria-labelledby="features" className="mt-14">
               <h2
                 id="features"
-                className="font-display text-3xl font-extrabold tracking-tight uppercase"
+                className="font-display text-3xl font-extrabold tracking-tight"
               >
                 Everything it handles
               </h2>
-              <ul className="mt-4">
+              <ul className="mt-5 overflow-hidden rounded-2xl border border-[#d8d2c6] bg-white px-6 shadow-[0_16px_34px_rgba(29,26,22,0.08)]">
                 {[
                   [
                     'Your guest list, one link each',
@@ -125,11 +130,11 @@ function RsvpProduct() {
                 ].map(([head, line], index) => (
                   <li
                     key={head}
-                    className="flex gap-4 border-b border-[#e3ddd4] py-4"
+                    className="flex gap-4 border-b border-[#f0ece3] py-4 last:border-b-0"
                   >
                     <span
                       aria-hidden
-                      className="font-display text-lg font-extrabold text-[#ff007f]"
+                      className="font-mono text-base font-bold text-[#ff007f]"
                     >
                       {String(index + 1).padStart(2, '0')}
                     </span>
@@ -137,7 +142,7 @@ function RsvpProduct() {
                       <strong className="font-display text-lg font-extrabold tracking-tight">
                         {head}
                       </strong>
-                      <span className="mt-0.5 block text-[15px] leading-relaxed text-[#2e2926]">
+                      <span className="mt-0.5 block text-[15px] leading-relaxed text-[#57503f]">
                         {line}
                       </span>
                     </span>
@@ -149,16 +154,16 @@ function RsvpProduct() {
             <section aria-labelledby="seating" className="mt-14">
               <div className="grid items-start gap-8 md:grid-cols-2">
                 <div>
-                  <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+                  <p className="text-xs font-bold tracking-[0.22em] text-[#8a8175] uppercase">
                     Included
                   </p>
                   <h2
                     id="seating"
-                    className="mt-2 font-display text-3xl font-extrabold tracking-tight uppercase"
+                    className="mt-2 font-display text-3xl font-extrabold tracking-tight"
                   >
                     The seating chart creator
                   </h2>
-                  <p className="mt-3 leading-relaxed text-[#2e2926]">
+                  <p className="mt-3 leading-relaxed text-[#57503f]">
                     The part couples love most. Lay your tables over your
                     venue's floor plan, seat guests by dragging them in, and
                     hand your caterer a chart where every seat already knows
@@ -186,35 +191,35 @@ function RsvpProduct() {
             <section aria-labelledby="how-it-works" className="mt-14">
               <h2
                 id="how-it-works"
-                className="font-display text-3xl font-extrabold tracking-tight uppercase"
+                className="font-display text-3xl font-extrabold tracking-tight"
               >
                 How it works
               </h2>
               <div className="mt-6 flex flex-wrap gap-4">
-                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
-                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                <section className="flex-1 basis-60 rounded-2xl border border-[#d8d2c6] bg-white p-6 shadow-[0_16px_34px_rgba(29,26,22,0.08)]">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight">
                     1 · Add your guests
                   </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#57503f]">
                     Drop in your guest list. Each party gets its own private
                     reply link — no accounts, no apps for guests to install.
                   </p>
                 </section>
-                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
-                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                <section className="flex-1 basis-60 rounded-2xl border border-[#d8d2c6] bg-white p-6 shadow-[0_16px_34px_rgba(29,26,22,0.08)]">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight">
                     2 · Guests reply
                   </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#57503f]">
                     Coming or not, meal choice, plus-ones, even a song
                     request. Stragglers get an automatic reminder, not an
                     awkward text from you.
                   </p>
                 </section>
-                <section className="flex-1 basis-60 rounded-[4px] border border-[#e3ddd4] bg-white p-6">
-                  <h3 className="font-display text-xl font-extrabold tracking-tight uppercase">
+                <section className="flex-1 basis-60 rounded-2xl border border-[#d8d2c6] bg-white p-6 shadow-[0_16px_34px_rgba(29,26,22,0.08)]">
+                  <h3 className="font-display text-xl font-extrabold tracking-tight">
                     3 · You export
                   </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-[#2e2926]">
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#57503f]">
                     Final headcount, meals and the seating chart — one clean
                     export for your caterer, venue and DJ.
                   </p>
@@ -230,7 +235,7 @@ function RsvpProduct() {
               </p>
             </section>
 
-            <p className="mt-14 text-sm text-[#6f6a64]">
+            <p className="mt-14 text-sm text-[#8a8175]">
               Questions come straight to Martin, the DJ who runs this — not
               a help desk.
             </p>
@@ -242,14 +247,85 @@ function RsvpProduct() {
   )
 }
 
-/** A drawn floor plan, echoing the seating chart couples build. */
-function FloorPlan() {
-  const table =
-    'absolute flex h-[74px] w-[74px] flex-col items-center justify-center rounded-full border-2 bg-white'
+/** The product, shown working: a stylized Manage window in the
+    page's hero (Martin's pick, Dec 20, 2026 — design E, "The Tool
+    Itself"). The names and counts are illustration, marked aria-hidden;
+    the words a screen reader needs are in the feature list below. */
+function ManageWindow() {
+  const chip =
+    'rounded-full px-2 py-1 text-[10px] font-bold tracking-[0.06em] uppercase'
   return (
     <div
       aria-hidden
-      className="relative h-[260px] rounded-[4px] border-2 border-dashed border-[#b9b0a2] bg-[#faf7f2]"
+      className="mt-10 overflow-hidden rounded-2xl border border-[#d8d2c6] bg-white shadow-[0_16px_34px_rgba(29,26,22,0.12)]"
+    >
+      <div className="flex items-center gap-1.5 border-b border-[#eee9df] px-3.5 py-2.5">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#e0dacd]" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#e0dacd]" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#ff007f]" />
+        <span className="ml-2 flex-1 rounded-md bg-[#f4f1ea] px-2.5 py-1 font-mono text-[11px] text-[#8a8175]">
+          yourwedding.rsvp · Manage
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between px-4 pt-3 pb-1.5">
+        <span className="font-display text-base font-extrabold">Guest list</span>
+        <span className="font-mono text-[11px] text-[#8a8175]">
+          118 of 132 replied
+        </span>
+      </div>
+      {[
+        {
+          name: 'The Hendersons',
+          sub: 'Party of 4 · Table 6',
+          chips: [
+            ['2 beef · 1 veg', 'bg-[#f7ecec] text-[#a34a63]'],
+            ['Replied', 'bg-[#e4f0e0] text-[#44543a]'],
+          ],
+        },
+        {
+          name: 'Aunt Priya',
+          sub: 'Plus-one added',
+          chips: [
+            ['Nut allergy', 'bg-[#f7ecec] text-[#a34a63]'],
+            ['Replied', 'bg-[#e4f0e0] text-[#44543a]'],
+          ],
+        },
+        {
+          name: 'The Okafor Family',
+          sub: 'Reminder sent Tue',
+          chips: [['Waiting', 'bg-[#f4f1ea] text-[#8a8175]']],
+        },
+      ].map((row) => (
+        <div
+          key={row.name}
+          className="flex items-center gap-2.5 border-t border-[#f0ece3] px-4 py-2.5"
+        >
+          <span className="flex-1">
+            <span className="block text-sm font-bold">{row.name}</span>
+            <span className="block text-xs text-[#8a8175]">{row.sub}</span>
+          </span>
+          {row.chips.map(([label, tone]) => (
+            <span key={label} className={`${chip} ${tone}`}>
+              {label}
+            </span>
+          ))}
+        </div>
+      ))}
+      <p className="border-t border-[#eee9df] px-4 py-3 font-mono text-[11px] text-[#8a8175]">
+        MEALS: BEEF 61 · CHICKEN 38 · VEG 19 — READY FOR YOUR CATERER
+      </p>
+    </div>
+  )
+}
+
+/** A drawn floor plan, echoing the seating chart couples build. */
+function FloorPlan() {
+  const table =
+    'absolute flex h-[74px] w-[74px] flex-col items-center justify-center rounded-full border-2 bg-[#faf7f2]'
+  return (
+    <div
+      aria-hidden
+      className="relative h-[260px] rounded-2xl border border-[#d8d2c6] bg-white shadow-[0_16px_34px_rgba(29,26,22,0.08)]"
     >
       <span className="absolute left-1/2 top-5 -translate-x-1/2 bg-[#1a1816] px-8 py-2 text-[11px] font-bold tracking-[0.15em] text-white uppercase">
         Head table · 8

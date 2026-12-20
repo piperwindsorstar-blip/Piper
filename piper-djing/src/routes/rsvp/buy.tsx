@@ -34,15 +34,18 @@ function RsvpBuy() {
       <div className="weddings min-h-screen overflow-x-clip bg-paper font-sans text-ink">
         <Header sectionBase="/weddings" />
         <DateCalendarDialog />
-        <main className="bg-white text-[#1a1816]">
+        <main className="bg-[#eceae6] text-[#1d1a16]">
           <div className="mx-auto w-full max-w-[880px] px-5 py-16">
-            <p className="text-xs font-extrabold tracking-[0.25em] text-[#ff007f] uppercase">
+            <p className="text-xs font-bold tracking-[0.22em] text-[#8a8175] uppercase">
               Wedding RSVP · On its own
             </p>
-            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance uppercase md:text-6xl">
-              {priceLabel(STANDALONE_RSVP_CENTS)}. Once.
+            <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance md:text-6xl">
+              {priceLabel(STANDALONE_RSVP_CENTS)}.{' '}
+              <em className="font-serif font-normal text-[#ff007f] italic">
+                Once.
+              </em>
             </h1>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#57503f]">
               The RSVP page without a DJ booking — for couples whose DJ is
               already booked.
             </p>
@@ -50,11 +53,11 @@ function RsvpBuy() {
             <div id="get-rsvp" className="mt-10 scroll-mt-24">
               <RsvpPurchaseCard session={session} card={sale.card} />
             </div>
-            <p className="mt-3 text-sm text-[#6f6a64]">
+            <p className="mt-3 text-sm text-[#8a8175]">
               Prices in CAD. Paying by card adds no fee. Most couples go
               from paying to a live page in about five minutes.
             </p>
-            <p className="mt-2 text-sm text-[#6f6a64]">
+            <p className="mt-2 text-sm text-[#8a8175]">
               Free with a Piper P booking — book your DJ with Piper P
               instead and the RSVP page is included.{' '}
               <Link
@@ -64,7 +67,7 @@ function RsvpBuy() {
                 Check your date →
               </Link>
             </p>
-            <p className="mt-2 text-sm text-[#6f6a64]">
+            <p className="mt-2 text-sm text-[#8a8175]">
               Questions come straight to Martin, the DJ who runs this — not
               a help desk.
             </p>
