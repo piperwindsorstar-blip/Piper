@@ -28,7 +28,7 @@ export function HomePage({
     if (dialog && !dialog.open) dialog.showModal()
   }
   return (
-    <div className="home bp overflow-x-clip pb-[84px]">
+    <div className="home bp overflow-x-clip pb-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: personJsonLd() }}

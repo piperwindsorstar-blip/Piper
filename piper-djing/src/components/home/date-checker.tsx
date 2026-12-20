@@ -132,6 +132,9 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
       <p className={embedded ? 'mt-2 text-sm text-white/75' : 'mt-4 text-white/70'}>
         Pick the event, then a day. An open date continues to the inquiry.
       </p>
+      <p className={embedded ? 'mt-2 text-sm text-white/75' : 'mt-4 text-white/70'}>
+        And if we go ahead, your date is held with a deposit — only ever taken after we’ve had a call.
+      </p>
       <div
         className={
           embedded

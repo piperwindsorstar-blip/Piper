@@ -293,12 +293,20 @@ describe('Album Sleeve homepage: rhythm', () => {
 })
 
 describe('Album Sleeve homepage: the sticky play bar', () => {
-  it('the bar carries the whole-photo thumb, the title and a 48px play button', () => {
+  it('the bar is one slim line: the title and a Check a date pill', () => {
     assert.ok(nowPlaying.includes('data-np-bar'))
-    assert.ok(nowPlaying.includes('className="h-11 w-auto flex-none"'))
-    assert.ok(nowPlaying.includes('h-12 w-12'))
+    assert.ok(nowPlaying.includes('flex h-11 items-center'))
     assert.ok(nowPlaying.includes('border-t-2 border-neon bg-black'))
     assert.ok(nowPlaying.includes('Your wedding'))
+    assert.ok(nowPlaying.includes('· Piper P'))
+    assert.ok(nowPlaying.includes('Check a date'))
+    assert.ok(nowPlaying.includes('rounded-full bg-neon px-3.5'))
+  })
+
+  it('on mobile the bar hides on scroll down and returns on scroll up', () => {
+    assert.ok(nowPlaying.includes("addEventListener('scroll'"))
+    assert.ok(nowPlaying.includes('window.innerWidth >= 768'))
+    assert.ok(nowPlaying.includes('const shown = visible && !scrollHidden'))
   })
 
   it('the hide rule watches both play buttons and the footer', () => {
@@ -309,12 +317,12 @@ describe('Album Sleeve homepage: the sticky play bar', () => {
     assert.equal(marks.length, 2)
     // Hidden means slid away and out of the tab order.
     assert.ok(nowPlaying.includes('invisible translate-y-full'))
-    assert.ok(nowPlaying.includes('tabIndex={visible ? 0 : -1}'))
+    assert.ok(nowPlaying.includes('tabIndex={shown ? 0 : -1}'))
   })
 
   it('the slide respects reduced motion, and the page pads for the bar', () => {
     assert.ok(nowPlaying.includes('motion-reduce:transition-none'))
-    assert.ok(page.includes('pb-[84px]'))
+    assert.ok(page.includes('pb-16'))
   })
 })
 

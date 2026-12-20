@@ -128,18 +128,22 @@ function PlayCheck({ onOpen }: { onOpen: () => void }) {
 }
 
 /**
- * The sticky play bar: a mini player pinned to the bottom of the
- * screen (tiny cover thumb, "Your wedding · Piper P", a play button
- * that opens the same date-check dialog). The hide rule is Claude's:
- * the bar shows only while NO in-page play button is visible and the
- * footer is not on screen, so it never doubles up an ask already in
- * view — and on a first screen too tall to reach the readout's play
- * button, the bar is showing from the start. The page root carries
- * bottom padding (page.tsx) so the bar never covers content, and the
- * slide respects reduced motion.
+ * The sticky bar: one slim line pinned to the bottom of the screen —
+ * "Your wedding · Piper P" on the left and a "Check a date" pill on
+ * the right (Martin, Dec 20, 2026: the old two-line mini player with
+ * the cover thumb was too tall). Two hide rules stack: Claude's
+ * eligibility rule (the bar shows only while NO in-page play button
+ * is visible and the footer is not on screen, so it never doubles up
+ * an ask already in view) and, on mobile only, a scroll rule —
+ * scrolling down slides it away, scrolling up brings it straight
+ * back, so the date check is never more than one flick away. On
+ * desktop the scroll rule never hides it. The page root carries
+ * bottom padding (page.tsx) so the bar never covers content, and
+ * the slide respects reduced motion.
  */
 function StickyBar({ onOpen }: { onOpen: () => void }) {
   const [visible, setVisible] = useState(false)
+  const [scrollHidden, setScrollHidden] = useState(false)
   useEffect(() => {
     const plays = document.querySelectorAll('[data-np-play]')
     const footer = document.querySelector('.home footer')
@@ -164,36 +168,51 @@ function StickyBar({ onOpen }: { onOpen: () => void }) {
     if (footer) observer.observe(footer)
     return () => observer.disconnect()
   }, [])
+  useEffect(() => {
+    let lastY = window.scrollY
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const y = window.scrollY
+        if (window.innerWidth >= 768) {
+          setScrollHidden(false)
+        } else if (y > lastY + 6) {
+          setScrollHidden(true)
+        } else if (y < lastY - 2) {
+          setScrollHidden(false)
+        }
+        lastY = y
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+  const shown = visible && !scrollHidden
   return (
     <div
       data-np-bar
-      aria-hidden={!visible}
-      className={`fixed inset-x-0 bottom-0 z-50 flex h-16 items-center gap-3 border-t-2 border-neon bg-black px-4 transition-transform duration-200 motion-reduce:transition-none ${
-        visible ? 'translate-y-0' : 'invisible translate-y-full'
+      aria-hidden={!shown}
+      className={`fixed inset-x-0 bottom-0 z-50 flex h-11 items-center gap-3 border-t-2 border-neon bg-black px-4 transition-transform duration-200 motion-reduce:transition-none ${
+        shown ? 'translate-y-0' : 'invisible translate-y-full'
       }`}
     >
-      <img
-        src={PORTRAIT_SRC}
-        alt=""
-        width={720}
-        height={961}
-        loading="lazy"
-        className="h-11 w-auto flex-none"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm leading-[1.2] font-bold">Your wedding</p>
-        <p className="text-xs leading-[1.25] text-[#a8a8a8]">Piper P</p>
-      </div>
+      <p className="min-w-0 flex-1 truncate text-sm">
+        <span className="font-bold">Your wedding</span>{' '}
+        <span className="text-[#a8a8a8]">· Piper P</span>
+      </p>
       <button
         type="button"
         onClick={onOpen}
         aria-label="Check a date"
-        tabIndex={visible ? 0 : -1}
-        className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-neon focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
+        tabIndex={shown ? 0 : -1}
+        className="flex h-8 flex-none items-center rounded-full bg-neon px-3.5 text-[13px] font-bold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
       >
-        <svg width="17" height="19" viewBox="0 0 20 22" aria-hidden="true">
-          <polygon points="2,1 19,11 2,21" fill="#000" />
-        </svg>
+        Check a date
       </button>
     </div>
   )
