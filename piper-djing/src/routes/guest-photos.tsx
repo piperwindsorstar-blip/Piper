@@ -9,9 +9,9 @@ export const Route = createFileRoute('/guest-photos')({
   head: () =>
     publicHead({
       path: '/guest-photos',
-      title: 'Guest Photos | DJ Piper P',
+      title: 'The B-Sides · Guest Photos | DJ Piper P',
       description:
-        'Your guests take hundreds of photos at your wedding — collect them all in one private album with a single QR code. No app for guests, nothing to sign up for. Included with every DJ Piper P booking.',
+        'The B-Sides — every photo your guests take, in one album. One QR code collects them into one private album. No app for guests, nothing to sign up for. Included with every DJ Piper P booking.',
     }),
   component: GuestPhotos,
 })
@@ -30,8 +30,11 @@ function GuestPhotos() {
               Guest Photos · DJ Piper P
             </p>
             <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-balance uppercase md:text-6xl">
-              Your guests' photos, all in one place.
+              The B-Sides
             </h1>
+            <p className="mt-3 text-xl font-bold tracking-tight text-[#1a1816] md:text-2xl">
+              Every photo your guests take, in one album.
+            </p>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#2e2926]">
               Your photographer can't be everywhere. Your guests are.
               They'll take hundreds of photos on the day — the tables, the
@@ -48,7 +51,7 @@ function GuestPhotos() {
               </Link>
             </p>
             <p className="mt-2.5 text-[13px] text-[#6f6a64]">
-              Guest photos are included with every DJ Piper P booking.
+              The B-Sides is included with every DJ Piper P booking.
             </p>
 
             <div className="mt-10">
@@ -71,7 +74,7 @@ function GuestPhotos() {
                 One QR code. Every guest photo.
               </p>
               <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#2e2926]">
-                Your album runs on HitchPics, the guest-photo service I
+                Your B-Sides album runs on HitchPics, the guest-photo service I
                 partner with — set up for you before the day, ready when
                 your guests are.
               </p>
@@ -128,7 +131,7 @@ function GuestPhotos() {
                 Booked couples get two things working together: your{' '}
                 <strong>RSVP site</strong>, where guests reply, pick their
                 meals and request a song — and your{' '}
-                <strong>guest photo album</strong>, where the same guests
+                <strong>B-Sides album</strong>, where the same guests
                 send you the day back. Replies before the wedding, photos
                 after it. Both set up for you.
               </p>
@@ -253,8 +256,11 @@ function GuestPhotos() {
                   <span aria-hidden className="font-bold text-[#ff007f]">—</span>
                   <span>
                     <strong>Can we get this without booking you?</strong>{' '}
-                    No — guest photos come with a DJ Piper P booking. The
-                    one thing I do sell on its own is the{' '}
+                    The album I set up comes with a DJ Piper P booking.
+                    If your DJ is already booked, you can run the same
+                    album yourselves through HitchPics — use the code{' '}
+                    <strong>PIPERP30</strong> for 30% off. The one thing I
+                    do sell on its own is the{' '}
                     <Link
                       to="/rsvp"
                       className="font-bold text-[#ff007f] underline underline-offset-4"
@@ -267,8 +273,8 @@ function GuestPhotos() {
                 <li className={dashItem}>
                   <span aria-hidden className="font-bold text-[#ff007f]">—</span>
                   <span>
-                    <strong>What does it cost?</strong> Nothing extra —
-                    it's included with your DJ booking.
+                    <strong>What does it cost?</strong> Nothing extra. The
+                    B-Sides is included with your DJ booking.
                   </span>
                 </li>
               </ul>
@@ -295,7 +301,7 @@ function GuestPhotos() {
               </Link>
             </p>
             <p className="mt-6 text-[13px] text-[#6f6a64]">
-              Guest photo albums run on{' '}
+              The B-Sides runs on{' '}
               <a
                 href="https://hitchpics.com"
                 target="_blank"
