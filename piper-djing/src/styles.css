@@ -1967,3 +1967,237 @@ button:focus-visible,
 .article footer p b {
   color: #fff;
 }
+
+/* The B-Sides table cards (portal print page). One component renders
+   the screen preview and the printed card; the root font size is a
+   fixed share of the card width and everything inside is em-sized,
+   so only the width changes between a phone preview and paper. */
+.tc {
+  /* Border-box is what makes the printed inches exact: the card's
+     width and height are its paper size, padding included. */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 0.9em;
+  text-align: center;
+  padding: 1.5em 1.2em 1.05em;
+  font-family: var(--font-sans);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.tc-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2em;
+  line-height: 1.05;
+}
+.tc-title em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+.tc-names {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.22em;
+  margin-top: 0.45em;
+}
+.tc-date {
+  font-size: 0.92em;
+  margin-top: 0.15em;
+  opacity: 0.72;
+}
+.tc-table {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-top: 0.6em;
+}
+.tc-qr {
+  align-self: center;
+  background: #fff;
+  border-radius: 0.7em;
+  margin: 1.05em auto 0;
+  padding: 0.45em;
+}
+.tc-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.tc-link {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  letter-spacing: 0.03em;
+  margin-top: 0.6em;
+}
+.tc-scan {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.28em;
+  margin-top: 0.85em;
+}
+.tc-small {
+  font-size: 0.88em;
+  margin-top: 0.2em;
+  opacity: 0.72;
+}
+.tc-credit {
+  font-family: var(--font-mono);
+  font-size: 0.6em;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin-top: auto;
+  padding-top: 1.15em;
+  opacity: 0.55;
+}
+.tc-classic {
+  background: #fffcf8;
+  border: 1px solid #e3dcf2;
+  color: #221d2b;
+  box-shadow: 0 10px 30px rgba(34, 29, 43, 0.07);
+}
+.tc-classic .tc-title em,
+.tc-classic .tc-table {
+  color: #d1006b;
+}
+.tc-classic .tc-qr {
+  border: 1px solid #e3dcf2;
+}
+.tc-dark {
+  background: #17121f;
+  border: 1px solid #17121f;
+  color: #faf7fc;
+}
+.tc-dark .tc-title em,
+.tc-dark .tc-table {
+  color: #ff5ca8;
+}
+.tc-heirloom {
+  border: 1px solid;
+  outline: 1px solid;
+  outline-offset: -0.35em;
+}
+.tc-heirloom .tc-title,
+.tc-heirloom .tc-names,
+.tc-heirloom .tc-scan {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+.tc-heirloom .tc-names {
+  font-size: 1.38em;
+}
+.tc-heirloom .tc-scan {
+  font-size: 1.42em;
+}
+.tc-heirloom.tc-gold {
+  background: #fffdf7;
+  color: #2b2620;
+  border-color: #c9bfa8;
+  outline-color: #c9bfa8;
+}
+.tc-heirloom.tc-gold .tc-title em,
+.tc-heirloom.tc-gold .tc-table {
+  color: #7e6131;
+}
+.tc-heirloom.tc-gold .tc-qr {
+  border: 1px solid #ddd3bd;
+  border-radius: 0.15em;
+}
+.tc-heirloom.tc-sage {
+  background: #f7f6ee;
+  color: #44543a;
+  border-color: #b9c2a8;
+  outline-color: #b9c2a8;
+}
+.tc-heirloom.tc-sage .tc-title em,
+.tc-heirloom.tc-sage .tc-table {
+  color: #44543a;
+}
+.tc-heirloom.tc-sage .tc-qr {
+  border: 1px solid #cdd5bd;
+}
+.tc-big {
+  background: #fff;
+  color: #221d2b;
+  border: 0.09em solid #221d2b;
+}
+.tc-big .tc-names {
+  margin-top: 0.1em;
+}
+.tc-big .tc-scan {
+  font-size: 1.5em;
+}
+.tc-track {
+  background: #fffcf8;
+  color: #221d2b;
+  border: 0.08em solid #221d2b;
+  text-align: left;
+}
+.tc-track .tc-title {
+  font-size: 1.7em;
+}
+.tc-track .tc-title em,
+.tc-track .tc-table {
+  color: #d1006b;
+}
+.tc-track .tc-qr {
+  margin-left: 0;
+  align-self: flex-start;
+}
+.tc-track .tc-steps {
+  margin-top: 0.9em;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 2.05;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tc-track .tc-steps div {
+  border-top: 1px dashed #c9c2d8;
+}
+.tc-track .tc-steps div:first-child {
+  border-top: none;
+}
+.tc-track .tc-steps b {
+  color: #d1006b;
+  font-weight: 700;
+  margin-right: 0.6em;
+}
+.tc-track .tc-small {
+  margin-top: 0.7em;
+}
+
+/* The print sheets: hidden on screen, the whole page in print. The
+   named page carries the size's orientation and margins; cards sit
+   at their exact inches with a dashed cut guide. */
+.bsides-print {
+  display: none;
+}
+@media print {
+  .bsides-print {
+    display: block !important;
+  }
+  .bsides-print .tc {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .bsides-sheet {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    break-after: page;
+  }
+  .bsides-sheet:last-child {
+    break-after: auto;
+  }
+  .bsides-sheet-landscape {
+    gap: 0.2in;
+  }
+  .bsides-sheet-portrait {
+    flex-direction: column;
+    align-items: center;
+  }
+}

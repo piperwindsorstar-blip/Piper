@@ -17,6 +17,7 @@ import {
   saveCoupleEmailDesk,
   saveCouplePasscodeDesk,
   saveGalleryQrDesk,
+  setGalleryLinkDesk,
   savePlanRemindersDesk,
   savePortalMasterDesk,
 } from '../../lib/crm/desk.functions.ts'
@@ -88,7 +89,7 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
               </p>
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
-              <GalleryQrField slug={portal.slug} qr={portal.galleryQr} />
+              <GalleryQrField slug={portal.slug} qr={portal.galleryQr} link={portal.galleryLink} />
               <div className="flex flex-wrap gap-2">
                 <Link
                   to="/desk/portals/$slug"
@@ -406,12 +407,18 @@ function PasscodeField({ slug, passcode }: { slug: string; passcode: string }) {
 function GalleryQrField({
   slug,
   qr,
+  link,
 }: {
   slug: string
   qr: PortalDeskData['portals'][number]['galleryQr']
+  link: string
 }) {
   const save = useServerFn(saveGalleryQrDesk)
   const clear = useServerFn(clearGalleryQrDesk)
+  const setLink = useServerFn(setGalleryLinkDesk)
+  const [linkDraft, setLinkDraft] = useState(link)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [linkError, setLinkError] = useState('')
   const router = useRouter()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -487,6 +494,40 @@ function GalleryQrField({
         </ActionButton>
       ) : null}
       {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <p className="text-sm text-white/70">Gallery link</p>
+        <input
+          value={linkDraft}
+          onChange={(event) => setLinkDraft(event.target.value)}
+          placeholder="hitchpics.com/abc123"
+          className="w-56 rounded border border-white/20 bg-white/10 px-2 py-1 text-sm text-white placeholder:text-white/35"
+        />
+        <button
+          type="button"
+          className={deskGhost}
+          disabled={linkBusy || linkDraft.trim() === link}
+          onClick={() => {
+            setLinkError('')
+            setLinkBusy(true)
+            void (async () => {
+              const result = await setLink({
+                data: { slug, link: linkDraft },
+              })
+              setLinkBusy(false)
+              if (!result.ok) {
+                setLinkError(result.error)
+                return
+              }
+              await router.invalidate()
+            })()
+          }}
+        >
+          {linkBusy ? 'Saving…' : 'Save link'}
+        </button>
+        {linkError ? (
+          <p className="text-sm text-rose-300">{linkError}</p>
+        ) : null}
+      </div>
     </div>
   )
 }

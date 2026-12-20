@@ -88,3 +88,38 @@ export function galleryNotSetUp(
   if (!input.eventDate || input.eventDate < today) return false
   return !input.hasQr
 }
+
+/**
+ * The gallery's short typed link, printed under the QR on the couple's
+ * table cards for guests whose camera won't scan. Martin copies it
+ * from HitchPics when he creates the gallery; it is stored on the
+ * booking beside the QR. What is stored is display text: a bare host
+ * and path, no scheme, short enough to type.
+ */
+export function parseGalleryLink(
+  value: unknown,
+): { ok: true; link: string } | { ok: false; error: string } {
+  if (typeof value !== 'string') {
+    return { ok: false, error: 'That link could not be read.' }
+  }
+  const link = value
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '')
+  if (!link) return { ok: true, link: '' }
+  if (/\s/.test(link) || !/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(link)) {
+    return {
+      ok: false,
+      error: 'Use the short link HitchPics shows, like hitchpics.com/abc123.',
+    }
+  }
+  if (link.length > 80) {
+    return { ok: false, error: 'That link is too long to print on a card.' }
+  }
+  return { ok: true, link }
+}
+
+/** The stored gallery link off a booking row ('' when none is set). */
+export function galleryLinkOf(row: { gallery_link?: unknown }): string {
+  return typeof row.gallery_link === 'string' ? row.gallery_link.trim() : ''
+}

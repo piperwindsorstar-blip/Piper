@@ -10,8 +10,45 @@ import {
   encodeBase64,
   joinBase64,
 } from '../rsvp/photo.ts'
-import { galleryNotSetUp, galleryQrMetaOf } from './gallery-qr.ts'
+import {
+  galleryLinkOf,
+  galleryNotSetUp,
+  galleryQrMetaOf,
+  parseGalleryLink,
+} from './gallery-qr.ts'
+import {
+  cardColourwayOf,
+  cardSizeOf,
+  cardStyleOf,
+} from '../portal/table-cards.ts'
+import type {
+  CardColourway,
+  CardSizeId,
+  CardStyleId,
+} from '../portal/table-cards.ts'
 import type { GalleryQrMeta } from './gallery-qr.ts'
+
+/** A couple's B-Sides table-card picks, as the portal print page reads them. */
+export type GalleryCardView = {
+  /** The stored gallery QR is on file; the print page can run. */
+  hasQr: boolean
+  /** The short typed link printed under the QR ('' when not set). */
+  link: string
+  style: CardStyleId
+  colourway: CardColourway
+  size: CardSizeId
+}
+
+/** The card picks off a booking row, defaults applied. */
+function galleryCardOf(row: BookingRow): GalleryCardView {
+  return {
+    hasQr: galleryQrMetaOf(row) !== null,
+    link: galleryLinkOf(row),
+    style: cardStyleOf(row.gallery_style),
+    colourway: cardColourwayOf(row.gallery_colourway),
+    size: cardSizeOf(row.gallery_size).id,
+  }
+}
 import {
   assertBookableDate,
   assertBookableNames,
@@ -192,6 +229,10 @@ export type BookingView = {
    * route, never carried in this view.
    */
   galleryQr: GalleryQrMeta | null
+  /** The gallery's short typed link ('' when not set). */
+  galleryLink: string
+  /** The couple's table-card picks for the portal print page. */
+  galleryCard: GalleryCardView
   invoice: InvoiceView | null
 }
 
@@ -295,6 +336,12 @@ type BookingRow = {
   gallery_qr_mime?: string | null
   gallery_qr_version?: string | null
   gallery_qr_bytes?: unknown
+  /** The gallery's short typed link, printed under the QR. */
+  gallery_link?: string | null
+  /** The couple's table-card picks (style / colourway / size ids). */
+  gallery_style?: string | null
+  gallery_colourway?: string | null
+  gallery_size?: string | null
   stag_released: unknown
   notes: string
   travel_km_tenths?: unknown
@@ -539,6 +586,8 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
     notes: row.notes,
     travel: travelViewOf(row),
     galleryQr: galleryQrMetaOf(row),
+    galleryLink: galleryLinkOf(row),
+    galleryCard: galleryCardOf(row),
     invoice: invoice ? toInvoiceView(invoice) : null,
   }
 }
@@ -3980,6 +4029,7 @@ export async function coupleBySlug(slugValue: string) {
     invoiceStatus: view.invoice?.status ?? null,
     invoiceSlug: view.invoice?.slug ?? null,
     uplights: view.uplights,
+    gallery: view.galleryCard,
     planning: planning.planning,
     planningSaved: planning.saved,
   }
@@ -4513,6 +4563,7 @@ export async function listCouplePortals() {
       refusedTwice: (refusalsBySlug.get(row.slug) ?? 0) >= 2,
       // The booking's HitchPics gallery QR, when one is stored.
       galleryQr: galleryQrMetaOf(row),
+      galleryLink: galleryLinkOf(row),
       // The gallery flag Martin works from: an upcoming booked
       // wedding with no QR stored still needs its two-minute
       // HitchPics setup. (Every row here is a wedding — non-wedding
@@ -4618,6 +4669,8 @@ export type BookingGalleryQrExport = {
     bytes: number
     dataBase64: string
   } | null
+  /** The gallery's short typed link, so a restore keeps the cards printable. */
+  galleryLink: string
 }
 
 /**
@@ -4656,6 +4709,7 @@ export async function listBookingGalleryQrs(): Promise<
     }
     out.push({
       bookingId: whole(row.id, 'Booking'),
+      galleryLink: galleryLinkOf(row),
       slug: row.slug,
       sample: flag(row.sample),
       status: row.status,
@@ -4801,6 +4855,10 @@ async function ensureGalleryQrColumnsStep(): Promise<void> {
     ['gallery_qr_mime', "text NOT NULL DEFAULT ''"],
     ['gallery_qr_version', "text NOT NULL DEFAULT ''"],
     ['gallery_qr_bytes', 'integer NOT NULL DEFAULT 0'],
+    ['gallery_link', "text NOT NULL DEFAULT ''"],
+    ['gallery_style', "text NOT NULL DEFAULT ''"],
+    ['gallery_colourway', "text NOT NULL DEFAULT ''"],
+    ['gallery_size', "text NOT NULL DEFAULT ''"],
   ] as const) {
     try {
       await query(`SELECT ${name} FROM bookings LIMIT 0`)
@@ -4891,6 +4949,49 @@ export async function clearBookingGalleryQr(slugValue: string): Promise<void> {
   await query('DELETE FROM booking_gallery_qr_parts WHERE slug = $1', [
     slugValue,
   ])
+}
+
+/**
+ * Sets a booking's gallery short link (the typed fallback printed
+ * under the QR). Blank clears it. The link is validated for print:
+ * a bare host and path, no scheme, short enough to type.
+ */
+export async function saveBookingGalleryLink(
+  slugValue: string,
+  value: unknown,
+): Promise<string> {
+  await ensureGalleryQrColumns()
+  const parsed = parseGalleryLink(value)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const updated = await query<{ id: number }>(
+    'UPDATE bookings SET gallery_link = $1 WHERE slug = $2 RETURNING id',
+    [parsed.link, slugValue],
+  )
+  if (updated.length === 0) throw new Error('That booking is not on the book.')
+  return parsed.link
+}
+
+/**
+ * Saves a couple's table-card picks from their portal: style,
+ * colourway and print size. Unknown values fall back to the defaults
+ * rather than failing — a pick is a preference, not a fact.
+ */
+export async function saveBookingGalleryCardPicks(
+  slugValue: string,
+  picks: { style?: unknown; colourway?: unknown; size?: unknown },
+): Promise<GalleryCardView> {
+  await ensureGalleryQrColumns()
+  const style = cardStyleOf(picks.style)
+  const colourway = cardColourwayOf(picks.colourway)
+  const size = cardSizeOf(picks.size).id
+  const updated = await query<BookingRow>(
+    `UPDATE bookings
+        SET gallery_style = $1, gallery_colourway = $2, gallery_size = $3
+      WHERE slug = $4 RETURNING *`,
+    [style, colourway, size, slugValue],
+  )
+  if (updated.length === 0) throw new Error('That booking is not on the book.')
+  return galleryCardOf(updated[0])
 }
 
 /** The couple's email on their booking, from the desk. Blank clears it. */

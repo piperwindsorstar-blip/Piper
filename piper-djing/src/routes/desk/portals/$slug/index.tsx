@@ -64,6 +64,7 @@ function CouplePortalPage() {
     planning: page.planning,
     master: page.master,
     uplights: page.uplights,
+    gallery: page.gallery,
   }
   return (
     <div className="grid gap-5">

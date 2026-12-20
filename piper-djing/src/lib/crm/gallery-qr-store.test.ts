@@ -4,11 +4,14 @@ import { query } from '../db.server.ts'
 import { decodeBase64 } from '../rsvp/photo.ts'
 import {
   clearBookingGalleryQr,
+  coupleBySlug,
   createBooking,
   listBookingGalleryQrs,
   listBookings,
   listCouplePortals,
   readBookingGalleryQr,
+  saveBookingGalleryCardPicks,
+  saveBookingGalleryLink,
   saveBookingGalleryQr,
 } from './store.server.ts'
 
@@ -105,6 +108,74 @@ describe('the booking gallery QR, end to end in the store', { skip: liveBook }, 
     const served = await readBookingGalleryQr(booking.slug)
     assert.equal(served?.mime, 'image/jpeg')
     assert.deepEqual(served?.bytes, PNG)
+  })
+
+  it('stores the gallery link and the card picks a couple saved', async () => {
+    const booking = await makeBooking('2028-12-05')
+
+    // Defaults before anything is set: no link, Classic, gold, 5x7,
+    // and no QR yet.
+    const fresh = await coupleBySlug(booking.slug)
+    assert.deepEqual(fresh?.gallery, {
+      hasQr: false,
+      link: '',
+      style: 'classic',
+      colourway: 'gold',
+      size: '5x7',
+    })
+
+    // The link is normalized for print (scheme stripped) and rides
+    // the Desk portal list, the Bots booking view and the backup
+    // export.
+    const link = await saveBookingGalleryLink(
+      booking.slug,
+      'https://hitchpics.com/abc123/',
+    )
+    assert.equal(link, 'hitchpics.com/abc123')
+    const portal = await portalFor(booking.slug)
+    assert.equal(portal?.galleryLink, 'hitchpics.com/abc123')
+    const view = (await listBookings()).find(
+      (item) => item.slug === booking.slug,
+    )
+    assert.equal(view?.galleryLink, 'hitchpics.com/abc123')
+    const exported = (await listBookingGalleryQrs()).find(
+      (item) => item.slug === booking.slug,
+    )
+    assert.equal(exported?.galleryLink, 'hitchpics.com/abc123')
+
+    // A link that is not a short typed link is refused.
+    await assert.rejects(
+      () => saveBookingGalleryLink(booking.slug, 'not a link'),
+      /short link/,
+    )
+
+    // The couple's picks save and read back; unknown values fall
+    // back to the defaults instead of failing.
+    const picks = await saveBookingGalleryCardPicks(booking.slug, {
+      style: 'heirloom',
+      colourway: 'sage',
+      size: '4x6',
+    })
+    assert.deepEqual(picks, {
+      hasQr: false,
+      link: 'hitchpics.com/abc123',
+      style: 'heirloom',
+      colourway: 'sage',
+      size: '4x6',
+    })
+    const page = await coupleBySlug(booking.slug)
+    assert.deepEqual(page?.gallery, picks)
+    const defaulted = await saveBookingGalleryCardPicks(booking.slug, {
+      style: 'nonsense',
+      size: 'poster',
+    })
+    assert.equal(defaulted.style, 'classic')
+    assert.equal(defaulted.size, '5x7')
+
+    // Blank clears the link.
+    assert.equal(await saveBookingGalleryLink(booking.slug, ''), '')
+    const cleared = await coupleBySlug(booking.slug)
+    assert.equal(cleared?.gallery.link, '')
   })
 
   it('never flags a past wedding, even with no QR stored', async () => {

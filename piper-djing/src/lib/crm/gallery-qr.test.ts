@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { encodeBase64 } from '../rsvp/photo.ts'
 import {
+  galleryLinkOf,
   galleryNotSetUp,
   galleryQrMetaOf,
+  parseGalleryLink,
   parseGalleryQrUpload,
 } from './gallery-qr.ts'
 
@@ -130,5 +132,37 @@ describe('the gallery QR upload parse', () => {
       `data:image/png;base64,${encodeBase64(big)}`,
     )
     assert.equal(parsed.ok, false)
+  })
+})
+
+describe('the gallery short link', () => {
+  it('strips the scheme and trailing slash for print', () => {
+    assert.deepEqual(parseGalleryLink('https://hitchpics.com/abc123/'), {
+      ok: true,
+      link: 'hitchpics.com/abc123',
+    })
+    assert.deepEqual(parseGalleryLink('hitchpics.com/abc123'), {
+      ok: true,
+      link: 'hitchpics.com/abc123',
+    })
+  })
+
+  it('treats blank as clearing the link', () => {
+    assert.deepEqual(parseGalleryLink('  '), { ok: true, link: '' })
+  })
+
+  it('refuses text that is not a short link', () => {
+    assert.equal(parseGalleryLink('not a link').ok, false)
+    assert.equal(parseGalleryLink('hitchpics').ok, false)
+    assert.equal(
+      parseGalleryLink('hitchpics.com/' + 'a'.repeat(90)).ok,
+      false,
+    )
+  })
+
+  it('reads the stored link off a booking row', () => {
+    assert.equal(galleryLinkOf({ gallery_link: ' hitchpics.com/x ' }), 'hitchpics.com/x')
+    assert.equal(galleryLinkOf({ gallery_link: null }), '')
+    assert.equal(galleryLinkOf({}), '')
   })
 })

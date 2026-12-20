@@ -10,6 +10,7 @@ import { savePortal } from '../../lib/portal/portal.functions.ts'
 import type { PortalRsvpLine } from '../../lib/portal/home-phase.ts'
 import { withSkipped } from '../../lib/portal/progress.ts'
 import type { MasterMap } from '../../lib/portal/questions.ts'
+import type { GalleryCardView } from '../../lib/crm/store.server.ts'
 import {
   addCustomMoment,
   addCustomMomentAfter,
@@ -37,6 +38,8 @@ export type PortalPage = {
   master: MasterMap
   /** Uplights in the booking; gates the uplight colours question. */
   uplights: number
+  /** The B-Sides gallery + table-card picks for the print page. */
+  gallery: GalleryCardView
   shareToken?: string
   shareOn?: boolean
   /**

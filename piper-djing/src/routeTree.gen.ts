@@ -65,6 +65,7 @@ import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as PayReturnRouteImport } from './routes/pay/return'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as PortalAppearanceRouteImport } from './routes/portal/appearance'
+import { Route as PortalCardsRouteImport } from './routes/portal/cards'
 import { Route as PortalDetailsRouteImport } from './routes/portal/details'
 import { Route as PortalMusicRouteImport } from './routes/portal/music'
 import { Route as PortalPaymentsRouteImport } from './routes/portal/payments'
@@ -387,6 +388,11 @@ const PortalAppearanceRoute = PortalAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => PortalRouteRoute,
 } as any)
+const PortalCardsRoute = PortalCardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => PortalRouteRoute,
+} as any)
 const PortalDetailsRoute = PortalDetailsRouteImport.update({
   id: '/details',
   path: '/details',
@@ -649,6 +655,7 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
+  '/portal/cards': typeof PortalCardsRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -745,6 +752,7 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
+  '/portal/cards': typeof PortalCardsRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -845,6 +853,7 @@ export interface FileRoutesById {
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
+  '/portal/cards': typeof PortalCardsRoute
   '/portal/details': typeof PortalDetailsRoute
   '/portal/music': typeof PortalMusicRoute
   '/portal/payments': typeof PortalPaymentsRoute
@@ -946,6 +955,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
+    | '/portal/cards'
     | '/portal/details'
     | '/portal/music'
     | '/portal/payments'
@@ -1042,6 +1052,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
+    | '/portal/cards'
     | '/portal/details'
     | '/portal/music'
     | '/portal/payments'
@@ -1141,6 +1152,7 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
+    | '/portal/cards'
     | '/portal/details'
     | '/portal/music'
     | '/portal/payments'
@@ -1634,6 +1646,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalAppearanceRouteImport
       parentRoute: typeof PortalRouteRoute
     }
+    '/portal/cards': {
+      id: '/portal/cards'
+      path: '/cards'
+      fullPath: '/portal/cards'
+      preLoaderRoute: typeof PortalCardsRouteImport
+      parentRoute: typeof PortalRouteRoute
+    }
     '/portal/details': {
       id: '/portal/details'
       path: '/details'
@@ -1986,6 +2005,7 @@ const DeskRouteRouteWithChildren = DeskRouteRoute._addFileChildren(
 
 interface PortalRouteRouteChildren {
   PortalAppearanceRoute: typeof PortalAppearanceRoute
+  PortalCardsRoute: typeof PortalCardsRoute
   PortalDetailsRoute: typeof PortalDetailsRoute
   PortalMusicRoute: typeof PortalMusicRoute
   PortalPaymentsRoute: typeof PortalPaymentsRoute
@@ -1998,6 +2018,7 @@ interface PortalRouteRouteChildren {
 
 const PortalRouteRouteChildren: PortalRouteRouteChildren = {
   PortalAppearanceRoute: PortalAppearanceRoute,
+  PortalCardsRoute: PortalCardsRoute,
   PortalDetailsRoute: PortalDetailsRoute,
   PortalMusicRoute: PortalMusicRoute,
   PortalPaymentsRoute: PortalPaymentsRoute,

@@ -121,6 +121,9 @@ export function PortalChrome({ children }: { children: ReactNode }) {
             <Link to="/portal/payments" className="ml-4 underline">
               Payments
             </Link>
+            <Link to="/portal/cards" className="ml-4 underline">
+              Table cards
+            </Link>
             <SignOutButton className="ml-4 underline" />
             <SaveNote
               state={saveState}
@@ -328,7 +331,7 @@ function MobileTabs({ current, quiet }: { current: StepId; quiet: boolean }) {
  * plus the pages the step list doesn't cover. */
 function menuCurrentFor(
   path: string,
-): StepId | 'plan' | 'tutorial' | 'payments' | null {
+): StepId | 'plan' | 'tutorial' | 'payments' | 'cards' | null {
   if (path.startsWith('/portal/review')) return 'review'
   if (path.startsWith('/portal/details')) return 'details'
   if (path.startsWith('/portal/music')) return 'music'
@@ -336,6 +339,7 @@ function menuCurrentFor(
   if (path.startsWith('/portal/plan')) return 'plan'
   if (path.startsWith('/portal/tutorial')) return 'tutorial'
   if (path.startsWith('/portal/payments')) return 'payments'
+  if (path.startsWith('/portal/cards')) return 'cards'
   if (path === '/portal' || path === '/portal/') return 'overview'
   return null
 }
@@ -473,6 +477,17 @@ function MobileMenuPanel({
               >
                 Payments
                 {here === 'payments' ? herePill : chevron}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/portal/cards"
+                onClick={onClose}
+                aria-current={here === 'cards' ? 'page' : undefined}
+                className={rowClass(here === 'cards')}
+              >
+                Table cards
+                {here === 'cards' ? herePill : chevron}
               </Link>
             </li>
             {page.invoiceSlug ? (

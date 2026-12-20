@@ -25,6 +25,7 @@ import {
   planByShareToken,
   readCoupleShare,
   readPortalMaster,
+  saveBookingGalleryCardPicks,
   saveCouplePlanningResult,
   setEtransferPending,
   suggestionsForCouple,
@@ -282,6 +283,34 @@ export const openPortalPasscode = createServerFn({ method: 'POST' })
       rememberCoupleSlug(slug),
     ])
     return { ok: true as const }
+  })
+
+/**
+ * The couple's B-Sides table-card picks (style, colourway, size),
+ * saved from the portal print page. A preference, not plan data: it
+ * rides its own columns on the booking, never the plan autosave.
+ */
+export const savePortalCardPicks = createServerFn({ method: 'POST' })
+  .validator(
+    (data: { style?: unknown; colourway?: unknown; size?: unknown }) => data,
+  )
+  .handler(async ({ data }) => {
+    const slug = await coupleSlugFromCookie()
+    if (!slug)
+      return {
+        ok: false as const,
+        auth: true as const,
+        error: 'Open the link Piper sent you.',
+      }
+    try {
+      const gallery = await saveBookingGalleryCardPicks(slug, data)
+      return { ok: true as const, gallery }
+    } catch (error) {
+      return {
+        ok: false as const,
+        error: error instanceof Error ? error.message : 'That did not save.',
+      }
+    }
   })
 
 export const savePortal = createServerFn({ method: 'POST' })

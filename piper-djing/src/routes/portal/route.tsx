@@ -62,6 +62,7 @@ function toPage(
     shareToken: page.shareToken,
     shareOn: page.shareOn,
     rsvpLine: page.rsvpLine,
+    gallery: page.gallery,
   }
 }
 

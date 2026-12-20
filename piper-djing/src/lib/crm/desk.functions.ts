@@ -55,6 +55,7 @@ import {
   saveCouplePasscode,
   saveBookingGalleryQr,
   clearBookingGalleryQr,
+  saveBookingGalleryLink,
   saveCouplePlanning,
   saveDeskPlanning,
   savePortalDeskFields,
@@ -1199,6 +1200,27 @@ export const saveGalleryQrDesk = createServerFn({ method: 'POST' })
         bytes: parsed.bytes,
       })
       return { ok: true as const, galleryQr }
+    } catch (error) {
+      return fail(error)
+    }
+  })
+
+/**
+ * The booking's gallery short link, set from the Desk: the typed
+ * fallback printed under the QR on the couple's table cards.
+ */
+export const setGalleryLinkDesk = createServerFn({ method: 'POST' })
+  .validator(
+    (data: { slug?: unknown; link?: unknown }) => ({
+      slug: typeof data.slug === 'string' ? data.slug : '',
+      link: typeof data.link === 'string' ? data.link : '',
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireDesk()
+    try {
+      const galleryLink = await saveBookingGalleryLink(data.slug, data.link)
+      return { ok: true as const, galleryLink }
     } catch (error) {
       return fail(error)
     }
