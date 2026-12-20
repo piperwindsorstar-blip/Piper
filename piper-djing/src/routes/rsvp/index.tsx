@@ -75,16 +75,6 @@ function RsvpProduct() {
                 Get your RSVP page
               </a>
             </p>
-            <p className="mt-5 text-[15px]">
-              Already started your list somewhere else and it's gotten messy?{' '}
-              <Link
-                to="/guest-list-rescue"
-                className="font-bold text-[#ff007f] underline underline-offset-4"
-              >
-                Guest-List Rescue →
-              </Link>
-            </p>
-
             <section aria-labelledby="how-it-works" className="mt-14">
               <h2
                 id="how-it-works"

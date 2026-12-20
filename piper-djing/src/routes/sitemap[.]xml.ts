@@ -18,7 +18,6 @@ export const Route = createFileRoute('/sitemap.xml')({
   <url><loc>${publicUrl('/oakville-wedding-dj')}</loc></url>
   <url><loc>${publicUrl('/book')}</loc></url>
   <url><loc>${publicUrl('/rsvp')}</loc></url>
-  <url><loc>${publicUrl('/guest-list-rescue')}</loc></url>
   <url><loc>${publicUrl('/for-djs')}</loc></url>
   <url><loc>${publicUrl('/dj-cancelled')}</loc></url>
   <url><loc>${publicUrl('/guest-photos')}</loc></url>
