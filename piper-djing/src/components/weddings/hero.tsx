@@ -24,6 +24,13 @@ export function Hero() {
           Brantford and area couples. Check your date in 30 seconds and hear
           back within one business day.
         </p>
+        <div className="mt-6 max-w-xl rounded-2xl border border-ink bg-paper p-5 shadow-[8px_8px_0_0_#EEE8FF]">
+          <Eyebrow>Included with every booking</Eyebrow>
+          <p className="mt-2 leading-relaxed font-medium">
+            Every Piper P booking comes with your own planning portal —
+            reminders, RSVPs, seating and quiet payments, all in one place.
+          </p>
+        </div>
         <ul className="wed-checks mt-6 grid gap-2.5 sm:grid-cols-2">
           {CHECKLIST.map((item) => (
             <li key={item}>{item}</li>
