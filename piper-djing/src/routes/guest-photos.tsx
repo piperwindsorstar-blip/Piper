@@ -51,6 +51,32 @@ function GuestPhotos() {
               Guest photos are included with every DJ Piper P booking.
             </p>
 
+            <div className="mt-10">
+              <picture>
+                <source
+                  srcSet="/brand/hitchpics-logo-tagline.webp"
+                  type="image/webp"
+                />
+                <img
+                  src="/brand/hitchpics-logo-tagline.png"
+                  alt="HitchPics — Capture Every Moment"
+                  width={1086}
+                  height={362}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-14 w-auto"
+                />
+              </picture>
+              <p className="mt-3 text-[17px] font-bold text-[#1a1816]">
+                One QR code. Every guest photo.
+              </p>
+              <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-[#2e2926]">
+                Your album runs on HitchPics, the guest-photo service I
+                partner with — set up for you before the day, ready when
+                your guests are.
+              </p>
+            </div>
+
             <section aria-labelledby="how-it-works" className="mt-14">
               <h2
                 id="how-it-works"
@@ -108,9 +134,21 @@ function GuestPhotos() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-9">
                 <div className="w-[250px] rounded-[30px] border-[10px] border-[#1a1816] bg-white px-4 pt-[18px] pb-[22px] shadow-[0_12px_32px_rgba(26,24,22,0.18)]">
-                  <p className="text-center font-display text-[17px] font-extrabold">
-                    Hitch<span className="text-[#ff007f]">Pics</span>
-                  </p>
+                  <picture>
+                    <source
+                      srcSet="/brand/hitchpics-icon.webp"
+                      type="image/webp"
+                    />
+                    <img
+                      src="/brand/hitchpics-icon.png"
+                      alt="HitchPics"
+                      width={420}
+                      height={394}
+                      loading="lazy"
+                      decoding="async"
+                      className="mx-auto h-11 w-auto"
+                    />
+                  </picture>
                   <p className="mt-3.5 text-center text-[15px] font-bold">
                     Your Wedding
                   </p>
@@ -255,6 +293,18 @@ function GuestPhotos() {
               >
                 See the RSVP site →
               </Link>
+            </p>
+            <p className="mt-6 text-[13px] text-[#6f6a64]">
+              Guest photo albums run on{' '}
+              <a
+                href="https://hitchpics.com"
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-[#ff007f] underline underline-offset-4"
+              >
+                HitchPics
+              </a>{' '}
+              — Capture Every Moment.
             </p>
           </div>
         </main>

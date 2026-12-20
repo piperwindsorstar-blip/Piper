@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { LINKS } from './content.ts'
 import { Icon } from './icon.tsx'
 import { CpdjaBadge } from '../cpdja-badge.tsx'
+import { HitchpicsBadge } from '../hitchpics-badge.tsx'
 import { TOWN_LIST } from './towns.ts'
 
 export function SiteFooter() {
@@ -78,6 +79,7 @@ export function SiteFooter() {
             Leave a Google review
           </a>
           <CpdjaBadge />
+          <HitchpicsBadge />
         </div>
       </div>
     </footer>

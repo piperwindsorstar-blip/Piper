@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { LINKS, LOGO_SRC } from './content.ts'
 import { CpdjaBadge } from '../cpdja-badge.tsx'
+import { HitchpicsBadge } from '../hitchpics-badge.tsx'
 import { TOWN_LIST } from '../weddings/towns.ts'
 
 export function SiteFooter() {
@@ -11,8 +12,9 @@ export function SiteFooter() {
           <img src={LOGO_SRC} alt="" className="h-16 w-auto" loading="lazy" />
           <p className="mt-3 font-bold text-white">DJ Piper P</p>
           <p>Wedding DJ · Brantford, Ontario</p>
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <CpdjaBadge />
+            <HitchpicsBadge />
           </div>
         </div>
         <nav aria-labelledby="footer-site" className="flex flex-col items-start">
