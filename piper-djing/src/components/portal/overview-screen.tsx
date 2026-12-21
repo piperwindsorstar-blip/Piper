@@ -47,7 +47,7 @@ export function OverviewScreen() {
   const days = daysToWedding(page.today, page.eventDate) ?? 0
   const venue = planning.venueName.trim() || page.venueName.trim()
   const note = locked
-    ? 'This plan is locked. You can still read every answer, and you can ask me to change it.'
+    ? 'Your plan is finalized. You can still read every answer, and you can ask me to change it.'
     : next
       ? `Hey, it's Martin. Next up is ${next.rail} in ${SECTION_LABEL[next.section]}.`
       : "You're caught up. Send the plan when it feels right."
@@ -357,7 +357,7 @@ function PlanSteps() {
           </div>
           <p className="mt-2 ml-11 text-sm text-[var(--text-muted)]">
             {locked
-              ? "Plan sent — it's locked. Ask Martin if something should change."
+              ? 'Plan finalized — ask Martin if something should change.'
               : allDone
                 ? 'Ready — check it over and send it to Martin.'
                 : 'Unlocks when steps 1–3 are done.'}

@@ -143,7 +143,7 @@ export function HandshakeCard() {
       {state.kind === 'flagged' ? (
         <p className="mt-3 font-bold">
           {locked
-            ? "You've told Martin something's changed. Your plan is locked, so he'll make the change himself — message him if you haven't already."
+            ? "You've told Martin something's changed. Your plan is finalized, so he'll make the change himself — message him if you haven't already."
             : "You've told Martin something's changed. Update whatever's different right in the plan, and he'll see it."}
         </p>
       ) : null}
@@ -171,7 +171,7 @@ export function HandshakeCard() {
       </div>
       {locked && state.kind !== 'flagged' ? (
         <p className="mt-3 text-sm text-[var(--text-muted)]">
-          Your plan is locked — if something&rsquo;s changed,{' '}
+          Your plan is finalized — if something&rsquo;s changed,{' '}
           <a href={sayHelloHref()} className="underline">
             tell Martin directly
           </a>{' '}

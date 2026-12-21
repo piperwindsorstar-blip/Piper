@@ -26,7 +26,7 @@ import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
 
 export function ReviewScreen() {
-  const { page, planning, locked, markLocked, ceremonyOnly } = usePortal()
+  const { page, planning, locked, adoptPlanning, ceremonyOnly } = usePortal()
   const send = useServerFn(sendPortalPlan)
   const ask = useServerFn(requestPortalChange)
   const progress = overallProgress(planning, page.master, ceremonyOnly)
@@ -138,6 +138,11 @@ export function ReviewScreen() {
       {error ? (
         <p className="mt-4 text-sm text-[var(--pink-soft)]">{error}</p>
       ) : null}
+      {justSent && !locked ? (
+        <p role="status" className="portal-display mt-8 text-2xl">
+          Sent. Piper has your plan.
+        </p>
+      ) : null}
       {locked ? (
         <form
           className="mt-8 grid max-w-xl gap-3"
@@ -155,13 +160,8 @@ export function ReviewScreen() {
             })
           }}
         >
-          {justSent ? (
-            <p role="status" className="portal-display text-2xl">
-              Sent. Piper has your plan.
-            </p>
-          ) : null}
           <p className="text-sm text-[var(--text-muted)]">
-            This plan is locked. Ask Piper if something should change.
+            This plan is finalized. Ask Piper if something should change.
           </p>
           <label>
             <span className="sr-only">What should change</span>
@@ -200,9 +200,10 @@ export function ReviewScreen() {
               {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''}`}
             </p>
             <p>
-              Sending locks your plan so Piper can build your night from it.
-              After that you can still read every answer, and you can ask Piper
-              for a change from this page.
+              Sending tells Piper your plan is ready to build your night from.
+              You can keep editing after you send — your plan finalizes 5 days
+              before your wedding, and after that you can ask Piper for a
+              change from this page.
             </p>
             {blank > 0 ? (
               <p>
@@ -227,7 +228,7 @@ export function ReviewScreen() {
                   }
                   setConfirming(false)
                   setJustSent(true)
-                  markLocked(result.planning)
+                  adoptPlanning(result.planning)
                 })
               }}
             >

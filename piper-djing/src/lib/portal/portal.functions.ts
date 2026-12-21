@@ -17,7 +17,6 @@ import {
   flagCouplePlanChange,
   invoiceBySlug,
   invoiceMoneyFlags,
-  lockCouplePlan,
   openCheckoutSession,
   openCoupleSignInToken,
   paymentsForBooking,
@@ -39,7 +38,7 @@ import { buildPaymentsView } from './payments.ts'
 import {
   handshakeFactsFromUnknown,
   isCeremonyPackage,
-  isPlanLocked,
+  isPlanLockedAt,
 } from '../crm/planning.ts'
 import { changeLetter, planLetter, signInLetter } from './letter.ts'
 import { overallProgress } from './progress.ts'
@@ -80,7 +79,7 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
     ...page,
     slug,
     today,
-    locked: isPlanLocked(page.planning),
+    locked: isPlanLockedAt(page.planning, page.eventDate, today),
     master,
     shareToken: share.token,
     shareOn: share.on,
@@ -432,8 +431,8 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
       return { ok: false as const, error: 'Open the link Piper sent you.' }
     const page = await coupleBySlug(slug)
     if (!page) return { ok: false as const, error: 'That page was not found.' }
-    if (isPlanLocked(page.planning)) {
-      return { ok: false as const, error: 'This plan is already locked.' }
+    if (isPlanLockedAt(page.planning, page.eventDate, torontoToday())) {
+      return { ok: false as const, error: 'This plan is finalized.' }
     }
     const progress = overallProgress(
       page.planning,
@@ -453,8 +452,12 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
     if (!mailed.delivered) {
       return { ok: false as const, error: mailed.detail }
     }
-    const planning = await lockCouplePlan(slug)
-    return { ok: true as const, planning }
+    // Sending is a milestone, not a lock: the letter above is the
+    // send's record, and the plan stays editable until it finalizes
+    // on its finish-by date. Nothing is written here — the answer
+    // carries the plan as the server now reads it.
+    const fresh = await coupleBySlug(slug)
+    return { ok: true as const, planning: fresh ? fresh.planning : page.planning }
   },
 )
 

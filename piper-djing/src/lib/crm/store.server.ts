@@ -85,6 +85,7 @@ import {
   handshakeStateOf,
   isCeremonyPackage,
   isPlanLocked,
+  isPlanLockedAt,
   contactToFill,
   mergeCoupleSave,
   parsePlanning,
@@ -4158,7 +4159,10 @@ async function writePlanning(
     if (!row) throw new Error('That page was not found.')
     const seed = planningSeed(row)
     const existing = parsePlanning(row.planning, seed).planning
-    if (opts.refuseLocked && isPlanLocked(existing)) {
+    if (
+      opts.refuseLocked &&
+      isPlanLockedAt(existing, row.event_date, torontoToday())
+    ) {
       throw new PlanLockedError()
     }
     if (
@@ -5247,7 +5251,7 @@ export async function couplePortalForDesk(slugValue: string) {
     passcode: (rows.at(0)?.portal_passcode ?? '').trim().toUpperCase(),
     master,
     today,
-    locked: isPlanLocked(page.planning),
+    locked: isPlanLockedAt(page.planning, page.eventDate, today),
   }
 }
 

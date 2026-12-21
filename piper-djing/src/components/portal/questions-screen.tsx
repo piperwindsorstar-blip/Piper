@@ -122,8 +122,8 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
       </p>
       {locked ? (
         <p className="mt-4 text-sm text-[var(--text-muted)]">
-          This plan is locked. You can read it, and you can ask for a change
-          from the review.
+          This plan is finalized. You can read it, and you can ask for a
+          change from the review.
         </p>
       ) : null}
       <div

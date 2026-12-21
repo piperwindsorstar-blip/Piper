@@ -1146,6 +1146,26 @@ export function isPlanLocked(planning: Planning): boolean {
   return planning.planLocked
 }
 
+/**
+ * The lock the couple actually lives under: the stored flag, or the
+ * calendar. A plan finalizes on its finish-by date (5 days before
+ * the wedding) whether or not it was ever sent; a date-locked plan
+ * reopens on its own if the wedding moves later, because the flag is
+ * never set by the calendar. The portal's page state and the couple
+ * save gate both read this, so what the couple sees and what the
+ * server allows can never disagree. `today` is a Toronto calendar
+ * date (torontoToday), the portal's standing convention.
+ */
+export function isPlanLockedAt(
+  planning: Planning,
+  eventDate: string,
+  today: string,
+): boolean {
+  if (planning.planLocked) return true
+  const finishBy = planFinishBy(eventDate)
+  return finishBy !== '' && today >= finishBy
+}
+
 /** Tolerant clock reading: "4", "4:30", "4pm", "4:30 PM" and "16:30" all parse. */
 function timeToMinutes(raw: string): number | null {
   const text = raw.trim().toLowerCase().replace(/\./g, '')

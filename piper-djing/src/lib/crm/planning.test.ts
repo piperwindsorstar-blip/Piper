@@ -6,16 +6,19 @@ import {
   lockCouplePlan,
   saveCouplePlanning,
   savePortalDeskFields,
+  updateBooking,
 } from './store.server.ts'
 import {
   TIMELINE,
   blankPlanning,
   djArrivalTime,
   isPlanLocked,
+  isPlanLockedAt,
   mergeCoupleSave,
   planFinishBy,
   planningFromUnknown,
 } from './planning.ts'
+import { torontoToday } from '../piper/rules.ts'
 
 const liveBook = Boolean(process.env.DATABASE_URL)
 
@@ -206,5 +209,106 @@ describe('planning values', () => {
       ),
     }
     assert.equal(djArrivalTime(hidden), '1:30 PM')
+  })
+})
+
+describe('plan finalizes by date', { skip: liveBook }, () => {
+  const shift = (date: string, days: number) => {
+    const day = new Date(`${date}T00:00:00Z`)
+    day.setUTCDate(day.getUTCDate() + days)
+    return day.toISOString().slice(0, 10)
+  }
+  const inputFor = (eventDate: string) => ({
+    partnerOne: 'Pia',
+    partnerTwo: 'Noor',
+    email: 'pia@example.com',
+    phone: '555-0100',
+    eventDate,
+    stagDate: null,
+    packageId: 'reception',
+    withStag: false,
+    uplights: 0,
+    venueKm: [] as number[],
+    venueName: 'The Hall',
+    venueStreet: '',
+    venueTwoName: '',
+    venueTwoStreet: '',
+    sample: true,
+    notes: '',
+  })
+
+  it('derives the lock from the flag or the finish-by date, never from a send or a confirmation', () => {
+    const today = torontoToday()
+    const open = blankPlanning({
+      coupleNames: 'Pia and Noor',
+      email: 'pia@example.com',
+      phone: '555',
+      weddingDate: '14 June 2028',
+      venueName: 'The Hall',
+    })
+    // 10 days out, finish-by is 5 days away: open. 6 days out,
+    // finish-by is tomorrow: still open.
+    assert.equal(isPlanLockedAt(open, shift(today, 10), today), false)
+    assert.equal(isPlanLockedAt(open, shift(today, 6), today), false)
+    // 5 days out, today IS the finish-by date: finalized. 4 days
+    // out, finish-by has passed: finalized.
+    assert.equal(isPlanLockedAt(open, shift(today, 5), today), true)
+    assert.equal(isPlanLockedAt(open, shift(today, 4), today), true)
+    // The same plan read against a later wedding date is open again:
+    // a date move reopens a date-locked plan on its own.
+    assert.equal(isPlanLockedAt(open, shift(today, 30), today), false)
+    // A confirmation is not a lock: a confirmed plan stays editable
+    // until its finish-by date.
+    const confirmed = {
+      ...open,
+      planConfirmedAt: new Date().toISOString(),
+    }
+    assert.equal(isPlanLockedAt(confirmed, shift(today, 10), today), false)
+    assert.equal(isPlanLockedAt(confirmed, shift(today, 5), today), true)
+    // The stored flag locks at any distance, and stays locked.
+    const flagged = { ...open, planLocked: true }
+    assert.equal(isPlanLockedAt(flagged, shift(today, 60), today), true)
+    assert.equal(isPlanLocked(flagged), true)
+    // No readable wedding date, no date lock.
+    assert.equal(isPlanLockedAt(open, '', today), false)
+  })
+
+  it('refuses couple saves once the finish-by date arrives, and allows them again when the wedding moves later', async () => {
+    const today = torontoToday()
+    const input = inputFor(shift(today, 4))
+    const booking = await createBooking(input)
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    // Never sent, never flagged — the calendar alone locks it.
+    assert.equal(page.planning.planLocked, false)
+    await assert.rejects(
+      () =>
+        saveCouplePlanning(booking.slug, {
+          ...page.planning,
+          mustPlay: 'Nope',
+        }),
+      /locked/,
+    )
+    // The wedding moves later: the plan reopens with no flag to clear.
+    await updateBooking({ ...input, id: booking.id, eventDate: shift(today, 30) })
+    const reopened = await coupleBySlug(booking.slug)
+    assert.ok(reopened)
+    const saved = await saveCouplePlanning(booking.slug, {
+      ...reopened.planning,
+      mustPlay: 'Yes',
+    })
+    assert.equal(saved.mustPlay, 'Yes')
+  })
+
+  it('keeps couple saves open before the finish-by date', async () => {
+    const today = torontoToday()
+    const booking = await createBooking(inputFor(shift(today, 6)))
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    const saved = await saveCouplePlanning(booking.slug, {
+      ...page.planning,
+      mustPlay: 'Yes',
+    })
+    assert.equal(saved.mustPlay, 'Yes')
   })
 })
