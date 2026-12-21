@@ -12,6 +12,7 @@ export const PORTAL_LESSONS: {
   blurb: string
   length: string
   steps: ReactNode[]
+  note?: string
 }[] = [
   {
     n: 1,
@@ -186,6 +187,7 @@ export const PORTAL_LESSONS: {
         Send again, and the new version is the one Martin works from.
       </>,
     ],
+    note: 'One update since recording: your plan locks when you send it. Need a change after sending? Tap Request a change on your plan page and say what should change.',
   },
   {
     n: 8,
@@ -341,6 +343,11 @@ export function TutorialScreen() {
             <p className="mt-2 text-sm text-[var(--text-muted)]">
               {`Watch: ${lesson.title} · ${lesson.length} · with narration`}
             </p>
+            {lesson.note ? (
+              <p className="mt-4 rounded-[14px] border border-[var(--border)] bg-[var(--pink-tint)] px-4 py-3 text-[15px] leading-relaxed">
+                {lesson.note}
+              </p>
+            ) : null}
             <div className="mt-6 flex gap-3">
               {prev ? (
                 <a
