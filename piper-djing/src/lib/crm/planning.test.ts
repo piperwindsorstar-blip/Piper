@@ -392,6 +392,30 @@ describe('plan reopen override', { skip: liveBook }, () => {
     assert.equal(planningFromUnknown({}, seed).planReopened, false)
   })
 
+  it("keeps the sent marker out of the couple's hands", () => {
+    const booking = { eventDate: seed.weddingDate, venueName: seed.venueName }
+    const stamp = '2028-06-01T12:00:00.000Z'
+    const standing = { ...blankPlanning(seed), planSentAt: stamp }
+    // A save cannot clear a delivered send's stamp…
+    const cleared = mergeCoupleSave(
+      standing,
+      { ...blankPlanning(seed), planSentAt: '' },
+      booking,
+    )
+    assert.equal(cleared.planSentAt, stamp)
+    // …and cannot forge one either.
+    const claimed = mergeCoupleSave(
+      blankPlanning(seed),
+      { ...blankPlanning(seed), planSentAt: stamp },
+      booking,
+    )
+    assert.equal(claimed.planSentAt, '')
+    // The parser keeps a real timestamp and drops anything else.
+    assert.equal(planningFromUnknown({ planSentAt: stamp }, seed).planSentAt, stamp)
+    assert.equal(planningFromUnknown({ planSentAt: 'whenever' }, seed).planSentAt, '')
+    assert.equal(planningFromUnknown({}, seed).planSentAt, '')
+  })
+
   it('reopens a date-finalized plan from the Desk so a couple save lands, and finalize takes the override back', async () => {
     const today = torontoToday()
     const booking = await createBooking(inputFor(shift(today, 4)))

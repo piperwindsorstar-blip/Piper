@@ -5493,6 +5493,25 @@ export async function flagCouplePlanChange(
   return planning
 }
 
+/**
+ * The send's marker write. sendPortalPlan calls this only after the
+ * plan letter has actually delivered, so the stamp always means
+ * "Martin has this plan" — a refused or undelivered send leaves the
+ * record untouched. Like the handshake writes it rides writePlanning,
+ * and like them it is a marker, not content: it does not move
+ * planUpdatedAt. It is allowed on any plan the send itself is
+ * allowed on; the send's own finalized check is the gate.
+ */
+export async function markCouplePlanSent(
+  slugValue: string,
+): Promise<Planning> {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
+    ...existing,
+    planSentAt: new Date().toISOString(),
+  }))
+  return planning
+}
+
 /** Martin clears the flag in the Desk once he has handled it. */
 export async function clearCouplePlanChangeFlag(
   slugValue: string,

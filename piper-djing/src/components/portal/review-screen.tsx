@@ -36,6 +36,10 @@ export function ReviewScreen() {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [justSent, setJustSent] = useState(false)
+  // The standing sent state: the server stamped the last delivered
+  // send on the plan, so a reload keeps it — and the next send is
+  // offered as the update it is.
+  const sent = planning.planSentAt !== ''
   const blank = progress.total - progress.answered
 
   return (
@@ -138,7 +142,7 @@ export function ReviewScreen() {
       {error ? (
         <p className="mt-4 text-sm text-[var(--pink-soft)]">{error}</p>
       ) : null}
-      {justSent && !locked ? (
+      {(justSent || sent) && !locked ? (
         <p role="status" className="portal-display mt-8 text-2xl">
           Sent. Piper has your plan.
         </p>
@@ -232,7 +236,7 @@ export function ReviewScreen() {
                 })
               }}
             >
-              {busy ? 'Sending…' : 'Yes, send my plan'}
+              {busy ? 'Sending…' : sent ? 'Yes, send the update' : 'Yes, send my plan'}
             </button>
             <button
               type="button"
@@ -250,7 +254,7 @@ export function ReviewScreen() {
           className="mt-8 inline-flex min-h-[54px] w-full items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[1024px]:min-h-[60px] min-[1024px]:w-auto"
           onClick={() => setConfirming(true)}
         >
-          Send my plan to Piper P
+          {sent ? 'Send an update to Piper P' : 'Send my plan to Piper P'}
         </button>
       )}
     </PortalColumns>

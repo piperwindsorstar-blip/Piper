@@ -17,6 +17,7 @@ import {
   flagCouplePlanChange,
   invoiceBySlug,
   invoiceMoneyFlags,
+  markCouplePlanSent,
   openCheckoutSession,
   openCoupleSignInToken,
   paymentsForBooking,
@@ -447,15 +448,24 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
         slug,
         answered: progress.answered,
         total: progress.total,
+        updated: page.planning.planSentAt !== '',
       }),
     )
     if (!mailed.delivered) {
       return { ok: false as const, error: mailed.detail }
     }
-    // Sending is a milestone, not a lock: the letter above is the
-    // send's record, and the plan stays editable until it finalizes
-    // on its finish-by date. Nothing is written here — the answer
-    // carries the plan as the server now reads it.
+    // Sending is a milestone, not a lock: the plan stays editable
+    // until it finalizes on its finish-by date. The send does leave
+    // one marker — planSentAt, stamped only now that the letter has
+    // delivered, so the review page can stand in its sent state and
+    // a later send reads as an update. A failed stamp must not
+    // un-send a letter Martin already has: the answer carries the
+    // plan as the server now reads it either way.
+    try {
+      await markCouplePlanSent(slug)
+    } catch {
+      // The letter delivered; the marker is bookkeeping.
+    }
     const fresh = await coupleBySlug(slug)
     return { ok: true as const, planning: fresh ? fresh.planning : page.planning }
   },

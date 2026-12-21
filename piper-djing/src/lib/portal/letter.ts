@@ -31,9 +31,11 @@ export function planLetter(input: {
   slug: string
   answered: number
   total: number
+  /** A send after the first: the subject says so, mirroring the plain one. */
+  updated?: boolean
 }): Letter {
   return {
-    subject: `Plan from ${pairNames(input.partnerOne, input.partnerTwo)}`,
+    subject: `${input.updated ? 'Updated plan' : 'Plan'} from ${pairNames(input.partnerOne, input.partnerTwo)}`,
     text: [
       `${pairNames(input.partnerOne, input.partnerTwo)} sent their plan.`,
       `Date: ${longDate(input.eventDate)}`,

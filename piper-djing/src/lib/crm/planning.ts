@@ -371,6 +371,17 @@ export type Planning = {
    * nor clear it — mergeCoupleSave keeps the stored value.
    */
   planReopened: boolean
+  /**
+   * When the couple's most recent plan send actually delivered to
+   * Martin ('' while they have never sent). Server-owned: the send
+   * writes it through its own store path once the letter lands, and
+   * the couple's own saves can neither set nor clear it —
+   * mergeCoupleSave keeps the stored value. It drives the review
+   * page's standing "Sent" state and marks a later send's letter as
+   * an update. Deliberately separate from the handshake's
+   * planConfirmedAt: sending and "Looks right" are different acts.
+   */
+  planSentAt: string
   dueDate: string
   djName: string
   /** Questions the couple chose to skip for now, so Continue moves past them. */
@@ -457,6 +468,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     receptionSame: false,
     planLocked: false,
     planReopened: false,
+    planSentAt: '',
     dueDate: '',
     djName: '',
     skipped: [],
@@ -736,6 +748,7 @@ export function planningFromUnknown(
     receptionSame: raw.receptionSame === true,
     planLocked: raw.planLocked === true,
     planReopened: raw.planReopened === true,
+    planSentAt: isoTimeOf(raw.planSentAt),
     dueDate: isoDate(raw.dueDate),
     djName: clip(raw.djName, SHORT),
     skipped: stringList(raw.skipped, 80).filter((id) =>
@@ -851,6 +864,7 @@ export function mergeCoupleSave(
     ...incoming,
     planLocked: existing.planLocked,
     planReopened: existing.planReopened,
+    planSentAt: existing.planSentAt,
     dueDate: existing.dueDate,
     djName: existing.djName,
     arrivalTime: existing.arrivalTime,
@@ -904,6 +918,7 @@ const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
   'planConfirmedFacts',
   'planConfirmStale',
   'planChangeFlaggedAt',
+  'planSentAt',
 ])
 
 /**
