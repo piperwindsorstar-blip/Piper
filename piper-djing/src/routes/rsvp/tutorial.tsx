@@ -25,7 +25,7 @@ const LESSONS: {
     n: 1,
     title: 'Getting in',
     blurb: 'Your email link is your key. No password, ever.',
-    length: '0:38',
+    length: '0:49',
     steps: [
       <>
         Open the <strong>sign-in link</strong> in your welcome email — it works
@@ -47,7 +47,7 @@ const LESSONS: {
     n: 2,
     title: 'Add your guests',
     blurb: 'Paste your list, one party per line.',
-    length: '0:41',
+    length: '0:46',
     steps: [
       <>
         <strong>Paste your list</strong> — one party per line, commas between
@@ -69,7 +69,7 @@ const LESSONS: {
     title: 'Dinner choices',
     blurb:
       'The meals your guests pick from — and the dietary answers, kept separate on purpose.',
-    length: '0:44',
+    length: '0:57',
     steps: [
       <>
         Open <strong>Your page</strong> and tap the{' '}
@@ -94,7 +94,7 @@ const LESSONS: {
     title: 'Make it yours: look, photo & email design',
     blurb:
       "Your page's style, your photo, and a design of their own for your emails.",
-    length: '1:01',
+    length: '1:16',
     steps: [
       <>
         Open <strong>Your page</strong> and tap <strong>Look &amp; theme</strong>:
@@ -121,7 +121,7 @@ const LESSONS: {
     title: 'Share your link',
     blurb:
       'One link for everyone — plus a QR code for the invite, and an address you can change.',
-    length: '0:52',
+    length: '1:07',
     steps: [
       <>
         On the <strong>Replies</strong> step, find the{' '}
@@ -147,7 +147,7 @@ const LESSONS: {
     n: 6,
     title: 'Watch the replies',
     blurb: "Who's in, who's out, who's still deciding.",
-    length: '0:42',
+    length: '0:53',
     steps: [
       <>
         The <strong>Replies</strong> step shows the counts,{' '}
@@ -169,7 +169,7 @@ const LESSONS: {
     n: 7,
     title: 'Reminders',
     blurb: 'One tap nudges everyone still deciding — once a day, never more.',
-    length: '1:00',
+    length: '1:15',
     steps: [
       <>
         On the <strong>Replies</strong> step, tap{' '}
@@ -193,7 +193,7 @@ const LESSONS: {
     n: 8,
     title: 'Mark a reply by hand',
     blurb: 'For answers that arrive by phone or paper.',
-    length: '0:37',
+    length: '0:46',
     steps: [
       <>Open the party's card.</>,
       <>
@@ -210,7 +210,7 @@ const LESSONS: {
     title: 'Caterer numbers',
     blurb:
       "One sheet with every count your caterer needs — marked Draft until it's truly final.",
-    length: '1:02',
+    length: '1:23',
     steps: [
       <>
         Open <strong>Hand-offs</strong> and <strong>Download</strong> or{' '}
@@ -237,7 +237,7 @@ const LESSONS: {
     n: 10,
     title: 'Hand-offs: lists, songs & escort cards',
     blurb: 'Every other file your people will ask you for, in one place.',
-    length: '0:57',
+    length: '1:11',
     steps: [
       <>
         Open <strong>Hand-offs</strong>. The <strong>Escort cards</strong>{' '}
@@ -262,7 +262,7 @@ const LESSONS: {
     n: 11,
     title: 'What your guests see',
     blurb: "Find your name, tap your meal, send. Show them it's easy.",
-    length: '0:51',
+    length: '1:05',
     steps: [
       <>
         They tap your link. How they get in depends on the way you picked in{' '}

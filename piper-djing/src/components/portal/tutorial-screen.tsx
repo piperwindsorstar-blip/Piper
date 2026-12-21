@@ -18,7 +18,7 @@ export const PORTAL_LESSONS: {
     title: 'Getting in',
     blurb:
       'Your passcode, your emailed link, and how this device remembers you.',
-    length: '0:37',
+    length: '0:44',
     steps: [
       <>
         Open the <strong>link in your email</strong> from Piper, then type the{' '}
@@ -40,7 +40,7 @@ export const PORTAL_LESSONS: {
     title: 'Your plan, phase by phase',
     blurb:
       'The checklist runs the show — and home changes shape as the day gets close.',
-    length: '1:03',
+    length: '1:23',
     steps: [
       <>
         Home opens on <strong>Overview</strong>: your countdown, how much is{' '}
@@ -68,7 +68,7 @@ export const PORTAL_LESSONS: {
     n: 3,
     title: 'Event details',
     blurb: 'One screen of cards. Tap to answer — it saves as you type.',
-    length: '0:51',
+    length: '1:13',
     steps: [
       <>
         Open <strong>Event details</strong> — the{' '}
@@ -92,7 +92,7 @@ export const PORTAL_LESSONS: {
     n: 4,
     title: 'Your music',
     blurb: 'The vibe, must-play and do-not-play lists, and pasting a song link.',
-    length: '0:51',
+    length: '1:02',
     steps: [
       <>
         Start with the <strong>vibe</strong>: tap the styles you like, then add
@@ -116,7 +116,7 @@ export const PORTAL_LESSONS: {
     title: 'Songs for the moments',
     blurb:
       'The songs that belong to a moment — arrivals, cocktails, entrances, parent dances.',
-    length: '0:57',
+    length: '1:14',
     steps: [
       <>
         Moments carry their own song spots. Open{' '}
@@ -143,7 +143,7 @@ export const PORTAL_LESSONS: {
     n: 6,
     title: 'Your timeline',
     blurb: 'Every moment of the day, in order — drag, edit, or fold away.',
-    length: '0:50',
+    length: '1:04',
     steps: [
       <>
         Your moments run in the order of the day, grouped into{' '}
@@ -167,7 +167,7 @@ export const PORTAL_LESSONS: {
     title: 'Review & send',
     blurb:
       'Check it over, send it to Martin — and know what sending actually does.',
-    length: '0:49',
+    length: '1:03',
     steps: [
       <>
         Review shows your <strong>whole plan</strong> the way Martin sees it —
@@ -191,7 +191,7 @@ export const PORTAL_LESSONS: {
     n: 8,
     title: 'Your plan & invoice',
     blurb: 'The sheet Martin works from on the day, and paying your balance.',
-    length: '0:45',
+    length: '0:57',
     steps: [
       <>
         <strong>Our plan</strong> is that same sheet, always up to date — print

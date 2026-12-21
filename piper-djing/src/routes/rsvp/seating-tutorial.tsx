@@ -29,7 +29,7 @@ const LESSONS: {
     n: 1,
     title: 'Tables first',
     blurb: 'Your tables, your counts — seating starts here.',
-    length: '0:40',
+    length: '0:51',
     steps: [
       <>
         Open <strong>Seating</strong>. The top counts it for you:{' '}
@@ -51,7 +51,7 @@ const LESSONS: {
     n: 2,
     title: 'Seat a party',
     blurb: "Parties sit together — and when one won't fit, the screen helps.",
-    length: '0:53',
+    length: '1:04',
     steps: [
       <>
         Open a table, find the party in the list, and tap{' '}
@@ -75,7 +75,7 @@ const LESSONS: {
     n: 3,
     title: 'Split & move',
     blurb: "One guest at a time — by button, or by dragging their name.",
-    length: '0:42',
+    length: '0:50',
     steps: [
       <>
         To split a party, open the table they're on and use{' '}
@@ -96,7 +96,7 @@ const LESSONS: {
     n: 4,
     title: 'Arrange the room',
     blurb: 'The floor plan: your tables, laid out like your venue.',
-    length: '0:39',
+    length: '0:50',
     steps: [
       <>
         Tap <strong>Arrange room</strong> for the floor plan.
@@ -116,7 +116,7 @@ const LESSONS: {
     n: 5,
     title: 'Fixing mistakes',
     blurb: 'Undo, unseat, resize — nothing here is permanent.',
-    length: '0:49',
+    length: '1:01',
     steps: [
       <>
         Changed your mind? Tap <strong>↩ Undo last change</strong> — it takes
@@ -140,7 +140,7 @@ const LESSONS: {
     n: 6,
     title: 'Print & hand off',
     blurb: 'The seating chart and escort cards, ready for the day.',
-    length: '0:35',
+    length: '0:56',
     steps: [
       <>
         In <strong>Hand-offs</strong>, the <strong>Seating chart</strong>{' '}
