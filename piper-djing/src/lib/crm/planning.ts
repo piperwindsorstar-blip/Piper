@@ -364,6 +364,13 @@ export type Planning = {
   doNotPlayItems: SongItem[]
   receptionSame: boolean
   planLocked: boolean
+  /**
+   * Piper's Desk override: he reopened this plan after it finalized.
+   * While it stands, the plan is editable whatever the flag or the
+   * calendar says; Finalize now clears it. The couple can neither set
+   * nor clear it — mergeCoupleSave keeps the stored value.
+   */
+  planReopened: boolean
   dueDate: string
   djName: string
   /** Questions the couple chose to skip for now, so Continue moves past them. */
@@ -449,6 +456,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     doNotPlayItems: [],
     receptionSame: false,
     planLocked: false,
+    planReopened: false,
     dueDate: '',
     djName: '',
     skipped: [],
@@ -727,6 +735,7 @@ export function planningFromUnknown(
     doNotPlayItems: songList(raw.doNotPlayItems),
     receptionSame: raw.receptionSame === true,
     planLocked: raw.planLocked === true,
+    planReopened: raw.planReopened === true,
     dueDate: isoDate(raw.dueDate),
     djName: clip(raw.djName, SHORT),
     skipped: stringList(raw.skipped, 80).filter((id) =>
@@ -841,6 +850,7 @@ export function mergeCoupleSave(
   const merged: Planning = {
     ...incoming,
     planLocked: existing.planLocked,
+    planReopened: existing.planReopened,
     dueDate: existing.dueDate,
     djName: existing.djName,
     arrivalTime: existing.arrivalTime,
@@ -1147,13 +1157,17 @@ export function isPlanLocked(planning: Planning): boolean {
 }
 
 /**
- * The lock the couple actually lives under: the stored flag, or the
- * calendar. A plan finalizes on its finish-by date (5 days before
- * the wedding) whether or not it was ever sent; a date-locked plan
- * reopens on its own if the wedding moves later, because the flag is
- * never set by the calendar. The portal's page state and the couple
- * save gate both read this, so what the couple sees and what the
- * server allows can never disagree. `today` is a Toronto calendar
+ * The lock the couple actually lives under: Piper's reopen override
+ * first, then the stored flag, then the calendar. A plan finalizes
+ * on its finish-by date (5 days before the wedding) whether or not
+ * it was ever sent; a date-locked plan reopens on its own if the
+ * wedding moves later, because the flag is never set by the
+ * calendar. A reopened plan stays open until Piper finalizes it —
+ * clearing the flag alone could never reopen a date-finalized plan,
+ * which is why the override is its own stored field. The portal's
+ * page state, the couple save gate and every Desk reading share
+ * this one derivation, so what Martin sees and what the couple
+ * lives under can never disagree. `today` is a Toronto calendar
  * date (torontoToday), the portal's standing convention.
  */
 export function isPlanLockedAt(
@@ -1161,9 +1175,37 @@ export function isPlanLockedAt(
   eventDate: string,
   today: string,
 ): boolean {
+  if (planning.planReopened) return false
   if (planning.planLocked) return true
   const finishBy = planFinishBy(eventDate)
   return finishBy !== '' && today >= finishBy
+}
+
+/**
+ * The lock state in words, for the Desk: why a plan is open or
+ * finalized, so Martin's panel can say which kind of finalized it
+ * is. A reopen only counts as one while it is overriding a lock —
+ * an override standing over an open plan reads as plain open.
+ */
+export type PlanLockState =
+  | 'open'
+  | 'finalized-date'
+  | 'finalized-manual'
+  | 'reopened'
+
+export function planLockState(
+  planning: Planning,
+  eventDate: string,
+  today: string,
+): PlanLockState {
+  const finishBy = planFinishBy(eventDate)
+  const byDate = finishBy !== '' && today >= finishBy
+  if (planning.planReopened && (planning.planLocked || byDate)) {
+    return 'reopened'
+  }
+  if (planning.planLocked) return 'finalized-manual'
+  if (byDate) return 'finalized-date'
+  return 'open'
 }
 
 /** Tolerant clock reading: "4", "4:30", "4pm", "4:30 PM" and "16:30" all parse. */

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  createBooking,
   coupleBySlug,
+  couplePortalForDesk,
+  createBooking,
+  listCouplePortals,
+  listPlanProgress,
   lockCouplePlan,
   saveCouplePlanning,
   savePortalDeskFields,
@@ -16,6 +19,7 @@ import {
   isPlanLockedAt,
   mergeCoupleSave,
   planFinishBy,
+  planLockState,
   planningFromUnknown,
 } from './planning.ts'
 import { torontoToday } from '../piper/rules.ts'
@@ -310,5 +314,166 @@ describe('plan finalizes by date', { skip: liveBook }, () => {
       mustPlay: 'Yes',
     })
     assert.equal(saved.mustPlay, 'Yes')
+  })
+})
+
+describe('plan reopen override', { skip: liveBook }, () => {
+  const shift = (date: string, days: number) => {
+    const day = new Date(`${date}T00:00:00Z`)
+    day.setUTCDate(day.getUTCDate() + days)
+    return day.toISOString().slice(0, 10)
+  }
+  const inputFor = (eventDate: string) => ({
+    partnerOne: 'Pia',
+    partnerTwo: 'Noor',
+    email: 'pia@example.com',
+    phone: '555-0100',
+    eventDate,
+    stagDate: null,
+    packageId: 'reception',
+    withStag: false,
+    uplights: 0,
+    venueKm: [] as number[],
+    venueName: 'The Hall',
+    venueStreet: '',
+    venueTwoName: '',
+    venueTwoStreet: '',
+    sample: true,
+    notes: '',
+  })
+  const seed = {
+    coupleNames: 'Pia and Noor',
+    email: 'pia@example.com',
+    phone: '555',
+    weddingDate: '14 June 2028',
+    venueName: 'The Hall',
+  }
+
+  it('reads the reopen override over the flag and the calendar alike', () => {
+    const today = torontoToday()
+    const open = blankPlanning(seed)
+    const reopened = { ...open, planReopened: true }
+    // Past the finish-by date, the override alone keeps it editable.
+    assert.equal(isPlanLockedAt(reopened, shift(today, 4), today), false)
+    assert.equal(planLockState(reopened, shift(today, 4), today), 'reopened')
+    // And over a manually finalized plan, at any distance.
+    const reopenedFlag = { ...open, planLocked: true, planReopened: true }
+    assert.equal(isPlanLockedAt(reopenedFlag, shift(today, 60), today), false)
+    assert.equal(planLockState(reopenedFlag, shift(today, 60), today), 'reopened')
+    // An override with nothing to override reads as plain open.
+    assert.equal(isPlanLockedAt(reopened, shift(today, 30), today), false)
+    assert.equal(planLockState(reopened, shift(today, 30), today), 'open')
+    // The four states by name.
+    assert.equal(planLockState(open, shift(today, 30), today), 'open')
+    assert.equal(planLockState(open, shift(today, 4), today), 'finalized-date')
+    assert.equal(
+      planLockState({ ...open, planLocked: true }, shift(today, 30), today),
+      'finalized-manual',
+    )
+  })
+
+  it("keeps the override out of the couple's hands", () => {
+    const booking = { eventDate: seed.weddingDate, venueName: seed.venueName }
+    const standing = { ...blankPlanning(seed), planReopened: true }
+    const cleared = mergeCoupleSave(
+      standing,
+      { ...blankPlanning(seed), planReopened: false },
+      booking,
+    )
+    assert.equal(cleared.planReopened, true)
+    const claimed = mergeCoupleSave(
+      blankPlanning(seed),
+      { ...blankPlanning(seed), planReopened: true },
+      booking,
+    )
+    assert.equal(claimed.planReopened, false)
+    // And it round-trips through the tolerant parser.
+    assert.equal(planningFromUnknown({ planReopened: true }, seed).planReopened, true)
+    assert.equal(planningFromUnknown({}, seed).planReopened, false)
+  })
+
+  it('reopens a date-finalized plan from the Desk so a couple save lands, and finalize takes the override back', async () => {
+    const today = torontoToday()
+    const booking = await createBooking(inputFor(shift(today, 4)))
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    // Every Desk reading agrees with the portal's: finalized by date,
+    // with no flag ever set.
+    assert.equal(page.planning.planLocked, false)
+    const desk = await couplePortalForDesk(booking.slug)
+    assert.equal(desk?.locked, true)
+    const { portals } = await listCouplePortals()
+    assert.equal(
+      portals.find((portal) => portal.slug === booking.slug)?.locked,
+      true,
+    )
+    const progress = await listPlanProgress()
+    assert.equal(
+      progress.find((row) => row.slug === booking.slug)?.locked,
+      true,
+    )
+    await assert.rejects(
+      () =>
+        saveCouplePlanning(booking.slug, {
+          ...page.planning,
+          mustPlay: 'Nope',
+        }),
+      /locked/,
+    )
+    // Reopen from the Desk: the flag stays unset; the override does it.
+    const reopened = await savePortalDeskFields(booking.slug, {
+      unlock: false,
+      reopen: true,
+    })
+    assert.equal(reopened.planReopened, true)
+    assert.equal(reopened.planLocked, false)
+    const saved = await saveCouplePlanning(booking.slug, {
+      ...page.planning,
+      mustPlay: 'Yes',
+    })
+    assert.equal(saved.mustPlay, 'Yes')
+    const after = await couplePortalForDesk(booking.slug)
+    assert.equal(after?.locked, false)
+    // Finalize now takes the override back, and the plan locks again.
+    const finalized = await savePortalDeskFields(booking.slug, {
+      unlock: false,
+      finalize: true,
+    })
+    assert.equal(finalized.planLocked, true)
+    assert.equal(finalized.planReopened, false)
+    await assert.rejects(
+      () =>
+        saveCouplePlanning(booking.slug, {
+          ...finalized,
+          mustPlay: 'Nope',
+        }),
+      /locked/,
+    )
+  })
+
+  it('finalizes a plan early from the Desk', async () => {
+    const today = torontoToday()
+    const booking = await createBooking(inputFor(shift(today, 30)))
+    const finalized = await savePortalDeskFields(booking.slug, {
+      unlock: false,
+      finalize: true,
+    })
+    assert.equal(finalized.planLocked, true)
+    assert.equal(finalized.planReopened, false)
+    const { portals } = await listCouplePortals()
+    assert.equal(
+      portals.find((portal) => portal.slug === booking.slug)?.locked,
+      true,
+    )
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    await assert.rejects(
+      () =>
+        saveCouplePlanning(booking.slug, {
+          ...page.planning,
+          mustPlay: 'Nope',
+        }),
+      /locked/,
+    )
   })
 })

@@ -2,15 +2,36 @@ import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState } from 'react'
 import { getCouple, savePortalDesk } from '../../lib/crm/desk.functions.ts'
 import { longDate } from '../../lib/crm/dates.ts'
-import { djArrivalTime, isPlanLocked, planFinishBy } from '../../lib/crm/planning.ts'
+import {
+  djArrivalTime,
+  planFinishBy,
+  planLockState,
+  type PlanLockState,
+} from '../../lib/crm/planning.ts'
+import { torontoToday } from '../../lib/piper/rules.ts'
+
+const LOCK_LABELS: Record<PlanLockState, string> = {
+  open: 'Open',
+  'finalized-date': 'Finalized (by date)',
+  'finalized-manual': 'Finalized (manual)',
+  reopened: 'Reopened',
+}
+
+const LOCK_NOTES: Partial<Record<PlanLockState, string>> = {
+  'finalized-date':
+    'It finalized on its finish-by date. Reopen it to let the couple keep editing.',
+  'finalized-manual':
+    'You finalized this plan. Reopen it to let the couple keep editing.',
+  reopened: 'You reopened this plan. It stays open until you finalize it.',
+}
 
 export function PortalDeskFields({ slug }: { slug: string }) {
   const load = useServerFn(getCouple)
   const save = useServerFn(savePortalDesk)
   const [finish, setFinish] = useState('')
   const [arrival, setArrival] = useState('')
-  const [locked, setLocked] = useState(false)
-  const [unlock, setUnlock] = useState(false)
+  const [eventDate, setEventDate] = useState('')
+  const [lock, setLock] = useState<PlanLockState>('open')
   const [ready, setReady] = useState(false)
   const [note, setNote] = useState('')
 
@@ -20,7 +41,8 @@ export function PortalDeskFields({ slug }: { slug: string }) {
       if (cancel || !page) return
       setFinish(planFinishBy(page.eventDate))
       setArrival(djArrivalTime(page.planning))
-      setLocked(isPlanLocked(page.planning))
+      setEventDate(page.eventDate)
+      setLock(planLockState(page.planning, page.eventDate, torontoToday()))
       setReady(true)
     })
     return () => {
@@ -30,24 +52,29 @@ export function PortalDeskFields({ slug }: { slug: string }) {
 
   if (!ready) return null
 
+  const run = (action: 'finalize' | 'reopen') => {
+    setNote('')
+    void save({
+      data: {
+        slug,
+        unlock: false,
+        finalize: action === 'finalize',
+        reopen: action === 'reopen',
+      },
+    }).then((result) => {
+      if (!result.ok) {
+        setNote(result.error)
+        return
+      }
+      setLock(planLockState(result.planning, eventDate, torontoToday()))
+      setNote(action === 'finalize' ? 'Plan finalized.' : 'Plan reopened.')
+    })
+  }
+
   return (
     <form
       className="grid gap-3 rounded-2xl border border-white/10 p-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        setNote('')
-        void save({
-          data: { slug, unlock },
-        }).then((result) => {
-          if (!result.ok) {
-            setNote(result.error)
-            return
-          }
-          setLocked(false)
-          setUnlock(false)
-          setNote('Portal fields saved.')
-        })
-      }}
+      onSubmit={(event) => event.preventDefault()}
     >
       <p className="text-sm font-semibold">Couple portal</p>
       <div className="grid gap-2 text-sm">
@@ -70,25 +97,31 @@ export function PortalDeskFields({ slug }: { slug: string }) {
           Always 3 hours before the ceremony, from the ceremony time in their
           timeline.
         </p>
+        <p className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-white/65">Plan</span>
+          <span className="font-semibold">{LOCK_LABELS[lock]}</span>
+        </p>
+        {LOCK_NOTES[lock] ? (
+          <p className="text-sm text-plum-muted">{LOCK_NOTES[lock]}</p>
+        ) : null}
       </div>
-      {locked ? (
-        <>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={unlock}
-              onChange={(event) => setUnlock(event.target.checked)}
-            />
-            Unlock the plan
-          </label>
-          <button
-            type="submit"
-            className="min-h-11 w-fit rounded-full bg-white px-4 text-sm font-semibold text-black"
-          >
-            Save portal fields
-          </button>
-        </>
-      ) : null}
+      {lock === 'finalized-date' || lock === 'finalized-manual' ? (
+        <button
+          type="button"
+          onClick={() => run('reopen')}
+          className="min-h-11 w-fit rounded-full bg-white px-4 text-sm font-semibold text-black"
+        >
+          Reopen plan
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => run('finalize')}
+          className="min-h-11 w-fit rounded-full bg-white px-4 text-sm font-semibold text-black"
+        >
+          Finalize now
+        </button>
+      )}
       {note ? <p className="text-sm text-plum-muted">{note}</p> : null}
     </form>
   )

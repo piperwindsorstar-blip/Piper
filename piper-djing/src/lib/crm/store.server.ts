@@ -84,7 +84,6 @@ import {
   handshakeFactsDiffer,
   handshakeStateOf,
   isCeremonyPackage,
-  isPlanLocked,
   isPlanLockedAt,
   contactToFill,
   mergeCoupleSave,
@@ -4284,12 +4283,20 @@ export async function saveCouplePlanningResult(
 
 export async function savePortalDeskFields(
   slugValue: string,
-  fields: { unlock: boolean },
+  fields: { unlock: boolean; finalize?: boolean; reopen?: boolean },
 ): Promise<Planning> {
-  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
-    ...existing,
-    planLocked: fields.unlock ? false : existing.planLocked,
-  }))
+  const { planning } = await writePlanning(slugValue, {}, (existing) => {
+    let next = existing
+    // Finalize now: the stored flag, and any reopen is taken back.
+    if (fields.finalize) {
+      next = { ...next, planLocked: true, planReopened: false }
+    }
+    // Reopen: the override stands over the flag and the calendar
+    // alike; the flag itself is left exactly as it was.
+    if (fields.reopen) next = { ...next, planReopened: true }
+    if (fields.unlock) next = { ...next, planLocked: false }
+    return next
+  })
   return planning
 }
 
@@ -4544,7 +4551,7 @@ export async function listCouplePortals() {
       percent: progress.percent,
       answered: progress.answered,
       total: progress.total,
-      locked: isPlanLocked(planning),
+      locked: isPlanLockedAt(planning, row.event_date, torontoToday()),
       // Whether this booking's portal will find an RSVP site: the
       // explicit bookingSlug link first, the name-and-date match as
       // fallback — the same answer the portal's own line uses, so a
@@ -4790,7 +4797,7 @@ export async function listPlanProgress(): Promise<PlanProgress[]> {
         answered: progress.answered,
         total: progress.total,
         arrivalTime: djArrivalTime(planning),
-        locked: isPlanLocked(planning),
+        locked: isPlanLockedAt(planning, row.event_date, torontoToday()),
       }
     })
 }
@@ -5288,6 +5295,8 @@ export async function lockCouplePlan(slugValue: string): Promise<Planning> {
   const { planning } = await writePlanning(slugValue, {}, (existing) => ({
     ...existing,
     planLocked: true,
+    // Finalizing takes back a reopen: the override never survives it.
+    planReopened: false,
   }))
   return planning
 }

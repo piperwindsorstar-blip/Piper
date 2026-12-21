@@ -590,7 +590,14 @@ export const getCouple = createServerFn({ method: 'POST' })
   })
 
 export const savePortalDesk = createServerFn({ method: 'POST' })
-  .validator((data: { slug: string; unlock: boolean }) => data)
+  .validator(
+    (data: {
+      slug: string
+      unlock: boolean
+      finalize?: boolean
+      reopen?: boolean
+    }) => data,
+  )
   .handler(async ({ data }) => {
     await requireDesk()
     try {
