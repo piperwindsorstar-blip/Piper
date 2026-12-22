@@ -87,6 +87,7 @@ import {
   isPlanLockedAt,
   contactToFill,
   mergeCoupleSave,
+  openChangeRequests,
   parsePlanning,
   planAnomalies,
   planContentChanged,
@@ -4283,7 +4284,12 @@ export async function saveCouplePlanningResult(
 
 export async function savePortalDeskFields(
   slugValue: string,
-  fields: { unlock: boolean; finalize?: boolean; reopen?: boolean },
+  fields: {
+    unlock: boolean
+    finalize?: boolean
+    reopen?: boolean
+    closeChangeRequestAt?: string
+  },
 ): Promise<Planning> {
   const { planning } = await writePlanning(slugValue, {}, (existing) => {
     let next = existing
@@ -4295,6 +4301,21 @@ export async function savePortalDeskFields(
     // alike; the flag itself is left exactly as it was.
     if (fields.reopen) next = { ...next, planReopened: true }
     if (fields.unlock) next = { ...next, planLocked: false }
+    // Done on a change request (Pass 4): closes the one open entry
+    // stored at that moment. Reopening a plan never closes one —
+    // Martin may reopen precisely to action it.
+    if (fields.closeChangeRequestAt) {
+      let closed = false
+      next = {
+        ...next,
+        planChangeRequests: next.planChangeRequests.map((request) => {
+          if (closed || request.done || request.at !== fields.closeChangeRequestAt)
+            return request
+          closed = true
+          return { ...request, done: true }
+        }),
+      }
+    }
     return next
   })
   return planning
@@ -4552,6 +4573,13 @@ export async function listCouplePortals() {
       answered: progress.answered,
       total: progress.total,
       locked: isPlanLockedAt(planning, row.event_date, torontoToday()),
+      // Open change requests from the finalized window (Pass 4):
+      // the count for the panel, the newest one's moment for the
+      // glance — the notes themselves live on the plan, read in
+      // the couple's Desk panel.
+      openChangeRequests: openChangeRequests(planning).length,
+      changeRequestLatestAt:
+        openChangeRequests(planning).at(-1)?.at ?? '',
       // Whether this booking's portal will find an RSVP site: the
       // explicit bookingSlug link first, the name-and-date match as
       // fallback — the same answer the portal's own line uses, so a
@@ -5508,6 +5536,29 @@ export async function markCouplePlanSent(
   const { planning } = await writePlanning(slugValue, {}, (existing) => ({
     ...existing,
     planSentAt: new Date().toISOString(),
+  }))
+  return planning
+}
+
+/**
+ * A change request from the finalized window (Pass 4), stored on
+ * the plan. The request endpoint calls this BEFORE it emails: the
+ * request counts as submitted when it lands here, and the email is
+ * the best-effort alert beside the record, so a mail outage can no
+ * longer lose a request. Like the marker writes it rides
+ * writePlanning and does not move planUpdatedAt — a request is
+ * bookkeeping about the plan, not an edit to it.
+ */
+export async function addCoupleChangeRequest(
+  slugValue: string,
+  note: string,
+): Promise<Planning> {
+  const { planning } = await writePlanning(slugValue, {}, (existing) => ({
+    ...existing,
+    planChangeRequests: [
+      ...existing.planChangeRequests,
+      { note, at: new Date().toISOString(), done: false },
+    ],
   }))
   return planning
 }

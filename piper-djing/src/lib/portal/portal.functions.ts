@@ -7,6 +7,7 @@ import {
   HandshakeFactsChangedError,
   PlanConflictError,
   PlanLockedError,
+  addCoupleChangeRequest,
   cardContextBySlug,
   confirmCouplePlan,
   coupleByPasscode,
@@ -504,23 +505,43 @@ export const getSharedPlan = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => planByShareToken(data.token))
 
 export const requestPortalChange = createServerFn({ method: 'POST' })
-  .validator((data: { note: string }) => data)
+  .validator((data: { note: string }) => ({
+    note: typeof data.note === 'string' ? data.note.slice(0, 2000) : '',
+  }))
   .handler(async ({ data }) => {
     const slug = await coupleSlugFromCookie()
     if (!slug)
       return { ok: false as const, error: 'Open the link Piper sent you.' }
     const page = await coupleBySlug(slug)
     if (!page) return { ok: false as const, error: 'That page was not found.' }
-    const mailed = await emailOwner(
+    const note = data.note.trim()
+    if (!note)
+      return {
+        ok: false as const,
+        error: 'Tell Piper what should change first.',
+      }
+    // Stored first (Pass 4): the request counts as submitted when
+    // it lands on the booking, so the couple's confirmation keys
+    // off this write. The owner email below is the alert beside
+    // the record — best-effort, exactly the letter sent today —
+    // and a mail outage can no longer lose the request.
+    try {
+      await addCoupleChangeRequest(slug, note)
+    } catch {
+      return {
+        ok: false as const,
+        error: 'That did not go through. Try again.',
+      }
+    }
+    await emailOwner(
       changeLetter({
         partnerOne: page.partnerOne,
         partnerTwo: page.partnerTwo,
         eventDate: page.eventDate,
         slug,
-        note: data.note,
+        note,
       }),
-    )
-    if (!mailed.delivered) return { ok: false as const, error: mailed.detail }
+    ).catch(() => null)
     return { ok: true as const }
   })
 

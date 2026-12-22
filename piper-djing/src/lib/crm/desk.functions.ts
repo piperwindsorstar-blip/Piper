@@ -596,6 +596,7 @@ export const savePortalDesk = createServerFn({ method: 'POST' })
       unlock: boolean
       finalize?: boolean
       reopen?: boolean
+      closeChangeRequestAt?: string
     }) => data,
   )
   .handler(async ({ data }) => {

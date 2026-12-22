@@ -127,6 +127,15 @@ export function OverviewScreen() {
         not a help desk.
       </p>
       <DjBubble text={note} reserve />
+      {locked ? (
+        <Link
+          to="/portal/review"
+          hash="change-request"
+          className="mt-6 inline-flex min-h-[54px] w-full items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[1024px]:w-auto"
+        >
+          Request a change
+        </Link>
+      ) : null}
     </PortalColumns>
   )
 }

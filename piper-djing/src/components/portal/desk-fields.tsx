@@ -2,10 +2,12 @@ import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState } from 'react'
 import { getCouple, savePortalDesk } from '../../lib/crm/desk.functions.ts'
 import { longDate } from '../../lib/crm/dates.ts'
+import { stampDateLabel } from '../../lib/portal/home-phase.ts'
 import {
   djArrivalTime,
   planFinishBy,
   planLockState,
+  type PlanChangeRequest,
   type PlanLockState,
 } from '../../lib/crm/planning.ts'
 import { torontoToday } from '../../lib/piper/rules.ts'
@@ -32,6 +34,7 @@ export function PortalDeskFields({ slug }: { slug: string }) {
   const [arrival, setArrival] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [lock, setLock] = useState<PlanLockState>('open')
+  const [requests, setRequests] = useState<PlanChangeRequest[]>([])
   const [ready, setReady] = useState(false)
   const [note, setNote] = useState('')
 
@@ -43,6 +46,7 @@ export function PortalDeskFields({ slug }: { slug: string }) {
       setArrival(djArrivalTime(page.planning))
       setEventDate(page.eventDate)
       setLock(planLockState(page.planning, page.eventDate, torontoToday()))
+      setRequests(page.planning.planChangeRequests ?? [])
       setReady(true)
     })
     return () => {
@@ -67,9 +71,26 @@ export function PortalDeskFields({ slug }: { slug: string }) {
         return
       }
       setLock(planLockState(result.planning, eventDate, torontoToday()))
+      setRequests(result.planning.planChangeRequests ?? [])
       setNote(action === 'finalize' ? 'Plan finalized.' : 'Plan reopened.')
     })
   }
+
+  const closeRequest = (at: string) => {
+    setNote('')
+    void save({
+      data: { slug, unlock: false, closeChangeRequestAt: at },
+    }).then((result) => {
+      if (!result.ok) {
+        setNote(result.error)
+        return
+      }
+      setRequests(result.planning.planChangeRequests ?? [])
+      setNote('Change request marked done.')
+    })
+  }
+
+  const openRequests = requests.filter((request) => !request.done)
 
   return (
     <form
@@ -105,6 +126,35 @@ export function PortalDeskFields({ slug }: { slug: string }) {
           <p className="text-sm text-plum-muted">{LOCK_NOTES[lock]}</p>
         ) : null}
       </div>
+      {openRequests.length > 0 ? (
+        <div className="grid gap-2">
+          <p className="text-sm font-semibold">
+            {openRequests.length === 1
+              ? '1 change request open'
+              : `${openRequests.length} change requests open`}
+          </p>
+          {openRequests.map((request) => (
+            <div
+              key={request.at}
+              className="grid gap-1 rounded-xl border border-white/10 p-3"
+            >
+              <p className="text-sm whitespace-pre-wrap">{request.note}</p>
+              <p className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-white/50">
+                  {stampDateLabel(request.at)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => closeRequest(request.at)}
+                  className="min-h-11 rounded-full bg-white px-4 text-sm font-semibold text-black"
+                >
+                  Done
+                </button>
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {lock === 'finalized-date' || lock === 'finalized-manual' ? (
         <button
           type="button"

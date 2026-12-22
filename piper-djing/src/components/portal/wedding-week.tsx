@@ -81,7 +81,7 @@ function WeddingRail() {
 }
 
 function WeddingWeekLead() {
-  const { page, planning, ceremonyOnly } = usePortal()
+  const { page, planning, ceremonyOnly, locked } = usePortal()
   const state = handshakeStateOf(planning, {
     eventDate: page.eventDate,
     venueName: page.venueName,
@@ -135,6 +135,21 @@ function WeddingWeekLead() {
           Watch the tutorial
         </Link>
       </div>
+      {locked ? (
+        <div className="mt-6">
+          <p className="text-base">
+            Your plan is finalized. If something should change, ask here
+            — no need to text.
+          </p>
+          <Link
+            to="/portal/review"
+            hash="change-request"
+            className="mt-3 inline-flex min-h-[54px] items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d]"
+          >
+            Request a change
+          </Link>
+        </div>
+      ) : null}
     </section>
   )
 }

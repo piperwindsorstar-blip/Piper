@@ -275,6 +275,22 @@ export async function deskGlanceResponse(
         ]
       : [],
   )
+  // Open change requests from the finalized window (Pass 4), in the
+  // same glance style: who, when their wedding is, how many are
+  // waiting, and when the newest landed. The notes themselves stay
+  // on the plan in the Desk panel.
+  const changeRequests = (portalState?.portals ?? []).flatMap((portal) =>
+    portal.openChangeRequests > 0
+      ? [
+          {
+            couple: pairNames(portal.partnerOne, portal.partnerTwo),
+            date: portal.eventDate,
+            open: portal.openChangeRequests,
+            latestAt: portal.changeRequestLatestAt,
+          },
+        ]
+      : [],
+  )
   // The guest-page footer credit ("RSVP by DJ Piper P") counts its taps
   // per wedding; the glance carries the tally so it can be read here and
   // in every Desk backup without opening the site.
@@ -283,6 +299,7 @@ export async function deskGlanceResponse(
     book: 'piperpweddingdj.services',
     asOf: torontoToday(),
     changeFlags,
+    changeRequests,
     counts: {
       taken: taken.length,
       stag: stag.length,

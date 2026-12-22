@@ -149,6 +149,7 @@ export function ReviewScreen() {
       ) : null}
       {locked ? (
         <form
+          id="change-request"
           className="mt-8 grid max-w-xl gap-3"
           onSubmit={(event) => {
             event.preventDefault()

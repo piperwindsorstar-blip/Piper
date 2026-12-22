@@ -211,6 +211,16 @@ export type SongItem = {
   link: string
 }
 
+/** One stored change request from the finalized window (Pass 4). */
+export type PlanChangeRequest = {
+  /** What the couple asked to change, in their words. */
+  note: string
+  /** When the request was stored (ISO). Its identity in the Desk. */
+  at: string
+  /** Martin has handled it. The couple is not notified. */
+  done: boolean
+}
+
 export type Planning = {
   coupleNames: string
   email: string
@@ -382,6 +392,18 @@ export type Planning = {
    * planConfirmedAt: sending and "Looks right" are different acts.
    */
   planSentAt: string
+  /**
+   * The couple's change requests from the finalized window (Pass 4).
+   * In the final 5 days the plan is read-only, so a request is the
+   * couple's one edit path — and unlike the email it used to ride
+   * on, it is KEPT: appended here by the request endpoint alone,
+   * closed (done) by the Desk alone. A couple's plan save can
+   * neither create nor clear an entry — mergeCoupleSave keeps the
+   * stored list. The owner email stays the immediate alert beside
+   * the record; a request counts as submitted when it is stored
+   * here, so a mail outage can no longer lose one.
+   */
+  planChangeRequests: PlanChangeRequest[]
   dueDate: string
   djName: string
   /** Questions the couple chose to skip for now, so Continue moves past them. */
@@ -469,6 +491,7 @@ export function blankPlanning(seed: PlanningSeed): Planning {
     planLocked: false,
     planReopened: false,
     planSentAt: '',
+    planChangeRequests: [],
     dueDate: '',
     djName: '',
     skipped: [],
@@ -749,6 +772,7 @@ export function planningFromUnknown(
     planLocked: raw.planLocked === true,
     planReopened: raw.planReopened === true,
     planSentAt: isoTimeOf(raw.planSentAt),
+    planChangeRequests: changeRequestList(raw.planChangeRequests),
     dueDate: isoDate(raw.dueDate),
     djName: clip(raw.djName, SHORT),
     skipped: stringList(raw.skipped, 80).filter((id) =>
@@ -756,6 +780,34 @@ export function planningFromUnknown(
     ),
   }
   return guardPlanIdentity(built, seed)
+}
+
+const CHANGE_REQUEST_MAX = 50
+
+/**
+ * The stored change requests, read tolerantly: anything that is not
+ * a list of note-carrying rows reads as no requests, a row without a
+ * note is not a request, and the list is capped so a corrupt record
+ * cannot grow it without bound.
+ */
+function changeRequestList(value: unknown): PlanChangeRequest[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .slice(0, CHANGE_REQUEST_MAX)
+    .map((row) => {
+      const item = asRecord(row)
+      return {
+        note: clip(item.note, LONG),
+        at: isoTimeOf(item.at),
+        done: item.done === true,
+      }
+    })
+    .filter((item) => item.note !== '')
+}
+
+/** The requests Martin still has to handle, oldest first. */
+export function openChangeRequests(planning: Planning): PlanChangeRequest[] {
+  return planning.planChangeRequests.filter((request) => !request.done)
 }
 
 function stringList(value: unknown, max: number): string[] {
@@ -865,6 +917,9 @@ export function mergeCoupleSave(
     planLocked: existing.planLocked,
     planReopened: existing.planReopened,
     planSentAt: existing.planSentAt,
+    // The request list is the server's too: the request endpoint
+    // appends and the Desk closes; a save can do neither.
+    planChangeRequests: existing.planChangeRequests,
     dueDate: existing.dueDate,
     djName: existing.djName,
     arrivalTime: existing.arrivalTime,
@@ -919,6 +974,7 @@ const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set([
   'planConfirmStale',
   'planChangeFlaggedAt',
   'planSentAt',
+  'planChangeRequests',
 ])
 
 /**
