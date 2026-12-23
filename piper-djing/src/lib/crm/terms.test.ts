@@ -87,7 +87,8 @@ describe('terms', () => {
 
   it('replaces the oldest deposit and travel sentences', () => {
     assert.equal(reviseTerms(PREVIOUS), TERMS_BODY)
-    assert.match(TERMS_BODY, /flat \$350 deposit/)
+    assert.match(TERMS_BODY, /deposited at a flat \$400/)
+    assert.doesNotMatch(TERMS_BODY, /nearest \$25/)
     assert.match(TERMS_BODY, /One-way driving distance from Brantford\./)
     assert.doesNotMatch(TERMS_BODY, /Butcher/)
     assert.match(TERMS_BODY, /\$250 plus a hotel/)
@@ -135,15 +136,51 @@ describe('terms', () => {
   })
 })
 
-describe('non-wedding deposit sentence', () => {
-  it('older terms gain it once', () => {
-    const custom = 'A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit.'
-    const sentence = 'A non-wedding event takes the same terms as the Pre-Party: a flat $350 deposit, or the full price if it is less, unless Piper sets another deposit.'
-    const older = TERMS_BODY.replace(` ${sentence}`, '')
-    assert.ok(older.includes(custom) && !older.includes(sentence))
-    const revised = reviseTerms(older)
-    assert.equal(revised, TERMS_BODY)
-    assert.equal(revised.split(sentence).length, 2)
+/** The deposit paragraph of the flat-$350 era, as the seed carried it. */
+const DEPOSIT_FLAT350 =
+  'A wedding or a reception on its own is deposited at 30% of the total, to the nearest $25. A remainder that lands exactly halfway rounds down. The Pre-Party, a stag and doe on its own, is a flat $350 deposit. Ceremony only, The Aisle, is $350 paid in full. A full wedding day booked with a stag and doe is one booking, and the deposit for that booking is $500. A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit. A non-wedding event takes the same terms as the Pre-Party: a flat $350 deposit, or the full price if it is less, unless Piper sets another deposit.'
+
+/** The deposit paragraph as charged since Dec 2026. */
+const DEPOSIT_FLAT400 =
+  'A wedding or a reception on its own is deposited at a flat $400. The Pre-Party, a stag and doe on its own, is a flat $400 deposit. Ceremony only, The Aisle, is $350 paid in full. A full wedding day booked with a stag and doe is one booking, and the deposit for that booking is $500. A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit. A non-wedding event is priced per event, and Piper sets the deposit when he quotes it.'
+
+describe('flat $400 deposit wording (Dec 22, 2026)', () => {
+  it('the current terms state the flat $400 deposit', () => {
+    assert.ok(TERMS_BODY.includes(DEPOSIT_FLAT400))
+    assert.ok(!TERMS_BODY.includes('nearest $25'))
+  })
+
+  it('the flat-$350 paragraph becomes the flat-$400 paragraph', () => {
+    const older = TERMS_BODY.replace(DEPOSIT_FLAT400, DEPOSIT_FLAT350)
+    assert.notEqual(older, TERMS_BODY)
+    assert.equal(reviseTerms(older), TERMS_BODY)
+  })
+
+  it("the stored variant's extra discretion sentence goes with it", () => {
+    const stored = TERMS_BODY.replace(
+      DEPOSIT_FLAT400,
+      `${DEPOSIT_FLAT350} A non-wedding event deposit is set at Piper's discretion.`,
+    )
+    assert.equal(reviseTerms(stored), TERMS_BODY)
+  })
+
+  it("the old contract's processing-fee sentence is removed and its HST sentence stays", () => {
+    const paragraph =
+      'Payment may be made by Electronic Funds Transfer (E-Transfer) to PiperPWeddingDJ@gmail.com, by cash, or by credit card. No Harmonized Sales Tax (HST) is charged on any payment. Credit card payments are subject to a standard third-party processing fee, which will be disclosed prior to processing.'
+    const doc = `${TERMS_BODY}\n\nPayment Terms\n\n${paragraph}`
+    const revised = reviseTerms(doc)
+    assert.doesNotMatch(revised, /processing fee/)
+    assert.match(
+      revised,
+      /No Harmonized Sales Tax \(HST\) is charged on any payment\./,
+    )
+    assert.equal(
+      revised,
+      doc.replace(
+        ' Credit card payments are subject to a standard third-party processing fee, which will be disclosed prior to processing.',
+        '',
+      ),
+    )
   })
 })
 
@@ -167,9 +204,9 @@ describe('card fee wording', () => {
 })
 
 describe('non-wedding deposit wording, day two', () => {
-  it('the first non-wedding sentence gains "unless Piper sets another deposit"', () => {
-    const now = 'or the full price if it is less, unless Piper sets another deposit.'
-    const before = TERMS_BODY.replace(now, 'or the full price if it is less.')
+  it('the earlier non-wedding sentence (no "unless" clause) comes forward too', () => {
+    const eventEra = `${DEPOSIT_FLAT350.replace(', unless Piper sets another deposit.', '.')}`
+    const before = TERMS_BODY.replace(DEPOSIT_FLAT400, eventEra)
     assert.notEqual(before, TERMS_BODY)
     assert.equal(reviseTerms(before), TERMS_BODY)
   })

@@ -11,8 +11,27 @@ import { STREET_TRAVEL_COPY, TRAVEL_COPY } from './travel-copy.ts'
 const PREVIOUS_DEPOSIT_CUSTOM =
   'A wedding or a reception on its own is deposited at 30% of the total, to the nearest $25. A remainder that lands exactly halfway rounds down. The Pre-Party, a stag and doe on its own, is a flat $350 deposit. Ceremony only, The Aisle, is $350 paid in full. A full wedding day booked with a stag and doe is one booking, and the deposit for that booking is $500. A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit.'
 
-/** Non-wedding events take the Pre-Party terms; Piper can set another deposit. */
-const DEPOSIT_PARAGRAPH = `${PREVIOUS_DEPOSIT_CUSTOM} A non-wedding event takes the same terms as the Pre-Party: a flat $350 deposit, or the full price if it is less, unless Piper sets another deposit.`
+/** Non-wedding events took the Pre-Party terms; Piper could set another deposit. */
+const PREVIOUS_DEPOSIT_FLAT350 = `${PREVIOUS_DEPOSIT_CUSTOM} A non-wedding event takes the same terms as the Pre-Party: a flat $350 deposit, or the full price if it is less, unless Piper sets another deposit.`
+
+/** The live document's deposit paragraph carried one sentence more than the seed. */
+const STORED_DEPOSIT_DISCRETION = `${PREVIOUS_DEPOSIT_FLAT350} A non-wedding event deposit is set at Piper's discretion.`
+
+/**
+ * Deposits as charged since Dec 2026, matching the FAQ: a flat $400 holds a
+ * wedding date, The Aisle is its $350 full price, a Custom event is 30%.
+ */
+const DEPOSIT_PARAGRAPH =
+  'A wedding or a reception on its own is deposited at a flat $400. The Pre-Party, a stag and doe on its own, is a flat $400 deposit. Ceremony only, The Aisle, is $350 paid in full. A full wedding day booked with a stag and doe is one booking, and the deposit for that booking is $500. A Custom event is deposited at 30% of the agreed price unless Piper sets another deposit. A non-wedding event is priced per event, and Piper sets the deposit when he quotes it.'
+
+/**
+ * The old contract's card sentence, from before card payments carried no
+ * fee. It survived beside the current payment paragraph in the stored
+ * document; only this sentence goes — the HST sentence beside it stays
+ * until the HST question is settled.
+ */
+const LEGACY_CARD_FEE_SENTENCE =
+  ' Credit card payments are subject to a standard third-party processing fee, which will be disclosed prior to processing.'
 
 /** The deposit paragraph the day non-wedding events took the Pre-Party terms (Nov 2026). */
 const PREVIOUS_DEPOSIT_EVENT = `${PREVIOUS_DEPOSIT_CUSTOM} A non-wedding event takes the same terms as the Pre-Party: a flat $350 deposit, or the full price if it is less.`
@@ -118,6 +137,13 @@ export function reviseTerms(body: string): string {
   next = next.split(NUMBERED_AGREEMENT_PARAGRAPH).join(AGREEMENT_PARAGRAPH)
   // The terms are public, so they name the town, not the home street.
   next = next.split(STREET_TRAVEL_PARAGRAPH).join(TRAVEL_PARAGRAPH)
+  // The flat-$350 deposit era becomes the flat-$400 paragraph, including
+  // the stored variant that carried the extra discretion sentence.
+  next = next.split(STORED_DEPOSIT_DISCRETION).join(DEPOSIT_PARAGRAPH)
+  next = next.split(PREVIOUS_DEPOSIT_FLAT350).join(DEPOSIT_PARAGRAPH)
+  // The old contract's processing-fee sentence goes; its paragraph stays.
+  next = next.split(LEGACY_CARD_FEE_SENTENCE).join('')
+  next = next.split(LEGACY_CARD_FEE_SENTENCE.trim()).join('')
   // Older payment wording becomes the current one; a document that got both
   // (one start inserted the new paragraph beside the old) keeps one copy.
   next = next.split(PREVIOUS_PAYMENT_PARAGRAPH).join(PAYMENT_PARAGRAPH)
