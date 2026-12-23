@@ -56,7 +56,6 @@ import {
   saveBookingGalleryQr,
   clearBookingGalleryQr,
   saveBookingGalleryLink,
-  saveCouplePlanning,
   saveDeskPlanning,
   savePortalDeskFields,
   savePortalMaster,
@@ -605,19 +604,6 @@ export const savePortalDesk = createServerFn({ method: 'POST' })
       return {
         ok: true as const,
         planning: await savePortalDeskFields(data.slug, data),
-      }
-    } catch (error) {
-      return fail(error)
-    }
-  })
-
-export const saveCouplePlanningForm = createServerFn({ method: 'POST' })
-  .validator((data: { slug: string; planning: unknown }) => data)
-  .handler(async ({ data }) => {
-    try {
-      return {
-        ok: true as const,
-        planning: await saveCouplePlanning(data.slug, data.planning),
       }
     } catch (error) {
       return fail(error)
