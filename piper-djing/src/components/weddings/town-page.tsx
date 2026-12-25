@@ -6,10 +6,7 @@ import type {
   ReviewDisplay,
 } from '../../lib/crm/google-reviews.ts'
 import { publicUrl } from '../../lib/crm/safe-origin.ts'
-import {
-  professionalServiceJsonLd,
-  townLocalBusinessJsonLd,
-} from '../../lib/seo.ts'
+import { professionalServiceJsonLd } from '../../lib/seo.ts'
 import { GoogleReviewsSection } from '../google-reviews.tsx'
 import { CHECKLIST } from './content.ts'
 import { DateCalendarDialog } from './date-calendar.tsx'
@@ -53,10 +50,6 @@ export function TownPage({
           dangerouslySetInnerHTML={{
             __html: professionalServiceJsonLd(packages, town.name),
           }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: townLocalBusinessJsonLd(town) }}
         />
         <Header />
         <DateCalendarDialog />

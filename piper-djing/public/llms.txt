@@ -1,4 +1,4 @@
-# Piper P Wedding DJ (DJ Piper P)
+# Piper P Wedding DJ
 
 > Wedding DJ service based in Brantford, Ontario, Canada, run by Martin Piper, performing as DJ Piper P. Weddings, stag and does, and private events across Brantford, Brant County, Paris, Hamilton, Cambridge and nearby Ontario communities. Dates can be checked and booked online.
 
@@ -27,20 +27,26 @@
 
 ## If your DJ cancelled
 
-- A page for couples whose wedding DJ has cancelled: if the date is open, DJ Piper P will take the booking at the normal rate — The Main Event $1,650, or $1,250 for a Monday-to-Wednesday wedding. No last-minute surcharge. He replies within 24 hours, and the date can be checked online.
+- A page for couples whose wedding DJ has cancelled: if the date is open, Piper P Wedding DJ will take the booking at the normal rate — The Main Event $1,650, or $1,250 for a Monday-to-Wednesday wedding. No last-minute surcharge. He replies within 24 hours, and the date can be checked online.
 
 ## For wedding DJs
 
-- The planning portal DJ Piper P's couples use is being opened to a small first group of wedding DJs outside Brantford & Brant County. Register interest only for now — no price has been set yet.
+- The planning portal Piper P's couples use is being opened to a small first group of wedding DJs outside Brantford & Brant County. Register interest only for now — no price has been set yet.
 
 ## RSVP service
 
 - Online RSVP pages for couples: a per-guest reply link for every guest, meal choices, song requests, and a seating-chart builder.
-- Free with a paid Piper P DJ booking, or $79 on its own.
+- Free with a paid Piper P Wedding DJ booking, or $79 on its own.
+
+## Guest-List Rescue
+
+- Guest-List Rescue: Piper P chases the RSVP replies a couple is still waiting on, working from their own guest list.
+- $139 for up to 150 guests, including 2 reminder rounds. $189 for 151 to 250 guests. Over 250 guests is priced by quote.
+- $99 for couples who have booked Piper P Wedding DJ for their wedding.
 
 ## The B-Sides (guest photos)
 
-- The B-Sides — every photo your guests take, in one album. Every DJ Piper P booking includes a private guest photo album: the couple gets a QR code to print and put out at the wedding, guests scan it and upload the photos they take (no app or account for guests, just their name), and the couple downloads the full album afterwards.
+- The B-Sides — every photo your guests take, in one album. Every Piper P Wedding DJ booking includes a private guest photo album: the couple gets a QR code to print and put out at the wedding, guests scan it and upload the photos they take (no app or account for guests, just their name), and the couple downloads the full album afterwards.
 - The album Martin sets up is included with a booking only — it is not sold on its own. Couples whose DJ is already booked can run the same album themselves through HitchPics with the code PIPERP30 for 30% off. The album stays up at least a year.
 - The B-Sides plus the RSVP service together are The Guest Experience.
 
@@ -67,6 +73,13 @@
 - [FAQ](https://piperpweddingdj.services/faq)
 - [How to choose a wedding DJ](https://piperpweddingdj.services/choosing-a-wedding-dj)
 - [Wedding DJ at River's Edge, Paris](https://piperpweddingdj.services/rivers-edge-wedding-dj)
+- [Wedding DJ in Hamilton](https://piperpweddingdj.services/hamilton-wedding-dj)
+- [Wedding DJ in Cambridge](https://piperpweddingdj.services/cambridge-wedding-dj)
+- [Wedding DJ in Paris](https://piperpweddingdj.services/paris-wedding-dj)
+- [Wedding DJ in Woodstock](https://piperpweddingdj.services/woodstock-wedding-dj)
+- [Wedding DJ in Burlington](https://piperpweddingdj.services/burlington-wedding-dj)
+- [Wedding DJ in Guelph](https://piperpweddingdj.services/guelph-wedding-dj)
+- [Wedding DJ in Oakville](https://piperpweddingdj.services/oakville-wedding-dj)
 - [Promos](https://piperpweddingdj.services/promos)
 - [RSVP service](https://piperpweddingdj.services/rsvp)
 - [For DJs — the planning portal](https://piperpweddingdj.services/for-djs)

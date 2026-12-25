@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { PackageOffer } from '../../lib/crm/packages.ts'
 import type { PublicReview } from '../../lib/crm/reviews.ts'
-import { homeLocalBusinessJsonLd, personJsonLd } from '../../lib/seo.ts'
+import { homeRatingJsonLd } from '../../lib/seo.ts'
 import { Header } from './header.tsx'
 import { NowPlaying } from './now-playing.tsx'
 import { SiteFooter } from './site-footer.tsx'
@@ -31,11 +31,7 @@ export function HomePage({
     <div className="home bp overflow-x-clip pb-16">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: personJsonLd() }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: homeLocalBusinessJsonLd() }}
+        dangerouslySetInnerHTML={{ __html: homeRatingJsonLd() }}
       />
       <Header onCheckDate={openDate} />
       {/* NP2 T2-trimmed (Dec 19, 2026): the one pink rule under the

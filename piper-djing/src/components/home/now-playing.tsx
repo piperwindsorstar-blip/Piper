@@ -243,7 +243,7 @@ export function NowPlaying({
           title art never overlays the photo. */}
       <section className="bp-pad pt-5 pb-0">
         <div className="mx-auto max-w-3xl">
-          <p className="bp-k bp-pink">Brantford wedding DJ</p>
+          <h1 className="bp-k bp-pink">Brantford wedding DJ</h1>
           <div className="mt-3.5 flex justify-center">
             <img
               src={LOGO_SRC}
@@ -270,9 +270,9 @@ export function NowPlaying({
           check. */}
       <section className="bp-pad mt-4 pb-0">
         <div className="mx-auto max-w-3xl">
-          <h1 className="font-display text-[30px] leading-[1.05] font-extrabold">
+          <h2 className="font-display text-[30px] leading-[1.05] font-extrabold">
             Your wedding
-          </h1>
+          </h2>
           <p className="mt-0.5 text-[17px]">Piper P</p>
           <p className="mt-[5px] text-[20px] leading-[1.3]">
             {WHOLE_DAY_LINE}

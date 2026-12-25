@@ -11,7 +11,18 @@ import site from './og/site.json' with { type: 'json' }
 const SAME_AS = [INSTAGRAM_URL, FACEBOOK_PAGE_URL].filter(Boolean)
 
 /** The other names the business answers to — it performs as DJ Piper P. */
-const ALTERNATE_NAMES = ['Piper DJing', 'Piper P Wedding DJ']
+const ALTERNATE_NAMES = ['DJ Piper P', 'Piper DJing']
+
+/**
+ * The one business entity (Martin's ruling, Dec 25, 2026): every schema
+ * node that describes the business carries this @id and the name
+ * "Piper P Wedding DJ", so search and AI engines merge the per-page
+ * nodes into a single business instead of meeting it under two names.
+ */
+export const BUSINESS_ID = `${site.url}/#business`
+
+/** Martin's number, published in the schema at his ruling (Dec 25, 2026). */
+export const BUSINESS_TELEPHONE = '+1-519-755-1134'
 
 /** Every public package price as one schema.org priceRange: "$350–$1,650". */
 const PRICE_RANGE = (() => {
@@ -104,14 +115,55 @@ const CPDJA = {
   url: 'https://cpdja.ca',
 }
 
-/** Towns already named in the shared areaServed list. */
-const BASE_TOWNS = ['Brantford', 'Hamilton', 'Cambridge', 'Paris']
+/**
+ * The full service area, shared by every business node: every town
+ * with its own page, the rest of the 85 km ring around Brantford, and
+ * London and Niagara on top of the ring — the same area the CPDJA
+ * profile claims (Martin's ruling, Dec 25, 2026).
+ */
+const SERVICE_AREA_TOWNS = [
+  'Brantford',
+  'Paris',
+  'Hamilton',
+  'Cambridge',
+  'Woodstock',
+  'Burlington',
+  'Guelph',
+  'Oakville',
+  'Kitchener',
+  'Waterloo',
+  'London',
+]
+
+function areaServedList(): Record<string, unknown>[] {
+  return [
+    ...SERVICE_AREA_TOWNS.map((name) => ({
+      '@type': 'City',
+      name,
+      containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
+    })),
+    { '@type': 'AdministrativeArea', name: 'Brant County' },
+    { '@type': 'AdministrativeArea', name: 'Niagara' },
+  ]
+}
+
+/** The services the one entity offers, named for the schema catalog. */
+const SERVICE_CATALOG = [
+  'Wedding DJ — The Main Event (full wedding day)',
+  'Wedding DJ — The After Party (reception only)',
+  'The Pre-Party — stag and doe DJ',
+  'The Aisle — ceremony audio',
+  'Online RSVP service',
+  'Guest-List Rescue',
+  'The B-Sides — guest photo album',
+]
 
 export function professionalServiceJsonLd(
   offers?: { name: string; cents: number }[],
-  /** A town page's town, added to areaServed when it isn't listed already. */
+  /** Kept for the town pages' call shape; every town is already served. */
   townName?: string,
 ): string {
+  void townName
   const priced =
     offers ??
     PACKAGE_BUTTON_COPY.map((item) => ({
@@ -120,8 +172,9 @@ export function professionalServiceJsonLd(
     }))
   return JSON.stringify({
     '@context': 'https://schema.org',
+    '@id': BUSINESS_ID,
     '@type': 'ProfessionalService',
-    name: 'DJ Piper P',
+    name: 'Piper P Wedding DJ',
     alternateName: ALTERNATE_NAMES,
     url: lockedUrl('/weddings'),
     priceRange: PRICE_RANGE,
@@ -132,32 +185,14 @@ export function professionalServiceJsonLd(
     ],
     description: site.description,
     email: PUBLIC_EMAIL,
+    telephone: BUSINESS_TELEPHONE,
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Brantford',
       addressRegion: 'ON',
       addressCountry: 'CA',
     },
-    areaServed: [
-      { '@type': 'City', name: 'Brantford' },
-      { '@type': 'City', name: 'Hamilton' },
-      { '@type': 'City', name: 'Cambridge' },
-      {
-        '@type': 'City',
-        name: 'Paris',
-        containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
-      },
-      { '@type': 'AdministrativeArea', name: 'Brant County' },
-      ...(townName && !BASE_TOWNS.includes(townName)
-        ? [
-            {
-              '@type': 'City',
-              name: townName,
-              containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
-            },
-          ]
-        : []),
-    ],
+    areaServed: areaServedList(),
     serviceType: 'Wedding DJ',
     sameAs: SAME_AS,
     memberOf: CPDJA,
@@ -170,149 +205,71 @@ export function professionalServiceJsonLd(
   })
 }
 
-/** Every town with its own page, plus the home town and county. */
-const SERVICE_AREA_TOWNS = [
-  'Brantford',
-  'Paris',
-  'Hamilton',
-  'Cambridge',
-  'Woodstock',
-  'Burlington',
-  'Guelph',
-  'Oakville',
-]
-
 /**
- * The one site-wide business entity, emitted once from the root head.
- * Deliberately carries no prices, offers or rating: prices live on the
- * pages where they are kept current, and the Google reviews feed shows
- * the live rating on-page, so a hard-coded copy here would only drift.
- * ProfessionalService is the type the weddings page already uses — a
- * LocalBusiness subtype, and the more specific fit for a DJ service.
+ * The one business entity, emitted once from the root head on every
+ * page (Martin's ruling, Dec 25, 2026). Every other business node on
+ * the site carries this same @id and name, so engines merge them into
+ * this one business. Deliberately carries no prices or rating: prices
+ * live in the offers on the weddings and town nodes (same @id), and
+ * the rating lives on the homepage's rating node (same @id) — a
+ * hard-coded second copy here would only drift.
  */
 export function businessJsonLd(): string {
   return JSON.stringify({
     '@context': 'https://schema.org',
-    '@id': `${site.url}/#business`,
+    '@id': BUSINESS_ID,
     '@type': 'ProfessionalService',
     name: 'Piper P Wedding DJ',
-    alternateName: ['DJ Piper P', ...ALTERNATE_NAMES],
+    alternateName: ALTERNATE_NAMES,
     url: lockedUrl('/'),
     image: WEDDING_OG_IMAGE,
     description: site.description,
     email: PUBLIC_EMAIL,
+    telephone: BUSINESS_TELEPHONE,
+    founder: {
+      '@type': 'Person',
+      name: 'Martin Piper',
+      alternateName: 'DJ Piper P',
+      jobTitle: 'DJ',
+    },
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Brantford',
       addressRegion: 'ON',
       addressCountry: 'CA',
     },
-    areaServed: [
-      ...SERVICE_AREA_TOWNS.map((name) => ({
-        '@type': 'City',
-        name,
-        containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
+    areaServed: areaServedList(),
+    serviceType: 'Wedding DJ',
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'Piper P Wedding DJ services',
+      itemListElement: SERVICE_CATALOG.map((name) => ({
+        '@type': 'Offer',
+        itemOffered: { '@type': 'Service', name },
       })),
-      { '@type': 'AdministrativeArea', name: 'Brant County' },
-    ],
-    serviceType: 'Wedding DJ',
+    },
     sameAs: SAME_AS,
     memberOf: CPDJA,
   })
 }
 
-export function weddingLocalBusinessJsonLd(): string {
-  return JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'DJ Piper P',
-    alternateName: ALTERNATE_NAMES,
-    url: lockedUrl('/weddings'),
-    priceRange: PRICE_RANGE,
-    image: WEDDING_OG_IMAGE,
-    description: WEDDING_DESCRIPTION,
-    email: PUBLIC_EMAIL,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Brantford',
-      addressRegion: 'ON',
-      addressCountry: 'CA',
-    },
-    areaServed: ['Brantford', 'Hamilton', 'Cambridge', 'Paris'].map(
-      (name) => ({ '@type': 'City', name }),
-    ).concat({
-      '@type': 'AdministrativeArea',
-      name: 'Brant County',
-    }),
-    sameAs: SAME_AS,
-    memberOf: CPDJA,
-  })
-}
 
-/** A town page: the same business, described for one town it serves. */
-export function townLocalBusinessJsonLd(town: {
-  path: string
-  name: string
-  description: string
-}): string {
-  return JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'DJ Piper P',
-    alternateName: ALTERNATE_NAMES,
-    url: lockedUrl(town.path),
-    priceRange: PRICE_RANGE,
-    image: WEDDING_OG_IMAGE,
-    description: town.description,
-    email: PUBLIC_EMAIL,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Brantford',
-      addressRegion: 'ON',
-      addressCountry: 'CA',
-    },
-    areaServed: {
-      '@type': 'City',
-      name: town.name,
-      containedInPlace: { '@type': 'AdministrativeArea', name: 'Ontario' },
-    },
-    serviceType: 'Wedding DJ',
-    sameAs: SAME_AS,
-    memberOf: CPDJA,
-  })
-}
 
 /**
- * The homepage's own business node — and the one node that carries the
- * aggregateRating (Martin's ruling, Dec 19, 2026). Google's own numbers:
- * 5.0 from 8 reviews, the same figures the page's badge shows. The live
- * Google reviews feed used to emit this markup until the Album Sleeve
- * rebuild replaced the feed with the curated review block; the rating
- * is restored here as invisible markup only. The root business node
- * stays rating-free, so the homepage serves exactly one aggregateRating.
+ * The homepage's rating node — the one node that carries the
+ * aggregateRating (Martin's ruling, Dec 19, 2026), attached to the one
+ * business entity by its @id (Dec 25, 2026). Google's own numbers:
+ * 5.0 from 8 reviews, the same figures the page's badge shows. The
+ * live Google reviews feed used to emit this markup until the Album
+ * Sleeve rebuild replaced the feed with the curated review block; the
+ * rating is restored here as invisible markup only. The root business
+ * node stays rating-free, so the homepage serves exactly one
+ * aggregateRating.
  */
-export function homeLocalBusinessJsonLd(): string {
+export function homeRatingJsonLd(): string {
   return JSON.stringify({
     '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'DJ Piper P',
-    alternateName: ALTERNATE_NAMES,
-    url: lockedUrl('/'),
-    priceRange: PRICE_RANGE,
-    image: WEDDING_OG_IMAGE,
-    description: HOME_DESCRIPTION,
-    email: PUBLIC_EMAIL,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Brantford',
-      addressRegion: 'ON',
-      addressCountry: 'CA',
-    },
-    areaServed: ['Brantford', 'Hamilton', 'Cambridge', 'Paris']
-      .map((name) => ({ '@type': 'City', name }))
-      .concat({ '@type': 'AdministrativeArea', name: 'Brant County' }),
-    sameAs: SAME_AS,
-    memberOf: CPDJA,
+    '@id': BUSINESS_ID,
     aggregateRating: {
       '@type': 'AggregateRating',
       ratingValue: '5.0',
@@ -345,33 +302,11 @@ export function articleJsonLd(opts: {
     },
     publisher: {
       '@type': 'Organization',
+      '@id': BUSINESS_ID,
       name: 'Piper P Wedding DJ',
       url: lockedUrl('/'),
     },
   })
 }
 
-export function personJsonLd(): string {
-  return JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: 'DJ Piper P',
-    alternateName: 'Piper DJing',
-    url: lockedUrl('/'),
-    image: [
-      `${site.url}/brand/dj-piper-p.png`,
-      `${site.url}/photos/dj-piper-at-the-booth.jpg`,
-    ],
-    description: HOME_DESCRIPTION,
-    jobTitle: 'DJ',
-    email: PUBLIC_EMAIL,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Brantford',
-      addressRegion: 'ON',
-      addressCountry: 'CA',
-    },
-    sameAs: SAME_AS,
-    memberOf: CPDJA,
-  })
-}
+

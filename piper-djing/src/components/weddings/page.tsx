@@ -25,10 +25,7 @@ import { SiteFooter } from './site-footer.tsx'
 import { StickyBookBar } from './sticky-book-bar.tsx'
 import { TrustBar } from './trust-bar.tsx'
 import { Eyebrow } from './ui.tsx'
-import {
-  professionalServiceJsonLd,
-  weddingLocalBusinessJsonLd,
-} from '../../lib/seo.ts'
+import { professionalServiceJsonLd } from '../../lib/seo.ts'
 
 export function WeddingsPage({
   reviews,
@@ -55,10 +52,6 @@ export function WeddingsPage({
           dangerouslySetInnerHTML={{
             __html: professionalServiceJsonLd(packages),
           }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: weddingLocalBusinessJsonLd() }}
         />
         <Header />
         <DateCalendarDialog />

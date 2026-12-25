@@ -4,6 +4,7 @@
  * hand: a review shows only if Google returned it, and the whole section is
  * hidden when Google returns none or cannot be reached.
  */
+import { BUSINESS_ID } from '../seo.ts'
 
 export type GoogleReview = {
   author: string
@@ -116,18 +117,15 @@ export function aggregateRatingJsonLd(
   google: Pick<GoogleReviews, 'rating' | 'count' | 'mapsUri'>,
   url: string,
 ): string {
+  // The live rating attaches to the one business entity by its @id
+  // (Martin's ruling, Dec 25, 2026) — not a second LocalBusiness node
+  // under the stage name.
   return JSON.stringify({
     '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: 'DJ Piper P',
+    '@id': BUSINESS_ID,
+    name: 'Piper P Wedding DJ',
     url,
     sameAs: google.mapsUri ? [google.mapsUri] : undefined,
-    address: {
-      '@type': 'PostalAddress',
-      addressLocality: 'Brantford',
-      addressRegion: 'ON',
-      addressCountry: 'CA',
-    },
     aggregateRating: {
       '@type': 'AggregateRating',
       ratingValue: google.rating.toFixed(1),
