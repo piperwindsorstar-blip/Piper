@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import {
   businessJsonLd,
@@ -47,5 +48,32 @@ describe('one business entity', () => {
   it('exactly one aggregateRating across the homepage’s nodes', () => {
     const all = [homeRatingJsonLd(), businessJsonLd()].join('')
     assert.equal(all.split('aggregateRating').length - 1, 1)
+  })
+})
+
+describe('page meta descriptions', () => {
+  it('keeps the seven trimmed descriptions within 155 characters', () => {
+    // Trimmed Dec 25, 2026 (the tidy pass): these seven ran 186 to 235
+    // characters and risked truncation in search results. Each now sits
+    // at 155 or fewer, in plain sentences with no em dashes.
+    const sources: [string, RegExp][] = [
+      ['../components/articles/guide.tsx', /GUIDE_DESCRIPTION =\s*'([^']*)'/],
+      ['../components/articles/rivers-edge.tsx', /RECAP_DESCRIPTION =\s*'([^']*)'/],
+      ['../routes/promos.tsx', /description:\s*'([^']*)'/],
+      ['../routes/weekday.tsx', /description:\s*'([^']*)'/],
+      ['../routes/for-djs.tsx', /description:\s*'([^']*)'/],
+      ['../routes/guest-photos.tsx', /description:\s*'([^']*)'/],
+      ['../routes/dj-cancelled.tsx', /description:\s*'([^']*)'/],
+    ]
+    for (const [path, pattern] of sources) {
+      const file = readFileSync(new URL(path, import.meta.url), 'utf8')
+      const description = pattern.exec(file)?.[1] ?? ''
+      assert.ok(description.length > 0, `${path} description not found`)
+      assert.ok(
+        description.length <= 155,
+        `${path} description runs ${description.length} characters`,
+      )
+      assert.doesNotMatch(description, /—/, `${path} description has an em dash`)
+    }
   })
 })

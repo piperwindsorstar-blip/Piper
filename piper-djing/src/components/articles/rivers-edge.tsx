@@ -4,7 +4,7 @@ import { ArticleFooter, ArticleHeader, CheckerCta } from './article-chrome.tsx'
 
 export const RECAP_HEADLINE = 'A Night at River’s Edge, Paris'
 export const RECAP_DESCRIPTION =
-  'DJ Piper P plays River’s Edge in Paris, Ontario more than any other room — his own couples’ weddings and Pynx weddings both. From the booth: the window wall over the Grand River, the setup, and why the floor stays full.'
+  'DJ Piper P plays River’s Edge in Paris, Ontario more than any other room. The window wall over the Grand River, the setup, and why the floor stays full.'
 export const RECAP_IMAGE = `${site.url}/photos/rivers-edge-dancefloor-lift.jpg`
 
 /** /rivers-edge-wedding-dj — the approved mockup, ported as-is. */

@@ -14,7 +14,7 @@ export const Route = createFileRoute('/for-djs')({
       path: '/for-djs',
       title: 'For DJs — The Planning Portal | Piper P Wedding DJ',
       description:
-        'The planning portal DJ Piper P’s couples use — details, music, timeline, one clean plan sheet — opening to a small first group of wedding DJs outside Brantford & Brant County. Register interest.',
+        'The planning portal DJ Piper P’s couples use: details, music, timeline, one clean plan sheet. Opening to a small group of wedding DJs. Register interest.',
     }),
   component: ForDjs,
 })

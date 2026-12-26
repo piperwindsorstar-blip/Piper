@@ -11,7 +11,7 @@ export const Route = createFileRoute('/dj-cancelled')({
       path: '/dj-cancelled',
       title: 'Your DJ Cancelled? | Piper P Wedding DJ',
       description:
-        'Your wedding DJ cancelled? If your date is open, DJ Piper P will take it at the normal rate — no panic pricing, no last-minute surcharge. I reply within 24 hours. Check your date online.',
+        'Your wedding DJ cancelled? If your date is open, DJ Piper P takes it at the normal rate, no panic pricing or last-minute surcharge. Check your date online.',
     }),
   component: DjCancelled,
 })

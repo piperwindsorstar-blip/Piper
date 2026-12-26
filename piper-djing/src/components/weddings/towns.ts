@@ -191,6 +191,9 @@ const NIAGARA_THEME: TownTheme = {
   motif: 'vines',
 }
 
+/** One real Google review for the evidence band, verbatim from the record. */
+export type EvidenceReview = { quote: string; byline: string }
+
 export type Town = {
   path: TownPath
   name: string
@@ -232,6 +235,12 @@ export type Town = {
    * carry their rooms instead.
    */
   evidence?: boolean
+  /**
+   * The band's review for this town: one real Google review, verbatim
+   * from the Desk review record, under the byline the band runs. Each
+   * band town carries a different review (rotation, Dec 25, 2026).
+   */
+  evidenceReview?: EvidenceReview
   faq: (readonly [string, string])[]
 }
 
@@ -410,6 +419,11 @@ export const TOWNS: Record<TownPath, Town> = {
     theme: WOODSTOCK_THEME,
     shortPage: true,
     evidence: true,
+    evidenceReview: {
+      quote:
+        "Absolutely fantastic service. He does ALL the music for my running event. The crowd just loves him. We were so impressed we have now hired him to do our daughter's wedding next year. Can't wait! Very talented.",
+      byline: 'Tamara Bull, reviewed Oct 26, 2026 · Google review',
+    },
     title: 'Woodstock wedding DJ | Piper P Wedding DJ',
     description: WOODSTOCK_DESCRIPTION,
     intro:
@@ -444,6 +458,11 @@ export const TOWNS: Record<TownPath, Town> = {
     theme: BURLINGTON_THEME,
     shortPage: true,
     evidence: true,
+    evidenceReview: {
+      quote:
+        'Piper Dj! was incredible! They kept the party going all night and played the best track after track. Excellent communication, great music selection, and fantastic energy. If you need a DJ for your event, look no further!',
+      byline: 'Nicky blogger, reviewed Oct 26, 2026 · Google review',
+    },
     title: 'Burlington wedding DJ | Piper P Wedding DJ',
     description: BURLINGTON_DESCRIPTION,
     intro:
@@ -477,6 +496,11 @@ export const TOWNS: Record<TownPath, Town> = {
     theme: GUELPH_THEME,
     shortPage: true,
     evidence: true,
+    evidenceReview: {
+      quote:
+        'DJ Martin did an absolutely fantastic job at our wedding! He was so easy to work with from start to finish and always quick to respond to any questions we had. He made the whole process stress-free and helped make our special day even more memorable. We couldn’t have been happier with his service and would highly recommend him to anyone looking for a great DJ!',
+      byline: 'Brittany Shantz, reviewed Oct 26, 2026 · Google review',
+    },
     title: 'Guelph wedding DJ | Piper P Wedding DJ',
     description: GUELPH_DESCRIPTION,
     intro:
@@ -510,6 +534,11 @@ export const TOWNS: Record<TownPath, Town> = {
     theme: OAKVILLE_THEME,
     shortPage: true,
     evidence: true,
+    evidenceReview: {
+      quote:
+        'Martin was an amazing day from start to finish. Great timing on the entrance, great crowd involvement, amazing music selection. We got married in 2024 and would definitely have Martin back for future events.',
+      byline: 'Todd Munroe, reviewed Oct 13, 2026 · Google review',
+    },
     title: 'Oakville wedding DJ | Piper P Wedding DJ',
     description: OAKVILLE_DESCRIPTION,
     intro:
@@ -544,6 +573,11 @@ export const TOWNS: Record<TownPath, Town> = {
     theme: KITCHENER_WATERLOO_THEME,
     shortPage: true,
     evidence: true,
+    evidenceReview: {
+      quote:
+        'I had DJ Piper P for my 40th birthday party, DJing in between a live band. He was amazing! He brought his own booth and equipment, set up no problem, and played exactly the music I wanted (90s rock/pop punk). He was super easy to work with and arrived on time. I would highly recommend DJ Piper P for any event!',
+      byline: 'Stephanie Smith, reviewed Oct 26, 2026 · Google review',
+    },
     title: 'Kitchener-Waterloo wedding DJ | Piper P Wedding DJ',
     description: KITCHENER_WATERLOO_DESCRIPTION,
     intro:

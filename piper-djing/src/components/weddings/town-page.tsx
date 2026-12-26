@@ -21,27 +21,20 @@ import { Process } from './process.tsx'
 import { Reviews } from './reviews.tsx'
 import { SiteFooter } from './site-footer.tsx'
 import { StickyBookBar } from './sticky-book-bar.tsx'
-import type { Town, TownTheme } from './towns.ts'
+import type { EvidenceReview, Town, TownTheme } from './towns.ts'
 
 const TIER_IDS = ['full', 'reception', 'stag', 'ceremony'] as const
-
-/**
- * The evidence band's testimonial: Todd Munroe's Google review, verbatim
- * from the review record, under the byline the homepage runs (TODD_BYLINE
- * on the home page, plus the Google credit). It stands on the five town
- * pages that have no played venues to list.
- */
-const EVIDENCE_QUOTE =
-  'Martin was an amazing day from start to finish. Great timing on the entrance, great crowd involvement, amazing music selection. We got married in 2024 and would definitely have Martin back for future events.'
-const EVIDENCE_BYLINE = 'Todd Munroe, reviewed Oct 13, 2026 · Google review'
 
 /**
  * Martin himself and one real review, for the towns with no venue list:
  * the cropped booth photo (head and shoulders, the laptop and its PYNX
  * wordmark cropped out, Martin's ruling Dec 25, 2026), three plain
- * sentences, and Todd Munroe's review in the pull quote styling.
+ * sentences, and the town's own Google review in the pull quote styling.
+ * Each band town carries a different review, verbatim from the review
+ * record (the rotation, Dec 25, 2026); Todd Munroe's stands on Oakville,
+ * the page the mockup was approved on.
  */
-function EvidenceBand() {
+function EvidenceBand({ review }: { review: EvidenceReview }) {
   return (
     <section className="town-evidence">
       <div className="town-evidence__inner">
@@ -71,9 +64,9 @@ function EvidenceBand() {
           <div className="town-evidence__stars" aria-label="5 out of 5 stars">
             ★★★★★
           </div>
-          <blockquote>{`“${EVIDENCE_QUOTE}”`}</blockquote>
+          <blockquote>{`“${review.quote}”`}</blockquote>
           <figcaption className="town-evidence__byline">
-            {EVIDENCE_BYLINE}
+            {review.byline}
           </figcaption>
         </figure>
       </div>
@@ -533,7 +526,9 @@ export function TownPage({
               ))}
             </div>
           </div>
-          {town.evidence ? <EvidenceBand /> : null}
+          {town.evidence && town.evidenceReview ? (
+            <EvidenceBand review={town.evidenceReview} />
+          ) : null}
           <section className="town-body">
             <p className="town-eyebrow">{`${town.name} weddings`}</p>
             <h2>Planned with you, run on time.</h2>

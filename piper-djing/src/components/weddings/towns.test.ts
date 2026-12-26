@@ -59,6 +59,7 @@ describe('town pages', () => {
         ...(town.nearby ? [town.nearby] : []),
         ...(town.nearbyNote ? [town.nearbyNote] : []),
         ...(town.venueLine ? [town.venueLine] : []),
+        ...(town.evidenceReview ? [town.evidenceReview.quote, town.evidenceReview.byline] : []),
         ...town.faq.flat(),
       ]
       for (const text of texts) assert.doesNotMatch(text, /—/, `${town.name}: ${text}`)
@@ -107,7 +108,29 @@ describe('town pages', () => {
       '/niagara-wedding-dj',
     ] as const) {
       assert.equal(TOWNS[path].evidence, undefined, `${path} carries the band`)
+      assert.equal(TOWNS[path].evidenceReview, undefined, `${path} carries a band review`)
     }
+  })
+
+  it('gives each band town a different real review', () => {
+    // The rotation (Dec 25, 2026): the band no longer repeats Todd
+    // Munroe's review on all five pages. Each band town carries its own
+    // Google review, verbatim from the Desk record, under the band's
+    // byline format; Todd's stands on Oakville alone, the page the
+    // mockup was approved on.
+    const band = TOWN_LIST.filter((town) => town.evidence)
+    assert.equal(band.length, 5)
+    const quotes = band.map((town) => town.evidenceReview?.quote)
+    assert.ok(quotes.every((quote) => typeof quote === 'string' && quote.length > 0))
+    assert.equal(new Set(quotes).size, 5, 'band reviews are not all different')
+    const bylines = band.map((town) => town.evidenceReview?.byline)
+    assert.equal(new Set(bylines).size, 5, 'band bylines are not all different')
+    for (const town of band) {
+      assert.match(town.evidenceReview?.byline ?? '', / · Google review$/, `${town.name} byline`)
+    }
+    const todd = band.filter((town) => town.evidenceReview?.byline.startsWith('Todd Munroe'))
+    assert.equal(todd.length, 1, "Todd Munroe's review stands on more than one band page")
+    assert.equal(todd[0]?.name, 'Oakville')
   })
 
   it('keeps the crowd generalisations out of the town copy', () => {

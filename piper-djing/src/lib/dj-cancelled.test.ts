@@ -12,7 +12,9 @@ describe('dj cancelled page', () => {
     assert.match(page, /Your DJ cancelled\. Your wedding didn’t\./)
     assert.match(page, /\$1,650/)
     assert.match(page, /\$1,250/)
-    assert.match(page, /I reply within 24 hours/)
+    // The 24-hour reply promise stands in the body copy (the meta
+    // description no longer repeats it after the Dec 25, 2026 trim).
+    assert.match(page, /I\s+reply within 24 hours/)
     assert.match(page, /One offer\s+per booking/)
     assert.match(page, /to="\/book"/)
     assert.match(page, /to="\/date-taken"/)

@@ -4,7 +4,7 @@ import { ArticleFooter, ArticleHeader, CheckerCta } from './article-chrome.tsx'
 
 export const GUIDE_HEADLINE = 'How to Choose a Wedding DJ (Without the Sales Pitch)'
 export const GUIDE_DESCRIPTION =
-  'Six questions that actually decide whether your wedding night works — what a good answer sounds like, what to walk away from, and how DJ Piper P scores on his own list. For couples in Brantford & Brant County comparing wedding DJs.'
+  'Six questions that decide whether your wedding night works: what a good answer sounds like, what to walk away from, and how DJ Piper P scores on his list.'
 
 const QUESTIONS: {
   n: string

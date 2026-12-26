@@ -11,7 +11,7 @@ export const Route = createFileRoute('/guest-photos')({
       path: '/guest-photos',
       title: 'The B-Sides · Guest Photos | Piper P Wedding DJ',
       description:
-        'The B-Sides — every photo your guests take, in one album. One QR code collects them into one private album. No app for guests, nothing to sign up for. Included with every DJ Piper P booking.',
+        'The B-Sides: every photo your guests take, in one private album, collected by one QR code. No app for guests. Included with every DJ Piper P booking.',
     }),
   component: GuestPhotos,
 })
