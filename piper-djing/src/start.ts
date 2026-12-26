@@ -73,6 +73,7 @@ function cachePublicPage(response: Response, request: Request): void {
     path !== '/burlington-wedding-dj' &&
     path !== '/guelph-wedding-dj' &&
     path !== '/oakville-wedding-dj' &&
+    path !== '/kitchener-waterloo-wedding-dj' &&
     path !== '/book' &&
     path !== '/contact' &&
     path !== '/faq' &&

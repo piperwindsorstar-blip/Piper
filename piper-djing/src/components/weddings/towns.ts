@@ -15,6 +15,7 @@ export type TownPath =
   | '/burlington-wedding-dj'
   | '/guelph-wedding-dj'
   | '/oakville-wedding-dj'
+  | '/kitchener-waterloo-wedding-dj'
 
 export type TownAccent = 'pink' | 'violet' | 'yellow'
 
@@ -27,7 +28,8 @@ export type TownAccent = 'pink' | 'violet' | 'yellow'
  * card. Every town carries its own palette and motif: Hamilton's steel
  * graphite and escarpment ridge, Paris's river green, Cambridge's stone
  * and ochre, Woodstock's barn red, Burlington's lake navy, Guelph's
- * limestone and wine, Oakville's harbour plum.
+ * limestone and wine, Oakville's harbour plum, Kitchener-Waterloo's slate
+ * and Oktoberfest gold.
  */
 export type TownTheme = {
   panel: string
@@ -42,7 +44,7 @@ export type TownTheme = {
   onPanelSoft: string
   onPanelMuted: string
   /** The divider art above the local section. */
-  motif: 'escarpment' | 'river' | 'arch' | 'barn' | 'shore' | 'limestone' | 'waves' | 'none'
+  motif: 'escarpment' | 'river' | 'arch' | 'barn' | 'shore' | 'limestone' | 'waves' | 'skyline' | 'none'
 }
 
 const HAMILTON_THEME: TownTheme = {
@@ -156,6 +158,22 @@ const OAKVILLE_THEME: TownTheme = {
   motif: 'waves',
 }
 
+/** Kitchener-Waterloo: deep slate and Oktoberfest gold, the skyline motif. */
+const KITCHENER_WATERLOO_THEME: TownTheme = {
+  panel: '#1f2733',
+  panelSoft: '#2c3644',
+  panelLine: '#48566b',
+  accent: '#b07d10',
+  accentBright: '#ecb84e',
+  accentSoft: '#f7ecd2',
+  accentSoftInk: '#5c4a26',
+  accentSoftEyebrow: '#96600a',
+  onPanel: '#f2efe6',
+  onPanelSoft: '#d6dae0',
+  onPanelMuted: '#99a3b1',
+  motif: 'skyline',
+}
+
 export type Town = {
   path: TownPath
   name: string
@@ -223,6 +241,11 @@ const BURLINGTON_TRAVEL = `Burlington is about 56 km from Brantford, which puts 
 const GUELPH_TRAVEL = `Guelph is about 54 km from Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). Add your venue address in the booking form for the exact figure.`
 
 const OAKVILLE_TRAVEL = `Oakville is about 72 km from Brantford along the 403, inside the 50 to 100 km band, so travel is a flat ${NEAR_FEE}. The booking form checks your exact venue address.`
+
+const KITCHENER_WATERLOO_DESCRIPTION =
+  'Wedding DJ for Kitchener-Waterloo couples: Bingemans, banquet halls and Grand River venues, planned with you by DJ Piper P of Brantford.'
+
+const KITCHENER_WATERLOO_TRAVEL = `Kitchener-Waterloo is about 55 to 65 km from Piper's home base in Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). The booking form works out the exact fee from your venue address.`
 
 export const TOWNS: Record<TownPath, Town> = {
   '/hamilton-wedding-dj': {
@@ -329,8 +352,9 @@ export const TOWNS: Record<TownPath, Town> = {
       'Paris sits on the Grand River about 15 km from Brantford, all cobblestone, church spires and riverside patios. It is often called the prettiest town in Canada, and on a wedding day it earns it.',
     nearbyNote:
       "Most Paris weddings land at River's Edge at the Arlington or on farms just outside town. Either way it is a short drive for Piper, and travel is included.",
+    venues: ["River's Edge at the Arlington", 'Baily Farm'],
     venueLine:
-      "Piper has played six weddings at River's Edge at the Arlington, right on the Grand River in Paris, so he knows the room, the load-in and how the night flows there. More are already booked into 2027.",
+      "Over 50 weddings at River's Edge at the Arlington, right on the Grand River in Paris, with more booked into 2027. He knows the room, the load-in and how the night flows there.",
     venueLink: {
       href: '/rivers-edge-wedding-dj',
       label: 'A night at River’s Edge, from the booth',
@@ -338,7 +362,7 @@ export const TOWNS: Record<TownPath, Town> = {
     faq: [
       [
         "Have you played River's Edge?",
-        'Yes, six weddings so far, with more booked into 2027. He knows the room, the load-in and how a night flows there, and he still arrives early to sound check before your first guest walks in.',
+        'Yes, over 50 weddings there, with more booked into 2027. He knows the room, the load-in and how a night flows there, and he still arrives early to sound check before your first guest walks in.',
       ],
       [
         'Can you cover our ceremony too?',
@@ -472,6 +496,42 @@ export const TOWNS: Record<TownPath, Town> = {
       [
         'Do you play golf club and estate weddings?',
         'Yes, they are most of what Oakville weddings look like. Piper plans the load-in and the room setup with you at the planning meeting, and arrives early on the day.',
+      ],
+    ],
+  },
+  '/kitchener-waterloo-wedding-dj': {
+    path: '/kitchener-waterloo-wedding-dj',
+    name: 'Kitchener-Waterloo',
+    photo: '/photos/wedding-reception-dance.jpg',
+    photoAlt:
+      'A bride in a white gown dances with her guests on a floor washed in blue light',
+    accent: 'violet',
+    theme: KITCHENER_WATERLOO_THEME,
+    shortPage: true,
+    title: 'Kitchener-Waterloo wedding DJ | DJ Piper P',
+    description: KITCHENER_WATERLOO_DESCRIPTION,
+    intro:
+      "Kitchener-Waterloo is two cities with one wedding scene: tech town energy, Canada's biggest Oktoberfest, and two universities keeping the floors young. Piper travels in from Brantford. Check your date in 30 seconds.",
+    body: [
+      'Every Kitchener-Waterloo wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
+      'The twin cities mix big rooms and young crowds: Bingemans and the banquet halls in Kitchener, uptown rooms and university venues in Waterloo, and barns out toward St. Jacobs and Conestoga. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in any of them.',
+    ],
+    travel: KITCHENER_WATERLOO_TRAVEL,
+    nearby:
+      'Weddings in Kitchener-Waterloo spread from downtown Kitchener and the Grand River to uptown Waterloo and the two campuses, with farm venues out in Woolwich and Conestoga country.',
+    nearbyNote:
+      'Kitchener and Waterloo run into each other, but where your venue sits still changes the drive and the load-in, and Piper plans for both before the day.',
+    venues: ['Bingemans'],
+    venueLine:
+      'He has played Bingemans in Kitchener. If that is your venue, he already knows the layout and the load-in. If yours is new to him, he arrives early and sound checks before your first guest walks in.',
+    faq: [
+      [
+        'Have you played our Kitchener-Waterloo venue?',
+        'He has played Bingemans in Kitchener. If your venue is new to him, he arrives early, sound checks before guests arrive, and plans the load-in with you at the planning meeting.',
+      ],
+      [
+        'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
+        'Oktoberfest fills two weekends every October, and rooms across Kitchener-Waterloo book out early for them. Dates around it go fast, so check yours sooner rather than later.',
       ],
     ],
   },

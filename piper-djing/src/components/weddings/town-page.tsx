@@ -221,6 +221,31 @@ function WavesDivider() {
   )
 }
 
+/** Kitchener-Waterloo's divider motif: the twin city skyline. */
+function SkylineDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 46 H28 V30 H52 V16 H74 V34 H106 V24 H134 V8 H156 V26 H188 V34 H220 V18 H246 V30 H280 V22 H308 V36 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M0 50 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
 /** The town's divider art above its local section, by motif. */
 function MotifDivider({ motif }: { motif: TownTheme['motif'] }) {
   switch (motif) {
@@ -238,6 +263,8 @@ function MotifDivider({ motif }: { motif: TownTheme['motif'] }) {
       return <LimestoneDivider />
     case 'waves':
       return <WavesDivider />
+    case 'skyline':
+      return <SkylineDivider />
     default:
       return null
   }

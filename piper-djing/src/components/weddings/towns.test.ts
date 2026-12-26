@@ -7,7 +7,7 @@ describe('town pages', () => {
   it('has one page per town', () => {
     assert.deepEqual(
       TOWN_LIST.map((town) => town.name),
-      ['Hamilton', 'Cambridge', 'Paris', 'Woodstock', 'Burlington', 'Guelph', 'Oakville'],
+      ['Hamilton', 'Cambridge', 'Paris', 'Woodstock', 'Burlington', 'Guelph', 'Oakville', 'Kitchener-Waterloo'],
     )
     for (const [path, town] of Object.entries(TOWNS)) {
       assert.equal(town.path, path)
@@ -67,8 +67,14 @@ describe('town pages', () => {
 
   it('lists played venues only where the record supports them', () => {
     assert.deepEqual(TOWNS['/cambridge-wedding-dj'].venues, ['Cambridge Mill', 'Tapestry Hall'])
+    assert.deepEqual(TOWNS['/kitchener-waterloo-wedding-dj'].venues, ['Bingemans'])
     const paris = TOWNS['/paris-wedding-dj']
-    assert.match(paris.venueLine ?? '', /River's Edge/)
+    assert.deepEqual(paris.venues, ["River's Edge at the Arlington", 'Baily Farm'])
+    // Martin's career count at River's Edge is over 50 weddings (Dec 25,
+    // 2026); the old six figure only counted the 2026 Desk records.
+    assert.match(paris.venueLine ?? '', /Over 50 weddings at River's Edge/)
+    assert.doesNotMatch(paris.venueLine ?? '', /six/i)
+    assert.match(paris.faq[0]?.[1] ?? '', /over 50 weddings/)
     assert.equal(paris.venueLink?.href, '/rivers-edge-wedding-dj')
     for (const path of [
       '/woodstock-wedding-dj',
@@ -94,6 +100,24 @@ describe('town pages', () => {
     // The travel answer still stands on the page, in the travel card.
     assert.equal(hamilton.travel.includes('Stoney Creek'), true)
     assert.equal(hamilton.faq.filter(([q]) => /travel/i.test(q)).length, 0)
+  })
+
+  it('gives Kitchener-Waterloo its own page, theme and travel band', () => {
+    const kw = TOWNS['/kitchener-waterloo-wedding-dj']
+    assert.equal(kw.shortPage, true)
+    assert.equal(kw.theme.motif, 'skyline')
+    // The travel answer comes from the site's own bands in rules.ts:
+    // the twin cities sit 55 to 65 km out, inside the 50 to 100 km band.
+    assert.match(kw.travel, /50 to 100 km band/)
+    assert.match(kw.travel, /\$110/)
+    assert.deepEqual(
+      kw.faq.map(([question]) => question),
+      [
+        'Have you played our Kitchener-Waterloo venue?',
+        'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
+      ],
+    )
+    assert.match(kw.faq[0]?.[1] ?? '', /Bingemans/)
   })
 
   it('keeps the home street off the public town pages', () => {

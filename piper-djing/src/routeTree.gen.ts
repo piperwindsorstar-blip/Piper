@@ -24,6 +24,7 @@ import { Route as GuelphWeddingDjRouteImport } from './routes/guelph-wedding-dj'
 import { Route as GuestListRescueRouteImport } from './routes/guest-list-rescue'
 import { Route as GuestPhotosRouteImport } from './routes/guest-photos'
 import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
+import { Route as KitchenerWaterlooWeddingDjRouteImport } from './routes/kitchener-waterloo-wedding-dj'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
 import { Route as ParisWeddingDjRouteImport } from './routes/paris-wedding-dj'
@@ -183,6 +184,12 @@ const HamiltonWeddingDjRoute = HamiltonWeddingDjRouteImport.update({
   path: '/hamilton-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KitchenerWaterlooWeddingDjRoute =
+  KitchenerWaterlooWeddingDjRouteImport.update({
+    id: '/kitchener-waterloo-wedding-dj',
+    path: '/kitchener-waterloo-wedding-dj',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -616,6 +623,7 @@ export interface FileRoutesByFullPath {
   '/guest-list-rescue': typeof GuestListRescueRoute
   '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
+  '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
@@ -714,6 +722,7 @@ export interface FileRoutesByTo {
   '/guest-list-rescue': typeof GuestListRescueRoute
   '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
+  '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
@@ -814,6 +823,7 @@ export interface FileRoutesById {
   '/guest-list-rescue': typeof GuestListRescueRoute
   '/guest-photos': typeof GuestPhotosRoute
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
+  '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
@@ -916,6 +926,7 @@ export interface FileRouteTypes {
     | '/guest-list-rescue'
     | '/guest-photos'
     | '/hamilton-wedding-dj'
+    | '/kitchener-waterloo-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
@@ -1014,6 +1025,7 @@ export interface FileRouteTypes {
     | '/guest-list-rescue'
     | '/guest-photos'
     | '/hamilton-wedding-dj'
+    | '/kitchener-waterloo-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
@@ -1113,6 +1125,7 @@ export interface FileRouteTypes {
     | '/guest-list-rescue'
     | '/guest-photos'
     | '/hamilton-wedding-dj'
+    | '/kitchener-waterloo-wedding-dj'
     | '/login'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
@@ -1214,6 +1227,7 @@ export interface RootRouteChildren {
   GuestListRescueRoute: typeof GuestListRescueRoute
   GuestPhotosRoute: typeof GuestPhotosRoute
   HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
+  KitchenerWaterlooWeddingDjRoute: typeof KitchenerWaterlooWeddingDjRoute
   LoginRoute: typeof LoginRoute
   OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
   ParisWeddingDjRoute: typeof ParisWeddingDjRoute
@@ -1357,6 +1371,13 @@ declare module '@tanstack/react-router' {
       path: '/hamilton-wedding-dj'
       fullPath: '/hamilton-wedding-dj'
       preLoaderRoute: typeof HamiltonWeddingDjRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kitchener-waterloo-wedding-dj': {
+      id: '/kitchener-waterloo-wedding-dj'
+      path: '/kitchener-waterloo-wedding-dj'
+      fullPath: '/kitchener-waterloo-wedding-dj'
+      preLoaderRoute: typeof KitchenerWaterlooWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -2082,6 +2103,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuestListRescueRoute: GuestListRescueRoute,
   GuestPhotosRoute: GuestPhotosRoute,
   HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
+  KitchenerWaterlooWeddingDjRoute: KitchenerWaterlooWeddingDjRoute,
   LoginRoute: LoginRoute,
   OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
   ParisWeddingDjRoute: ParisWeddingDjRoute,
