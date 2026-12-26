@@ -1,4 +1,4 @@
-import { TRAVEL_NEAR_CENTS } from '../../lib/piper/rules.ts'
+import { TRAVEL_FAR_CENTS, TRAVEL_NEAR_CENTS } from '../../lib/piper/rules.ts'
 
 /**
  * One page per town Piper serves outside Brantford, so a couple searching
@@ -16,6 +16,7 @@ export type TownPath =
   | '/guelph-wedding-dj'
   | '/oakville-wedding-dj'
   | '/kitchener-waterloo-wedding-dj'
+  | '/niagara-wedding-dj'
 
 export type TownAccent = 'pink' | 'violet' | 'yellow'
 
@@ -29,7 +30,7 @@ export type TownAccent = 'pink' | 'violet' | 'yellow'
  * graphite and escarpment ridge, Paris's river green, Cambridge's stone
  * and ochre, Woodstock's barn red, Burlington's lake navy, Guelph's
  * limestone and wine, Oakville's harbour plum, Kitchener-Waterloo's slate
- * and Oktoberfest gold.
+ * and Oktoberfest gold, Niagara's deep wine and vineyard rows.
  */
 export type TownTheme = {
   panel: string
@@ -44,7 +45,7 @@ export type TownTheme = {
   onPanelSoft: string
   onPanelMuted: string
   /** The divider art above the local section. */
-  motif: 'escarpment' | 'river' | 'arch' | 'barn' | 'shore' | 'limestone' | 'waves' | 'skyline' | 'none'
+  motif: 'escarpment' | 'river' | 'arch' | 'barn' | 'shore' | 'limestone' | 'waves' | 'skyline' | 'vines' | 'none'
 }
 
 const HAMILTON_THEME: TownTheme = {
@@ -174,6 +175,22 @@ const KITCHENER_WATERLOO_THEME: TownTheme = {
   motif: 'skyline',
 }
 
+/** Niagara: deep wine and harvest gold, the vineyard rows motif. */
+const NIAGARA_THEME: TownTheme = {
+  panel: '#2c1720',
+  panelSoft: '#3d212d',
+  panelLine: '#5b3a47',
+  accent: '#a87c14',
+  accentBright: '#e8b64c',
+  accentSoft: '#f6ecda',
+  accentSoftInk: '#5f4a24',
+  accentSoftEyebrow: '#8a6410',
+  onPanel: '#f7efe4',
+  onPanelSoft: '#e0d2c2',
+  onPanelMuted: '#b39aa4',
+  motif: 'vines',
+}
+
 export type Town = {
   path: TownPath
   name: string
@@ -246,6 +263,14 @@ const KITCHENER_WATERLOO_DESCRIPTION =
   'Wedding DJ for Kitchener-Waterloo couples: banquet halls, university venues and Grand River settings, planned with you by DJ Piper P of Brantford.'
 
 const KITCHENER_WATERLOO_TRAVEL = `Kitchener-Waterloo is about 55 to 65 km from Piper's home base in Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). The booking form works out the exact fee from your venue address.`
+
+/** The over 100 km fee, from the terms. */
+const FAR_FEE = `$${TRAVEL_FAR_CENTS / 100}`
+
+const NIAGARA_DESCRIPTION =
+  'Wedding DJ for Niagara couples: winery and estate weddings from the Bench to Niagara-on-the-Lake, planned with you by DJ Piper P of Brantford.'
+
+const NIAGARA_TRAVEL = `Piper is based in Brantford, and Niagara spreads out along the QEW, so travel depends on which end of the region your venue sits in. Travel is the one-way driving distance from Brantford: under 50 km is included, 50 to 100 km is ${NEAR_FEE}, and past 100 km is ${FAR_FEE}. The Bench country (Beamsville and Vineland), St. Catharines and Wainfleet land in the ${NEAR_FEE} band, roughly 75 to 95 km out. Niagara Falls and Niagara-on-the-Lake run past 100 km, so they land in the ${FAR_FEE} band. Put your venue address in the booking form and it works out the exact fee.`
 
 export const TOWNS: Record<TownPath, Town> = {
   '/hamilton-wedding-dj': {
@@ -529,6 +554,42 @@ export const TOWNS: Record<TownPath, Town> = {
       [
         'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
         'Oktoberfest fills two weekends every October, and rooms across Kitchener-Waterloo book out early for them. Dates around it go fast, so check yours sooner rather than later.',
+      ],
+    ],
+  },
+  '/niagara-wedding-dj': {
+    path: '/niagara-wedding-dj',
+    name: 'Niagara',
+    photo: '/photos/dance.jpg',
+    photoAlt:
+      'Guests in evening dress dance across a parquet floor in a candlelit ballroom',
+    accent: 'yellow',
+    theme: NIAGARA_THEME,
+    shortPage: true,
+    title: 'Niagara wedding DJ | DJ Piper P',
+    description: NIAGARA_DESCRIPTION,
+    intro:
+      'Niagara is wine country: vineyards under the escarpment, winery barns and patios, and the historic hotels of Niagara-on-the-Lake, with the Falls down the road. Piper travels in from Brantford and has played rooms across the region. Check your date in 30 seconds.',
+    body: [
+      'Every Niagara wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
+      'Niagara rooms run from a restored stone church on a brewery estate to ballrooms in Niagara-on-the-Lake and big halls in the Falls. Ceremonies often sit outside among the vines, with dinner and dancing inside. Piper plans those moves with you at the planning meeting, and asks about power, load-in and the rain plan before the day.',
+    ],
+    travel: NIAGARA_TRAVEL,
+    nearby:
+      'Weddings in Niagara spread from the Benchlands under the escarpment, through Beamsville, Vineland and Jordan, to St. Catharines, Wainfleet, Niagara Falls and Niagara-on-the-Lake. Winery barns, estates and hotel ballrooms sit all through wine country.',
+    nearbyNote:
+      'Niagara is a wide region, and where your venue sits changes the drive more than anywhere else Piper plays. He plans the route and the load-in for your venue before the day.',
+    venues: ['Kehoe & Kin', 'Fieldstone at Bench', 'White Oaks Resort & Spa'],
+    venueLine:
+      'Rooms he has played in Niagara. If your venue is one of those, he already knows the layout and the load-in. If it is new to him, he arrives early and sound checks before your first guest walks in.',
+    faq: [
+      [
+        'Have you played our Niagara venue?',
+        'He has played Kehoe & Kin in Wainfleet, Fieldstone at Bench in Beamsville and White Oaks Resort & Spa in Niagara-on-the-Lake. If your venue is new to him, he arrives early, sound checks before guests arrive, and plans the load-in with you at the planning meeting.',
+      ],
+      [
+        'Our ceremony is outside at a winery. Can you cover it?',
+        'Yes. Piper can run sound for an outdoor ceremony among the vines, then move the party inside for dinner and dancing. The moves are planned at your planning meeting, so nothing is improvised on the day.',
       ],
     ],
   },

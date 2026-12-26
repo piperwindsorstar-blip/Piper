@@ -79,6 +79,7 @@ export function publicHead(opts: {
     | '/guelph-wedding-dj'
     | '/oakville-wedding-dj'
     | '/kitchener-waterloo-wedding-dj'
+    | '/niagara-wedding-dj'
   title: string
   description?: string
 }) {

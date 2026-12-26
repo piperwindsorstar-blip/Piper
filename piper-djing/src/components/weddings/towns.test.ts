@@ -7,7 +7,7 @@ describe('town pages', () => {
   it('has one page per town', () => {
     assert.deepEqual(
       TOWN_LIST.map((town) => town.name),
-      ['Hamilton', 'Cambridge', 'Paris', 'Woodstock', 'Burlington', 'Guelph', 'Oakville', 'Kitchener-Waterloo'],
+      ['Hamilton', 'Cambridge', 'Paris', 'Woodstock', 'Burlington', 'Guelph', 'Oakville', 'Kitchener-Waterloo', 'Niagara'],
     )
     for (const [path, town] of Object.entries(TOWNS)) {
       assert.equal(town.path, path)
@@ -123,6 +123,35 @@ describe('town pages', () => {
     assert.equal(kw.venues, undefined)
     assert.equal(kw.venueLine, undefined)
     assert.doesNotMatch(JSON.stringify(kw), /Bingemans/)
+  })
+
+  it('gives Niagara its own page, theme, venues and split travel bands', () => {
+    const niagara = TOWNS['/niagara-wedding-dj']
+    assert.equal(niagara.shortPage, true)
+    assert.equal(niagara.theme.motif, 'vines')
+    // The three rooms Martin confirmed he has played in Niagara
+    // (Dec 25, 2026), and only those three.
+    assert.deepEqual(niagara.venues, [
+      'Kehoe & Kin',
+      'Fieldstone at Bench',
+      'White Oaks Resort & Spa',
+    ])
+    // Travel comes from the site's own bands in rules.ts, and Niagara
+    // splits across two of them: the Bench, St. Catharines and Wainfleet
+    // sit 75 to 95 km out ($110), while Niagara Falls and
+    // Niagara-on-the-Lake run past 100 km ($250).
+    assert.match(niagara.travel, /50 to 100 km is \$110/)
+    assert.match(niagara.travel, /past 100 km is \$250/)
+    assert.deepEqual(
+      niagara.faq.map(([question]) => question),
+      [
+        'Have you played our Niagara venue?',
+        'Our ceremony is outside at a winery. Can you cover it?',
+      ],
+    )
+    assert.match(niagara.faq[0]?.[1] ?? '', /Kehoe & Kin/)
+    assert.match(niagara.faq[0]?.[1] ?? '', /Fieldstone at Bench/)
+    assert.match(niagara.faq[0]?.[1] ?? '', /White Oaks Resort & Spa/)
   })
 
   it('keeps the home street off the public town pages', () => {

@@ -246,6 +246,37 @@ function SkylineDivider() {
   )
 }
 
+/** Niagara's divider motif: vineyard rows running to the escarpment. */
+function VinesDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M8 50 L168 18 M84 50 L182 18 M158 50 L196 18 M232 50 L210 18 M306 50 L224 18 M382 50 L238 18"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M0 18 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+      <path
+        d="M120 33 h14 M196 30 h14 M262 33 h14"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
 /** The town's divider art above its local section, by motif. */
 function MotifDivider({ motif }: { motif: TownTheme['motif'] }) {
   switch (motif) {
@@ -265,6 +296,8 @@ function MotifDivider({ motif }: { motif: TownTheme['motif'] }) {
       return <WavesDivider />
     case 'skyline':
       return <SkylineDivider />
+    case 'vines':
+      return <VinesDivider />
     default:
       return null
   }

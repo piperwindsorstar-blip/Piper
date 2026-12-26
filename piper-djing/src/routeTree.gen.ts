@@ -26,6 +26,7 @@ import { Route as GuestPhotosRouteImport } from './routes/guest-photos'
 import { Route as HamiltonWeddingDjRouteImport } from './routes/hamilton-wedding-dj'
 import { Route as KitchenerWaterlooWeddingDjRouteImport } from './routes/kitchener-waterloo-wedding-dj'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as NiagaraWeddingDjRouteImport } from './routes/niagara-wedding-dj'
 import { Route as OakvilleWeddingDjRouteImport } from './routes/oakville-wedding-dj'
 import { Route as ParisWeddingDjRouteImport } from './routes/paris-wedding-dj'
 import { Route as PortalRouteRouteImport } from './routes/portal/route'
@@ -193,6 +194,11 @@ const KitchenerWaterlooWeddingDjRoute =
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NiagaraWeddingDjRoute = NiagaraWeddingDjRouteImport.update({
+  id: '/niagara-wedding-dj',
+  path: '/niagara-wedding-dj',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OakvilleWeddingDjRoute = OakvilleWeddingDjRouteImport.update({
@@ -625,6 +631,7 @@ export interface FileRoutesByFullPath {
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
+  '/niagara-wedding-dj': typeof NiagaraWeddingDjRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
@@ -724,6 +731,7 @@ export interface FileRoutesByTo {
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
+  '/niagara-wedding-dj': typeof NiagaraWeddingDjRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
@@ -825,6 +833,7 @@ export interface FileRoutesById {
   '/hamilton-wedding-dj': typeof HamiltonWeddingDjRoute
   '/kitchener-waterloo-wedding-dj': typeof KitchenerWaterlooWeddingDjRoute
   '/login': typeof LoginRoute
+  '/niagara-wedding-dj': typeof NiagaraWeddingDjRoute
   '/oakville-wedding-dj': typeof OakvilleWeddingDjRoute
   '/paris-wedding-dj': typeof ParisWeddingDjRoute
   '/privacy': typeof PrivacyRoute
@@ -928,6 +937,7 @@ export interface FileRouteTypes {
     | '/hamilton-wedding-dj'
     | '/kitchener-waterloo-wedding-dj'
     | '/login'
+    | '/niagara-wedding-dj'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
@@ -1027,6 +1037,7 @@ export interface FileRouteTypes {
     | '/hamilton-wedding-dj'
     | '/kitchener-waterloo-wedding-dj'
     | '/login'
+    | '/niagara-wedding-dj'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
@@ -1127,6 +1138,7 @@ export interface FileRouteTypes {
     | '/hamilton-wedding-dj'
     | '/kitchener-waterloo-wedding-dj'
     | '/login'
+    | '/niagara-wedding-dj'
     | '/oakville-wedding-dj'
     | '/paris-wedding-dj'
     | '/privacy'
@@ -1229,6 +1241,7 @@ export interface RootRouteChildren {
   HamiltonWeddingDjRoute: typeof HamiltonWeddingDjRoute
   KitchenerWaterlooWeddingDjRoute: typeof KitchenerWaterlooWeddingDjRoute
   LoginRoute: typeof LoginRoute
+  NiagaraWeddingDjRoute: typeof NiagaraWeddingDjRoute
   OakvilleWeddingDjRoute: typeof OakvilleWeddingDjRoute
   ParisWeddingDjRoute: typeof ParisWeddingDjRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1385,6 +1398,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/niagara-wedding-dj': {
+      id: '/niagara-wedding-dj'
+      path: '/niagara-wedding-dj'
+      fullPath: '/niagara-wedding-dj'
+      preLoaderRoute: typeof NiagaraWeddingDjRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oakville-wedding-dj': {
@@ -2105,6 +2125,7 @@ const rootRouteChildren: RootRouteChildren = {
   HamiltonWeddingDjRoute: HamiltonWeddingDjRoute,
   KitchenerWaterlooWeddingDjRoute: KitchenerWaterlooWeddingDjRoute,
   LoginRoute: LoginRoute,
+  NiagaraWeddingDjRoute: NiagaraWeddingDjRoute,
   OakvilleWeddingDjRoute: OakvilleWeddingDjRoute,
   ParisWeddingDjRoute: ParisWeddingDjRoute,
   PrivacyRoute: PrivacyRoute,
