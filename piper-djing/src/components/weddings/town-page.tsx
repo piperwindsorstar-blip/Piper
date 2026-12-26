@@ -25,6 +25,62 @@ import type { Town, TownTheme } from './towns.ts'
 
 const TIER_IDS = ['full', 'reception', 'stag', 'ceremony'] as const
 
+/**
+ * The evidence band's testimonial: Todd Munroe's Google review, verbatim
+ * from the review record, under the byline the homepage runs (TODD_BYLINE
+ * on the home page, plus the Google credit). It stands on the five town
+ * pages that have no played venues to list.
+ */
+const EVIDENCE_QUOTE =
+  'Martin was an amazing day from start to finish. Great timing on the entrance, great crowd involvement, amazing music selection. We got married in 2024 and would definitely have Martin back for future events.'
+const EVIDENCE_BYLINE = 'Todd Munroe, reviewed Oct 13, 2026 · Google review'
+
+/**
+ * Martin himself and one real review, for the towns with no venue list:
+ * the cropped booth photo (head and shoulders, the laptop and its PYNX
+ * wordmark cropped out, Martin's ruling Dec 25, 2026), three plain
+ * sentences, and Todd Munroe's review in the pull quote styling.
+ */
+function EvidenceBand() {
+  return (
+    <section className="town-evidence">
+      <div className="town-evidence__inner">
+        <p className="town-eyebrow">Meet Martin</p>
+        <div className="town-evidence__top">
+          <figure className="town-evidence__photo">
+            <img
+              src="/photos/dj-piper-at-the-booth-crop.jpg"
+              alt="Martin Piper at the booth, headphones on"
+            />
+            <figcaption>
+              Martin at the booth, where you will find him on the night.
+            </figcaption>
+          </figure>
+          <div className="town-evidence__intro">
+            <p>
+              <b>Martin Piper is Piper P Wedding DJ</b>, based in Brantford.
+            </p>
+            <p>
+              You deal with him personally the whole way, from the planning
+              meeting to the last song.
+            </p>
+            <p>He runs the whole day himself, ceremony to last song.</p>
+          </div>
+        </div>
+        <figure className="town-evidence__quote">
+          <div className="town-evidence__stars" aria-label="5 out of 5 stars">
+            ★★★★★
+          </div>
+          <blockquote>{`“${EVIDENCE_QUOTE}”`}</blockquote>
+          <figcaption className="town-evidence__byline">
+            {EVIDENCE_BYLINE}
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  )
+}
+
 /** A button that opens the date calendar, in the town page's own styling. */
 function TownCheckButton({
   children,
@@ -477,6 +533,7 @@ export function TownPage({
               ))}
             </div>
           </div>
+          {town.evidence ? <EvidenceBand /> : null}
           <section className="town-body">
             <p className="town-eyebrow">{`${town.name} weddings`}</p>
             <h2>Planned with you, run on time.</h2>

@@ -226,6 +226,12 @@ export type Town = {
    * every town runs it after the Dec 25 styling passes.
    */
   shortPage?: boolean
+  /**
+   * The evidence band (Dec 25, 2026): Martin himself and one real review,
+   * carried by the towns with no played venues to list. The venue towns
+   * carry their rooms instead.
+   */
+  evidence?: boolean
   faq: (readonly [string, string])[]
 }
 
@@ -370,7 +376,7 @@ export const TOWNS: Record<TownPath, Town> = {
       "Paris is up the Grand River from Piper's home in Brantford, close enough that travel is included. Cobblestone streets, a river running through town, and rooms he knows well. Check your date in 30 seconds.",
     body: [
       'Every Paris wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and runs the night from the first dance to the last song.',
-      "Weddings here gather along the Grand River, at River's Edge and on farms around Brant County. Family and friends all seem to know each other, which makes for a full floor early. Piper reads that crowd and keeps it moving.",
+      "Weddings here gather along the Grand River, at River's Edge and on farms around Brant County. Piper reads the room and keeps the floor moving.",
     ],
     travel: PARIS_TRAVEL,
     nearby:
@@ -403,10 +409,11 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'pink',
     theme: WOODSTOCK_THEME,
     shortPage: true,
+    evidence: true,
     title: 'Woodstock wedding DJ | Piper P Wedding DJ',
     description: WOODSTOCK_DESCRIPTION,
     intro:
-      "Woodstock is the Dairy Capital of Canada, and its weddings have that farm country feel: barns, tents and halls full of people who have known each other for years. Piper is just down the 403 in Brantford. Check your date in 30 seconds.",
+      'Woodstock is the Dairy Capital of Canada: barns, tents and halls across Oxford County. Piper is just down the 403 in Brantford. Check your date in 30 seconds.',
     body: [
       'Every Woodstock wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. On the day, Piper sets up early and sound checks before guests arrive.',
       'Barn and farm venues ask a few extra questions: where the power runs, how much floor the dancers get, and what happens if the weather turns. Piper asks all of it at the planning meeting, so the night runs the same whatever the sky does.',
@@ -436,6 +443,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'violet',
     theme: BURLINGTON_THEME,
     shortPage: true,
+    evidence: true,
     title: 'Burlington wedding DJ | Piper P Wedding DJ',
     description: BURLINGTON_DESCRIPTION,
     intro:
@@ -468,10 +476,11 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'yellow',
     theme: GUELPH_THEME,
     shortPage: true,
+    evidence: true,
     title: 'Guelph wedding DJ | Piper P Wedding DJ',
     description: GUELPH_DESCRIPTION,
     intro:
-      "Guelph is the Royal City: limestone churches and civic buildings, the Speed River running through downtown, and a university that keeps the town young. Piper makes the trip from Brantford, about 54 km. Check your date in 30 seconds.",
+      'Guelph is the Royal City: limestone churches and civic buildings, and the Speed River running through downtown. Piper makes the trip from Brantford, about 54 km. Check your date in 30 seconds.',
     body: [
       'Every Guelph wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
       'Guelph rooms range from stone halls downtown to barns in the farmland minutes outside the city. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in either one.',
@@ -500,13 +509,14 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'pink',
     theme: OAKVILLE_THEME,
     shortPage: true,
+    evidence: true,
     title: 'Oakville wedding DJ | Piper P Wedding DJ',
     description: OAKVILLE_DESCRIPTION,
     intro:
-      "Oakville is harbours and lakefront: Bronte and Oakville Harbour, tree lined streets, and some of the most polished wedding rooms around. Piper travels in from Brantford, about 72 km along the 403. Check your date in 30 seconds.",
+      'Oakville is harbours and lakefront: Bronte and Oakville Harbour, tree lined streets, and wedding rooms all along the lake. Piper travels in from Brantford, about 72 km along the 403. Check your date in 30 seconds.',
     body: [
       'Every Oakville wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Clear pricing from the start, and a night that runs on schedule.',
-      'Oakville weddings lean formal: golf and country clubs, estates and elegant halls, with ceremonies on lawns by the lake. Piper matches that polish, arrives early, and sound checks before your first guest walks in.',
+      'Most Oakville weddings sit in golf and country clubs, estates and halls, with ceremonies on lawns by the lake. Piper arrives early, sets up for the room he is in, and sound checks before your first guest walks in.',
     ],
     travel: OAKVILLE_TRAVEL,
     nearby:
@@ -533,13 +543,14 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'violet',
     theme: KITCHENER_WATERLOO_THEME,
     shortPage: true,
+    evidence: true,
     title: 'Kitchener-Waterloo wedding DJ | Piper P Wedding DJ',
     description: KITCHENER_WATERLOO_DESCRIPTION,
     intro:
-      "Kitchener-Waterloo is two cities with one wedding scene: tech town energy, Canada's biggest Oktoberfest, and two universities keeping the floors young. Piper travels in from Brantford. Check your date in 30 seconds.",
+      "Kitchener-Waterloo is two cities with one wedding scene: tech town energy and Canada's biggest Oktoberfest. Piper travels in from Brantford. Check your date in 30 seconds.",
     body: [
       'Every Kitchener-Waterloo wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
-      'The twin cities mix big rooms and young crowds: banquet halls and event centres in Kitchener, uptown rooms and university venues in Waterloo, and barns out toward St. Jacobs and Conestoga. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in any of them.',
+      'The twin cities mix big rooms of every kind: banquet halls and event centres in Kitchener, uptown rooms and university venues in Waterloo, and barns out toward St. Jacobs and Conestoga. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in any of them.',
     ],
     travel: KITCHENER_WATERLOO_TRAVEL,
     nearby:

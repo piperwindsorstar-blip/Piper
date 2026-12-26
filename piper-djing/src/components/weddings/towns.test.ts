@@ -87,6 +87,60 @@ describe('town pages', () => {
     }
   })
 
+  it('runs the evidence band on the five towns with no played venues', () => {
+    // The evidence pass (Dec 25, 2026): the towns with no venue list carry
+    // Martin himself and one real review instead; the venue towns carry
+    // their rooms and no band.
+    for (const path of [
+      '/woodstock-wedding-dj',
+      '/burlington-wedding-dj',
+      '/guelph-wedding-dj',
+      '/oakville-wedding-dj',
+      '/kitchener-waterloo-wedding-dj',
+    ] as const) {
+      assert.equal(TOWNS[path].evidence, true, `${path} has no evidence band`)
+    }
+    for (const path of [
+      '/hamilton-wedding-dj',
+      '/cambridge-wedding-dj',
+      '/paris-wedding-dj',
+      '/niagara-wedding-dj',
+    ] as const) {
+      assert.equal(TOWNS[path].evidence, undefined, `${path} carries the band`)
+    }
+  })
+
+  it('keeps the crowd generalisations out of the town copy', () => {
+    // Cut in the evidence pass (Dec 25, 2026): claims about a town's crowds
+    // that Piper cannot back up. Venue types and geography stay.
+    const all = JSON.stringify(TOWNS)
+    for (const phrase of [
+      'all seem to know each other',
+      'known each other for years',
+      'keeps the town young',
+      'lean formal',
+      'matches that polish',
+      'most polished wedding rooms',
+      'keeping the floors young',
+      'young crowds',
+    ]) {
+      assert.doesNotMatch(all, new RegExp(phrase), phrase)
+    }
+    // The factual replacements stand in their place.
+    assert.match(
+      TOWNS['/paris-wedding-dj'].body[1] ?? '',
+      /Piper reads the room and keeps the floor moving/,
+    )
+    assert.match(
+      TOWNS['/oakville-wedding-dj'].intro,
+      /wedding rooms all along the lake/,
+    )
+    assert.match(
+      TOWNS['/kitchener-waterloo-wedding-dj'].body[1] ?? '',
+      /big rooms of every kind/,
+    )
+  })
+
   it('gives Hamilton its own two questions on the short page', () => {
     const hamilton = TOWNS['/hamilton-wedding-dj']
     assert.equal(hamilton.shortPage, true)
