@@ -21,7 +21,7 @@ import { Process } from './process.tsx'
 import { Reviews } from './reviews.tsx'
 import { SiteFooter } from './site-footer.tsx'
 import { StickyBookBar } from './sticky-book-bar.tsx'
-import type { Town } from './towns.ts'
+import type { Town, TownTheme } from './towns.ts'
 
 const TIER_IDS = ['full', 'reception', 'stag', 'ceremony'] as const
 
@@ -71,6 +71,178 @@ function EscarpmentDivider() {
   )
 }
 
+/** Paris's divider motif: the Grand River bending through town. */
+function RiverDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 16 C 60 6, 110 36, 185 24 S 320 10, 390 22"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M0 34 C 70 24, 130 48, 205 38 S 330 28, 390 40"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** Cambridge's divider motif: the stone arches of old Galt. */
+function ArchDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M14 44 V32 A26 20 0 0 1 66 32 V44 M104 44 V32 A26 20 0 0 1 156 32 V44 M194 44 V32 A26 20 0 0 1 246 32 V44 M284 44 V32 A26 20 0 0 1 336 32 V44"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M0 48 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** Woodstock's divider motif: a barn roofline on the concession road. */
+function BarnDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 42 H96 L122 22 H168 L186 10 H202 L220 22 H262 L288 42 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M0 47 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** Burlington's divider motif: the Lake Ontario shoreline. */
+function ShoreDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 24 Q 33 14, 65 24 T 130 24 T 195 24 T 260 24 T 325 24 T 390 24"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M0 37 Q 33 29, 65 37 T 130 37 T 195 37 T 260 37 T 325 37 T 390 37"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** Guelph's divider motif: coursed limestone, joints staggered. */
+function LimestoneDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 14 H390 M0 28 H390 M70 14 V28 M170 14 V28 M280 14 V28 M120 28 V42 M230 28 V42 M335 28 V42"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="1.8"
+      />
+      <path
+        d="M0 42 H390"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** Oakville's divider motif: harbour waves. */
+function WavesDivider() {
+  return (
+    <svg
+      className="town-ridge"
+      viewBox="0 0 390 52"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 18 Q 24 6, 49 18 T 98 18 T 147 18 T 196 18 T 245 18 T 294 18 T 343 18 T 392 18"
+        fill="none"
+        style={{ stroke: 'var(--town-panel)' }}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M0 36 Q 24 26, 49 36 T 98 36 T 147 36 T 196 36 T 245 36 T 294 36 T 343 36 T 392 36"
+        fill="none"
+        style={{ stroke: 'var(--town-accent)' }}
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+/** The town's divider art above its local section, by motif. */
+function MotifDivider({ motif }: { motif: TownTheme['motif'] }) {
+  switch (motif) {
+    case 'escarpment':
+      return <EscarpmentDivider />
+    case 'river':
+      return <RiverDivider />
+    case 'arch':
+      return <ArchDivider />
+    case 'barn':
+      return <BarnDivider />
+    case 'shore':
+      return <ShoreDivider />
+    case 'limestone':
+      return <LimestoneDivider />
+    case 'waves':
+      return <WavesDivider />
+    default:
+      return null
+  }
+}
+
 /** Thin waterfall lines down the edge of the local panel (escarpment motif). */
 function FallsLines() {
   return (
@@ -94,9 +266,8 @@ function FallsLines() {
 /**
  * The weddings page, told for one town, in the town page design
  * (Dec 25, 2026): the ivory wedding family with the town's own colours and
- * motif. A town on the short structure (Hamilton first) keeps the page
- * short: no process or reviews sections, and its own questions only. The
- * other towns keep those sections until their own styling pass.
+ * motif. Every town runs the short structure: no process or reviews
+ * sections, and its own questions only.
  */
 export function TownPage({
   town,
@@ -195,7 +366,7 @@ export function TownPage({
               </div>
             </div>
           </section>
-          {theme.motif === 'escarpment' ? <EscarpmentDivider /> : null}
+          <MotifDivider motif={theme.motif} />
           {town.nearby ? (
             <section className="town-local">
               {theme.motif === 'escarpment' ? <FallsLines /> : null}

@@ -1,5 +1,4 @@
 import { TRAVEL_NEAR_CENTS } from '../../lib/piper/rules.ts'
-import { FAQ } from './content.ts'
 
 /**
  * One page per town Piper serves outside Brantford, so a couple searching
@@ -25,9 +24,10 @@ export type TownAccent = 'pink' | 'violet' | 'yellow'
  * makes a page feel like its town. `panel` is the deep colour of the local
  * section, the date card and the closing call to action; `accent` reads on
  * ivory; `accentBright` reads on the panel; `accentSoft` tints the travel
- * card. Hamilton's theme is the full treatment (steel graphite, forge
- * amber, the escarpment motif); the other towns carry their accent family
- * in the same roles until their own styling pass.
+ * card. Every town carries its own palette and motif: Hamilton's steel
+ * graphite and escarpment ridge, Paris's river green, Cambridge's stone
+ * and ochre, Woodstock's barn red, Burlington's lake navy, Guelph's
+ * limestone and wine, Oakville's harbour plum.
  */
 export type TownTheme = {
   panel: string
@@ -42,7 +42,7 @@ export type TownTheme = {
   onPanelSoft: string
   onPanelMuted: string
   /** The divider art above the local section. */
-  motif: 'escarpment' | 'none'
+  motif: 'escarpment' | 'river' | 'arch' | 'barn' | 'shore' | 'limestone' | 'waves' | 'none'
 }
 
 const HAMILTON_THEME: TownTheme = {
@@ -60,49 +60,100 @@ const HAMILTON_THEME: TownTheme = {
   motif: 'escarpment',
 }
 
-const PINK_THEME: TownTheme = {
-  panel: '#2e1220',
-  panelSoft: '#3d1a2c',
-  panelLine: '#57304a',
-  accent: '#d1006b',
-  accentBright: '#ff5fae',
-  accentSoft: '#fdeef5',
-  accentSoftInk: '#5f4351',
-  accentSoftEyebrow: '#a11054',
-  onPanel: '#f9eef3',
-  onPanelSoft: '#e3ccd8',
-  onPanelMuted: '#b08ba0',
-  motif: 'none',
+/** Paris: Grand River green, the river bend motif. */
+const PARIS_THEME: TownTheme = {
+  panel: '#1d2b24',
+  panelSoft: '#28382f',
+  panelLine: '#44584c',
+  accent: '#2e7d5b',
+  accentBright: '#8ec9a7',
+  accentSoft: '#e6f0e9',
+  accentSoftInk: '#33503f',
+  accentSoftEyebrow: '#256b4c',
+  onPanel: '#eef3ec',
+  onPanelSoft: '#cfdccf',
+  onPanelMuted: '#93a894',
+  motif: 'river',
 }
 
-const VIOLET_THEME: TownTheme = {
-  panel: '#1e1836',
-  panelSoft: '#2a2148',
-  panelLine: '#453a6e',
-  accent: '#7c3aed',
-  accentBright: '#a78bfa',
-  accentSoft: '#eee8ff',
-  accentSoftInk: '#463d63',
-  accentSoftEyebrow: '#5b21b6',
-  onPanel: '#f0edfa',
-  onPanelSoft: '#d5cfec',
-  onPanelMuted: '#9d94c4',
-  motif: 'none',
-}
-
-const GOLD_THEME: TownTheme = {
-  panel: '#2e2a14',
-  panelSoft: '#3d3820',
-  panelLine: '#5a5433',
-  accent: '#96600a',
-  accentBright: '#e8b93c',
-  accentSoft: '#faf0cd',
+/** Cambridge: old stone and ochre, the stone arch motif. */
+const CAMBRIDGE_THEME: TownTheme = {
+  panel: '#28231d',
+  panelSoft: '#383128',
+  panelLine: '#574c3e',
+  accent: '#a5762a',
+  accentBright: '#e3ac54',
+  accentSoft: '#f5ecd7',
   accentSoftInk: '#5c4a26',
-  accentSoftEyebrow: '#96600a',
-  onPanel: '#f7f2df',
-  onPanelSoft: '#e0d9ba',
-  onPanelMuted: '#aaa27e',
-  motif: 'none',
+  accentSoftEyebrow: '#8f6414',
+  onPanel: '#f5efe2',
+  onPanelSoft: '#ddd3bc',
+  onPanelMuted: '#a79b7f',
+  motif: 'arch',
+}
+
+/** Woodstock: barn red, the barn roofline motif. */
+const WOODSTOCK_THEME: TownTheme = {
+  panel: '#2e1b17',
+  panelSoft: '#40251f',
+  panelLine: '#5f3d33',
+  accent: '#b0402c',
+  accentBright: '#e58a68',
+  accentSoft: '#faeae3',
+  accentSoftInk: '#63382c',
+  accentSoftEyebrow: '#99381f',
+  onPanel: '#f8ede5',
+  onPanelSoft: '#e6cfc0',
+  onPanelMuted: '#b08d7d',
+  motif: 'barn',
+}
+
+/** Burlington: lake navy and teal, the shoreline motif. */
+const BURLINGTON_THEME: TownTheme = {
+  panel: '#152630',
+  panelSoft: '#203642',
+  panelLine: '#3a5566',
+  accent: '#1e6f8a',
+  accentBright: '#6fb6d1',
+  accentSoft: '#e2eef4',
+  accentSoftInk: '#2c4a56',
+  accentSoftEyebrow: '#155e75',
+  onPanel: '#ecf3f5',
+  onPanelSoft: '#c9dae0',
+  onPanelMuted: '#8ba3ad',
+  motif: 'shore',
+}
+
+/** Guelph: limestone charcoal and wine red, the limestone course motif. */
+const GUELPH_THEME: TownTheme = {
+  panel: '#241f22',
+  panelSoft: '#332b2f',
+  panelLine: '#504449',
+  accent: '#8f2d33',
+  accentBright: '#d97b84',
+  accentSoft: '#f7e8e9',
+  accentSoftInk: '#5f3338',
+  accentSoftEyebrow: '#7c242b',
+  onPanel: '#f5edef',
+  onPanelSoft: '#decfd2',
+  onPanelMuted: '#ab969c',
+  motif: 'limestone',
+}
+
+/** Oakville: harbour plum, the harbour waves motif. */
+const OAKVILLE_THEME: TownTheme = {
+  panel: '#231a26',
+  panelSoft: '#312334',
+  panelLine: '#4e3a52',
+  accent: '#7a3a63',
+  accentBright: '#c08bb2',
+  accentSoft: '#f3e8f0',
+  accentSoftInk: '#553348',
+  accentSoftEyebrow: '#66294f',
+  onPanel: '#f6eef4',
+  onPanelSoft: '#ddcbda',
+  onPanelMuted: '#a98ba1',
+  motif: 'waves',
 }
 
 export type Town = {
@@ -136,18 +187,11 @@ export type Town = {
   theme: TownTheme
   /**
    * The short page structure (Dec 25, 2026): no process or reviews
-   * sections, and the town's own questions only. Hamilton runs it first;
-   * the other towns keep the full structure until their own pass.
+   * sections, and the town's own questions only. Hamilton ran it first;
+   * every town runs it after the Dec 25 styling passes.
    */
   shortPage?: boolean
   faq: (readonly [string, string])[]
-}
-
-/** The general questions every town page also answers (not the travel one). */
-const SHARED_FAQ = FAQ.filter(([question]) => !/travel/i.test(question))
-
-function townFaq(name: string, travel: string): (readonly [string, string])[] {
-  return [[`Do you charge travel to ${name}?`, travel], ...SHARED_FAQ]
 }
 
 const HAMILTON_TRAVEL =
@@ -164,11 +208,11 @@ const NEAR_FEE = `$${TRAVEL_NEAR_CENTS / 100}`
 
 /** Each newer town page's own description, from facts on its own page. */
 const WOODSTOCK_DESCRIPTION =
-  'Wedding DJ for Woodstock and Oxford County couples. Barns, farms and halls, one planning meeting, and travel included for most venues — DJ Piper P.'
+  'Wedding DJ for Woodstock and Oxford County couples. Barns, farms and halls, one planning meeting, and travel included for most venues, from DJ Piper P.'
 const BURLINGTON_DESCRIPTION =
-  'Wedding DJ for Burlington couples — waterfront venues, golf clubs and banquet halls, planned with you by DJ Piper P, just down the highway in Brantford.'
+  'Wedding DJ for Burlington couples: lakefront venues, golf clubs and banquet halls, planned with you by DJ Piper P, just down the highway in Brantford.'
 const GUELPH_DESCRIPTION =
-  'Wedding DJ for Guelph couples. Stone buildings, university-town venues and barns just outside the city, with your own planning meeting — DJ Piper P.'
+  'Wedding DJ for Guelph couples. Stone buildings, university town venues and barns just outside the city, with your own planning meeting, from DJ Piper P.'
 const OAKVILLE_DESCRIPTION =
   'Wedding DJ for Oakville couples. Lakeside settings, golf and country clubs and elegant halls, clear pricing and a planning meeting from DJ Piper P.'
 
@@ -232,20 +276,35 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt:
       "A bride's dress swirls mid-spin beside the groom's feet on a wooden floor, sunlight through a tall window",
     accent: 'violet',
-    theme: VIOLET_THEME,
+    theme: CAMBRIDGE_THEME,
+    shortPage: true,
     title: 'Cambridge wedding DJ | DJ Piper P',
     description:
       'Wedding DJ for Cambridge couples, from Galt to Hespeler. Custom playlists, dancefloor lighting and a real planning meeting from DJ Piper P.',
     intro:
-      'A DJ who reads the room and cares how your night feels, for Cambridge couples from Galt to Hespeler. Check your date in 30 seconds.',
+      "Cambridge is three towns in one: Galt on the Grand River, Preston and Hespeler. Stone mills, old churches and halls full of character, about 40 km from Piper's base in Brantford. Check your date in 30 seconds.",
     body: [
-      'Cambridge weddings happen everywhere from riverside spots along the Grand to halls in Preston and Hespeler and farms just outside town.',
-      'Every wedding starts with one planning meeting, so the music fits your crowd and your story. On the day, Piper sets up early, sound checks before guests arrive, and keeps the floor full from the first dance to the last song.',
+      'Every Cambridge wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper arrives early, sound checks before guests walk in, and keeps the floor full from the first dance on.',
+      "Galt's stone buildings have made Cambridge a favourite filming location, and its wedding rooms carry the same look: mill conversions, stone halls and riverside terraces. Old rooms can echo, so Piper places his speakers for the room and checks the sound before anyone arrives.",
     ],
     travel: CAMBRIDGE_TRAVEL,
     nearby:
-      'Cambridge is a quick 30 to 40 km drive from Brantford depending on the part of town, well under 50 km, so travel is included. Weddings around Cambridge lean toward riverside settings on the Grand and rustic barns on the farms just outside the city.',
-    faq: townFaq('Cambridge', CAMBRIDGE_TRAVEL),
+      'Weddings in Cambridge spread across Galt, Preston and Hespeler, from riverside terraces on the Grand to converted mills and stone halls. The old Galt core is all limestone and church spires, and it photographs like a film set because it often is one.',
+    nearbyNote:
+      'Where your venue sits in Cambridge changes the drive and the load-in, and Piper plans for both before the day.',
+    venues: ['Cambridge Mill', 'Tapestry Hall'],
+    venueLine:
+      'Rooms he has played in Cambridge. If your venue is one of those, he already knows the layout and the load-in. If it is new to him, he arrives early and sound checks before your first guest walks in.',
+    faq: [
+      [
+        'Have you played our Cambridge venue?',
+        'He has played Cambridge Mill and Tapestry Hall. If your venue is new to him, he arrives early, sound checks before guests arrive, and plans the load-in with you at the planning meeting.',
+      ],
+      [
+        'Do old stone halls need anything special for sound?',
+        'Stone and high ceilings can echo. Piper sets up early, places his speakers for the room instead of just the dance floor, and sound checks the whole space before your first guest arrives.',
+      ],
+    ],
   },
   '/paris-wedding-dj': {
     path: '/paris-wedding-dj',
@@ -254,26 +313,38 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt:
       'A couple stands close under a beam of light in a barn while guests watch from the sides',
     accent: 'yellow',
-    theme: GOLD_THEME,
+    theme: PARIS_THEME,
+    shortPage: true,
     title: 'Paris, Ontario wedding DJ | DJ Piper P',
     description:
       'Wedding DJ for Paris, Ontario couples, 15 minutes from Brantford. Custom playlists, dancefloor lighting and travel included, from DJ Piper P.',
     intro:
-      'Paris is right up the Grand River from Piper’s home in Brantford, so travel is included. Check your date in 30 seconds.',
+      "Paris is up the Grand River from Piper's home in Brantford, close enough that travel is included. Cobblestone streets, a river running through town, and rooms he knows well. Check your date in 30 seconds.",
     body: [
-      'Paris is one of the busiest wedding towns in Brant County, with riverside venues in town and barns and farms all around it.',
-      'Every wedding starts with one planning meeting and a timeline confirmed in writing. On the day, Piper arrives early, sound checks before guests walk in, and handles every transition so you can enjoy the night.',
+      'Every Paris wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and runs the night from the first dance to the last song.',
+      "Weddings here gather along the Grand River, at River's Edge and on farms around Brant County. Family and friends all seem to know each other, which makes for a full floor early. Piper reads that crowd and keeps it moving.",
     ],
     travel: PARIS_TRAVEL,
     nearby:
-      'Paris is only about 15 km from Brantford, so there’s no travel charge at all. Weddings here have a small-town feel, often along the Grand River, with family and friends who all seem to know each other.',
+      'Paris sits on the Grand River about 15 km from Brantford, all cobblestone, church spires and riverside patios. It is often called the prettiest town in Canada, and on a wedding day it earns it.',
+    nearbyNote:
+      "Most Paris weddings land at River's Edge at the Arlington or on farms just outside town. Either way it is a short drive for Piper, and travel is included.",
     venueLine:
-      'I’ve DJ’d weddings at River’s Edge at the Arlington, right on the Grand River in Paris, so I know the room, the load-in and how the night flows there.',
+      "Piper has played six weddings at River's Edge at the Arlington, right on the Grand River in Paris, so he knows the room, the load-in and how the night flows there. More are already booked into 2027.",
     venueLink: {
       href: '/rivers-edge-wedding-dj',
       label: 'A night at River’s Edge, from the booth',
     },
-    faq: townFaq('Paris', PARIS_TRAVEL),
+    faq: [
+      [
+        "Have you played River's Edge?",
+        'Yes, six weddings so far, with more booked into 2027. He knows the room, the load-in and how a night flows there, and he still arrives early to sound check before your first guest walks in.',
+      ],
+      [
+        'Can you cover our ceremony too?',
+        'Yes. Ceremony sound is its own package, The Aisle, with one speaker and a wireless handheld mic, and a sound check 30 minutes before guests arrive. Plenty of Paris ceremonies happen outside by the river, and that setup is built for it.',
+      ],
+    ],
   },
   '/woodstock-wedding-dj': {
     path: '/woodstock-wedding-dj',
@@ -281,17 +352,31 @@ export const TOWNS: Record<TownPath, Town> = {
     photo: '/photos/uplighting/uplighting-dinner-setup.jpg',
     photoAlt: 'Blue and purple uplighting at a set dinner reception',
     accent: 'pink',
-    theme: PINK_THEME,
+    theme: WOODSTOCK_THEME,
+    shortPage: true,
     title: 'Woodstock wedding DJ | DJ Piper P',
     description: WOODSTOCK_DESCRIPTION,
     intro:
-      'Relaxed, well-planned wedding music for Woodstock couples, from a DJ just down the 403. Check your date in 30 seconds.',
+      "Woodstock is the Dairy Capital of Canada, and its weddings have that farm country feel: barns, tents and halls full of people who have known each other for years. Piper is just down the 403 in Brantford. Check your date in 30 seconds.",
     body: [
-      'Piper is based in Brantford and travels to Woodstock and the rest of Oxford County for weddings of every size. Your night starts with a planning meeting, so the music suits your families and friends, and the timeline is confirmed in writing well before the day.',
+      'Every Woodstock wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. On the day, Piper sets up early and sound checks before guests arrive.',
+      'Barn and farm venues ask a few extra questions: where the power runs, how much floor the dancers get, and what happens if the weather turns. Piper asks all of it at the planning meeting, so the night runs the same whatever the sky does.',
     ],
     travel: WOODSTOCK_TRAVEL,
-    nearby: `Woodstock is about 46 km from Brantford, so travel is included for most Woodstock weddings, and venues past 50 km are ${NEAR_FEE}. Celebrations here often have a country feel, with barns, farms and halls spread across Oxford County.`,
-    faq: townFaq('Woodstock', WOODSTOCK_TRAVEL),
+    nearby:
+      'Woodstock anchors Oxford County, with barns and farms on the concession roads around it and halls in town. It is dairy country, flat and open, about 46 km from Brantford down the 403.',
+    nearbyNote:
+      'Piper covers Woodstock and the Oxford County towns around it, from Ingersoll and Tillsonburg to Tavistock and Innerkip. Most venues fall inside the included travel range.',
+    faq: [
+      [
+        'Do you play barn weddings around Woodstock?',
+        'Yes, barns and farms are most of what Oxford County weddings look like. Piper checks the power, the floor space and the rain plan with you at the planning meeting, then sets up early on the day.',
+      ],
+      [
+        'Which parts of Oxford County do you cover?',
+        'Woodstock and the towns around it, including Ingersoll, Tillsonburg, Tavistock and the farm country between them. Travel is included for most venues, and the booking form works out the exact fee from your venue address.',
+      ],
+    ],
   },
   '/burlington-wedding-dj': {
     path: '/burlington-wedding-dj',
@@ -300,17 +385,31 @@ export const TOWNS: Record<TownPath, Town> = {
     photoAlt:
       'Wedding guests dance together under string lights in an open-sided tent at dusk',
     accent: 'violet',
-    theme: VIOLET_THEME,
+    theme: BURLINGTON_THEME,
+    shortPage: true,
     title: 'Burlington wedding DJ | DJ Piper P',
     description: BURLINGTON_DESCRIPTION,
     intro:
-      'A full dance floor and a night that stays on schedule, for Burlington couples planning their wedding. Check your date in 30 seconds.',
+      "Burlington sits on Lake Ontario with the escarpment at its back, about 56 km from Piper's home in Brantford. Lakefront ceremonies, garden parties and big banquet halls, all in one city. Check your date in 30 seconds.",
     body: [
-      'From his home base in Brantford, Piper travels to Burlington for ceremonies, receptions and full-day weddings. He learns your story at a planning meeting, builds the music around your must-play list, and keeps every entrance and speech on cue.',
+      'Every Burlington wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper builds the music around your crowd and keeps every entrance and speech on cue.',
+      'Lakeside venues mean outdoor ceremonies and cocktail hours that move inside for dinner. Piper plans those moves with you ahead of time, sets up early, and sound checks each space before guests reach it.',
     ],
     travel: BURLINGTON_TRAVEL,
-    nearby: `Burlington sits about 56 km from Brantford, so travel comes to ${NEAR_FEE}. Couples here tend to choose waterfront and lakeside settings, golf clubs and banquet halls.`,
-    faq: townFaq('Burlington', BURLINGTON_TRAVEL),
+    nearby:
+      'Burlington weddings spread from the downtown lakefront and the Royal Botanical Gardens up to golf clubs and halls in Aldershot, Tyandaga and the north end below the escarpment.',
+    nearbyNote:
+      'The lakefront loads differently than the north end halls, and Piper plans the drive and the load-in for your venue before the day.',
+    faq: [
+      [
+        'Which parts of Burlington do you cover?',
+        'All of it, from Aldershot and the downtown lakefront to Tyandaga and the north end. Travel is one flat fee in the 50 to 100 km band, and the booking form confirms it from your venue address.',
+      ],
+      [
+        'Can you cover a lakefront ceremony and an indoor reception?',
+        'Yes. Piper can run sound for an outdoor ceremony by the lake, then move the party inside for dinner and dancing. The moves are planned at your planning meeting, so nothing is improvised on the day.',
+      ],
+    ],
   },
   '/guelph-wedding-dj': {
     path: '/guelph-wedding-dj',
@@ -318,17 +417,31 @@ export const TOWNS: Record<TownPath, Town> = {
     photo: '/photos/uplighting/uplighting-brick-wall.jpg',
     photoAlt: 'Blue and pink uplighting on a brick venue wall',
     accent: 'yellow',
-    theme: GOLD_THEME,
+    theme: GUELPH_THEME,
+    shortPage: true,
     title: 'Guelph wedding DJ | DJ Piper P',
     description: GUELPH_DESCRIPTION,
     intro:
-      'Warm, friendly DJing with a real plan behind it, for Guelph couples who want everyone dancing. Check your date in 30 seconds.',
+      "Guelph is the Royal City: limestone churches and civic buildings, the Speed River running through downtown, and a university that keeps the town young. Piper makes the trip from Brantford, about 54 km. Check your date in 30 seconds.",
     body: [
-      'Piper lives in Brantford and makes the trip up to Guelph for weddings big and small. You get a planning meeting, your own do-not-play list, and a DJ who sets up and sound checks before your first guest arrives.',
+      'Every Guelph wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
+      'Guelph rooms range from stone halls downtown to barns in the farmland minutes outside the city. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in either one.',
     ],
     travel: GUELPH_TRAVEL,
-    nearby: `From Brantford it’s about 54 km to Guelph, so travel is ${NEAR_FEE}. Guelph weddings mix university-town spots, historic stone buildings and rustic barns just outside the city.`,
-    faq: townFaq('Guelph', GUELPH_TRAVEL),
+    nearby:
+      'Weddings in Guelph gather downtown in limestone halls, around the university, and on farms and barns in Puslinch and the countryside just past the city limits.',
+    nearbyNote:
+      'Piper covers Guelph and the Wellington County roads around it. Where your venue sits changes the drive and the load-in, and he plans for both before the day.',
+    faq: [
+      [
+        'Which parts of Guelph do you cover?',
+        'Downtown, the university area and the south end, plus barns and farms in Puslinch and the countryside around the city. Travel is one flat fee in the 50 to 100 km band, confirmed from your venue address.',
+      ],
+      [
+        'Our ceremony is at the Basilica and the reception is across town. Can you cover both?',
+        'Yes. Piper runs ceremony sound and the reception as one day, with the move between them planned at your planning meeting. He sets up and sound checks each space before guests reach it.',
+      ],
+    ],
   },
   '/oakville-wedding-dj': {
     path: '/oakville-wedding-dj',
@@ -336,17 +449,31 @@ export const TOWNS: Record<TownPath, Town> = {
     photo: '/photos/uplighting/uplighting-reception-room.jpg',
     photoAlt: 'Red and blue uplighting in a reception room',
     accent: 'pink',
-    theme: PINK_THEME,
+    theme: OAKVILLE_THEME,
+    shortPage: true,
     title: 'Oakville wedding DJ | DJ Piper P',
     description: OAKVILLE_DESCRIPTION,
     intro:
-      'Polished, personal wedding entertainment for Oakville couples, with clear pricing from the start. Check your date in 30 seconds.',
+      "Oakville is harbours and lakefront: Bronte and Oakville Harbour, tree lined streets, and some of the most polished wedding rooms around. Piper travels in from Brantford, about 72 km along the 403. Check your date in 30 seconds.",
     body: [
-      'Piper is a Brantford-based wedding DJ who travels to Oakville to play ceremonies and receptions. Every booking includes one planning meeting and a written timeline, and on the day he arrives early so the evening flows.',
+      'Every Oakville wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Clear pricing from the start, and a night that runs on schedule.',
+      'Oakville weddings lean formal: golf and country clubs, estates and elegant halls, with ceremonies on lawns by the lake. Piper matches that polish, arrives early, and sound checks before your first guest walks in.',
     ],
     travel: OAKVILLE_TRAVEL,
-    nearby: `Oakville is about 72 km from Brantford along the 403, so travel is ${NEAR_FEE}. Weddings here lean toward lakeside settings, golf and country clubs, and elegant halls.`,
-    faq: townFaq('Oakville', OAKVILLE_TRAVEL),
+    nearby:
+      'Weddings in Oakville spread from the Bronte and downtown harbours to Glen Abbey and the country clubs and estates in the north end, most of them a short walk or a short drive from the lake.',
+    nearbyNote:
+      'Piper covers all of Oakville, from Bronte Village to Glenorchy. Where your venue sits changes the drive and the load-in, and he plans for both before the day.',
+    faq: [
+      [
+        'Which parts of Oakville do you cover?',
+        'All of it, from Bronte and the downtown harbours to Glen Abbey, Glenorchy and the north end. Travel is one flat fee in the 50 to 100 km band, confirmed from your venue address.',
+      ],
+      [
+        'Do you play golf club and estate weddings?',
+        'Yes, they are most of what Oakville weddings look like. Piper plans the load-in and the room setup with you at the planning meeting, and arrives early on the day.',
+      ],
+    ],
   },
 }
 

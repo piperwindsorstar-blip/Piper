@@ -24,14 +24,60 @@ describe('town pages', () => {
     }
   })
 
-  it('answers travel for that town first, then the general questions', () => {
+  it('runs every town on the short page, travel in the travel card only', () => {
     for (const town of TOWN_LIST) {
-      // Hamilton's short page (Dec 25, 2026) carries its travel answer in
-      // the travel card instead of the questions; it is covered below.
-      if (town.shortPage) continue
-      assert.equal(town.faq[0]?.[0], `Do you charge travel to ${town.name}?`)
-      assert.equal(town.faq[0]?.[1], town.travel)
-      assert.equal(town.faq.filter(([q]) => /travel/i.test(q)).length, 1)
+      assert.equal(town.shortPage, true, `${town.name} is not on the short page`)
+      // The travel answer stands on the page once, in the travel card, and
+      // no question repeats it.
+      assert.ok(town.travel.length > 0, `${town.name} has no travel answer`)
+      assert.equal(
+        town.faq.filter(([q]) => /charge travel/i.test(q)).length,
+        0,
+        `${town.name} still asks the travel question`,
+      )
+      // One or two questions of its own, never the shared set.
+      assert.ok(town.faq.length >= 1 && town.faq.length <= 2, `${town.name} faq count`)
+    }
+  })
+
+  it('gives every town its own theme and motif', () => {
+    const panels = TOWN_LIST.map((town) => town.theme.panel)
+    assert.equal(new Set(panels).size, panels.length)
+    for (const town of TOWN_LIST) {
+      assert.notEqual(town.theme.motif, 'none', `${town.name} has no motif`)
+    }
+  })
+
+  it('keeps em dashes out of the town copy', () => {
+    for (const town of TOWN_LIST) {
+      const texts = [
+        town.title,
+        town.description,
+        town.intro,
+        ...town.body,
+        town.travel,
+        ...(town.nearby ? [town.nearby] : []),
+        ...(town.nearbyNote ? [town.nearbyNote] : []),
+        ...(town.venueLine ? [town.venueLine] : []),
+        ...town.faq.flat(),
+      ]
+      for (const text of texts) assert.doesNotMatch(text, /—/, `${town.name}: ${text}`)
+    }
+  })
+
+  it('lists played venues only where the record supports them', () => {
+    assert.deepEqual(TOWNS['/cambridge-wedding-dj'].venues, ['Cambridge Mill', 'Tapestry Hall'])
+    const paris = TOWNS['/paris-wedding-dj']
+    assert.match(paris.venueLine ?? '', /River's Edge/)
+    assert.equal(paris.venueLink?.href, '/rivers-edge-wedding-dj')
+    for (const path of [
+      '/woodstock-wedding-dj',
+      '/burlington-wedding-dj',
+      '/guelph-wedding-dj',
+      '/oakville-wedding-dj',
+    ] as const) {
+      assert.equal(TOWNS[path].venues, undefined, `${path} lists venues`)
+      assert.equal(TOWNS[path].venueLine, undefined, `${path} carries a venue line`)
     }
   })
 
