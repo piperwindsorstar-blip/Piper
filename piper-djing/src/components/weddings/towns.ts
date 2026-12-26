@@ -243,7 +243,7 @@ const GUELPH_TRAVEL = `Guelph is about 54 km from Brantford, so travel is ${NEAR
 const OAKVILLE_TRAVEL = `Oakville is about 72 km from Brantford along the 403, inside the 50 to 100 km band, so travel is a flat ${NEAR_FEE}. The booking form checks your exact venue address.`
 
 const KITCHENER_WATERLOO_DESCRIPTION =
-  'Wedding DJ for Kitchener-Waterloo couples: Bingemans, banquet halls and Grand River venues, planned with you by DJ Piper P of Brantford.'
+  'Wedding DJ for Kitchener-Waterloo couples: banquet halls, university venues and Grand River settings, planned with you by DJ Piper P of Brantford.'
 
 const KITCHENER_WATERLOO_TRAVEL = `Kitchener-Waterloo is about 55 to 65 km from Piper's home base in Brantford, so travel is ${NEAR_FEE} (the 50 to 100 km band). The booking form works out the exact fee from your venue address.`
 
@@ -514,20 +514,17 @@ export const TOWNS: Record<TownPath, Town> = {
       "Kitchener-Waterloo is two cities with one wedding scene: tech town energy, Canada's biggest Oktoberfest, and two universities keeping the floors young. Piper travels in from Brantford. Check your date in 30 seconds.",
     body: [
       'Every Kitchener-Waterloo wedding starts with one planning meeting, your must-play and do-not-play lists, and a timeline confirmed in writing. Piper sets up early, sound checks before guests arrive, and keeps the floor full to the last song.',
-      'The twin cities mix big rooms and young crowds: Bingemans and the banquet halls in Kitchener, uptown rooms and university venues in Waterloo, and barns out toward St. Jacobs and Conestoga. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in any of them.',
+      'The twin cities mix big rooms and young crowds: banquet halls and event centres in Kitchener, uptown rooms and university venues in Waterloo, and barns out toward St. Jacobs and Conestoga. Piper asks about the room, the load-in and the power at the planning meeting, so the night runs clean in any of them.',
     ],
     travel: KITCHENER_WATERLOO_TRAVEL,
     nearby:
       'Weddings in Kitchener-Waterloo spread from downtown Kitchener and the Grand River to uptown Waterloo and the two campuses, with farm venues out in Woolwich and Conestoga country.',
     nearbyNote:
       'Kitchener and Waterloo run into each other, but where your venue sits still changes the drive and the load-in, and Piper plans for both before the day.',
-    venues: ['Bingemans'],
-    venueLine:
-      'He has played Bingemans in Kitchener. If that is your venue, he already knows the layout and the load-in. If yours is new to him, he arrives early and sound checks before your first guest walks in.',
     faq: [
       [
-        'Have you played our Kitchener-Waterloo venue?',
-        'He has played Bingemans in Kitchener. If your venue is new to him, he arrives early, sound checks before guests arrive, and plans the load-in with you at the planning meeting.',
+        'Which parts of Kitchener-Waterloo do you cover?',
+        'Both cities end to end, from downtown Kitchener and the Grand River to uptown Waterloo and the campuses, plus farm venues out toward St. Jacobs and Conestoga. Travel is one flat fee in the 50 to 100 km band, confirmed from your venue address.',
       ],
       [
         'Our wedding lands on an Oktoberfest weekend. Anything we should know?',

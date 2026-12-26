@@ -67,7 +67,6 @@ describe('town pages', () => {
 
   it('lists played venues only where the record supports them', () => {
     assert.deepEqual(TOWNS['/cambridge-wedding-dj'].venues, ['Cambridge Mill', 'Tapestry Hall'])
-    assert.deepEqual(TOWNS['/kitchener-waterloo-wedding-dj'].venues, ['Bingemans'])
     const paris = TOWNS['/paris-wedding-dj']
     assert.deepEqual(paris.venues, ["River's Edge at the Arlington", 'Baily Farm'])
     // Martin's career count at River's Edge is over 50 weddings (Dec 25,
@@ -81,6 +80,7 @@ describe('town pages', () => {
       '/burlington-wedding-dj',
       '/guelph-wedding-dj',
       '/oakville-wedding-dj',
+      '/kitchener-waterloo-wedding-dj',
     ] as const) {
       assert.equal(TOWNS[path].venues, undefined, `${path} lists venues`)
       assert.equal(TOWNS[path].venueLine, undefined, `${path} carries a venue line`)
@@ -113,11 +113,16 @@ describe('town pages', () => {
     assert.deepEqual(
       kw.faq.map(([question]) => question),
       [
-        'Have you played our Kitchener-Waterloo venue?',
+        'Which parts of Kitchener-Waterloo do you cover?',
         'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
       ],
     )
-    assert.match(kw.faq[0]?.[1] ?? '', /Bingemans/)
+    // Bingemans is a Pynx-specific room (Martin's ruling, Dec 25, 2026):
+    // he played it through Pynx, so the Piper P page makes no claim on it
+    // anywhere: no venue list, no venue line, no mention in the copy.
+    assert.equal(kw.venues, undefined)
+    assert.equal(kw.venueLine, undefined)
+    assert.doesNotMatch(JSON.stringify(kw), /Bingemans/)
   })
 
   it('keeps the home street off the public town pages', () => {
