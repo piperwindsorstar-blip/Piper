@@ -48,7 +48,7 @@ export const Route = createRootRoute({
           name: 'google-site-verification',
           content: 'rC-19iyENoGxBTVddW7hMLMplqxu6KsJtb64zruLGWY',
         },
-        { title: 'DJ Piper P' },
+        { title: 'Piper P Wedding DJ' },
       ],
       links: [
         { rel: 'stylesheet', href: appCss },
