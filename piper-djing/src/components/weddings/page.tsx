@@ -97,6 +97,26 @@ export function WeddingsPage({
                 — the room Piper plays most, and what a wedding night there looks like from the
                 booth.
               </li>
+              <li>
+                <Link
+                  to="/guest-photos"
+                  className="font-semibold text-neon underline underline-offset-2 hover:text-ink"
+                >
+                  The B-Sides: your guests’ photos, all in one album
+                </Link>{' '}
+                One QR code on your tables collects every photo your guests take into one
+                private album. Included with every booking.
+              </li>
+              <li>
+                <Link
+                  to="/dj-cancelled"
+                  className="font-semibold text-neon underline underline-offset-2 hover:text-ink"
+                >
+                  Your DJ cancelled?
+                </Link>{' '}
+                If your date is still open, Piper P takes it at the normal rate. No panic
+                pricing, no last-minute surcharge.
+              </li>
             </ul>
           </section>
           <FinalCta />
