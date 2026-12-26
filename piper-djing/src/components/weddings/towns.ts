@@ -251,7 +251,7 @@ const GUELPH_DESCRIPTION =
 const OAKVILLE_DESCRIPTION =
   'Wedding DJ for Oakville couples. Lakeside settings, golf and country clubs and elegant halls, clear pricing and a planning meeting from DJ Piper P.'
 
-const WOODSTOCK_TRAVEL = `Woodstock is about 46 km from Piper’s home base in Brantford, so for most Woodstock weddings travel is included. Venues past 50 km are ${NEAR_FEE}, and the booking form works out the exact fee from your venue address.`
+const WOODSTOCK_TRAVEL = `Woodstock is about 46 km from Piper’s home base in Brantford, so for most Woodstock weddings travel is included. From 50 km to 100 km is ${NEAR_FEE}, and the booking form works out the exact fee from your venue address.`
 
 const BURLINGTON_TRAVEL = `Burlington is about 56 km from Brantford, which puts it in the 50 to 100 km travel band: ${NEAR_FEE}, one flat fee. The booking form confirms it from your venue address.`
 
@@ -415,7 +415,7 @@ export const TOWNS: Record<TownPath, Town> = {
     nearby:
       'Woodstock anchors Oxford County, with barns and farms on the concession roads around it and halls in town. It is dairy country, flat and open, about 46 km from Brantford down the 403.',
     nearbyNote:
-      'Piper covers Woodstock and the Oxford County towns around it, from Ingersoll and Tillsonburg to Tavistock and Innerkip. Venues past 50 km are $110, and the booking form works out the exact fee from your venue address.',
+      'Piper covers Woodstock and the Oxford County towns around it, from Ingersoll and Tillsonburg to Tavistock and Innerkip. From 50 km to 100 km is $110, and the booking form works out the exact fee from your venue address.',
     faq: [
       [
         'Do you play barn weddings around Woodstock?',
@@ -423,7 +423,7 @@ export const TOWNS: Record<TownPath, Town> = {
       ],
       [
         'Which parts of Oxford County do you cover?',
-        'Woodstock and the towns around it, including Ingersoll, Tillsonburg, Tavistock and the farm country between them. Venues past 50 km are $110, and the booking form works out the exact fee from your venue address.',
+        'Woodstock and the towns around it, including Ingersoll, Tillsonburg, Tavistock and the farm country between them. From 50 km to 100 km is $110, and the booking form works out the exact fee from your venue address.',
       ],
     ],
   },
@@ -488,7 +488,7 @@ export const TOWNS: Record<TownPath, Town> = {
       ],
       [
         'Our ceremony and reception are in two different places. Can you cover both?',
-        'Yes. Piper runs ceremony sound and the reception as one day, with the move between them planned at your planning meeting. He sets up and sound checks each space before guests reach it.',
+        'Yes. Piper runs ceremony sound and the reception as one day, with the move between them planned at your planning meeting. He sets up and sound checks each space before guests reach it. A second venue is a $75 setup fee.',
       ],
     ],
   },

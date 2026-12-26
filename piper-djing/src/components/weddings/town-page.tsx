@@ -494,7 +494,7 @@ export function TownPage({
               <p className="town-eyebrow town-eyebrow--travel">
                 Travel, plainly
               </p>
-              <p className="town-travel__text">{town.travel}</p>
+              <p className="town-travel__text">{`${town.travel} The Aisle, ceremony only, includes travel.`}</p>
             </div>
           </section>
           <section id="packages" className="town-pkgs">
