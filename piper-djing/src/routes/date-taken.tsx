@@ -10,7 +10,7 @@ const PYNX_CONTACT_URL = 'https://pynx.ca/contact'
 export const Route = createFileRoute('/date-taken')({
   head: () => ({
     meta: [
-      { title: 'That Date Is Taken | DJ Piper P' },
+      { title: 'That Date Is Taken | Piper P Wedding DJ' },
       {
         name: 'description',
         content:

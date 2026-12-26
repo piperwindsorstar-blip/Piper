@@ -24,7 +24,7 @@ export const Route = createFileRoute('/guest-list-rescue')({
   head: () =>
     publicHead({
       path: '/guest-list-rescue',
-      title: 'Guest-List Rescue | DJ Piper P',
+      title: 'Guest-List Rescue | Piper P Wedding DJ',
       description:
         'Your wedding guest list a mess? DJ Piper P cleans it up: duplicates merged, plus-ones sorted, missing replies chased, and a final caterer sheet by your caterer’s deadline. $139 for up to 150 guests, $99 for Piper P couples.',
     }),

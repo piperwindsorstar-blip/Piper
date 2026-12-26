@@ -17,8 +17,13 @@ const MENU = [
 
 export function Header({
   sectionBase = '',
+  localHrefs,
 }: {
   sectionBase?: '' | '/weddings'
+  /** Anchor links this page carries itself: they stay same-page even when
+   * the other sections live at sectionBase (the town pages keep #packages,
+   * which stands on the town page, and send the rest to /weddings). */
+  localHrefs?: readonly string[]
 }) {
   const { openCalendar } = useDateDraft()
   const [open, setOpen] = useState(false)
@@ -39,7 +44,11 @@ export function Header({
           {NAV.map(([label, href]) => (
             <a
               key={label}
-              href={href.startsWith('/') ? href : `${sectionBase}${href}`}
+              href={
+                href.startsWith('/') || localHrefs?.includes(href)
+                  ? href
+                  : `${sectionBase}${href}`
+              }
               className="hover:text-white"
             >
               {label}

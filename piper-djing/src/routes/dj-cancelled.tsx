@@ -9,7 +9,7 @@ export const Route = createFileRoute('/dj-cancelled')({
   head: () =>
     publicHead({
       path: '/dj-cancelled',
-      title: 'Your DJ Cancelled? | DJ Piper P',
+      title: 'Your DJ Cancelled? | Piper P Wedding DJ',
       description:
         'Your wedding DJ cancelled? If your date is open, DJ Piper P will take it at the normal rate — no panic pricing, no last-minute surcharge. I reply within 24 hours. Check your date online.',
     }),

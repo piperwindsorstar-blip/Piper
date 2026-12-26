@@ -10,7 +10,7 @@ export const Route = createFileRoute('/privacy')({
   head: () =>
     publicHead({
       path: '/privacy',
-      title: 'Privacy Policy | DJ Piper P',
+      title: 'Privacy Policy | Piper P Wedding DJ',
       description:
         'How Piper P Wedding DJ handles the information you share when you inquire or book, and how the private TimeTree Sync tool uses Google Calendar data.',
     }),

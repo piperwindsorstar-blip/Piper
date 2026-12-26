@@ -9,7 +9,7 @@ export const Route = createFileRoute('/')({
   head: () => {
     const head = publicHead({
       path: '/',
-      title: 'Brantford wedding DJ | DJ Piper P',
+      title: 'Brantford wedding DJ | Piper P Wedding DJ',
       description: HOME_DESCRIPTION,
     })
     return {

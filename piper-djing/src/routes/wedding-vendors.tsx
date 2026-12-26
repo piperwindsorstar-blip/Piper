@@ -13,7 +13,7 @@ export const Route = createFileRoute('/wedding-vendors')({
   head: () =>
     publicHead({
       path: '/wedding-vendors',
-      title: 'Brantford wedding vendors I love working with | DJ Piper P',
+      title: 'Brantford wedding vendors I love working with | Piper P Wedding DJ',
       description:
         'Photographers, venues, planners and more that DJ Piper P loves working with at weddings in Brantford, Hamilton, Paris and nearby.',
     }),

@@ -83,7 +83,7 @@ export const Route = createFileRoute('/book')({
   head: () => {
     const head = publicHead({
       path: '/book',
-      title: 'Book a wedding DJ in Brantford | DJ Piper P',
+      title: 'Book a wedding DJ in Brantford | Piper P Wedding DJ',
     })
     return {
       ...head,

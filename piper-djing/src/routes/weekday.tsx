@@ -9,7 +9,7 @@ export const Route = createFileRoute('/weekday')({
   head: () =>
     publicHead({
       path: '/weekday',
-      title: 'Weekday Weddings — $400 Off Mon–Wed | DJ Piper P',
+      title: 'Weekday Weddings — $400 Off Mon–Wed | Piper P Wedding DJ',
       description:
         'Monday-to-Wednesday weddings with DJ Piper P: The Main Event full package for $1,250 instead of $1,650. Same whole day, same planning — $400 off, made for shift workers and weekday couples in Brantford and Brant County.',
     }),

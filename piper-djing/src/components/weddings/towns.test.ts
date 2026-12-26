@@ -11,7 +11,7 @@ describe('town pages', () => {
     )
     for (const [path, town] of Object.entries(TOWNS)) {
       assert.equal(town.path, path)
-      assert.match(town.title, new RegExp(`^${town.name}.* wedding DJ \\| DJ Piper P$`))
+      assert.match(town.title, new RegExp(`^${town.name}.* wedding DJ \\| Piper P Wedding DJ$`))
     }
   })
 

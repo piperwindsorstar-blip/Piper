@@ -379,7 +379,7 @@ export function TownPage({
             __html: professionalServiceJsonLd(packages, town.name),
           }}
         />
-        <Header />
+        <Header sectionBase="/weddings" localHrefs={['#packages']} />
         <DateCalendarDialog />
         <main>
           <div className="town-photo">

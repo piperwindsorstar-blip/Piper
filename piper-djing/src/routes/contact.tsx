@@ -15,7 +15,7 @@ export const Route = createFileRoute('/contact')({
   head: () =>
     publicHead({
       path: '/contact',
-      title: 'Contact | DJ Piper P',
+      title: 'Contact | Piper P Wedding DJ',
       description:
         'Contact DJ Piper P, a Brantford wedding DJ. Check your date, book your wedding, set up an RSVP page, or email Piper.',
     }),

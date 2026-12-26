@@ -10,7 +10,7 @@ export const Route = createFileRoute('/promos')({
   head: () =>
     publicHead({
       path: '/promos',
-      title: 'Promos & Offers | DJ Piper P',
+      title: 'Promos & Offers | Piper P Wedding DJ',
       description:
         'Current offers from DJ Piper P: $250 off The Main Event full-day wedding package when you book by December 31, 2026, a free 30-day date hold, uplighting at $15 a light, and preferred partner pricing in Brantford and nearby.',
     }),

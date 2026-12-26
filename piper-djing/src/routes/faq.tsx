@@ -12,7 +12,7 @@ export const Route = createFileRoute('/faq')({
   head: () =>
     publicHead({
       path: '/faq',
-      title: 'Wedding DJ FAQ | DJ Piper P',
+      title: 'Wedding DJ FAQ | Piper P Wedding DJ',
       description:
         'Answers to what couples ask DJ Piper P before booking: dates, deposits, packages, travel, music, MC and setup for weddings in Brantford and nearby.',
     }),

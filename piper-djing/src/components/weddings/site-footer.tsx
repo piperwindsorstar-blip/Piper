@@ -10,7 +10,7 @@ export function SiteFooter() {
     <footer className="border-t border-line px-5 py-10 text-sm text-soft">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-display text-lg font-bold text-ink">DJ Piper P</p>
+          <p className="font-display text-lg font-bold text-ink">Piper P Wedding DJ</p>
           <p className="mt-1 flex items-center gap-1.5">
             <Icon n="pin" className="h-4 w-4 text-neon" />
             Wedding & event DJ · Brantford, Ontario

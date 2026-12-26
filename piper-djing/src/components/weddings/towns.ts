@@ -282,7 +282,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'pink',
     theme: HAMILTON_THEME,
     shortPage: true,
-    title: 'Hamilton wedding DJ | DJ Piper P',
+    title: 'Hamilton wedding DJ | Piper P Wedding DJ',
     description:
       'Wedding DJ for Hamilton couples: downtown halls, escarpment estates and farm venues from Ancaster to Stoney Creek, by DJ Piper P of Brantford.',
     intro:
@@ -326,7 +326,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'violet',
     theme: CAMBRIDGE_THEME,
     shortPage: true,
-    title: 'Cambridge wedding DJ | DJ Piper P',
+    title: 'Cambridge wedding DJ | Piper P Wedding DJ',
     description:
       'Wedding DJ for Cambridge couples, from Galt to Hespeler. Custom playlists, dancefloor lighting and a real planning meeting from DJ Piper P.',
     intro:
@@ -363,7 +363,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'yellow',
     theme: PARIS_THEME,
     shortPage: true,
-    title: 'Paris, Ontario wedding DJ | DJ Piper P',
+    title: 'Paris, Ontario wedding DJ | Piper P Wedding DJ',
     description:
       'Wedding DJ for Paris, Ontario couples, 15 minutes from Brantford. Custom playlists, dancefloor lighting and travel included, from DJ Piper P.',
     intro:
@@ -403,7 +403,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'pink',
     theme: WOODSTOCK_THEME,
     shortPage: true,
-    title: 'Woodstock wedding DJ | DJ Piper P',
+    title: 'Woodstock wedding DJ | Piper P Wedding DJ',
     description: WOODSTOCK_DESCRIPTION,
     intro:
       "Woodstock is the Dairy Capital of Canada, and its weddings have that farm country feel: barns, tents and halls full of people who have known each other for years. Piper is just down the 403 in Brantford. Check your date in 30 seconds.",
@@ -415,7 +415,7 @@ export const TOWNS: Record<TownPath, Town> = {
     nearby:
       'Woodstock anchors Oxford County, with barns and farms on the concession roads around it and halls in town. It is dairy country, flat and open, about 46 km from Brantford down the 403.',
     nearbyNote:
-      'Piper covers Woodstock and the Oxford County towns around it, from Ingersoll and Tillsonburg to Tavistock and Innerkip. Most venues fall inside the included travel range.',
+      'Piper covers Woodstock and the Oxford County towns around it, from Ingersoll and Tillsonburg to Tavistock and Innerkip. Venues past 50 km are $110, and the booking form works out the exact fee from your venue address.',
     faq: [
       [
         'Do you play barn weddings around Woodstock?',
@@ -423,7 +423,7 @@ export const TOWNS: Record<TownPath, Town> = {
       ],
       [
         'Which parts of Oxford County do you cover?',
-        'Woodstock and the towns around it, including Ingersoll, Tillsonburg, Tavistock and the farm country between them. Travel is included for most venues, and the booking form works out the exact fee from your venue address.',
+        'Woodstock and the towns around it, including Ingersoll, Tillsonburg, Tavistock and the farm country between them. Venues past 50 km are $110, and the booking form works out the exact fee from your venue address.',
       ],
     ],
   },
@@ -436,7 +436,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'violet',
     theme: BURLINGTON_THEME,
     shortPage: true,
-    title: 'Burlington wedding DJ | DJ Piper P',
+    title: 'Burlington wedding DJ | Piper P Wedding DJ',
     description: BURLINGTON_DESCRIPTION,
     intro:
       "Burlington sits on Lake Ontario with the escarpment at its back, about 56 km from Piper's home in Brantford. Lakefront ceremonies, garden parties and big banquet halls, all in one city. Check your date in 30 seconds.",
@@ -468,7 +468,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'yellow',
     theme: GUELPH_THEME,
     shortPage: true,
-    title: 'Guelph wedding DJ | DJ Piper P',
+    title: 'Guelph wedding DJ | Piper P Wedding DJ',
     description: GUELPH_DESCRIPTION,
     intro:
       "Guelph is the Royal City: limestone churches and civic buildings, the Speed River running through downtown, and a university that keeps the town young. Piper makes the trip from Brantford, about 54 km. Check your date in 30 seconds.",
@@ -487,7 +487,7 @@ export const TOWNS: Record<TownPath, Town> = {
         'Downtown, the university area and the south end, plus barns and farms in Puslinch and the countryside around the city. Travel is one flat fee in the 50 to 100 km band, confirmed from your venue address.',
       ],
       [
-        'Our ceremony is at the Basilica and the reception is across town. Can you cover both?',
+        'Our ceremony and reception are in two different places. Can you cover both?',
         'Yes. Piper runs ceremony sound and the reception as one day, with the move between them planned at your planning meeting. He sets up and sound checks each space before guests reach it.',
       ],
     ],
@@ -500,7 +500,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'pink',
     theme: OAKVILLE_THEME,
     shortPage: true,
-    title: 'Oakville wedding DJ | DJ Piper P',
+    title: 'Oakville wedding DJ | Piper P Wedding DJ',
     description: OAKVILLE_DESCRIPTION,
     intro:
       "Oakville is harbours and lakefront: Bronte and Oakville Harbour, tree lined streets, and some of the most polished wedding rooms around. Piper travels in from Brantford, about 72 km along the 403. Check your date in 30 seconds.",
@@ -533,7 +533,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'violet',
     theme: KITCHENER_WATERLOO_THEME,
     shortPage: true,
-    title: 'Kitchener-Waterloo wedding DJ | DJ Piper P',
+    title: 'Kitchener-Waterloo wedding DJ | Piper P Wedding DJ',
     description: KITCHENER_WATERLOO_DESCRIPTION,
     intro:
       "Kitchener-Waterloo is two cities with one wedding scene: tech town energy, Canada's biggest Oktoberfest, and two universities keeping the floors young. Piper travels in from Brantford. Check your date in 30 seconds.",
@@ -553,7 +553,7 @@ export const TOWNS: Record<TownPath, Town> = {
       ],
       [
         'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
-        'Oktoberfest fills two weekends every October, and rooms across Kitchener-Waterloo book out early for them. Dates around it go fast, so check yours sooner rather than later.',
+        'Oktoberfest season is one of the busiest stretches of the year in Kitchener-Waterloo, and rooms across both cities book out early for it. Dates around it go fast, so check yours sooner rather than later.',
       ],
     ],
   },
@@ -566,7 +566,7 @@ export const TOWNS: Record<TownPath, Town> = {
     accent: 'yellow',
     theme: NIAGARA_THEME,
     shortPage: true,
-    title: 'Niagara wedding DJ | DJ Piper P',
+    title: 'Niagara wedding DJ | Piper P Wedding DJ',
     description: NIAGARA_DESCRIPTION,
     intro:
       'Niagara is wine country: vineyards under the escarpment, winery barns and patios, and the historic hotels of Niagara-on-the-Lake, with the Falls down the road. Piper travels in from Brantford and has played rooms across the region. Check your date in 30 seconds.',
