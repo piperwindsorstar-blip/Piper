@@ -33,8 +33,6 @@ import { LINKS, LOGO_ALT, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content
 export const WHOLE_DAY_LINE =
   'One DJ for your whole day. Ceremony to last song.'
 export const RATING_LINE = '5.0 on Google · 8 reviews'
-export const PLANNING_LINE =
-  'Includes a planning call, a written timeline and your must-play and do-not-play lists.'
 export const TODD_BYLINE = 'Todd Munroe, reviewed Oct 13, 2026'
 export const PLAYED_AT_LINE =
   'Played at: River’s Edge at the Arlington · Brantford Golf & Country Club · Polish Hall · Embee Gardens · Pearle Hotel & Spa · Earth to Table: The Farm · + many more'
@@ -50,11 +48,6 @@ type Track = {
   name: string
   /** The length line under the name. Each package carries only its own. */
   len: string
-  /**
-   * Martin's ruling, Dec 19, 2026: the planning line goes on The Main
-   * Event, The Pre-Party and The Aisle — not The After Party.
-   */
-  planning: boolean
   hot?: boolean
 }
 
@@ -63,8 +56,7 @@ const TRACKS: readonly Track[] = [
     id: 'full',
     num: '01',
     name: 'The Main Event',
-    len: 'Full day. Dance floor lighting included.',
-    planning: true,
+    len: 'Full day wedding package up to 1am',
     hot: true,
   },
   {
@@ -74,21 +66,18 @@ const TRACKS: readonly Track[] = [
     // Martin's ruling, Dec 19, 2026: The After Party starts at the
     // cocktail hour too — cocktail hour + reception, not dinner-only.
     len: 'Cocktails to last song',
-    planning: false,
   },
   {
     id: 'stag',
     num: '03',
     name: 'The Pre-Party',
-    len: 'Stag and doe',
-    planning: true,
+    len: 'Stag and Doe',
   },
   {
     id: 'ceremony',
     num: '04',
     name: 'The Aisle',
-    len: 'Ceremony, paid in full',
-    planning: true,
+    len: 'Ceremony only',
   },
 ]
 
@@ -443,13 +432,6 @@ function TrackBody({ track, price }: { track: Track; price: string }) {
         >
           {track.len}
         </p>
-        {track.planning ? (
-          <p
-            className={`mt-[5px] ${track.hot ? 'text-sm leading-[1.4] text-black' : SMALL_ON_BLACK}`}
-          >
-            {PLANNING_LINE}
-          </p>
-        ) : null}
       </div>
       <p className="text-right text-[20px] leading-[1.25] font-bold">{price}</p>
     </>

@@ -8,9 +8,9 @@ import { describe, it } from 'node:test'
  * build reference). These pin the ruled composition and copy the same
  * way the other component tests pin theirs: the title art on black
  * above the whole cover photo, the whole-day line in the readout at
- * lead size, the planning line on exactly the three packages Martin
- * named, no "Liner notes" label anywhere, and the sticky play bar with
- * its hide rule.
+ * lead size, the corrected track length lines with no planning line
+ * on any track (Martin's ruling, Dec 29, 2026), no "Liner notes"
+ * label anywhere, and the sticky play bar with its hide rule.
  */
 
 const nowPlaying = readFileSync(
@@ -18,6 +18,10 @@ const nowPlaying = readFileSync(
   'utf8',
 )
 const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')
+const dateChecker = readFileSync(
+  new URL('./date-checker.tsx', import.meta.url),
+  'utf8',
+)
 const indexRoute = readFileSync(
   new URL('../../routes/index.tsx', import.meta.url),
   'utf8',
@@ -162,32 +166,30 @@ describe('Album Sleeve homepage: tracklist and ruled copy', () => {
     ])
     const nums = [...nowPlaying.matchAll(/num: '(\d{2})'/g)].map((m) => m[1])
     assert.deepEqual(nums, ['01', '02', '03', '04'])
-    // The planning flags ride with their packages through the reorder:
-    // Main Event, Pre-Party and Aisle carry it; The After Party does not.
-    const planningById = [
-      ...nowPlaying.matchAll(
-        /id: '(full|reception|stag|ceremony)',[\s\S]*?planning: (true|false)/g,
-      ),
-    ].map((m) => [m[1], m[2]])
-    assert.deepEqual(planningById, [
-      ['full', 'true'],
-      ['reception', 'false'],
-      ['stag', 'true'],
-      ['ceremony', 'true'],
-    ])
   })
 
-  it('the planning line sits on exactly the three packages Martin named', () => {
-    const planningFlags = nowPlaying.match(/planning: (true|false)/g) ?? []
-    assert.deepEqual(planningFlags, [
-      'planning: true',
-      'planning: false',
-      'planning: true',
-      'planning: true',
-    ])
+  it('the track length lines carry the Dec 29, 2026 corrections', () => {
     assert.ok(
-      nowPlaying.includes(
-        "'Includes a planning call, a written timeline and your must-play and do-not-play lists.'",
+      nowPlaying.includes("len: 'Full day wedding package up to 1am'"),
+    )
+    assert.ok(nowPlaying.includes("len: 'Stag and Doe'"))
+    assert.ok(nowPlaying.includes("len: 'Ceremony only'"))
+    assert.ok(!nowPlaying.includes('Dance floor lighting included'))
+    assert.ok(!nowPlaying.includes('Full day.'))
+    assert.ok(!nowPlaying.includes("len: 'Stag and doe'"))
+    assert.ok(!nowPlaying.includes("len: 'Ceremony, paid in full'"))
+  })
+
+  it('no track row renders the planning line (Dec 29, 2026 ruling)', () => {
+    // Martin: "Remove the includes part. We have a link for that." —
+    // the line, its constant and the per-track flag are all gone; the
+    // "What's included" link row stays (pinned separately below).
+    assert.ok(!nowPlaying.includes('PLANNING_LINE'))
+    assert.ok(!nowPlaying.includes('planning:'))
+    assert.ok(!nowPlaying.includes('track.planning'))
+    assert.ok(
+      !nowPlaying.includes(
+        'Includes a planning call, a written timeline and your must-play and do-not-play lists.',
       ),
     )
   })
@@ -384,5 +386,47 @@ describe('Album Sleeve homepage: the confetti field', () => {
     // one: no other page picks the pattern up.
     const tiles = styles.match(/data:image\/svg\+xml/g) ?? []
     assert.equal(tiles.length, 1)
+  })
+})
+
+describe('Homepage date checker: readability pass (Dec 29, 2026)', () => {
+  it('the embedded intro lines run at 16px, white/90, 24px line height', () => {
+    const intros =
+      dateChecker.match(
+        /mt-2 text-\[16px\] leading-\[24px\] text-white\/90/g,
+      ) ?? []
+    assert.equal(intros.length, 2)
+    assert.ok(!dateChecker.includes('mt-2 text-sm text-white/75'))
+  })
+
+  it('field labels run at 13px, white/80, keeping bold uppercase tracking', () => {
+    const labels =
+      dateChecker.match(
+        /text-\[13px\] font-bold tracking-widest text-white\/80 uppercase/g,
+      ) ?? []
+    assert.equal(labels.length, 2)
+    assert.ok(!dateChecker.includes('text-white/55 uppercase'))
+  })
+
+  it('weekday headers run at 14px, white/75', () => {
+    assert.ok(
+      dateChecker.includes(
+        'text-center text-[14px] font-bold tracking-wide text-white/75 uppercase',
+      ),
+    )
+    assert.ok(!dateChecker.includes('text-[11px]'))
+    assert.ok(!dateChecker.includes('text-white/45'))
+  })
+
+  it('day numbers run at 16px semibold, out-of-month at white/55, cells stay h-10', () => {
+    assert.ok(
+      dateChecker.includes(
+        'grid h-10 place-items-center rounded-lg text-[16px] font-semibold',
+      ),
+    )
+    assert.ok(dateChecker.includes("'text-white/55 hover:bg-white/10'"))
+    assert.ok(!dateChecker.includes('text-white/35'))
+    // Past days keep the disabled 30% opacity treatment.
+    assert.ok(dateChecker.includes('disabled:opacity-30'))
   })
 })

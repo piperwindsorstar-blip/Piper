@@ -129,10 +129,10 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
       >
         See if Piper is free.
       </h2>
-      <p className={embedded ? 'mt-2 text-sm text-white/75' : 'mt-4 text-white/70'}>
+      <p className={embedded ? 'mt-2 text-[16px] leading-[24px] text-white/90' : 'mt-4 text-white/70'}>
         Pick the event, then a day. An open date continues to the inquiry.
       </p>
-      <p className={embedded ? 'mt-2 text-sm text-white/75' : 'mt-4 text-white/70'}>
+      <p className={embedded ? 'mt-2 text-[16px] leading-[24px] text-white/90' : 'mt-4 text-white/70'}>
         And if we go ahead, your date is held with a deposit — only ever taken after we’ve had a call.
       </p>
       <div
@@ -144,7 +144,7 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
       >
         <label
           htmlFor="home-event"
-          className="block text-xs font-bold tracking-widest text-white/55 uppercase"
+          className="block text-[13px] font-bold tracking-widest text-white/80 uppercase"
         >
           Event
         </label>
@@ -175,7 +175,7 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
         {eventType === CUSTOM_EVENT ? (
           <label
             htmlFor="home-custom-event"
-            className="mt-4 block text-xs font-bold tracking-widest text-white/55 uppercase"
+            className="mt-4 block text-[13px] font-bold tracking-widest text-white/80 uppercase"
           >
             What is the event?
             <input
@@ -241,7 +241,7 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
             Next
           </button>
         </div>
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-bold tracking-wide text-white/45 uppercase">
+        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[14px] font-bold tracking-wide text-white/75 uppercase">
           {WEEKDAYS.map((day) => (
             <span key={day} aria-hidden="true">
               {day.slice(0, 1)}
@@ -262,12 +262,12 @@ export function DateChecker({ embedded = false }: { embedded?: boolean }) {
                     aria-label={longDate(cell.date)}
                     aria-pressed={selected}
                     onClick={() => pick(cell.date)}
-                    className={`grid h-10 place-items-center rounded-lg text-sm font-semibold ${
+                    className={`grid h-10 place-items-center rounded-lg text-[16px] font-semibold ${
                       selected
                         ? 'bg-neon text-white'
                         : cell.inMonth
                           ? 'text-white hover:bg-white/10'
-                          : 'text-white/35 hover:bg-white/10'
+                          : 'text-white/55 hover:bg-white/10'
                     } disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent`}
                   >
                     {Number(cell.date.slice(8, 10))}
