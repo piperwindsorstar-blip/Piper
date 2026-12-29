@@ -55,8 +55,8 @@ describe('Album Sleeve homepage: composition', () => {
       'id="packages"',
       'Member, Canadian Professional DJ Association',
       'id="reviews"',
-      'np-venues-title',
-      'I reply personally within one business day.',
+      '{PLAYED_AT_LINE}',
+      '{CLOSING_LINE}',
       '<StickyBar onOpen={onCheckDate} />',
     ].map((needle) => nowPlaying.indexOf(needle))
     for (const at of order) assert.ok(at > -1)
@@ -246,22 +246,45 @@ describe('Album Sleeve homepage: review, venues and close', () => {
     assert.ok(!page.includes('Liner notes'))
   })
 
-  it('the venues run under the approved "Played at" label', () => {
-    assert.ok(nowPlaying.includes('Played at'))
+  it('the venues run as one caption line inside the review block', () => {
+    // Dec 29, 2026 compression: no "Played at" section of its own —
+    // the venues are a single small-type caption directly under the
+    // "Read them on Google" link, in the review's visual unit.
+    assert.ok(!nowPlaying.includes('np-venues-title'))
+    assert.ok(!nowPlaying.includes('const VENUES'))
     assert.ok(!nowPlaying.includes('Venues I’ve played'))
-    assert.ok(nowPlaying.includes('Earth to Table: The Farm'))
+    const caption =
+      'Played at: River’s Edge at the Arlington · Brantford Golf & Country Club · Polish Hall · Embee Gardens · Pearle Hotel & Spa · Earth to Table: The Farm · + many more'
+    const uses = nowPlaying.match(/\{PLAYED_AT_LINE\}/g) ?? []
+    assert.equal(uses.length, 1)
+    assert.ok(nowPlaying.includes(`'${caption}'`))
+    const googleAt = nowPlaying.indexOf('Read them on Google')
+    const captionAt = nowPlaying.indexOf('{PLAYED_AT_LINE}')
+    assert.ok(googleAt > -1 && captionAt > googleAt)
+    // The caption closes the review block: it sits before the close.
+    assert.ok(captionAt < nowPlaying.indexOf('{CLOSING_LINE}'))
+    assert.ok(
+      nowPlaying.includes(
+        '<p className={`mt-2 ${SMALL_ON_BLACK}`}>{PLAYED_AT_LINE}</p>',
+      ),
+    )
   })
 
-  it('the commitment lines stand plain — the pink band is gone', () => {
+  it('the single commitment line stands plain — the pink band is gone', () => {
     assert.ok(
-      nowPlaying.includes('I reply personally within one business day.'),
+      nowPlaying.includes(
+        "'You get me from the first reply to the last song, and I follow up after your wedding.'",
+      ),
     )
-    assert.ok(nowPlaying.includes('I follow up after your wedding.'))
+    const uses = nowPlaying.match(/\{CLOSING_LINE\}/g) ?? []
+    assert.equal(uses.length, 1)
+    assert.ok(!nowPlaying.includes('within one business day'))
+    assert.ok(!nowPlaying.includes('I reply personally'))
     assert.ok(!nowPlaying.includes('py-[13px]'))
   })
 
-  it('the splatter divider stands after the commitments, before the close', () => {
-    const followAt = nowPlaying.indexOf('I follow up after your wedding.')
+  it('the splatter divider stands after the commitment, before the close', () => {
+    const followAt = nowPlaying.indexOf('{CLOSING_LINE}')
     const dividerAt = nowPlaying.indexOf('className="h-16 w-auto"')
     const closeAt = nowPlaying.lastIndexOf('<PlayCheck')
     assert.ok(followAt > -1 && followAt < dividerAt && dividerAt < closeAt)
@@ -273,7 +296,7 @@ describe('Album Sleeve homepage: rhythm', () => {
     // Every NowPlaying section carries pb-0 so the shared bp-pad bottom
     // padding cannot widen the set rhythm; gaps are margins only.
     const sections = nowPlaying.match(/className="bp-pad [^"]*pb-0/g) ?? []
-    assert.equal(sections.length, 7)
+    assert.equal(sections.length, 6)
     assert.ok(!nowPlaying.includes('bp-pad mt-10'))
     assert.ok(!nowPlaying.includes('bp-pad mt-6'))
   })

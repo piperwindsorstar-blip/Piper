@@ -15,8 +15,9 @@ import { LINKS, LOGO_ALT, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content
  * page is shaped like a record release: the splatter logo as title art
  * on black above the booth photo as the cover, the readout under it,
  * the packages as the back-cover tracklist, the towns as the credits,
- * Todd's review set big, the venues as "Played at", and a sticky play
- * bar that keeps the date check one tap away.
+ * Todd's review set big, the venues compressed to a "Played at"
+ * caption under the review (Dec 29, 2026), and a sticky play bar
+ * that keeps the date check one tap away.
  *
  * Claude's fixes, baked in: the whole-day line sits in the readout at
  * lead size, not in the credits; the title art stands on black above
@@ -35,19 +36,13 @@ export const RATING_LINE = '5.0 on Google · 8 reviews'
 export const PLANNING_LINE =
   'Includes a planning call, a written timeline and your must-play and do-not-play lists.'
 export const TODD_BYLINE = 'Todd Munroe, reviewed Oct 13, 2026'
+export const PLAYED_AT_LINE =
+  'Played at: River’s Edge at the Arlington · Brantford Golf & Country Club · Polish Hall · Embee Gardens · Pearle Hotel & Spa · Earth to Table: The Farm · + many more'
+export const CLOSING_LINE =
+  'You get me from the first reply to the last song, and I follow up after your wedding.'
 
 const TOWNS_LINE =
   'I’m Martin Piper, and I DJ weddings in Brantford, Hamilton, Cambridge, Paris, Woodstock, Burlington, Guelph, Oakville and Brant County.'
-
-/** The six venues, as listed in the approved mockup. */
-const VENUES = [
-  'River’s Edge at the Arlington',
-  'Brantford Golf & Country Club',
-  'Polish Hall',
-  'Embee Gardens',
-  'Pearle Hotel & Spa',
-  'Earth to Table: The Farm',
-] as const
 
 type Track = {
   id: PackageId
@@ -368,34 +363,18 @@ export function NowPlaying({
             >
               Read them on Google
             </a>
+            <p className={`mt-2 ${SMALL_ON_BLACK}`}>{PLAYED_AT_LINE}</p>
           </div>
         </section>
       ) : null}
 
-      <section aria-labelledby="np-venues-title" className="bp-pad mt-5 pb-0">
-        <div className="mx-auto max-w-3xl">
-          <h2 id="np-venues-title" className="bp-k bp-pink">
-            Played at
-          </h2>
-          <div className="mt-2">
-            {VENUES.map((venue) => (
-              <p key={venue} className="mt-[5px] text-[17px] leading-[1.42]">
-                {venue}
-              </p>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* The close: both commitment lines standing plain, the splatter
-          divider after them, then the matching play-control close. */}
+      {/* The close: the single commitment line standing plain, the
+          splatter divider after it, then the matching play-control
+          close. */}
       <section className="bp-pad mt-5 pb-0">
         <div className="mx-auto max-w-3xl">
           <p className="text-[20px] leading-[1.3] font-semibold">
-            I reply personally within one business day.
-          </p>
-          <p className="mt-2.5 text-[20px] leading-[1.3] font-semibold">
-            I follow up after your wedding.
+            {CLOSING_LINE}
           </p>
           <div className="mt-4 flex justify-center" aria-hidden="true">
             <img
