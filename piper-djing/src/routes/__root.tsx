@@ -48,6 +48,10 @@ export const Route = createRootRoute({
           name: 'google-site-verification',
           content: 'rC-19iyENoGxBTVddW7hMLMplqxu6KsJtb64zruLGWY',
         },
+        {
+          name: 'business-profile-verification',
+          content: 'KDz2WufnNYzCfjr6tKe9rzyfv_ZZ2hrUQLv3TJkqMsQ',
+        },
         { title: 'Piper P Wedding DJ' },
       ],
       links: [
