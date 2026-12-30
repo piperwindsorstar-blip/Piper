@@ -66,6 +66,7 @@ export type RsvpEmailKind =
   | 'reply-notice'
   | 'welcome'
   | 'deadline-summary'
+  | 'deletion-reminder'
   | 'piper-question'
   | 'piper-signup'
   | 'piper-payment'
@@ -1261,6 +1262,61 @@ export function deadlineSummaryEmail(
         contentType: 'text/csv; charset=utf-8',
       },
     ],
+  }
+}
+
+// --- guest-list deletion reminder -----------------------------------------
+
+/**
+ * The day-80 heads-up (Martin's ruling, Dec 30, 2026): ten days before
+ * the 90-day deletion, the couple is told to download their guest list
+ * and seating chart while they still can. The date in the email is the
+ * deletion date computed from the wedding (or the cancellation), never
+ * typed by hand.
+ */
+export function deletionReminderEmail(
+  wedding: RsvpWedding,
+  deleteOn: string,
+  dashboardUrl: string,
+): RsvpEmail {
+  const skin = skinOf(wedding)
+  const title = coupleTitle(wedding)
+  const when = formalDate(deleteOn) || deleteOn
+  return {
+    kind: 'deletion-reminder',
+    fromName: COUPLE_SENDER,
+    subject: `Your guest list comes down on ${when} · ${title}`,
+    text: [
+      `A heads-up about your guest list, ${title}.`,
+      '',
+      `Your guest list is deleted 90 days after your wedding, and backup copies are erased within 30 days after that. For your wedding that deletion date is ${when}.`,
+      '',
+      'If you want to keep your list and your seating chart, download them from your dashboard before that date. After it, only your totals stay on file, with no names.',
+      '',
+      `Dashboard: ${dashboardUrl}`,
+      '',
+      `RSVP by DJ Piper P · ${SITE_HOST}`,
+    ].join('\n'),
+    html: layout({
+      title: `Your guest list comes down on ${when} · ${title}`,
+      preheader: 'Download your list and seating chart before then',
+      skin,
+      blocks: [
+        { t: 'eyebrow', text: 'Guest list' },
+        { t: 'names', text: title },
+        { t: 'heading', text: 'Your list comes down soon' },
+        {
+          t: 'line',
+          text: `Your guest list is deleted 90 days after your wedding, and backup copies are erased within 30 days after that. For your wedding that deletion date is ${when}.`,
+        },
+        {
+          t: 'line',
+          text: 'If you want to keep your list and your seating chart, download them from your dashboard before that date. After it, only your totals stay on file, with no names.',
+        },
+        { t: 'divider' },
+        { t: 'button', label: 'Open the dashboard', href: dashboardUrl },
+      ],
+    }),
   }
 }
 

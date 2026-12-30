@@ -46,7 +46,13 @@ CREATE TABLE rsvp_emails (
 );
 CREATE TABLE bookings (
   slug text NOT NULL UNIQUE,
-  status text NOT NULL DEFAULT 'open'
+  status text NOT NULL DEFAULT 'open',
+  cancelled_on text,
+  partner_one text NOT NULL DEFAULT '',
+  partner_two text NOT NULL DEFAULT '',
+  email text NOT NULL DEFAULT '',
+  event_date text NOT NULL DEFAULT '',
+  sample integer NOT NULL DEFAULT 0
 )`)
 
 function runSql(sql: string, params: unknown[]): unknown[] {
@@ -232,5 +238,47 @@ describe('the deletion job', () => {
       report.wouldDelete.some((entry) => entry.slug === 'due-one'),
       false,
     )
+  })
+
+  it('the day-80 reminder goes once, inside the last ten days', async () => {
+    // Wedding Oct 9, 2026: day 80 is Dec 28, day 90 is Jan 7, 2027.
+    const dueReminder: RsvpWedding = {
+      ...wedding('reminder-one', [
+        party({
+          id: 'c',
+          lastRepliedAt: '2026-10-10T00:00:00.000Z',
+          guests: [guest({ id: 'g4', meal: 'Beef' })],
+        }),
+      ]),
+      eventDate: '2026-10-09',
+      replyEmail: 'alex@example.com',
+    }
+    // Wedding Nov 15, 2026: day 80 is Feb 3, 2027 — not yet.
+    const early: RsvpWedding = {
+      ...wedding('early-one', [
+        party({
+          id: 'd',
+          lastRepliedAt: '2026-11-16T00:00:00.000Z',
+          guests: [guest({ id: 'g5', meal: 'Fish' })],
+        }),
+      ]),
+      eventDate: '2026-11-15',
+      replyEmail: 'early@example.com',
+    }
+    await writeRsvp(dueReminder)
+    await writeRsvp(early)
+    const first = await runGuestListDeletion('2026-12-30')
+    assert.deepEqual(
+      first.reminded.map((entry) => entry.slug),
+      ['reminder-one'],
+    )
+    assert.equal(first.reminded[0]?.deleteOn, '2027-01-07')
+    const stamped = await readRsvp('reminder-one')
+    assert.equal(stamped?.guestListReminderOn, '2026-12-30')
+    // Still inside the window on a later run: stamped, so never twice.
+    const second = await runGuestListDeletion('2027-01-02')
+    assert.deepEqual(second.reminded, [])
+    const earlyRead = await readRsvp('early-one')
+    assert.equal(earlyRead?.guestListReminderOn, '')
   })
 })

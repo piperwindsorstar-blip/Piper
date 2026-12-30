@@ -304,6 +304,12 @@ export type RsvpWedding = {
    * in their own table. Written only by the deletion job.
    */
   guestListDeletedOn: string
+  /**
+   * Date the day-80 deletion reminder was sent to the couple (Dec 30,
+   * 2026), or '' while it has not gone out. Stamped by the deletion
+   * job before the send, so the reminder can never go twice.
+   */
+  guestListReminderOn: string
   /** ISO time "Email all invitations" last sent at least one invitation. */
   invitedAllAt: string
   /** ISO time the caterer CSV was last downloaded. '' when never. */
@@ -2822,6 +2828,7 @@ export function blankWedding(input: {
     remindedManualAt: '',
     deadlineSummaryOn: '',
     guestListDeletedOn: '',
+    guestListReminderOn: '',
     invitedAllAt: '',
     lastCatererExportAt: '',
     countsLockedAt: '',
@@ -2946,6 +2953,7 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.remindedManualAt = asText(record.remindedManualAt, 40)
   base.deadlineSummaryOn = asText(record.deadlineSummaryOn, 10)
   base.guestListDeletedOn = asText(record.guestListDeletedOn, 10)
+  base.guestListReminderOn = asText(record.guestListReminderOn, 10)
   base.invitedAllAt = asText(record.invitedAllAt, 40)
   base.lastCatererExportAt = asText(record.lastCatererExportAt, 40)
   base.countsLockedAt = asText(record.countsLockedAt, 40)

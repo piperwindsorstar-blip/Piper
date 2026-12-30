@@ -71,6 +71,7 @@ import type { GuestListRow } from './guest-list.ts'
 import {
   confirmationEmail,
   deadlineSummaryEmail,
+  deletionReminderEmail,
   invitationEmail,
   piperQuestionEmail,
   reminderEmail,
@@ -79,6 +80,7 @@ import {
   welcomeEmail,
 } from './emails.ts'
 import type { RsvpEmail } from './emails.ts'
+import { deletionDate } from './lifecycle.ts'
 import { parseEmailBorder, parseEmailTheme } from './email-design.ts'
 import { listRsvpEmails, sendKey, sendRsvpEmail } from './mailer.server.ts'
 import { requestRsvpSignInLink } from './signin-request.server.ts'
@@ -2334,6 +2336,7 @@ const TEST_KINDS = [
   'reply-notice',
   'welcome',
   'deadline-summary',
+  'deletion-reminder',
   'sign-in',
 ] as const
 
@@ -2363,6 +2366,12 @@ function buildTestEmail(
   }
   if (kind === 'deadline-summary') {
     return deadlineSummaryEmail(wedding, stats, catererCsv(wedding))
+  }
+  if (kind === 'deletion-reminder') {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(wedding.eventDate)
+      ? wedding.eventDate
+      : torontoToday()
+    return deletionReminderEmail(wedding, deletionDate(base), dashboardUrl)
   }
   if (kind === 'sign-in') return signInEmail(url)
   if (!party) return null

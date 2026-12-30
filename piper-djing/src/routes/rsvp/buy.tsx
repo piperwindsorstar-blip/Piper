@@ -58,6 +58,10 @@ function RsvpBuy() {
               from paying to a live page in about five minutes.
             </p>
             <p className="mt-2 text-sm text-[#8a8175]">
+              Your guest list is deleted 90 days after your wedding, and
+              backup copies are erased within 30 days after that.
+            </p>
+            <p className="mt-2 text-sm text-[#8a8175]">
               Free with a Piper P booking — book your DJ with Piper P
               instead and the RSVP page is included.{' '}
               <Link

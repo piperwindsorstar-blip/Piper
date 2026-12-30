@@ -475,6 +475,10 @@ function RescueForm() {
       <p className="mt-3 text-[13px] text-[#6f6a64]">
         I'll reply within one business day with how to send your list over.
       </p>
+      <p className="mt-2 text-[13px] text-[#6f6a64]">
+        Your guest list is deleted 90 days after your wedding, and backup
+        copies are erased within 30 days after that.
+      </p>
     </form>
   )
 }

@@ -237,6 +237,7 @@ export function streamForKind(kind: RsvpEmailKind): SesStream | null {
       return 'REPLY_NOTICES'
     case 'reminder':
     case 'deadline-summary':
+    case 'deletion-reminder':
       return 'REMINDERS'
     case 'invitation':
       return 'INVITATIONS'
@@ -253,6 +254,7 @@ const AUTOMATIC_KINDS: ReadonlySet<string> = new Set([
   'reply-notice',
   'reminder',
   'deadline-summary',
+  'deletion-reminder',
 ])
 
 /** The alert stream a kind reports under (the summary counts apart). */
@@ -267,6 +269,8 @@ export function alertStreamForKind(kind: RsvpEmailKind): string | null {
       return 'reminders'
     case 'deadline-summary':
       return 'deadline summary'
+    case 'deletion-reminder':
+      return 'deletion reminders'
     default:
       return null
   }

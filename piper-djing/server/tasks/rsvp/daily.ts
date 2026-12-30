@@ -88,6 +88,11 @@ export default defineTask({
       if (deletion.noClock.length) {
         bits.push(`${deletion.noClock.length} with no deletion clock`)
       }
+      if (deletion.reminded.length) {
+        bits.push(
+          `${deletion.reminded.length} day-80 download reminder${deletion.reminded.length === 1 ? '' : 's'} sent`,
+        )
+      }
       if (bits.length) {
         plan += ` Guest-list deletion (${deletion.mode}): ${bits.join(', ')}.`
       }

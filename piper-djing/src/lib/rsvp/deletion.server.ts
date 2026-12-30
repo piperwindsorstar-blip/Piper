@@ -1,13 +1,23 @@
 import { query, queryBatch } from '../db.server.ts'
 import { torontoToday } from '../piper/rules.ts'
+import { publicUrl } from '../crm/safe-origin.ts'
 import { readSiteSetting } from '../crm/store.server.ts'
-import { ensureRsvp, listRsvps } from './store.server.ts'
+import {
+  coupleBookings,
+  ensureRsvp,
+  listRsvps,
+  updateRsvpWedding,
+} from './store.server.ts'
 import {
   guestListTotals,
   lifecycleVerdict,
+  reminderDate,
 } from './lifecycle.ts'
 import type { GuestListTotals } from './lifecycle.ts'
+import { coupleReplyAddress } from './model.ts'
 import type { RsvpWedding } from './model.ts'
+import { deletionReminderEmail } from './emails.ts'
+import { flushFailureAlerts, sendRsvpEmail } from './mailer.server.ts'
 
 /**
  * The guest-list deletion job (Martin's rulings, Dec 18–19, 2026;
@@ -69,6 +79,7 @@ export type DeletionReport = {
   deleted: DeletionEntry[]
   guarded: DeletionEntry[]
   noClock: DeletionEntry[]
+  reminded: DeletionEntry[]
 }
 
 type BookingClock = { status: string; cancelledOn: string | null }
@@ -184,6 +195,37 @@ async function deleteGuestList(
 }
 
 /**
+ * The day-80 reminder to one couple. The stamp lands first, through
+ * the guarded update, so a racing run cannot send it twice — the same
+ * discipline as the deadline summary. Returns whether it went out.
+ */
+async function deliverDeletionReminder(
+  wedding: RsvpWedding,
+  deleteOn: string,
+  today: string,
+): Promise<boolean> {
+  const to = coupleReplyAddress(wedding, await coupleBookings())
+  if (!to.includes('@')) return false
+  const stamped = await updateRsvpWedding(wedding.slug, (fresh) => {
+    if (fresh.guestListReminderOn) return null
+    return { ...fresh, guestListReminderOn: today }
+  })
+  if (!stamped.wrote) return false
+  await sendRsvpEmail({
+    slug: wedding.slug,
+    kind: 'deletion-reminder',
+    to,
+    email: deletionReminderEmail(
+      stamped.wedding,
+      deleteOn,
+      publicUrl('/rsvp/manage'),
+    ),
+  })
+  await flushFailureAlerts(wedding.slug)
+  return true
+}
+
+/**
  * One run of the deletion job. In dry-run it reports what it would
  * delete; in live mode it deletes the due lists. Guarded and
  * clock-less lists are reported either way and never deleted.
@@ -204,6 +246,7 @@ export async function runGuestListDeletion(
     deleted: [],
     guarded: [],
     noClock: [],
+    reminded: [],
   }
   for (const wedding of weddings) {
     const booking = wedding.bookingSlug
@@ -242,6 +285,34 @@ export async function runGuestListDeletion(
         guests: totals.guests,
         note: `Activity on ${verdict.lastActivity} — inside the 30-day guard.`,
       })
+    } else if (verdict.kind === 'waiting') {
+      // The day-80 reminder (Dec 30, 2026): once the run is inside ten
+      // days of the deletion date, the couple gets one email telling
+      // them to download their list and seating chart first. It rides
+      // this same walk so its date always comes from the same clock
+      // the deletion itself uses, and it goes out in both modes — the
+      // dry run gates deletions, not the couple's warning.
+      if (
+        !wedding.guestListReminderOn &&
+        today >= reminderDate(verdict.baseDate)
+      ) {
+        const sent = await deliverDeletionReminder(
+          wedding,
+          verdict.deleteOn,
+          today,
+        )
+        if (sent) {
+          const totals = guestListTotals(wedding)
+          report.reminded.push({
+            slug: wedding.slug,
+            couple: coupleName(wedding),
+            baseDate: verdict.baseDate,
+            deleteOn: verdict.deleteOn,
+            guests: totals.guests,
+            note: 'Day-80 download reminder sent.',
+          })
+        }
+      }
     } else if (verdict.kind === 'no-clock') {
       const totals = guestListTotals(wedding)
       report.noClock.push({
@@ -270,7 +341,10 @@ export async function latestDeletionReport(): Promise<DeletionReport | null> {
   )
   if (!rows[0]) return null
   try {
-    return JSON.parse(rows[0].report) as DeletionReport
+    const report = JSON.parse(rows[0].report) as DeletionReport
+    // Reports written before the day-80 reminder landed carry no list.
+    report.reminded ??= []
+    return report
   } catch {
     return null
   }
