@@ -221,6 +221,8 @@ export type BookingView = {
   holdLastDay: string | null
   /** The day the booking was made (YYYY-MM-DD); null when not on file. */
   bookedOn: string | null
+  /** The day the booking was cancelled (YYYY-MM-DD); null while not cancelled. */
+  cancelledOn: string | null
   stagReleased: boolean
   notes: string
   travel: TravelView
@@ -333,6 +335,8 @@ type BookingRow = {
   hold_started_on: string | null
   /** The day the booking was made (YYYY-MM-DD); null when not on file. */
   booked_on?: string | null
+  /** The day the booking was cancelled (YYYY-MM-DD); null while not cancelled. */
+  cancelled_on?: string | null
   /** HitchPics gallery QR metadata; the bytes live in their own rows. */
   gallery_qr_mime?: string | null
   gallery_qr_version?: string | null
@@ -583,6 +587,7 @@ function toView(row: BookingRow, invoice: InvoiceRow | null): BookingView {
       ? holdLastDay(state.holdStartedOn, state.eventDate)
       : null,
     bookedOn: (row.booked_on ?? '').trim() || null,
+    cancelledOn: (row.cancelled_on ?? '').trim() || null,
     stagReleased: state.stagReleased,
     notes: row.notes,
     travel: travelViewOf(row),
@@ -647,6 +652,10 @@ async function ensureCustomColumnsStep(): Promise<void> {
     // The day the booking was made (YYYY-MM-DD); null until it is known.
     // The mid-way touch reminder is anchored to it.
     ['booked_on', 'text'],
+    // The day the booking was cancelled (YYYY-MM-DD); null while it is
+    // not cancelled. The guest-list deletion clock counts from it for a
+    // cancelled booking (Dec 19, 2026 ruling).
+    ['cancelled_on', 'text'],
     // Retired Dec 20, 2026 with the anniversary-playlist feature: the
     // column stays so answers couples already gave (1 yes, 0 no, null
     // unanswered) remain on file untouched. Nothing reads or writes it.
@@ -966,22 +975,47 @@ async function saveBooking(
   // mid-way touch: stamp booked_on on the flip itself, and never after —
   // a booking already on the book as booked keeps the date it has (or
   // stays without one, which keeps it out of the mid-way touch).
+  // The same flip discipline stamps cancelled_on: the guest-list
+  // deletion clock counts from the cancellation day, so the flip into
+  // cancelled records it, a booking that stays cancelled keeps it, and
+  // leaving cancelled clears it.
+  await ensureCustomColumns()
+  // The before-row is read only on the two flips that need it: into
+  // booked (the booked_on stamp) and into cancelled (keeping or
+  // stamping cancelled_on). Every other save writes cancelled_on
+  // clear without a read, so an ordinary edit costs no extra call.
+  const before =
+    state.status === 'booked' || state.status === 'cancelled'
+      ? (
+          await query<{
+            status: string
+            booked_on: string | null
+            cancelled_on: string | null
+          }>(
+            'SELECT status, booked_on, cancelled_on FROM bookings WHERE id = $1',
+            [id],
+          )
+        ).at(0)
+      : undefined
   let bookedOn: string | null = null
-  if (state.status === 'booked') {
-    await ensureCustomColumns()
-    const before = await query<{ status: string; booked_on: string | null }>(
-      'SELECT status, booked_on FROM bookings WHERE id = $1',
-      [id],
-    )
-    const row = before.at(0)
-    if (row && row.status !== 'booked' && !(row.booked_on ?? '').trim()) {
-      bookedOn = torontoToday()
-    }
+  if (
+    state.status === 'booked' &&
+    before &&
+    before.status !== 'booked' &&
+    !(before.booked_on ?? '').trim()
+  ) {
+    bookedOn = torontoToday()
+  }
+  let cancelledOn: string | null = null
+  if (state.status === 'cancelled' && before) {
+    const kept = (before.cancelled_on ?? '').trim()
+    cancelledOn =
+      kept || (before.status !== 'cancelled' ? torontoToday() : null)
   }
   await query(
     `UPDATE bookings SET
       status = $1, total_cents = $2, deposit_cents = $3, hold_started_on = $4, stag_released = $5,
-      booked_on = COALESCE($7, booked_on)
+      booked_on = COALESCE($7, booked_on), cancelled_on = $8
      WHERE id = $6`,
     [
       state.status,
@@ -991,6 +1025,7 @@ async function saveBooking(
       state.stagReleased,
       id,
       bookedOn,
+      cancelledOn,
     ],
   )
   if (!invoice) return

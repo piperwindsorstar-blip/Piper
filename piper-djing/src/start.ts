@@ -14,6 +14,7 @@ import {
   isDeskGlance,
   isDeskUsageRoot,
   isGalleryQrExportPath,
+  isGuestListTotalsPath,
   isImportedPlansPath,
   isPlanningExportPath,
   rsvpBotTarget,
@@ -53,7 +54,8 @@ const legacyHost = createMiddleware().server(async ({ next, request }) => {
     hubFeedKey(url.pathname) ||
     isImportedPlansPath(url.pathname) ||
     isPlanningExportPath(url.pathname) ||
-    isGalleryQrExportPath(url.pathname)
+    isGalleryQrExportPath(url.pathname) ||
+    isGuestListTotalsPath(url.pathname)
   ) {
     return finish(await deskBotResponse(request))
   }

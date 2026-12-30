@@ -89,6 +89,17 @@ export function isGalleryQrExportPath(pathname: string): boolean {
   return bareBotPath(pathname) === '/api/bots/v1/gallery-qr-export'
 }
 
+/**
+ * /api/bots/v1/guest-list-totals — the nameless totals kept when a
+ * guest list is deleted under the 90-day rule, for backups. The totals
+ * are the only record that survives a deletion, so a backup that
+ * missed them would lose the count forever. Read-only, writer/CEO
+ * bots only, like the other exports.
+ */
+export function isGuestListTotalsPath(pathname: string): boolean {
+  return bareBotPath(pathname) === '/api/bots/v1/guest-list-totals'
+}
+
 const RSVP_SLUG = '([a-z0-9]+(?:-[a-z0-9]+)*)'
 const RSVP_TOKEN = '([A-Za-z0-9_-]+)'
 

@@ -6,6 +6,7 @@ import { runWeeklyBackup } from '../../../src/lib/backup.server.ts'
 import { deliverPlanNudges } from '../../../src/lib/portal/nudges.server.ts'
 import { deliverBalanceNudges } from '../../../src/lib/crm/balance-nudges.server.ts'
 import { runRsvpOrphanCheck } from '../../../src/lib/rsvp/reconcile.server.ts'
+import { runGuestListDeletion } from '../../../src/lib/rsvp/deletion.server.ts'
 
 /**
  * Every morning: the 7-day guest reminder and the deadline-day summary for
@@ -61,6 +62,38 @@ export default defineTask({
     } catch (error) {
       plan += ' RSVP purchase check failed.'
       console.error('[rsvp:orphan-check]', error)
+    }
+    // Guest-list deletion under the 90-day rule. The job ships in
+    // dry-run: it reports what it would delete and deletes nothing
+    // until the mode setting is flipped to live. Guarded lists (recent
+    // activity) and clock-less lists are reported, never deleted.
+    try {
+      const deletion = await runGuestListDeletion()
+      const bits: string[] = []
+      if (deletion.wouldDelete.length) {
+        bits.push(
+          `${deletion.wouldDelete.length} guest list${deletion.wouldDelete.length === 1 ? '' : 's'} would be deleted (dry run)`,
+        )
+      }
+      if (deletion.deleted.length) {
+        bits.push(
+          `${deletion.deleted.length} guest list${deletion.deleted.length === 1 ? '' : 's'} deleted`,
+        )
+      }
+      if (deletion.guarded.length) {
+        bits.push(
+          `${deletion.guarded.length} held back by the activity guard`,
+        )
+      }
+      if (deletion.noClock.length) {
+        bits.push(`${deletion.noClock.length} with no deletion clock`)
+      }
+      if (bits.length) {
+        plan += ` Guest-list deletion (${deletion.mode}): ${bits.join(', ')}.`
+      }
+    } catch (error) {
+      plan += ' Guest-list deletion failed.'
+      console.error('[rsvp:deletion]', error)
     }
     // Sundays also email the weekly backup. A failure here must not stop the reminders.
     try {

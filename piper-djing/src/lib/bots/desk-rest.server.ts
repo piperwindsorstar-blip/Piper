@@ -88,6 +88,10 @@ import {
   updateRsvpWedding,
 } from '../rsvp/store.server.ts'
 import { listRsvpEmails } from '../rsvp/mailer.server.ts'
+import {
+  latestDeletionReport,
+  listGuestListTotals,
+} from '../rsvp/deletion.server.ts'
 import { listRsvpPurchases } from '../rsvp/purchase.server.ts'
 import { notifyCouplePaid } from '../rsvp/notify.server.ts'
 import { legacyRole } from './desk-leads.server.ts'
@@ -96,6 +100,7 @@ import {
   deskBotTarget,
   hubFeedKey,
   isGalleryQrExportPath,
+  isGuestListTotalsPath,
   isImportedPlansPath,
   isPlanningExportPath,
   rsvpBotTarget,
@@ -147,13 +152,15 @@ export async function deskBotResponse(
   const importedPlans = isImportedPlansPath(pathname)
   const planningExport = isPlanningExportPath(pathname)
   const galleryQrExport = isGalleryQrExportPath(pathname)
+  const guestListTotals = isGuestListTotalsPath(pathname)
   if (
     !target &&
     !nested &&
     !hubKey &&
     !importedPlans &&
     !planningExport &&
-    !galleryQrExport
+    !galleryQrExport &&
+    !guestListTotals
   ) {
     return botJson({ error: 'That resource is not on the desk.' }, 404)
   }
@@ -189,6 +196,7 @@ export async function deskBotResponse(
     importedPlans,
     planningExport,
     galleryQrExport,
+    guestListTotals,
   )
   if (writing && key && response.status < 500) {
     await remember(token, key, response)
@@ -295,11 +303,26 @@ export async function deskGlanceResponse(
   // per wedding; the glance carries the tally so it can be read here and
   // in every Desk backup without opening the site.
   const creditRows = await rsvpFooterClicks()
+  // The guest-list deletion job's latest report (90-day rule), so the
+  // morning brief can name what a dry run would delete, what the
+  // activity guard held back, and what a live run deleted. A failed
+  // read leaves it null rather than breaking the glance.
+  const deletion = await latestDeletionReport().catch(() => null)
   return botJson({
     book: 'piperpweddingdj.services',
     asOf: torontoToday(),
     changeFlags,
     changeRequests,
+    guestListDeletion: deletion
+      ? {
+          mode: deletion.mode,
+          runAt: deletion.runAt,
+          wouldDelete: deletion.wouldDelete,
+          deleted: deletion.deleted,
+          guarded: deletion.guarded,
+          noClock: deletion.noClock,
+        }
+      : null,
     counts: {
       taken: taken.length,
       stag: stag.length,
@@ -349,6 +372,7 @@ async function dispatch(
   importedPlans = false,
   planningExport = false,
   galleryQrExport = false,
+  guestListTotals = false,
 ): Promise<Response> {
   const method = request.method
   if (
@@ -370,6 +394,7 @@ async function dispatch(
     if (importedPlans) return await importedPlansRoute(method, body)
     if (planningExport) return await planningExportRoute(method, role)
     if (galleryQrExport) return await galleryQrExportRoute(method, role)
+    if (guestListTotals) return await guestListTotalsRoute(method, role)
     if (nested) return await rsvpNested(method, nested, body)
     if (!target) {
       return botJson({ error: 'That resource is not on the desk.' }, 404)
@@ -507,6 +532,30 @@ async function galleryQrExportRoute(
     withGalleryQr: qrs.filter((row) => row.galleryQr !== null).length,
     qrs,
   })
+}
+
+/**
+ * GET /api/bots/v1/guest-list-totals — the nameless totals kept when a
+ * guest list is deleted under the 90-day rule, so the Desk backup can
+ * carry them. The totals are the only record that survives a deletion;
+ * without this export a backup would hold nothing of a deleted list.
+ * Read-only, writer/CEO bots only, like the other exports.
+ */
+async function guestListTotalsRoute(
+  method: string,
+  role: BotRole,
+): Promise<Response> {
+  if (method !== 'GET') {
+    return botJson({ error: 'Guest-list totals are exported read-only here.' }, 405)
+  }
+  if (!canWrite(role)) {
+    return botJson(
+      { error: 'The guest-list totals export needs a writer or CEO bot.' },
+      403,
+    )
+  }
+  const totals = await listGuestListTotals()
+  return botJson({ deleted: totals.length, totals })
 }
 
 async function route(

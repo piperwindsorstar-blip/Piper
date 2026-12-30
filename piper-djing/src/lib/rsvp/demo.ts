@@ -347,6 +347,7 @@ const SAMPLE: RsvpWedding = {
   lastCatererExportAt: '',
   countsLockedAt: '',
   deadlineSummaryOn: '',
+  guestListDeletedOn: '',
   version: 1,
   lastSaveId: '',
 }
