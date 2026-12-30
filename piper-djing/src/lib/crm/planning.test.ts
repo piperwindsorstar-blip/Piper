@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { query } from '../db.server.ts'
 import {
   coupleBySlug,
   couplePortalForDesk,
@@ -15,6 +16,7 @@ import {
   TIMELINE,
   blankPlanning,
   djArrivalTime,
+  essentialsPlanApplies,
   isPlanLocked,
   isPlanLockedAt,
   mergeCoupleSave,
@@ -277,10 +279,65 @@ describe('plan finalizes by date', { skip: liveBook }, () => {
     assert.equal(isPlanLockedAt(open, '', today), false)
   })
 
+  it('gives a booking made inside the final five days the essentials plan, not a finalized empty one', () => {
+    const today = torontoToday()
+    const open = blankPlanning({
+      coupleNames: 'Pia and Noor',
+      email: 'pia@example.com',
+      phone: '555',
+      weddingDate: '14 June 2028',
+      venueName: 'The Hall',
+    })
+    const eventDate = shift(today, 4) // finish-by was yesterday
+    // Booked today, inside the window: essentials apply.
+    assert.equal(essentialsPlanApplies(open, eventDate, today, today), true)
+    assert.equal(planLockState(open, eventDate, today, today), 'essentials')
+    // Booked before the window (finish-by is eventDate - 5): no.
+    assert.equal(
+      essentialsPlanApplies(open, eventDate, shift(today, -10), today),
+      false,
+    )
+    assert.equal(
+      planLockState(open, eventDate, today, shift(today, -10)),
+      'finalized-date',
+    )
+    // No booked_on on file: no.
+    assert.equal(essentialsPlanApplies(open, eventDate, null, today), false)
+    // Confirmed, manually locked or reopened plans are out of the
+    // exemption — each already has its own state.
+    const confirmed = { ...open, planConfirmedAt: new Date().toISOString() }
+    assert.equal(essentialsPlanApplies(confirmed, eventDate, today, today), false)
+    assert.equal(
+      essentialsPlanApplies({ ...open, planLocked: true }, eventDate, today, today),
+      false,
+    )
+    assert.equal(
+      planLockState({ ...open, planLocked: true }, eventDate, today, today),
+      'finalized-manual',
+    )
+    assert.equal(
+      essentialsPlanApplies({ ...open, planReopened: true }, eventDate, today, today),
+      false,
+    )
+    // A wedding still outside its window never reads as essentials.
+    assert.equal(
+      essentialsPlanApplies(open, shift(today, 30), today, today),
+      false,
+    )
+  })
+
   it('refuses couple saves once the finish-by date arrives, and allows them again when the wedding moves later', async () => {
     const today = torontoToday()
     const input = inputFor(shift(today, 4))
     const booking = await createBooking(input)
+    // This couple booked ten days ago, before the window: backdate
+    // booked_on so the plan is the calendar's, not the essentials
+    // exemption's. (A booking made inside the window gets the
+    // essentials plan instead — covered by its own test below.)
+    await query('UPDATE bookings SET booked_on = $1 WHERE id = $2', [
+      shift(today, -10),
+      booking.id,
+    ])
     const page = await coupleBySlug(booking.slug)
     assert.ok(page)
     // Never sent, never flagged — the calendar alone locks it.
@@ -299,6 +356,22 @@ describe('plan finalizes by date', { skip: liveBook }, () => {
     assert.ok(reopened)
     const saved = await saveCouplePlanning(booking.slug, {
       ...reopened.planning,
+      mustPlay: 'Yes',
+    })
+    assert.equal(saved.mustPlay, 'Yes')
+  })
+
+  it('lets a couple booked inside the final five days save their essentials', async () => {
+    const today = torontoToday()
+    const input = inputFor(shift(today, 4))
+    // createBooking stamps booked_on with the day the booking lands —
+    // today, inside this wedding's final window.
+    const booking = await createBooking(input)
+    const page = await coupleBySlug(booking.slug)
+    assert.ok(page)
+    assert.equal(page.bookedOn, today)
+    const saved = await saveCouplePlanning(booking.slug, {
+      ...page.planning,
       mustPlay: 'Yes',
     })
     assert.equal(saved.mustPlay, 'Yes')
@@ -419,6 +492,13 @@ describe('plan reopen override', { skip: liveBook }, () => {
   it('reopens a date-finalized plan from the Desk so a couple save lands, and finalize takes the override back', async () => {
     const today = torontoToday()
     const booking = await createBooking(inputFor(shift(today, 4)))
+    // Booked ten days ago, before the window (see the save-refusal
+    // test above): this plan is the calendar's, not the essentials
+    // exemption's.
+    await query('UPDATE bookings SET booked_on = $1 WHERE id = $2', [
+      shift(today, -10),
+      booking.id,
+    ])
     const page = await coupleBySlug(booking.slug)
     assert.ok(page)
     // Every Desk reading agrees with the portal's: finalized by date,

@@ -38,6 +38,7 @@ import type { PortalRsvpLine } from './home-phase.ts'
 import { cardQuoteForInvoice, startPortalCheckout } from '../crm/stripe.server.ts'
 import { buildPaymentsView } from './payments.ts'
 import {
+  essentialsPlanApplies,
   handshakeFactsFromUnknown,
   isCeremonyPackage,
   isPlanLockedAt,
@@ -77,11 +78,18 @@ export const getPortal = createServerFn({ method: 'GET' }).handler(async () => {
   ])
   if (!page) return null
   const today = torontoToday()
+  const essentials = essentialsPlanApplies(
+    page.planning,
+    page.eventDate,
+    page.bookedOn,
+    today,
+  )
   return {
     ...page,
     slug,
     today,
-    locked: isPlanLockedAt(page.planning, page.eventDate, today),
+    essentials,
+    locked: isPlanLockedAt(page.planning, page.eventDate, today) && !essentials,
     master,
     shareToken: share.token,
     shareOn: share.on,
@@ -433,7 +441,15 @@ export const sendPortalPlan = createServerFn({ method: 'POST' }).handler(
       return { ok: false as const, error: 'Open the link Piper sent you.' }
     const page = await coupleBySlug(slug)
     if (!page) return { ok: false as const, error: 'That page was not found.' }
-    if (isPlanLockedAt(page.planning, page.eventDate, torontoToday())) {
+    if (
+      isPlanLockedAt(page.planning, page.eventDate, torontoToday()) &&
+      !essentialsPlanApplies(
+        page.planning,
+        page.eventDate,
+        page.bookedOn,
+        torontoToday(),
+      )
+    ) {
       return { ok: false as const, error: 'This plan is finalized.' }
     }
     const progress = overallProgress(

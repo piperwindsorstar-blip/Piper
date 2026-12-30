@@ -11,6 +11,7 @@ import {
   INQUIRY_QUESTION_IDS,
   SECTION_ORDER,
   allQuestions,
+  isEssentialQuestion,
   isOptional,
   isVisible,
   isYesNo,
@@ -131,6 +132,34 @@ export function sectionProgress(
       questionAnswered(planning, question, ceremonyOnly),
     ).length,
     total: questions.length,
+  }
+}
+
+/**
+ * The essentials plan's progress: only the essential questions in
+ * Details and Music count (the Timeline step carries no count — it
+ * is the rough order of the night, not a checklist).
+ */
+export function essentialProgress(
+  planning: Planning,
+  master: MasterMap = {},
+  ceremonyOnly = false,
+): { answered: number; total: number; percent: number } {
+  const questions = (['details', 'music'] as const).flatMap((section) =>
+    countedQuestions(planning, section, master, ceremonyOnly).filter(
+      (question) => isEssentialQuestion(section, question.id),
+    ),
+  )
+  const answered = questions.filter((question) =>
+    questionAnswered(planning, question, ceremonyOnly),
+  ).length
+  return {
+    answered,
+    total: questions.length,
+    percent:
+      questions.length === 0
+        ? 100
+        : Math.round((answered / questions.length) * 100),
   }
 }
 

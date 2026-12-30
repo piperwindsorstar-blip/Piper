@@ -82,6 +82,7 @@ import {
   handshakeFacts,
   handshakeFactsChangedByBooking,
   handshakeFactsDiffer,
+  essentialsPlanApplies,
   handshakeStateOf,
   isCeremonyPackage,
   isPlanLockedAt,
@@ -4057,6 +4058,7 @@ export async function coupleBySlug(slugValue: string) {
     venueTwoName: view.venueTwoName,
     holdStartedOn: view.holdStartedOn,
     holdLastDay: view.holdLastDay,
+    bookedOn: view.bookedOn,
     totalCents: view.invoice?.totalCents ?? view.totalCents,
     depositCents: view.invoice?.depositCents ?? view.depositCents,
     discountCents: view.discountCents,
@@ -4196,7 +4198,13 @@ async function writePlanning(
     const existing = parsePlanning(row.planning, seed).planning
     if (
       opts.refuseLocked &&
-      isPlanLockedAt(existing, row.event_date, torontoToday())
+      isPlanLockedAt(existing, row.event_date, torontoToday()) &&
+      !essentialsPlanApplies(
+        existing,
+        row.event_date,
+        (row.booked_on ?? '').trim() || null,
+        torontoToday(),
+      )
     ) {
       throw new PlanLockedError()
     }
@@ -4607,7 +4615,14 @@ export async function listCouplePortals() {
       percent: progress.percent,
       answered: progress.answered,
       total: progress.total,
-      locked: isPlanLockedAt(planning, row.event_date, torontoToday()),
+      locked:
+        isPlanLockedAt(planning, row.event_date, torontoToday()) &&
+        !essentialsPlanApplies(
+          planning,
+          row.event_date,
+          (row.booked_on ?? '').trim() || null,
+          torontoToday(),
+        ),
       // Open change requests from the finalized window (Pass 4):
       // the count for the panel, the newest one's moment for the
       // glance — the notes themselves live on the plan, read in
@@ -4860,7 +4875,14 @@ export async function listPlanProgress(): Promise<PlanProgress[]> {
         answered: progress.answered,
         total: progress.total,
         arrivalTime: djArrivalTime(planning),
-        locked: isPlanLockedAt(planning, row.event_date, torontoToday()),
+        locked:
+          isPlanLockedAt(planning, row.event_date, torontoToday()) &&
+          !essentialsPlanApplies(
+            planning,
+            row.event_date,
+            (row.booked_on ?? '').trim() || null,
+            torontoToday(),
+          ),
       }
     })
 }
@@ -5321,7 +5343,9 @@ export async function couplePortalForDesk(slugValue: string) {
     passcode: (rows.at(0)?.portal_passcode ?? '').trim().toUpperCase(),
     master,
     today,
-    locked: isPlanLockedAt(page.planning, page.eventDate, today),
+    locked:
+      isPlanLockedAt(page.planning, page.eventDate, today) &&
+      !essentialsPlanApplies(page.planning, page.eventDate, page.bookedOn, today),
   }
 }
 

@@ -17,6 +17,7 @@ const LOCK_LABELS: Record<PlanLockState, string> = {
   'finalized-date': 'Finalized (by date)',
   'finalized-manual': 'Finalized (manual)',
   reopened: 'Reopened',
+  essentials: 'Essentials plan',
 }
 
 const LOCK_NOTES: Partial<Record<PlanLockState, string>> = {
@@ -25,6 +26,8 @@ const LOCK_NOTES: Partial<Record<PlanLockState, string>> = {
   'finalized-manual':
     'You finalized this plan. Reopen it to let the couple keep editing.',
   reopened: 'You reopened this plan. It stays open until you finalize it.',
+  essentials:
+    'Booked inside the final five days, so the couple gets the short essentials plan instead of a finalized empty one. It closes when they send it.',
 }
 
 export function PortalDeskFields({ slug }: { slug: string }) {
@@ -34,6 +37,7 @@ export function PortalDeskFields({ slug }: { slug: string }) {
   const [arrival, setArrival] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [lock, setLock] = useState<PlanLockState>('open')
+  const [bookedOn, setBookedOn] = useState<string | null>(null)
   const [requests, setRequests] = useState<PlanChangeRequest[]>([])
   const [ready, setReady] = useState(false)
   const [note, setNote] = useState('')
@@ -45,7 +49,15 @@ export function PortalDeskFields({ slug }: { slug: string }) {
       setFinish(planFinishBy(page.eventDate))
       setArrival(djArrivalTime(page.planning))
       setEventDate(page.eventDate)
-      setLock(planLockState(page.planning, page.eventDate, torontoToday()))
+      setBookedOn(page.bookedOn ?? null)
+      setLock(
+        planLockState(
+          page.planning,
+          page.eventDate,
+          torontoToday(),
+          page.bookedOn ?? null,
+        ),
+      )
       setRequests(page.planning.planChangeRequests ?? [])
       setReady(true)
     })
@@ -70,7 +82,7 @@ export function PortalDeskFields({ slug }: { slug: string }) {
         setNote(result.error)
         return
       }
-      setLock(planLockState(result.planning, eventDate, torontoToday()))
+      setLock(planLockState(result.planning, eventDate, torontoToday(), bookedOn))
       setRequests(result.planning.planChangeRequests ?? [])
       setNote(action === 'finalize' ? 'Plan finalized.' : 'Plan reopened.')
     })

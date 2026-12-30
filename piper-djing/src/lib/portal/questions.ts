@@ -493,6 +493,28 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   timeline: 'Timeline',
 }
 
+/**
+ * The essentials plan (Martin's ruling, Dec 30, 2026): a couple who
+ * booked inside the final five days gets this short set instead of a
+ * finalized empty plan — key names in Details, must-play and
+ * do-not-play in Music, and the whole Timeline (entrances, first
+ * dance and the rough order of the night live there). A null set
+ * means the section shows in full.
+ */
+export const ESSENTIAL_QUESTION_IDS: Record<SectionId, string[] | null> = {
+  details: ['coupleNames', 'lastName', 'bridesmaids', 'groomsmen', 'mc'],
+  music: ['mustPlay', 'doNotPlay'],
+  timeline: null,
+}
+
+export function isEssentialQuestion(
+  section: SectionId,
+  questionId: string,
+): boolean {
+  const set = ESSENTIAL_QUESTION_IDS[section]
+  return set === null || set.includes(questionId)
+}
+
 export function sectionPath(
   section: SectionId,
 ): '/portal/details' | '/portal/music' | '/portal/timeline' {

@@ -3,7 +3,11 @@ import { describe, it } from 'node:test'
 import { blankPlanning } from '../crm/planning.ts'
 import { masterDrafts, masterFromDrafts, parseMaster } from './master.ts'
 import { overallProgress } from './progress.ts'
-import { sectionQuestions } from './questions.ts'
+import {
+  ESSENTIAL_QUESTION_IDS,
+  isEssentialQuestion,
+  sectionQuestions,
+} from './questions.ts'
 
 const seed = {
   coupleNames: '',
@@ -12,6 +16,25 @@ const seed = {
   weddingDate: '',
   venueName: '',
 }
+
+describe('essentials plan question set', () => {
+  it('names only questions that exist, in their own sections', () => {
+    const planning = blankPlanning(seed)
+    for (const section of ['details', 'music'] as const) {
+      const ids = sectionQuestions(planning, section, {}).map((q) => q.id)
+      for (const id of ESSENTIAL_QUESTION_IDS[section] ?? []) {
+        assert.ok(ids.includes(id), `${section} has no question ${id}`)
+        assert.equal(isEssentialQuestion(section, id), true)
+      }
+    }
+    // The ruling's set, no more: entrances and the first dance live
+    // in the Timeline, which the essentials plan shows in full.
+    assert.deepEqual(ESSENTIAL_QUESTION_IDS.music, ['mustPlay', 'doNotPlay'])
+    assert.equal(ESSENTIAL_QUESTION_IDS.timeline, null)
+    assert.equal(isEssentialQuestion('details', 'guestCount'), false)
+    assert.equal(isEssentialQuestion('music', 'genres'), false)
+  })
+})
 
 describe('portal master wording', () => {
   it('stores only the wording that differs from the code', () => {

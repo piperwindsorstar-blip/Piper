@@ -1253,6 +1253,35 @@ export function isPlanLockedAt(
 }
 
 /**
+ * Booked inside the final five days (Martin's ruling, Dec 30, 2026):
+ * a couple who books that late never had an open plan — the calendar
+ * finalized it before they ever saw it. Instead of a finalized empty
+ * plan, they get the short essentials plan: entrances, first dance,
+ * key names, must-play/do-not-play and a rough timeline stay
+ * editable until they send it. The exemption ends the moment the
+ * plan is confirmed, Martin finalizes it himself, or he reopens it
+ * (a reopen is the full plan, not the short one). `bookedOn` is the
+ * booking's booked_on day (YYYY-MM-DD), null when not on file.
+ */
+export function essentialsPlanApplies(
+  planning: Planning,
+  eventDate: string,
+  bookedOn: string | null,
+  today: string,
+): boolean {
+  if (!bookedOn) return false
+  if (planning.planLocked || planning.planReopened) return false
+  if (planning.planConfirmedAt !== '') return false
+  const finishBy = planFinishBy(eventDate)
+  if (finishBy === '') return false
+  // Booked on or after the finish-by day: inside the final window
+  // from the very first look. (today >= finishBy follows from
+  // bookedOn <= today, but the check costs nothing and keeps the
+  // derivation honest if a booked_on ever lands in the future.)
+  return bookedOn >= finishBy && today >= finishBy
+}
+
+/**
  * The lock state in words, for the Desk: why a plan is open or
  * finalized, so Martin's panel can say which kind of finalized it
  * is. A reopen only counts as one while it is overriding a lock —
@@ -1263,11 +1292,13 @@ export type PlanLockState =
   | 'finalized-date'
   | 'finalized-manual'
   | 'reopened'
+  | 'essentials'
 
 export function planLockState(
   planning: Planning,
   eventDate: string,
   today: string,
+  bookedOn: string | null = null,
 ): PlanLockState {
   const finishBy = planFinishBy(eventDate)
   const byDate = finishBy !== '' && today >= finishBy
@@ -1275,6 +1306,9 @@ export function planLockState(
     return 'reopened'
   }
   if (planning.planLocked) return 'finalized-manual'
+  if (byDate && essentialsPlanApplies(planning, eventDate, bookedOn, today)) {
+    return 'essentials'
+  }
   if (byDate) return 'finalized-date'
   return 'open'
 }

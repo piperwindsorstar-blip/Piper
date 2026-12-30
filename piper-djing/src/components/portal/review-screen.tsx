@@ -7,6 +7,7 @@ import {
 } from '../../lib/portal/portal.functions.ts'
 import {
   answeredLabel,
+  essentialProgress,
   overallProgress,
   questionAnswered,
   sectionProgress,
@@ -14,6 +15,7 @@ import {
 import {
   SECTION_LABEL,
   SECTION_ORDER,
+  isEssentialQuestion,
   isOptional,
   isVisible,
   sectionPath,
@@ -26,10 +28,13 @@ import { MobileQuestionBar, PortalColumns } from './portal-chrome.tsx'
 import { usePortal } from './portal-state.tsx'
 
 export function ReviewScreen() {
-  const { page, planning, locked, adoptPlanning, ceremonyOnly } = usePortal()
+  const { page, planning, locked, adoptPlanning, ceremonyOnly, essentials } =
+    usePortal()
   const send = useServerFn(sendPortalPlan)
   const ask = useServerFn(requestPortalChange)
-  const progress = overallProgress(planning, page.master, ceremonyOnly)
+  const progress = essentials
+    ? essentialProgress(planning, page.master, ceremonyOnly)
+    : overallProgress(planning, page.master, ceremonyOnly)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [asked, setAsked] = useState(false)
@@ -56,14 +61,16 @@ export function ReviewScreen() {
       />
       <p className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">{`Review · ${progress.percent ?? ''}% planned`}</p>
       <h1 className="portal-display mt-3 text-[32px] leading-[1.02] min-[1024px]:text-[64px]">
-        Send the plan when it feels ready.
+        {essentials
+          ? "Send the essentials when you're ready."
+          : 'Send the plan when it feels ready.'}
       </h1>
       <p className="mt-4 max-w-[600px] text-lg text-[var(--text-muted)]">
         Blank answers stay blank. Piper can still read everything you filled in.
       </p>
       <div className="mt-8 grid gap-6">
         {SECTION_ORDER.map((section) => {
-          const counts = sectionProgress(planning, section, page.master, ceremonyOnly)
+          const fullCounts = sectionProgress(planning, section, page.master, ceremonyOnly)
           const blanks = sectionQuestions(
             planning,
             section,
@@ -72,8 +79,31 @@ export function ReviewScreen() {
           ).filter(
             (question) =>
               isVisible(planning, question) &&
-              !questionAnswered(planning, question, ceremonyOnly),
+              !questionAnswered(planning, question, ceremonyOnly) &&
+              (!essentials || isEssentialQuestion(section, question.id)),
           )
+          // In essentials mode the counts cover the essential set only.
+          const counts =
+            essentials && section !== 'timeline'
+              ? (() => {
+                  const set = sectionQuestions(
+                    planning,
+                    section,
+                    page.master,
+                    ceremonyOnly,
+                  ).filter(
+                    (question) =>
+                      isVisible(planning, question) &&
+                      isEssentialQuestion(section, question.id),
+                  )
+                  return {
+                    answered: set.filter((question) =>
+                      questionAnswered(planning, question, ceremonyOnly),
+                    ).length,
+                    total: set.length,
+                  }
+                })()
+              : fullCounts
           const open = blanks.filter((question) => !isOptional(question))
           const extras = blanks.filter(isOptional)
           return (
@@ -204,12 +234,20 @@ export function ReviewScreen() {
             <p className="font-semibold">
               {`${pairNames(page.partnerOne, page.partnerTwo, '&')} · ${longDate(page.eventDate) ?? ''}`}
             </p>
-            <p>
-              Sending tells Piper your plan is ready to build your night from.
-              You can keep editing after you send — your plan finalizes 5 days
-              before your wedding, and after that you can ask Piper for a
-              change from this page.
-            </p>
+            {essentials ? (
+              <p>
+                Sending tells Piper your essentials are ready to build your
+                night from. After you send, you can ask Piper for a change
+                from this page.
+              </p>
+            ) : (
+              <p>
+                Sending tells Piper your plan is ready to build your night from.
+                You can keep editing after you send — your plan finalizes 5 days
+                before your wedding, and after that you can ask Piper for a
+                change from this page.
+              </p>
+            )}
             {blank > 0 ? (
               <p>
                 {blank === 1 ? '1 question is' : `${blank} questions are`} still
@@ -237,7 +275,13 @@ export function ReviewScreen() {
                 })
               }}
             >
-              {busy ? 'Sending…' : sent ? 'Yes, send the update' : 'Yes, send my plan'}
+              {busy
+                ? 'Sending…'
+                : sent
+                  ? 'Yes, send the update'
+                  : essentials
+                    ? 'Yes, send the essentials'
+                    : 'Yes, send my plan'}
             </button>
             <button
               type="button"
@@ -255,7 +299,11 @@ export function ReviewScreen() {
           className="mt-8 inline-flex min-h-[54px] w-full items-center justify-center rounded-[18px] bg-[var(--pink)] px-6 text-base font-bold text-[#0d0d0d] min-[1024px]:min-h-[60px] min-[1024px]:w-auto"
           onClick={() => setConfirming(true)}
         >
-          {sent ? 'Send an update to Piper P' : 'Send my plan to Piper P'}
+          {sent
+            ? 'Send an update to Piper P'
+            : essentials
+              ? 'Send the essentials to Piper P'
+              : 'Send my plan to Piper P'}
         </button>
       )}
     </PortalColumns>

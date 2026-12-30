@@ -34,6 +34,8 @@ export type PortalPage = {
   slug: string
   today: string
   locked: boolean
+  /** Booked inside the final five days: the short essentials plan. */
+  essentials?: boolean
   planning: Planning
   master: MasterMap
   /** Uplights in the booking; gates the uplight colours question. */
@@ -56,6 +58,8 @@ type PortalState = {
   page: PortalPage
   planning: Planning
   locked: boolean
+  /** Booked inside the final five days: the short essentials plan. */
+  essentials: boolean
   saveState: 'idle' | 'saving' | 'saved' | 'error'
   savedLabel: string
   saveError: string
@@ -330,6 +334,7 @@ export function PortalProvider({
     ceremonyOnly: isCeremonyPackage(page.packageId),
     planning,
     locked,
+    essentials: page.essentials === true && !locked,
     saveState,
     savedLabel,
     saveError,

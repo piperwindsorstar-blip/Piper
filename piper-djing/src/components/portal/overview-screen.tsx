@@ -5,6 +5,7 @@ import { djArrivalTime, planFinishBy } from '../../lib/crm/planning.ts'
 import {
   answeredLabel,
   daysToWedding,
+  essentialProgress,
   firstUnanswered,
   overallProgress,
   questionAnswered,
@@ -14,6 +15,7 @@ import {
 import {
   SECTION_LABEL,
   SECTION_ORDER,
+  isEssentialQuestion,
   isVisible,
   itemAt,
   sectionPath,
@@ -34,23 +36,27 @@ import { usePortal } from './portal-state.tsx'
 import { pairNames } from '../../lib/crm/names.ts'
 
 export function OverviewScreen() {
-  const { page, planning, locked, ceremonyOnly } = usePortal()
+  const { page, planning, locked, ceremonyOnly, essentials } = usePortal()
   // The home changes with the phase of the wedding: inside seven
   // days the wedding-week view takes the whole home; inside
   // fourteen the handshake leads and this overview stays below it.
   // Anything new replaces the lead for its phase — nothing stacks.
   const phase = portalPhase(page.today, page.eventDate)
   if (phase === 'wedding-week') return <WeddingWeekHome />
-  const progress = overallProgress(planning, page.master, ceremonyOnly)
+  const progress = essentials
+    ? essentialProgress(planning, page.master, ceremonyOnly)
+    : overallProgress(planning, page.master, ceremonyOnly)
   const next = firstUnanswered(planning, page.master, { ceremonyOnly })
   const finish = planFinishBy(page.eventDate)
   const days = daysToWedding(page.today, page.eventDate) ?? 0
   const venue = planning.venueName.trim() || page.venueName.trim()
   const note = locked
     ? 'Your plan is finalized. You can still read every answer, and you can ask me to change it.'
-    : next
-      ? `Hey, it's Martin. Next up is ${next.rail} in ${SECTION_LABEL[next.section]}.`
-      : "You're caught up. Send the plan when it feels right."
+    : essentials
+      ? "You booked close to the day, so let's keep this short — just the essentials: the key names, your must-plays and do-not-plays, and your timeline. Fill in what you can and send it over."
+      : next
+        ? `Hey, it's Martin. Next up is ${next.rail} in ${SECTION_LABEL[next.section]}.`
+        : "You're caught up. Send the plan when it feels right."
   return (
     <PortalColumns
       railTitle="Your plan"
@@ -101,7 +107,7 @@ export function OverviewScreen() {
         />
       </div>
       {!locked && !planning.email.trim() ? <EmailAsk /> : null}
-      <PlanSteps />
+      {essentials ? <EssentialsSteps /> : <PlanSteps />}
       <div className="mt-6 flex flex-wrap gap-6">
         <Link
           to="/portal/plan"
@@ -233,6 +239,118 @@ const STEP_TITLE: Record<SectionId, string> = {
   details: 'Your details',
   music: 'Your music',
   timeline: 'Your timeline',
+}
+
+/**
+ * The essentials plan's steps (booked inside the final five days):
+ * the key names, the must-plays and do-not-plays, and the timeline.
+ * Review & send is always open — with the wedding this close, a
+ * partial essentials plan sent beats a complete one that isn't.
+ */
+function EssentialsSteps() {
+  const { page, planning, ceremonyOnly } = usePortal()
+  const master = page.master
+  const counted = (section: 'details' | 'music') => {
+    const questions = sectionQuestions(
+      planning,
+      section,
+      master,
+      ceremonyOnly,
+    ).filter(
+      (question) =>
+        isVisible(planning, question) &&
+        isEssentialQuestion(section, question.id),
+    )
+    return {
+      answered: questions.filter((question) =>
+        questionAnswered(planning, question, ceremonyOnly),
+      ).length,
+      total: questions.length,
+      first: questions.find(
+        (question) => !questionAnswered(planning, question, ceremonyOnly),
+      ),
+    }
+  }
+  const cards = [
+    {
+      title: 'The key names',
+      body: 'The names to say out loud on the night.',
+      section: 'details' as const,
+      count: counted('details'),
+    },
+    {
+      title: 'Must-plays & do-not-plays',
+      body: 'The songs that have to play, and the ones that must not.',
+      section: 'music' as const,
+      count: counted('music'),
+    },
+  ]
+  return (
+    <section
+      className="mt-8 min-[1024px]:mt-10"
+      aria-label="Your essentials plan"
+    >
+      <h2 className="text-[13px] font-bold tracking-[0.16em] text-[var(--pink)] uppercase">
+        Just the essentials
+      </h2>
+      <div className="mt-4 grid gap-3">
+        {cards.map((card) => {
+          const done = card.count.total > 0 && card.count.answered === card.count.total
+          return (
+            <div
+              key={card.section}
+              className="rounded-[18px] border-[1.5px] border-[var(--border)] bg-[var(--surface)] p-4 min-[1024px]:p-5"
+            >
+              <p className="text-lg font-bold">{card.title}</p>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">
+                {card.body}
+              </p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                {card.count.total === 0
+                  ? 'Nothing to answer here'
+                  : done
+                    ? 'All answered'
+                    : `${card.count.answered} of ${card.count.total} answered`}
+              </p>
+              <Link
+                to={sectionPath(card.section)}
+                search={card.count.first ? { q: card.count.first.id } : {}}
+                className="mt-3 inline-flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--pink)] px-5 text-base font-bold text-[#0d0d0d]"
+              >
+                {done ? 'Review' : card.count.answered > 0 ? 'Continue' : 'Start'}
+              </Link>
+            </div>
+          )
+        })}
+        <div className="rounded-[18px] border-[1.5px] border-[var(--border)] bg-[var(--surface)] p-4 min-[1024px]:p-5">
+          <p className="text-lg font-bold">Your timeline</p>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Entrances, first dance and the rough order of the night — times
+            can be approximate.
+          </p>
+          <Link
+            to="/portal/timeline"
+            className="mt-3 inline-flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--pink)] px-5 text-base font-bold text-[#0d0d0d]"
+          >
+            Open the timeline
+          </Link>
+        </div>
+        <div className="rounded-[18px] border-[1.5px] border-[var(--pink)] bg-[var(--pink-tint)] p-4 min-[1024px]:p-5">
+          <p className="text-lg font-bold">Review &amp; send</p>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Send what you have — something beats nothing, and you can ask
+            Martin to change anything after.
+          </p>
+          <Link
+            to="/portal/review"
+            className="mt-3 inline-flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--pink)] px-5 text-base font-bold text-[#0d0d0d]"
+          >
+            Review &amp; send
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 /**

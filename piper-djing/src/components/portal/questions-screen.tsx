@@ -10,6 +10,7 @@ import {
 } from '../../lib/portal/progress.ts'
 import {
   SECTION_LABEL,
+  isEssentialQuestion,
   isVisible,
   sectionQuestions,
   textValue,
@@ -36,7 +37,7 @@ const HEADINGS: Record<'details' | 'music', string> = {
  * no more marching through one question per screen.
  */
 export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
-  const { page, planning, locked, ceremonyOnly } = usePortal()
+  const { page, planning, locked, ceremonyOnly, essentials } = usePortal()
   const master = page.master
   const navigate = useNavigate()
   const q = useRouterState({
@@ -45,9 +46,13 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
       return typeof search.q === 'string' ? search.q : ''
     },
   })
-  const questions = sectionQuestions(planning, section, master, ceremonyOnly).filter(
-    (question) => isVisible(planning, question, { uplights: page.uplights }),
-  )
+  const questions = sectionQuestions(planning, section, master, ceremonyOnly)
+    .filter(
+      (question) => isVisible(planning, question, { uplights: page.uplights }),
+    )
+    .filter(
+      (question) => !essentials || isEssentialQuestion(section, question.id),
+    )
   // Answers that came over from the inquiry get confirmed in a strip at
   // the top of Details, not asked again as cards. One that came over
   // empty is still a real question and stays in the list.
@@ -58,7 +63,17 @@ export function QuestionsScreen({ section }: { section: 'details' | 'music' }) {
   const cardQuestions = questions.filter(
     (question) => !transferred.includes(question),
   )
-  const progress = sectionProgress(planning, section, master, ceremonyOnly)
+  const fullProgress = sectionProgress(planning, section, master, ceremonyOnly)
+  // In essentials mode the counts cover only the questions on screen.
+  const progress = essentials
+    ? {
+        id: section,
+        answered: questions.filter((question) =>
+          questionAnswered(planning, question, ceremonyOnly),
+        ).length,
+        total: questions.length,
+      }
+    : fullProgress
   const firstUnanswered = cardQuestions.find(
     (question) => !questionAnswered(planning, question, ceremonyOnly),
   )?.id
