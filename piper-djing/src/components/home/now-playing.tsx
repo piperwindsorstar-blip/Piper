@@ -32,6 +32,11 @@ import { LINKS, LOGO_ALT, LOGO_SRC, PORTRAIT_ALT, PORTRAIT_SRC } from './content
 
 export const WHOLE_DAY_LINE =
   'One DJ for your whole day. Ceremony to last song.'
+// The non-breaking space in "on time." keeps "time." from orphaning
+// onto its own line under the whole-day line (Claude's layout fix,
+// Dec 30, 2026).
+export const MC_LINE =
+  'I’m your MC too. Entrances, speech introductions and announcements, right on time.'
 export const RATING_LINE = '5.0 on Google · 8 reviews'
 export const TODD_BYLINE = 'Todd Munroe, reviewed Oct 13, 2026'
 export const PLAYED_AT_LINE =
@@ -261,7 +266,14 @@ export function NowPlaying({
           <p className="mt-[5px] text-[20px] leading-[1.3]">
             {WHOLE_DAY_LINE}
           </p>
-          <dl className="mt-1.5">
+          {/* The MC line steps down from the lead: 17px in the readout
+              label grey, tight under the whole-day line, with the
+              wider gap before the Date row (Claude's layout fixes,
+              ruled by Martin, Dec 30, 2026). */}
+          <p className="mt-2 text-[17px] leading-[1.35] text-[#a8a8a8]">
+            {MC_LINE}
+          </p>
+          <dl className="mt-[10px]">
             <div className="mt-1.5 flex items-baseline justify-between gap-2 text-[12.5px] leading-[1.4] min-[400px]:gap-3">
               <dt className="text-[#a8a8a8]">Date</dt>
               <dd className="text-right font-semibold whitespace-nowrap">
@@ -319,6 +331,22 @@ export function NowPlaying({
                 What’s included
               </span>
             </Link>
+            {/* The RSVP note: a sleeve-note paragraph under the
+                tracklist, not a track of its own — aligned to the
+                track text column, in the scope-line grey, with the
+                RSVP site itself the link (homepage gap check,
+                Dec 30, 2026). The credits section's own top margin
+                keeps the gap below it wider than the one above. */}
+            <p className="mt-[14px] ml-[58px] text-[16px] leading-[1.45] text-[#a8a8a8]">
+              The Main Event and The After Party come with{' '}
+              <Link
+                to="/rsvp"
+                className="text-neon underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon"
+              >
+                my RSVP site
+              </Link>
+              . Guests reply online, pick their meals and request songs.
+            </p>
           </div>
         </div>
       </section>

@@ -123,6 +123,30 @@ describe('Album Sleeve homepage: the readout', () => {
     )
   })
 
+  it('the MC line steps down under the whole-day line (Dec 30, 2026)', () => {
+    const uses = nowPlaying.match(/\{MC_LINE\}/g) ?? []
+    assert.equal(uses.length, 1)
+    const mcAt = nowPlaying.indexOf('{MC_LINE}')
+    assert.ok(mcAt > nowPlaying.indexOf('{WHOLE_DAY_LINE}'))
+    assert.ok(mcAt < nowPlaying.indexOf('id="packages"'))
+    // 17px in the readout label grey, tight under the lead; the
+    // label rows widen their top gap to 10px above the row's own.
+    assert.ok(
+      nowPlaying.includes(
+        'className="mt-2 text-[17px] leading-[1.35] text-[#a8a8a8]"',
+      ),
+    )
+    assert.ok(nowPlaying.includes('<dl className="mt-[10px]">'))
+    // The ruled wording, "speech introductions" (not "speeches"),
+    // with the non-breaking space keeping "time." off its own line.
+    assert.ok(
+      nowPlaying.includes(
+        'Entrances, speech introductions and announcements, right on time.',
+      ),
+    )
+    assert.ok(!nowPlaying.includes('Entrances, speeches and'))
+  })
+
   it('carries the rating line, and the readout rows never wrap', () => {
     assert.ok(nowPlaying.includes("'5.0 on Google · 8 reviews'"))
     const rows = nowPlaying.match(/text-\[12\.5px\] leading-\[1\.4\]/g) ?? []
@@ -227,6 +251,36 @@ describe('Album Sleeve homepage: tracklist and ruled copy', () => {
         '<span aria-hidden="true" className="w-[46px] flex-none" />',
       ),
     )
+  })
+
+  it('the RSVP note runs under the tracklist as a grey sleeve note (Dec 30, 2026)', () => {
+    const noteAt = nowPlaying.indexOf('come with')
+    assert.ok(noteAt > nowPlaying.indexOf('What’s included'))
+    assert.ok(noteAt < nowPlaying.indexOf('{TOWNS_LINE}'))
+    // Aligned to the track text column (46px number + 12px gap), in
+    // the scope-line grey; the RSVP site itself is the link.
+    assert.ok(
+      nowPlaying.includes(
+        'className="mt-[14px] ml-[58px] text-[16px] leading-[1.45] text-[#a8a8a8]"',
+      ),
+    )
+    assert.ok(nowPlaying.includes('to="/rsvp"'))
+    assert.ok(nowPlaying.includes('my RSVP site'))
+    assert.ok(
+      nowPlaying.includes('The Main Event and The After Party come with'),
+    )
+    assert.ok(
+      nowPlaying.includes(
+        'Guests reply online, pick their meals and request songs.',
+      ),
+    )
+    // The Aisle is never named in the note: the RSVP site does not
+    // come with the ceremony-only package (Martin's ruling).
+    const note = nowPlaying.slice(
+      noteAt,
+      nowPlaying.indexOf('{TOWNS_LINE}'),
+    )
+    assert.ok(!note.includes('The Aisle'))
   })
 })
 
