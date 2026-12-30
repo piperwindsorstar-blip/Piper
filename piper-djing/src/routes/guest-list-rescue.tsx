@@ -1,4 +1,4 @@
-import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useState } from 'react'
 import { DateCalendarDialog } from '../components/weddings/date-calendar.tsx'
@@ -14,13 +14,10 @@ import {
 import { publicHead } from '../lib/seo.ts'
 
 export const Route = createFileRoute('/guest-list-rescue')({
-  // PAUSED Dec 20, 2026 (Martin's ruling): the public Rescue page stays
-  // down until a first Rescue job has run end to end. The page and its
-  // forms below stay intact — this redirect is the whole pause. Removing
-  // it brings the page back.
-  beforeLoad: () => {
-    throw redirect({ to: '/rsvp' })
-  },
+  // Was PAUSED Dec 20, 2026 until a first Rescue job ran end to end.
+  // The internal dry run passed Dec 30, 2026 (fixture couple, invitations,
+  // replies, a reminder round, caterer sheet), so the pause came off the
+  // same day under Martin's ruling.
   head: () =>
     publicHead({
       path: '/guest-list-rescue',

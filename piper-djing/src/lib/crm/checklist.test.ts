@@ -115,7 +115,7 @@ describe('rsvp chase checklist wiring', () => {
   })
 })
 
-describe('guest-list rescue page pause (Dec 20, 2026)', () => {
+describe('guest-list rescue page live (unpaused Dec 30, 2026)', () => {
   const page = readFileSync(
     new URL('../../routes/guest-list-rescue.tsx', import.meta.url),
     'utf8',
@@ -129,17 +129,17 @@ describe('guest-list rescue page pause (Dec 20, 2026)', () => {
     'utf8',
   )
 
-  it('redirects the public page to /rsvp at the route level', () => {
-    assert.match(page, /beforeLoad: \(\) => \{\s*throw redirect\(\{ to: '\/rsvp' \}\)/)
+  it('serves the public page with no route-level redirect', () => {
+    assert.ok(!page.includes('throw redirect'))
   })
 
-  it('keeps the page and its capture form intact under the redirect', () => {
+  it('keeps the page and its capture form intact', () => {
     assert.match(page, /Chasing RSVPs\? Start here\./)
     assert.match(page, /Start your rescue/)
   })
 
-  it('is out of the sitemap and unlinked from the RSVP page', () => {
-    assert.ok(!sitemap.includes("publicUrl('/guest-list-rescue')"))
+  it('is in the sitemap and still unlinked from the RSVP page', () => {
+    assert.ok(sitemap.includes("publicUrl('/guest-list-rescue')"))
     assert.ok(!rsvpPage.includes('to="/guest-list-rescue"'))
   })
 })
