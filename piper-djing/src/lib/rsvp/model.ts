@@ -281,6 +281,13 @@ export type RsvpWedding = {
   /** Where a confirmed guest reply is emailed. The sign-in address stays on `email`. */
   replyEmail: string
   sample: boolean
+  /**
+   * A Guest-List Rescue job (Dec 30, 2026): the couple is not a DJ
+   * booking; Martin is cleaning and chasing an existing list. Guest
+   * mail for a rescue job rides its own SES configuration set, so a
+   * spam complaint on a rescue list can never touch the main streams.
+   */
+  rescue: boolean
   notes: string[]
   schedule: ScheduleItem[]
   events: RsvpEvent[]
@@ -2790,6 +2797,7 @@ export function blankWedding(input: {
     registryUrl: '',
     replyEmail: '',
     sample: false,
+    rescue: false,
     notes: [],
     schedule: [
       {
@@ -2934,6 +2942,7 @@ export function parseWedding(raw: unknown, slug: string): RsvpWedding | null {
   base.replyEmail = asText(record.replyEmail, 120)
   base.partnerEmail = asText(record.partnerEmail, 120)
   base.sample = asFlag(record.sample)
+  base.rescue = asFlag(record.rescue)
   base.notes = Array.isArray(record.notes)
     ? record.notes.map((item) => asText(item, 160)).filter((item) => item)
     : []

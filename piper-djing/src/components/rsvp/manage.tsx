@@ -1556,6 +1556,10 @@ export function Guests({ data }: { data: ReadyManage }) {
         their reply — it counts everywhere (replies, meals, the caterer report),
         and no email is sent.
       </p>
+      <p className="mt-2 text-sm text-[var(--text-muted)]">
+        Your guest list is deleted 90 days after your wedding, and backup
+        copies are erased within 30 days after that.
+      </p>
     </div>
   )
 }
@@ -1601,6 +1605,7 @@ const EMAIL_LABELS: Record<string, string> = {
   'reply-notice': 'Reply notice',
   welcome: 'Welcome receipt',
   'deadline-summary': 'Deadline summary',
+  'deletion-reminder': 'Deletion reminder',
   'piper-question': 'Question to Piper',
   'piper-signup': 'Signup to Piper',
   'piper-payment': 'Payment to Piper',
@@ -1675,6 +1680,7 @@ const TEST_EMAILS = [
   ['reply-notice', 'Reply notice'],
   ['welcome', 'Welcome receipt'],
   ['deadline-summary', 'Deadline summary'],
+  ['deletion-reminder', 'Deletion reminder'],
   ['sign-in', 'Sign-in link'],
 ] as const
 

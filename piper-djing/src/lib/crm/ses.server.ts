@@ -196,6 +196,12 @@ export type SesSendInput = {
   fromName?: string
   /** Reply-To addresses, in order. Left out, SES sets none. */
   replyTo?: string[]
+  /**
+   * SES configuration set for this send, when one applies. Rescue-job
+   * guest mail rides its own set (piper-rescue, Dec 30, 2026) so its
+   * bounces and complaints stay contained.
+   */
+  configurationSet?: string
 }
 
 export type SesResult = MailResult & { transport: 'ses' }
@@ -234,6 +240,9 @@ export function sesRequestBody(input: SesSendInput): Record<string, unknown> {
     FromEmailAddress: sesFromAddress(input.fromName),
     Destination: { ToAddresses: to },
     ...(replyTo.length > 0 ? { ReplyToAddresses: replyTo } : {}),
+    ...(input.configurationSet
+      ? { ConfigurationSetName: input.configurationSet }
+      : {}),
   }
   const files = input.letter.attachments ?? []
   if (files.length > 0) {

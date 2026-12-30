@@ -299,11 +299,20 @@ function validAddresses(values: (string | undefined)[]): string[] {
  * (reply notices, the deadline summary, sign-in links) replies to
  * Martin. The Gmail path is untouched by all of this.
  */
+/** The SES configuration set that carries Guest-List Rescue guest mail. */
+export const RESCUE_CONFIGURATION_SET = 'piper-rescue'
+
 export function sesAddressing(
   kind: RsvpEmailKind,
-  wedding: Pick<RsvpWedding, 'email' | 'partnerEmail'> | null,
+  wedding:
+    | (Pick<RsvpWedding, 'email' | 'partnerEmail'> & { rescue?: boolean })
+    | null,
   letter: Letter,
-): { fromName?: string; replyTo: string[] } {
+): {
+  fromName?: string
+  replyTo: string[]
+  configurationSet?: string
+} {
   const guestFacing =
     kind === 'invitation' || kind === 'reminder' || kind === 'confirmation'
   const couple = wedding
@@ -313,6 +322,11 @@ export function sesAddressing(
     fromName: letter.fromName,
     replyTo:
       guestFacing && couple.length > 0 ? couple : [PUBLIC_EMAIL],
+    // A rescue job's guest mail rides its own configuration set, so a
+    // spam complaint on a rescue list stays contained (Dec 30, 2026).
+    ...(guestFacing && wedding?.rescue
+      ? { configurationSet: RESCUE_CONFIGURATION_SET }
+      : {}),
   }
 }
 

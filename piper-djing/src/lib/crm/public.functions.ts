@@ -172,6 +172,8 @@ export const sendRescueInquiry = createServerFn({ method: 'POST' })
       partnerTwo: string
       email: string
       eventDate: string
+      catererDate: string
+      signOff: string
       listSize: string
       company?: string
     }) => data,
@@ -185,6 +187,19 @@ export const sendRescueInquiry = createServerFn({ method: 'POST' })
       'The wedding date',
     )
     if (problem) return { ok: false as const, error: problem }
+    const catererProblem = publicDateProblem(
+      data.catererDate,
+      todayInToronto(),
+      "The caterer's final-numbers date",
+    )
+    if (catererProblem) return { ok: false as const, error: catererProblem }
+    const signOff = data.signOff.trim().slice(0, 80)
+    if (!signOff) {
+      return {
+        ok: false as const,
+        error: 'Add the name to sign the guest emails with.',
+      }
+    }
     const name = pairNames(data.partnerOne, data.partnerTwo)
     const result = await createEventInquiry({
       name,
@@ -192,7 +207,11 @@ export const sendRescueInquiry = createServerFn({ method: 'POST' })
       phone: '',
       eventDate: data.eventDate,
       event: 'Guest-List Rescue',
-      message: `List size: ${data.listSize.trim()}`,
+      message: [
+        `List size: ${data.listSize.trim()}`,
+        `Caterer needs final numbers: ${data.catererDate}`,
+        `Guest emails sign off as: ${signOff}`,
+      ].join('\n'),
     })
     if (!result.ok) return result
     // A repeat submit: their inquiry is already on file. No second owner note.
@@ -206,6 +225,8 @@ export const sendRescueInquiry = createServerFn({ method: 'POST' })
           'Event: Guest-List Rescue',
           `Date: ${data.eventDate}`,
           `List size: ${data.listSize.trim()}`,
+          `Caterer needs final numbers: ${data.catererDate}`,
+          `Guest emails sign off as: ${signOff}`,
         ].join('\n'),
       })
     } catch {

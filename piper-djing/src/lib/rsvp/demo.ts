@@ -35,6 +35,7 @@ const SAMPLE: RsvpWedding = {
   registryUrl: '',
   replyEmail: 'sarah.m@example.com',
   sample: true,
+  rescue: false,
   notes: [
     'Step-free route from parking to every space; seating on request',
     'Lawn ceremony — block heels recommended',

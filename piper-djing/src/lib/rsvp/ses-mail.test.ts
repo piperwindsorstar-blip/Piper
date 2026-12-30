@@ -61,6 +61,25 @@ describe('ses addressing', () => {
     }
   })
 
+  it('rescue guest mail rides the rescue configuration set', () => {
+    const rescueWedding = { ...wedding, rescue: true }
+    for (const kind of ['invitation', 'reminder', 'confirmation'] as const) {
+      assert.equal(
+        sesAddressing(kind, rescueWedding, letter).configurationSet,
+        'piper-rescue',
+      )
+    }
+    // House mail and ordinary weddings stay off the set.
+    assert.equal(
+      sesAddressing('reply-notice', rescueWedding, letter).configurationSet,
+      undefined,
+    )
+    assert.equal(
+      sesAddressing('invitation', wedding, letter).configurationSet,
+      undefined,
+    )
+  })
+
   it('house mail replies to Martin', () => {
     for (const kind of ['reply-notice', 'deadline-summary', 'sign-in'] as const) {
       assert.deepEqual(sesAddressing(kind, wedding, letter).replyTo, [

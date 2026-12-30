@@ -182,10 +182,13 @@ function GuestListRescue() {
                 ))}
               </ul>
               <p className="mt-5 leading-relaxed text-[#2e2926]">
-                What it doesn't do: it doesn't fix wrong mailing addresses,
-                and it doesn't build your seating chart. If you're starting
-                from scratch, the RSVP service does the whole thing cleanly
-                from day one — link below.
+                What it doesn't do: no phoning guests, no hunting down
+                addresses (a bounced email gets flagged for you, that's
+                all), no seating plan, and no settling plus-one or meal
+                disputes. Chasing stops after the two rounds — after that
+                the sheet simply shows who never replied. If you're
+                starting from scratch, the RSVP service does the whole
+                thing cleanly from day one — link below.
               </p>
             </section>
 
@@ -390,6 +393,8 @@ function RescueForm() {
             partnerTwo: String(form.get('partnerTwo') ?? ''),
             email: String(form.get('email') ?? ''),
             eventDate: String(form.get('eventDate') ?? ''),
+            catererDate: String(form.get('catererDate') ?? ''),
+            signOff: String(form.get('signOff') ?? ''),
             listSize: String(form.get('listSize') ?? ''),
             company: String(form.get('company') ?? ''),
           },
@@ -443,6 +448,27 @@ function RescueForm() {
             type="date"
             required
             min={today}
+            className={field}
+          />
+        </label>
+        <label className="text-[13px] font-bold tracking-[0.04em] text-[#6f6a64] uppercase">
+          When does your caterer need final numbers?
+          <input
+            name="catererDate"
+            type="date"
+            required
+            min={today}
+            className={field}
+          />
+        </label>
+        <label className="text-[13px] font-bold tracking-[0.04em] text-[#6f6a64] uppercase">
+          Name to sign the guest emails with
+          <input
+            name="signOff"
+            type="text"
+            required
+            autoComplete="name"
+            placeholder="e.g. Alex & Sam"
             className={field}
           />
         </label>
