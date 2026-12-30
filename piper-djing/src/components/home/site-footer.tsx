@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { LINKS, LOGO_SRC } from './content.ts'
 import { CpdjaBadge } from '../cpdja-badge.tsx'
 import { HitchpicsBadge } from '../hitchpics-badge.tsx'
+import { RingBadge } from '../ring-badge.tsx'
 import { TOWN_LIST } from '../weddings/towns.ts'
 
 export function SiteFooter() {
@@ -15,6 +16,7 @@ export function SiteFooter() {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <CpdjaBadge />
             <HitchpicsBadge />
+            <RingBadge />
           </div>
         </div>
         <nav aria-labelledby="footer-site" className="flex flex-col items-start">
