@@ -295,6 +295,11 @@ function MakeByHand({ onMade }: { onMade: (notice: string) => void }) {
           <input name="sendLink" type="checkbox" defaultChecked />
           Email them a sign-in link to their dashboard
         </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
+          <input name="rescue" type="checkbox" />
+          This is a Guest-List Rescue job — guest mail rides the separate
+          rescue set
+        </label>
         <ActionButton
           className={`${deskPrimary} w-fit`}
           checkForm
@@ -310,6 +315,7 @@ function MakeByHand({ onMade }: { onMade: (notice: string) => void }) {
                 eventDate: String(form.get('eventDate') ?? ''),
                 venue: String(form.get('venue') ?? ''),
                 sendLink: form.get('sendLink') === 'on',
+                rescue: form.get('rescue') === 'on',
               },
             })
             if (!result.ok) return { ok: false, message: result.error }

@@ -485,6 +485,7 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
     eventDate: text(data.eventDate, 10),
     venue: text(data.venue, 120),
     sendLink: data.sendLink === true,
+    rescue: data.rescue === true,
   }))
   .handler(async ({ data }) => {
     if (!(await isDesk()))
@@ -527,6 +528,7 @@ export const createRsvpByHand = createServerFn({ method: 'POST' })
       paid: true,
       priceCents: 0,
       ...(bookingSlug ? { bookingSlug } : {}),
+      ...(data.rescue ? { rescue: true } : {}),
       ...(token ? { signInToken: token, signInExpires: expires } : {}),
     }))
     const wedding = saved.wedding
