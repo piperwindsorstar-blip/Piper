@@ -90,7 +90,8 @@ export function galleryNotSetUp(
     sample: boolean
     status: string
     eventDate: string
-    hasQr: boolean
+    /** A gallery link is stored, so the /g/<slug> redirect has a target. */
+    hasGallery: boolean
     packageId: string
   },
   today: string,
@@ -99,7 +100,7 @@ export function galleryNotSetUp(
   if (!galleryIncluded(input.packageId)) return false
   if (input.status !== 'booked') return false
   if (!input.eventDate || input.eventDate < today) return false
-  return !input.hasQr
+  return !input.hasGallery
 }
 
 /**
@@ -135,4 +136,20 @@ export function parseGalleryLink(
 /** The stored gallery link off a booking row ('' when none is set). */
 export function galleryLinkOf(row: { gallery_link?: unknown }): string {
   return typeof row.gallery_link === 'string' ? row.gallery_link.trim() : ''
+}
+
+/**
+ * The redirect every printed card points at (Martin's ruling,
+ * Dec 30, 2026): QR codes and typed links go through the site's own
+ * /g/<booking slug>, never straight at HitchPics, so a recreated
+ * gallery is a one-line change in the Desk (the stored link is the
+ * redirect's target) and every scan is counted on the way through.
+ */
+export function galleryRedirectUrl(slug: string): string {
+  return `https://piperpweddingdj.services/g/${slug}`
+}
+
+/** The redirect as printed text under the QR: short enough to type. */
+export function galleryRedirectDisplay(slug: string): string {
+  return `piperpweddingdj.services/g/${slug}`
 }

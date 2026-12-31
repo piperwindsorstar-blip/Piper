@@ -63,6 +63,7 @@ import { Route as DeskSongsRouteImport } from './routes/desk/songs'
 import { Route as DeskStudioRouteImport } from './routes/desk/studio'
 import { Route as DeskTermsRouteImport } from './routes/desk/terms'
 import { Route as DeskVendorsRouteImport } from './routes/desk/vendors'
+import { Route as GSlugRouteImport } from './routes/g/$slug'
 import { Route as PSlugRouteImport } from './routes/p/$slug'
 import { Route as PayReturnRouteImport } from './routes/pay/return'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
@@ -381,6 +382,11 @@ const DeskVendorsRoute = DeskVendorsRouteImport.update({
   path: '/vendors',
   getParentRoute: () => DeskRouteRoute,
 } as any)
+const GSlugRoute = GSlugRouteImport.update({
+  id: '/g/$slug',
+  path: '/g/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PSlugRoute = PSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -667,6 +673,7 @@ export interface FileRoutesByFullPath {
   '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
+  '/g/$slug': typeof GSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
@@ -766,6 +773,7 @@ export interface FileRoutesByTo {
   '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
+  '/g/$slug': typeof GSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
@@ -869,6 +877,7 @@ export interface FileRoutesById {
   '/desk/studio': typeof DeskStudioRoute
   '/desk/terms': typeof DeskTermsRoute
   '/desk/vendors': typeof DeskVendorsRoute
+  '/g/$slug': typeof GSlugRoute
   '/p/$slug': typeof PSlugRoute
   '/pay/return': typeof PayReturnRoute
   '/portal/appearance': typeof PortalAppearanceRoute
@@ -973,6 +982,7 @@ export interface FileRouteTypes {
     | '/desk/studio'
     | '/desk/terms'
     | '/desk/vendors'
+    | '/g/$slug'
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
@@ -1072,6 +1082,7 @@ export interface FileRouteTypes {
     | '/desk/studio'
     | '/desk/terms'
     | '/desk/vendors'
+    | '/g/$slug'
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
@@ -1174,6 +1185,7 @@ export interface FileRouteTypes {
     | '/desk/studio'
     | '/desk/terms'
     | '/desk/vendors'
+    | '/g/$slug'
     | '/p/$slug'
     | '/pay/return'
     | '/portal/appearance'
@@ -1256,6 +1268,7 @@ export interface RootRouteChildren {
   WoodstockWeddingDjRoute: typeof WoodstockWeddingDjRoute
   RsvpManageRouteRoute: typeof RsvpManageRouteRouteWithChildren
   CSlugRoute: typeof CSlugRoute
+  GSlugRoute: typeof GSlugRoute
   PSlugRoute: typeof PSlugRoute
   PayReturnRoute: typeof PayReturnRoute
   RsvpBuyRoute: typeof RsvpBuyRoute
@@ -1658,6 +1671,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/desk/vendors'
       preLoaderRoute: typeof DeskVendorsRouteImport
       parentRoute: typeof DeskRouteRoute
+    }
+    '/g/$slug': {
+      id: '/g/$slug'
+      path: '/g/$slug'
+      fullPath: '/g/$slug'
+      preLoaderRoute: typeof GSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/p/$slug': {
       id: '/p/$slug'
@@ -2140,6 +2160,7 @@ const rootRouteChildren: RootRouteChildren = {
   WoodstockWeddingDjRoute: WoodstockWeddingDjRoute,
   RsvpManageRouteRoute: RsvpManageRouteRouteWithChildren,
   CSlugRoute: CSlugRoute,
+  GSlugRoute: GSlugRoute,
   PSlugRoute: PSlugRoute,
   PayReturnRoute: PayReturnRoute,
   RsvpBuyRoute: RsvpBuyRoute,

@@ -89,8 +89,8 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
               </p>
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
-              {portal.galleryIncluded ? (
-                <GalleryQrField slug={portal.slug} qr={portal.galleryQr} link={portal.galleryLink} />
+              {portal.galleryIncluded || portal.galleryQr || portal.galleryLink ? (
+                <GalleryQrField slug={portal.slug} qr={portal.galleryQr} link={portal.galleryLink} scans={portal.galleryScans} lastScanAt={portal.galleryLastScanAt} />
               ) : (
                 <p className="text-sm text-white/55">
                   Gallery: not included with this package (Main Event and
@@ -415,10 +415,14 @@ function GalleryQrField({
   slug,
   qr,
   link,
+  scans,
+  lastScanAt,
 }: {
   slug: string
   qr: PortalDeskData['portals'][number]['galleryQr']
   link: string
+  scans: number
+  lastScanAt: string
 }) {
   const save = useServerFn(saveGalleryQrDesk)
   const clear = useServerFn(clearGalleryQrDesk)
@@ -535,6 +539,15 @@ function GalleryQrField({
           <p className="text-sm text-rose-300">{linkError}</p>
         ) : null}
       </div>
+      {link ? (
+        <p className="w-full text-sm text-white/55">
+          {`Cards point at piperpweddingdj.services/g/${slug} — scans: ${scans}${
+            scans > 0
+              ? `, last ${lastScanAt.slice(0, 10)}`
+              : ' — not scanned yet. Scan the printed card once to prove it lands on the right gallery.'
+          }`}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -6,6 +6,8 @@ import {
   galleryLinkOf,
   galleryNotSetUp,
   galleryQrMetaOf,
+  galleryRedirectDisplay,
+  galleryRedirectUrl,
   parseGalleryLink,
   parseGalleryQrUpload,
 } from './gallery-qr.ts'
@@ -18,7 +20,7 @@ describe('the gallery-not-set-up flag', () => {
     sample: false,
     status: 'booked',
     eventDate: '2027-06-05',
-    hasQr: false,
+    hasGallery: false,
     packageId: 'full',
   }
 
@@ -42,7 +44,7 @@ describe('the gallery-not-set-up flag', () => {
     )
   })
 
-  it('flags an upcoming booked Piper wedding with no QR stored', () => {
+  it('flags an upcoming booked Piper wedding with no gallery link stored', () => {
     assert.equal(galleryNotSetUp(base, TODAY), true)
   })
 
@@ -53,8 +55,8 @@ describe('the gallery-not-set-up flag', () => {
     )
   })
 
-  it('does not flag once a QR is stored', () => {
-    assert.equal(galleryNotSetUp({ ...base, hasQr: true }, TODAY), false)
+  it('does not flag once a gallery link is stored', () => {
+    assert.equal(galleryNotSetUp({ ...base, hasGallery: true }, TODAY), false)
   })
 
   it('does not flag a past wedding', () => {
@@ -186,5 +188,18 @@ describe('the gallery short link', () => {
     assert.equal(galleryLinkOf({ gallery_link: ' hitchpics.com/x ' }), 'hitchpics.com/x')
     assert.equal(galleryLinkOf({ gallery_link: null }), '')
     assert.equal(galleryLinkOf({}), '')
+  })
+})
+
+describe('the gallery redirect address', () => {
+  it('points at the site itself, keyed by the booking slug', () => {
+    assert.equal(
+      galleryRedirectUrl('cj-and-laura'),
+      'https://piperpweddingdj.services/g/cj-and-laura',
+    )
+    assert.equal(
+      galleryRedirectDisplay('cj-and-laura'),
+      'piperpweddingdj.services/g/cj-and-laura',
+    )
   })
 })

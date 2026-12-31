@@ -14,6 +14,7 @@ import {
   galleryIncluded,
   galleryLinkOf,
   galleryNotSetUp,
+  galleryRedirectDisplay,
   galleryQrMetaOf,
   parseGalleryLink,
 } from './gallery-qr.ts'
@@ -33,7 +34,17 @@ import type { GalleryQrMeta } from './gallery-qr.ts'
 export type GalleryCardView = {
   /** The stored gallery QR is on file; the print page can run. */
   hasQr: boolean
-  /** The short typed link printed under the QR ('' when not set). */
+  /**
+   * A gallery link is stored, so the /g/<slug> redirect has a target
+   * and the print page can run (the card's QR is generated from the
+   * redirect, not the uploaded image).
+   */
+  hasLink: boolean
+  /**
+   * The typed link printed under the QR: the site's own redirect
+   * address, never the HitchPics link itself ('' when no gallery
+   * link is stored).
+   */
   link: string
   style: CardStyleId
   colourway: CardColourway
@@ -42,9 +53,11 @@ export type GalleryCardView = {
 
 /** The card picks off a booking row, defaults applied. */
 function galleryCardOf(row: BookingRow): GalleryCardView {
+  const stored = galleryLinkOf(row)
   return {
     hasQr: galleryQrMetaOf(row) !== null,
-    link: galleryLinkOf(row),
+    hasLink: stored !== '',
+    link: stored !== '' ? galleryRedirectDisplay(row.slug) : '',
     style: cardStyleOf(row.gallery_style),
     colourway: cardColourwayOf(row.gallery_colourway),
     size: cardSizeOf(row.gallery_size).id,
@@ -345,6 +358,9 @@ type BookingRow = {
   gallery_qr_bytes?: unknown
   /** The gallery's short typed link, printed under the QR. */
   gallery_link?: string | null
+  /** Scans through the /g/<slug> redirect, and the last one's stamp. */
+  gallery_scans?: unknown
+  gallery_last_scan_at?: string | null
   /** The couple's table-card picks (style / colourway / size ids). */
   gallery_style?: string | null
   gallery_colourway?: string | null
@@ -4654,6 +4670,13 @@ export async function listCouplePortals() {
       // The booking's HitchPics gallery QR, when one is stored.
       galleryQr: galleryQrMetaOf(row),
       galleryLink: galleryLinkOf(row),
+      // Scans through the /g/<slug> redirect: the count and the last
+      // scan's stamp, for the panel's set-up proof.
+      galleryScans: Number(row.gallery_scans) || 0,
+      galleryLastScanAt:
+        typeof row.gallery_last_scan_at === 'string'
+          ? row.gallery_last_scan_at
+          : '',
       // The gallery flag Martin works from: an upcoming booked
       // wedding with no QR stored still needs its two-minute
       // HitchPics setup. (Every row here is a wedding — non-wedding
@@ -4665,7 +4688,7 @@ export async function listCouplePortals() {
           sample: flag(row.sample),
           status: row.status,
           eventDate: row.event_date,
-          hasQr: galleryQrMetaOf(row) !== null,
+          hasGallery: galleryLinkOf(row) !== '',
           packageId: row.package_id,
         },
         torontoToday(),
@@ -4958,6 +4981,11 @@ async function ensureGalleryQrColumnsStep(): Promise<void> {
     ['gallery_qr_version', "text NOT NULL DEFAULT ''"],
     ['gallery_qr_bytes', 'integer NOT NULL DEFAULT 0'],
     ['gallery_link', "text NOT NULL DEFAULT ''"],
+    // Scans through the /g/<slug> redirect: the count and the last
+    // scan's stamp, so the Desk can show a gallery as truly set up
+    // only once a printed card has actually been scanned.
+    ['gallery_scans', 'integer NOT NULL DEFAULT 0'],
+    ['gallery_last_scan_at', "text NOT NULL DEFAULT ''"],
     ['gallery_style', "text NOT NULL DEFAULT ''"],
     ['gallery_colourway', "text NOT NULL DEFAULT ''"],
     ['gallery_size', "text NOT NULL DEFAULT ''"],
@@ -5036,6 +5064,35 @@ export async function readBookingGalleryQr(
   const bytes = decodeBase64(joinBase64(parts.map((row) => row.data)))
   if (!bytes || bytes.length === 0) return null
   return { mime: meta.mime, version: meta.version, bytes }
+}
+
+/**
+ * The /g/<slug> redirect's target: the booking's stored HitchPics
+ * link as a full URL, or null when no gallery is set up for the
+ * booking (or the booking doesn't exist).
+ */
+export async function readGalleryRedirectTarget(
+  slugValue: string,
+): Promise<string | null> {
+  await ensureGalleryQrColumns()
+  const rows = await query<{ gallery_link?: string }>(
+    'SELECT gallery_link FROM bookings WHERE slug = $1',
+    [slugValue],
+  )
+  const link = rows.length > 0 ? galleryLinkOf(rows[0]) : ''
+  return link ? `https://${link}` : null
+}
+
+/** Counts one scan through the redirect on the booking. */
+export async function recordGalleryScan(slugValue: string): Promise<void> {
+  await ensureGalleryQrColumns()
+  await query(
+    `UPDATE bookings
+        SET gallery_scans = COALESCE(gallery_scans, 0) + 1,
+            gallery_last_scan_at = $2
+      WHERE slug = $1`,
+    [slugValue, new Date().toISOString()],
+  )
 }
 
 /** Clears a booking's gallery QR: metadata and byte rows together. */

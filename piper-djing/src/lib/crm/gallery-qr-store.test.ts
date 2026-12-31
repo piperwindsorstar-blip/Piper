@@ -10,6 +10,8 @@ import {
   listBookings,
   listCouplePortals,
   readBookingGalleryQr,
+  readGalleryRedirectTarget,
+  recordGalleryScan,
   saveBookingGalleryCardPicks,
   saveBookingGalleryLink,
   saveBookingGalleryQr,
@@ -79,19 +81,54 @@ describe('the booking gallery QR, end to end in the store', { skip: liveBook }, 
 
     const after = await portalFor(booking.slug)
     assert.deepEqual(after?.galleryQr, meta)
-    assert.equal(after?.galleryNotSetUp, false)
+    // The flag now keys on the gallery link, not the QR image: the
+    // printed cards point at the /g/<slug> redirect, so a QR on file
+    // with no link stored still reads as not set up.
+    assert.equal(after?.galleryNotSetUp, true)
+
+    // Storing the link gives the redirect a target and clears it.
+    await saveBookingGalleryLink(booking.slug, 'hitchpics.com/abc123')
+    const linked = await portalFor(booking.slug)
+    assert.equal(linked?.galleryNotSetUp, false)
 
     // The Bots booking record carries the field too.
     const view = (await listBookings()).find((item) => item.slug === booking.slug)
     assert.deepEqual(view?.galleryQr, meta)
 
-    // Clearing takes the image and the metadata together, and the
-    // flag comes back.
+    // Clearing takes the image and the metadata together; the flag
+    // stays off while the link stands, and returns when it goes.
     await clearBookingGalleryQr(booking.slug)
     assert.equal(await readBookingGalleryQr(booking.slug), null)
     const cleared = await portalFor(booking.slug)
     assert.equal(cleared?.galleryQr, null)
-    assert.equal(cleared?.galleryNotSetUp, true)
+    assert.equal(cleared?.galleryNotSetUp, false)
+    await saveBookingGalleryLink(booking.slug, '')
+    const unlinked = await portalFor(booking.slug)
+    assert.equal(unlinked?.galleryNotSetUp, true)
+  })
+
+  it('resolves the redirect target from the stored link and counts scans', async () => {
+    const booking = await makeBooking('2028-07-18')
+
+    // No link stored: no target, and the portal shows zero scans.
+    assert.equal(await readGalleryRedirectTarget(booking.slug), null)
+    const fresh = await portalFor(booking.slug)
+    assert.equal(fresh?.galleryScans, 0)
+    assert.equal(fresh?.galleryLastScanAt, '')
+
+    await saveBookingGalleryLink(booking.slug, 'hitchpics.com/pear7')
+    assert.equal(
+      await readGalleryRedirectTarget(booking.slug),
+      'https://hitchpics.com/pear7',
+    )
+    // An unknown slug has no target either.
+    assert.equal(await readGalleryRedirectTarget('no-such-booking'), null)
+
+    await recordGalleryScan(booking.slug)
+    await recordGalleryScan(booking.slug)
+    const scanned = await portalFor(booking.slug)
+    assert.equal(scanned?.galleryScans, 2)
+    assert.notEqual(scanned?.galleryLastScanAt, '')
   })
 
   it('replacing the QR keeps one image, at the new version', async () => {
@@ -118,6 +155,7 @@ describe('the booking gallery QR, end to end in the store', { skip: liveBook }, 
     const fresh = await coupleBySlug(booking.slug)
     assert.deepEqual(fresh?.gallery, {
       hasQr: false,
+      hasLink: false,
       link: '',
       style: 'classic',
       colourway: 'gold',
@@ -158,7 +196,8 @@ describe('the booking gallery QR, end to end in the store', { skip: liveBook }, 
     })
     assert.deepEqual(picks, {
       hasQr: false,
-      link: 'hitchpics.com/abc123',
+      hasLink: true,
+      link: `piperpweddingdj.services/g/${booking.slug}`,
       style: 'heirloom',
       colourway: 'sage',
       size: '4x6',

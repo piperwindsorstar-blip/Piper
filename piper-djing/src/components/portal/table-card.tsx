@@ -74,7 +74,7 @@ export function TableCard({
         <p className="tc-date">{dateLabel}</p>
         {tableLine}
         <div className="tc-qr" style={qrStyle}>
-          <img src={qrSrc} alt="The couple's guest photo gallery QR code" />
+          {qrSrc ? <img src={qrSrc} alt="The couple's guest photo gallery QR code" /> : null}
         </div>
         {linkLine}
         <div className="tc-steps">
@@ -101,7 +101,7 @@ export function TableCard({
         <p className="tc-date">{dateLabel}</p>
         {tableLine}
         <div className="tc-qr" style={qrStyle}>
-          <img src={qrSrc} alt="The couple's guest photo gallery QR code" />
+          {qrSrc ? <img src={qrSrc} alt="The couple's guest photo gallery QR code" /> : null}
         </div>
         {linkLine}
         <p className="tc-scan">Scan to share your photos</p>
@@ -126,7 +126,7 @@ export function TableCard({
       <p className="tc-date">{dateLabel}</p>
       {tableLine}
       <div className="tc-qr" style={qrStyle}>
-        <img src={qrSrc} alt="The couple's guest photo gallery QR code" />
+        {qrSrc ? <img src={qrSrc} alt="The couple's guest photo gallery QR code" /> : null}
       </div>
       {linkLine}
       <p className="tc-scan">Scan to share your photos</p>

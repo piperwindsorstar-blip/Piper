@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { longDate } from '../../lib/crm/dates.ts'
-import { galleryIncluded } from '../../lib/crm/gallery-qr.ts'
+import {
+  galleryIncluded,
+  galleryRedirectUrl,
+} from '../../lib/crm/gallery-qr.ts'
 import { pairNames } from '../../lib/crm/names.ts'
+import { qrPngDataUrl } from '../rsvp/qr-link.ts'
 import { savePortalCardPicks } from '../../lib/portal/portal.functions.ts'
 import {
   CARD_SIZES,
@@ -41,7 +45,19 @@ export function TableCardsScreen() {
 
   const names = pairNames(page.partnerOne, page.partnerTwo, '&')
   const dateLabel = longDate(page.eventDate) ?? ''
-  const qrSrc = `/api/portal/${page.slug}/gallery-qr`
+  // The card's QR is generated from the site's own redirect address
+  // (/g/<slug>), never the HitchPics QR: a recreated gallery is then
+  // a one-line change in the Desk, and every scan is counted.
+  const [qrSrc, setQrSrc] = useState('')
+  useEffect(() => {
+    let live = true
+    void qrPngDataUrl(galleryRedirectUrl(page.slug)).then((url) => {
+      if (live) setQrSrc(url)
+    })
+    return () => {
+      live = false
+    }
+  }, [page.slug])
   const size = cardSizeOf(sizeId)
   const styleMeta = CARD_STYLES.find((entry) => entry.id === style)
 
@@ -62,7 +78,11 @@ export function TableCardsScreen() {
     }).catch(() => {})
   }
 
-  if (!galleryIncluded(page.packageId)) {
+  if (
+    !galleryIncluded(page.packageId) &&
+    !page.gallery.hasQr &&
+    !page.gallery.hasLink
+  ) {
     return (
       <main className="mx-auto w-full max-w-2xl px-6 py-10">
         <p className="font-mono text-[11px] tracking-[0.18em] text-[var(--pink)] uppercase">
@@ -79,7 +99,7 @@ export function TableCardsScreen() {
     )
   }
 
-  if (!page.gallery.hasQr) {
+  if (!page.gallery.hasLink) {
     return (
       <main className="mx-auto w-full max-w-2xl px-6 py-10">
         <p className="font-mono text-[11px] tracking-[0.18em] text-[var(--pink)] uppercase">
@@ -138,7 +158,9 @@ export function TableCardsScreen() {
                   {entry.id === 'big-code' ? dateLabel : names}
                 </span>
                 <span className="mx-auto mt-2 block h-8 w-8 rounded bg-white p-0.5">
-                  <img src={qrSrc} alt="" className="h-full w-full" />
+                  {qrSrc ? (
+                    <img src={qrSrc} alt="" className="h-full w-full" />
+                  ) : null}
                 </span>
               </span>
               <span className="mt-1.5 block text-[12px] font-bold text-[var(--text)]">
