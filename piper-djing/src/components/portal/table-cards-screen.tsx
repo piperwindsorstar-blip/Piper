@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useServerFn } from '@tanstack/react-start'
 import { longDate } from '../../lib/crm/dates.ts'
+import { galleryIncluded } from '../../lib/crm/gallery-qr.ts'
 import { pairNames } from '../../lib/crm/names.ts'
 import { savePortalCardPicks } from '../../lib/portal/portal.functions.ts'
 import {
@@ -59,6 +60,23 @@ export function TableCardsScreen() {
         size: next.size ?? sizeId,
       },
     }).catch(() => {})
+  }
+
+  if (!galleryIncluded(page.packageId)) {
+    return (
+      <main className="mx-auto w-full max-w-2xl px-6 py-10">
+        <p className="font-mono text-[11px] tracking-[0.18em] text-[var(--pink)] uppercase">
+          Your portal · The B-Sides
+        </p>
+        <h1 className="portal-display mt-2 text-3xl">Your table cards</h1>
+        <p className="mt-3 leading-relaxed text-[var(--text-muted)]">
+          The B-Sides guest photo album comes with the Main Event and
+          After Party packages, and your booking doesn't include it.
+          If you'd like to add it, ask Martin — he's the one who can
+          sort that out.
+        </p>
+      </main>
+    )
   }
 
   if (!page.gallery.hasQr) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { encodeBase64 } from '../rsvp/photo.ts'
 import {
+  galleryIncluded,
   galleryLinkOf,
   galleryNotSetUp,
   galleryQrMetaOf,
@@ -18,7 +19,28 @@ describe('the gallery-not-set-up flag', () => {
     status: 'booked',
     eventDate: '2027-06-05',
     hasQr: false,
+    packageId: 'full',
   }
+
+  it('comes with the Main Event and the After Party only', () => {
+    assert.equal(galleryIncluded('full'), true)
+    assert.equal(galleryIncluded('reception'), true)
+    assert.equal(galleryIncluded('ceremony'), false)
+    assert.equal(galleryIncluded('stag'), false)
+    assert.equal(galleryIncluded('custom'), false)
+  })
+
+  it('never flags a package that does not include a gallery', () => {
+    assert.equal(
+      galleryNotSetUp({ ...base, packageId: 'ceremony' }, TODAY),
+      false,
+    )
+    assert.equal(galleryNotSetUp({ ...base, packageId: 'stag' }, TODAY), false)
+    assert.equal(
+      galleryNotSetUp({ ...base, packageId: 'reception' }, TODAY),
+      true,
+    )
+  })
 
   it('flags an upcoming booked Piper wedding with no QR stored', () => {
     assert.equal(galleryNotSetUp(base, TODAY), true)

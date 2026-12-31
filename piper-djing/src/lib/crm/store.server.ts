@@ -11,6 +11,7 @@ import {
   joinBase64,
 } from '../rsvp/photo.ts'
 import {
+  galleryIncluded,
   galleryLinkOf,
   galleryNotSetUp,
   galleryQrMetaOf,
@@ -4665,9 +4666,14 @@ export async function listCouplePortals() {
           status: row.status,
           eventDate: row.event_date,
           hasQr: galleryQrMetaOf(row) !== null,
+          packageId: row.package_id,
         },
         torontoToday(),
       ),
+      // Whether this booking's package includes a B-Sides gallery at
+      // all (Main Event + After Party only) — the panel shows the
+      // not-included note instead of the setup field when it doesn't.
+      galleryIncluded: galleryIncluded(row.package_id),
       // The booking rides along so a confirmation whose facts
       // have moved reads stale here exactly as it does on the
       // couple's card — read-time staleness, not the stored flag.

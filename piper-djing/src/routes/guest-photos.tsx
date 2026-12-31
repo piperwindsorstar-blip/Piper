@@ -259,7 +259,8 @@ function GuestPhotos() {
                     The album I set up comes with a DJ Piper P booking.
                     If your DJ is already booked, you can run the same
                     album yourselves through HitchPics — use the code{' '}
-                    <strong>PIPERP30</strong> for 30% off. The one thing I
+                    <strong>PIPERP30</strong> for 30% off. I get a small
+                    commission if you use my code. The one thing I
                     do sell on its own is the{' '}
                     <Link
                       to="/rsvp"
@@ -274,7 +275,8 @@ function GuestPhotos() {
                   <span aria-hidden className="font-bold text-[#ff007f]">—</span>
                   <span>
                     <strong>What does it cost?</strong> Nothing extra. The
-                    B-Sides is included with your DJ booking.
+                    B-Sides comes with the Main Event and After Party
+                    packages.
                   </span>
                 </li>
               </ul>

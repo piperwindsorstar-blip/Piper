@@ -65,13 +65,24 @@ export function parseGalleryQrUpload(
 }
 
 /**
+ * The B-Sides gallery comes with the Main Event ('full') and the
+ * After Party ('reception') only — the same line as the RSVP site
+ * (Martin's ruling, Dec 30, 2026). The Aisle, the Pre-Party and
+ * custom bookings do not include one.
+ */
+export function galleryIncluded(packageId: string): boolean {
+  return packageId === 'full' || packageId === 'reception'
+}
+
+/**
  * Whether the Desk shows "Gallery: not set up" for a booking: a real
  * Piper P wedding (never a non-wedding event, never a test sample),
- * booked, still to come, with no gallery QR stored. Past weddings,
- * holds and open dates, cancelled and released bookings, and bookings
- * whose QR is on file all stay unflagged — the flag exists so Martin
- * can see at a glance which upcoming couples still need the two-minute
- * HitchPics setup, and noise would bury exactly that.
+ * booked, still to come, on a package that includes a gallery, with
+ * no gallery QR stored. Past weddings, holds and open dates,
+ * cancelled and released bookings, and bookings whose QR is on file
+ * all stay unflagged — the flag exists so Martin can see at a glance
+ * which upcoming couples still need the two-minute HitchPics setup,
+ * and noise would bury exactly that.
  */
 export function galleryNotSetUp(
   input: {
@@ -80,10 +91,12 @@ export function galleryNotSetUp(
     status: string
     eventDate: string
     hasQr: boolean
+    packageId: string
   },
   today: string,
 ): boolean {
   if (input.nonWedding || input.sample) return false
+  if (!galleryIncluded(input.packageId)) return false
   if (input.status !== 'booked') return false
   if (!input.eventDate || input.eventDate < today) return false
   return !input.hasQr

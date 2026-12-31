@@ -89,7 +89,14 @@ export function CouplesPanel({ data }: { data: PortalDeskData }) {
               </p>
               <EmailField slug={portal.slug} email={data.emails[portal.slug] ?? ''} />
               <PasscodeField slug={portal.slug} passcode={portal.passcode} />
-              <GalleryQrField slug={portal.slug} qr={portal.galleryQr} link={portal.galleryLink} />
+              {portal.galleryIncluded ? (
+                <GalleryQrField slug={portal.slug} qr={portal.galleryQr} link={portal.galleryLink} />
+              ) : (
+                <p className="text-sm text-white/55">
+                  Gallery: not included with this package (Main Event and
+                  After Party bookings only).
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Link
                   to="/desk/portals/$slug"
