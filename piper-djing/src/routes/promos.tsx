@@ -12,7 +12,7 @@ export const Route = createFileRoute('/promos')({
       path: '/promos',
       title: 'Promos & Offers | Piper P Wedding DJ',
       description:
-        'Offers from DJ Piper P: $250 off The Main Event full-day wedding package booked by December 31, 2026, a free 30-day date hold, uplighting at $15 a light.',
+        'Offers from DJ Piper P: a free 30-day date hold, uplighting at $15 a light, and $400 off Monday-to-Wednesday weddings.',
     }),
   component: PromosPage,
 })
@@ -50,64 +50,7 @@ function PromosPage() {
               .
             </p>
 
-            {/* The golden ticket */}
-            <div className="relative mt-10 flex flex-col overflow-hidden rounded-[4px] border border-[#e3ddd4] bg-gradient-to-br from-[#fdf6dd] to-[#f7e7ae] md:flex-row">
-              <div className="flex-1 p-8 md:p-9">
-                <p className="text-xs font-extrabold tracking-[0.25em] text-[#b98a2f] uppercase">
-                  DJ Piper P — Golden Ticket Offer
-                </p>
-                <p className="mt-3 font-serif text-6xl leading-none md:text-7xl">
-                  $250 <span className="text-[#ff007f]">off</span>
-                </p>
-                <p className="mt-3 font-serif text-2xl">
-                  The Main Event — full-day wedding package
-                </p>
-                <p className="mt-3 max-w-md leading-relaxed text-[#6f6a64]">
-                  Ceremony to last dance, MC included, everything for the day
-                  in one package. Regularly $1,650, yours for{' '}
-                  <strong className="text-[#1a1816]">$1,400</strong> when you
-                  book by December 31, 2026. The discount shows as its own
-                  line on your invoice, so you see exactly what you saved.
-                </p>
-                <p className="mt-6 flex flex-wrap gap-2.5">
-                  <Link
-                    to="/book"
-                    className="inline-flex min-h-11 items-center bg-[#ff007f] px-6 text-sm font-bold tracking-wide text-white uppercase transition hover:opacity-85"
-                  >
-                    Book or check a date
-                  </Link>
-                  <Link
-                    to="/weddings"
-                    hash="packages"
-                    className="inline-flex min-h-11 items-center border border-[#1a1816] bg-transparent px-6 text-sm font-bold tracking-wide text-[#1a1816] uppercase transition hover:bg-[#1a1816] hover:text-white"
-                  >
-                    See the packages
-                  </Link>
-                </p>
-              </div>
-              <div className="relative flex flex-col items-center justify-center gap-2 border-t-[3px] border-dashed border-[#b98a2f] bg-[#b98a2f]/10 px-6 py-7 text-center md:w-44 md:border-t-0 md:border-l-[3px]">
-                <span className="absolute top-0 left-1/2 hidden h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white md:block" />
-                <span className="absolute bottom-0 left-1/2 hidden h-5 w-5 -translate-x-1/2 translate-y-1/2 rounded-full bg-white md:block" />
-                <p className="font-serif text-3xl text-[#ff007f]">SAVE $250</p>
-                <p className="text-xs font-bold tracking-[0.2em] text-[#6f6a64] uppercase">
-                  Book by
-                  <br />
-                  Dec 31
-                  <br />
-                  2026
-                </p>
-                <div
-                  aria-hidden
-                  className="mt-2 h-10 w-28"
-                  style={{
-                    background:
-                      'repeating-linear-gradient(90deg, #1a1816 0 2px, transparent 2px 5px, #1a1816 5px 8px, transparent 8px 10px, #1a1816 10px 11px, transparent 11px 15px)',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-4">
+            <div className="mt-10 flex flex-wrap gap-4">
               <section className={card}>
                 <h2 className={cardTitle}>
                   Weekday weddings,{' '}
