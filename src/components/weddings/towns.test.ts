@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, it } from 'node:test'
+import { TOWN_LIST, TOWNS } from './towns.ts'
+
+describe('town pages', () => {
+  it('has one page per town', () => {
+    assert.deepEqual(
+      TOWN_LIST.map((town) => town.name),
+      ['Hamilton', 'Cambridge', 'Paris', 'Woodstock', 'Burlington', 'Guelph', 'Oakville', 'Kitchener-Waterloo'],
+    )
+    for (const [path, town] of Object.entries(TOWNS)) {
+      assert.equal(town.path, path)
+      assert.match(town.title, new RegExp(`^${town.name}.* wedding DJ \\| DJ Piper P$`))
+    }
+  })
+
+  it('gives every town its own words, not a copy', () => {
+    const texts = TOWN_LIST.flatMap((town) => [town.description, town.intro, ...town.body, ...(town.nearby ? [town.nearby] : [])])
+    assert.equal(new Set(texts).size, texts.length)
+    for (const town of TOWN_LIST) {
+      assert.ok(town.description.length < 155, `${town.name} description is too long`)
+      assert.ok(town.description.includes(town.name))
+    }
+  })
+
+  it('runs every town on the short page, travel in the travel card only', () => {
+    for (const town of TOWN_LIST) {
+      assert.equal(town.shortPage, true, `${town.name} is not on the short page`)
+      // The travel answer stands on the page once, in the travel card, and
+      // no question repeats it.
+      assert.ok(town.travel.length > 0, `${town.name} has no travel answer`)
+      assert.equal(
+        town.faq.filter(([q]) => /charge travel/i.test(q)).length,
+        0,
+        `${town.name} still asks the travel question`,
+      )
+      // One or two questions of its own, never the shared set.
+      assert.ok(town.faq.length >= 1 && town.faq.length <= 2, `${town.name} faq count`)
+    }
+  })
+
+  it('gives every town its own theme and motif', () => {
+    const panels = TOWN_LIST.map((town) => town.theme.panel)
+    assert.equal(new Set(panels).size, panels.length)
+    for (const town of TOWN_LIST) {
+      assert.notEqual(town.theme.motif, 'none', `${town.name} has no motif`)
+    }
+  })
+
+  it('keeps em dashes out of the town copy', () => {
+    for (const town of TOWN_LIST) {
+      const texts = [
+        town.title,
+        town.description,
+        town.intro,
+        ...town.body,
+        town.travel,
+        ...(town.nearby ? [town.nearby] : []),
+        ...(town.nearbyNote ? [town.nearbyNote] : []),
+        ...(town.venueLine ? [town.venueLine] : []),
+        ...town.faq.flat(),
+      ]
+      for (const text of texts) assert.doesNotMatch(text, /—/, `${town.name}: ${text}`)
+    }
+  })
+
+  it('lists played venues only where the record supports them', () => {
+    assert.deepEqual(TOWNS['/cambridge-wedding-dj'].venues, ['Cambridge Mill', 'Tapestry Hall'])
+    assert.deepEqual(TOWNS['/kitchener-waterloo-wedding-dj'].venues, ['Bingemans'])
+    const paris = TOWNS['/paris-wedding-dj']
+    assert.match(paris.venueLine ?? '', /River's Edge/)
+    assert.equal(paris.venueLink?.href, '/rivers-edge-wedding-dj')
+    for (const path of [
+      '/woodstock-wedding-dj',
+      '/burlington-wedding-dj',
+      '/guelph-wedding-dj',
+      '/oakville-wedding-dj',
+    ] as const) {
+      assert.equal(TOWNS[path].venues, undefined, `${path} lists venues`)
+      assert.equal(TOWNS[path].venueLine, undefined, `${path} carries a venue line`)
+    }
+  })
+
+  it('gives Hamilton its own two questions on the short page', () => {
+    const hamilton = TOWNS['/hamilton-wedding-dj']
+    assert.equal(hamilton.shortPage, true)
+    assert.deepEqual(
+      hamilton.faq.map(([question]) => question),
+      [
+        'Have you played our Hamilton venue?',
+        'What about parking at downtown Hamilton venues?',
+      ],
+    )
+    // The travel answer still stands on the page, in the travel card.
+    assert.equal(hamilton.travel.includes('Stoney Creek'), true)
+    assert.equal(hamilton.faq.filter(([q]) => /travel/i.test(q)).length, 0)
+  })
+
+  it('gives Kitchener-Waterloo its own page, theme and travel band', () => {
+    const kw = TOWNS['/kitchener-waterloo-wedding-dj']
+    assert.equal(kw.shortPage, true)
+    assert.equal(kw.theme.motif, 'skyline')
+    // The travel answer comes from the site's own bands in rules.ts:
+    // the twin cities sit 55 to 65 km out, inside the 50 to 100 km band.
+    assert.match(kw.travel, /50 to 100 km band/)
+    assert.match(kw.travel, /\$110/)
+    assert.deepEqual(
+      kw.faq.map(([question]) => question),
+      [
+        'Have you played our Kitchener-Waterloo venue?',
+        'Our wedding lands on an Oktoberfest weekend. Anything we should know?',
+      ],
+    )
+    assert.match(kw.faq[0]?.[1] ?? '', /Bingemans/)
+  })
+
+  it('keeps the home street off the public town pages', () => {
+    for (const town of TOWN_LIST) {
+      assert.doesNotMatch(JSON.stringify(town), /Butcher/)
+    }
+  })
+
+  it('lists every town page in the sitemap', () => {
+    const sitemap = readFileSync(
+      new URL('../../routes/sitemap[.]xml.ts', import.meta.url),
+      'utf8',
+    )
+    for (const town of TOWN_LIST) assert.ok(sitemap.includes(`publicUrl('${town.path}')`))
+  })
+})

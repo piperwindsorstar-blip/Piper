@@ -7,3 +7,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+Deploy check: after every Cloudflare deploy of `piper-djing`, run `node piper-djing/scripts/check-bindings.mjs` (with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set) — it fails loudly if the live `RSVP_SES_*` bindings differ from the `vars` block in `piper-djing/vite.config.ts`.
